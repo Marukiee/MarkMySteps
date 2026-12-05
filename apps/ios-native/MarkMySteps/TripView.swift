@@ -374,10 +374,10 @@ struct TripView: View {
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(open ? Color.white : titleShown ? pair.ink : Brand.ink)
+                .foregroundStyle(open ? Color.white : Brand.ink)
                 .frame(width: 40, height: 34)
-                // Over the map plain glass; once the bar stands at the top, the cover's tint inside the glass.
-                .background { if open { Capsule().fill(Brand.accent) } else if titleShown { Capsule().fill(pair.tint) } }
+                // One glass group in one colour, also once the bar stands (Mark): no tinted pill per button.
+                .background { if open { Capsule().fill(Brand.accent) } }
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
