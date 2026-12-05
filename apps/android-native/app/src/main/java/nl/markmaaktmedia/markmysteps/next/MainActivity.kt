@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
             // does, without any network; logs only whether it was found, never the values.
             if (intent.getBooleanExtra("oldAppProbe", false)) OldApp.probe(this)
             // Test only: the update card's own preview (nothing is downloaded), so the card and the bar in Over can be seen.
+            intent.getStringExtra("tones")?.let { Vibe.proposal = it }
             if (intent.getBooleanExtra("updatePreview", false)) kotlinx.coroutines.MainScope().launch { kotlinx.coroutines.delay(1500); Updates.preview("preview") }
         }
         ThemePref.init(applicationContext)

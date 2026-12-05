@@ -420,7 +420,8 @@ fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? 
                     add(TopButton(mapSheet, { mapSheet = true }, listOf(P("M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5Z"), P("M9 4v13.5"), P("M15 6.5V20")), 21.dp, 1.9f, Lang.text(R.string.a11y_map)))
                     if (trip.remoteId != null) add(TopButton(tripSettings == true, { tripSettings = true }, Glyphs.settings, 21.dp, 1.8f, Lang.text(R.string.a11y_trip_settings)))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                // One shadow for the group as one shape: a shadow per button fell over its neighbour (Mark).
+                Row(Modifier.mapLift(RoundedCornerShape(24.dp), cs.background.luminance() < 0.5f), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                     buttons.forEachIndexed { i, b ->
                         val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.Dp>()
                         val outer = 24.dp; val inner = 8.dp
@@ -589,7 +590,7 @@ private fun RoundButton(onClick: () -> Unit = {}, label: String? = null, content
     val cs = MaterialTheme.colorScheme
     // Solid tone, no shadow (Expressive separates by colour), so it reads on any part of the map.
     Box(
-        Modifier.size(48.dp).clip(CircleShape).background(cs.overMap).press(onClick).then(if (label != null) Modifier.a11y(label) else Modifier),
+        Modifier.size(48.dp).mapLift(CircleShape, cs.background.luminance() < 0.5f).clip(CircleShape).background(cs.overMap).press(onClick).then(if (label != null) Modifier.a11y(label) else Modifier),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -704,10 +705,14 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
     val cs = MaterialTheme.colorScheme
     val dark = cs.background.luminance() < 0.5f
     val tone = coverTone(trip)
-    val tile by androidx.compose.animation.animateColorAsState(
-        (tone ?: trip.color).copy(alpha = if (dark) 0.34f else 0.26f).compositeOver(cs.surfaceContainerLow),
-        MaterialTheme.motionScheme.slowEffectsSpec(), label = "factsTone",
-    )
+    // Lively, not darker (Mark): a light, saturated tint of the cover's colour with a deep ink of the same
+    // colour, instead of a greyer beige under dark text.
+    val (vTile, vInk) = when (Vibe.proposal) {
+        "orange" -> cs.primaryContainer to cs.onPrimaryContainer
+        else -> Vibe.pair(tone ?: trip.color, dark)
+    }
+    val tile by androidx.compose.animation.animateColorAsState(vTile, MaterialTheme.motionScheme.slowEffectsSpec(), label = "factsTone")
+    val ink by androidx.compose.animation.animateColorAsState(vInk, MaterialTheme.motionScheme.slowEffectsSpec(), label = "factsInk")
     // The row only fades over as a whole when its tiles change (another set of labels); a number that comes in
     // fades into its own tile below, so the labels stand still while the page loads.
     val labels = items.map { it.second }
@@ -721,12 +726,13 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
                 topStart = 6.dp, topEnd = 6.dp,
                 bottomStart = if (i == 0) 24.dp else 6.dp, bottomEnd = if (i == lastIndex) 24.dp else 6.dp,
             )
+            val (tileHere, inkHere) = if (Vibe.proposal == "mix") Vibe.pair(Vibe.mix[i % Vibe.mix.size], dark) else tile to ink
             Column(
-                Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f).clip(shape).background(tile).padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f).clip(shape).background(tileHere).padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 // A value not known yet is simply empty space of the number's exact height (no grey block for a
                 // split second), so the tile keeps its size; the number is there the moment it is known.
-                val style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 21.sp, letterSpacing = (-0.02).em, color = MaterialTheme.colorScheme.onSurface)
+                val style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 21.sp, letterSpacing = (-0.02).em, color = inkHere)
                 // A figure that changes once the page is open waits until the page has settled, then rolls to its
                 // new value; the first one to arrive simply stands there.
                 var shown by remember(label) { androidx.compose.runtime.mutableStateOf<String?>(value) }
@@ -755,7 +761,7 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
                     },
                     label = "fact",
                 ) { v -> Text(v ?: "0", maxLines = 1, style = if (v != null) style else style.copy(color = Color.Transparent)) }
-                Text(label, maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant))
+                Text(label, maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.sp, color = inkHere.copy(alpha = 0.78f)))
             }
         }
     }

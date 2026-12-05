@@ -661,7 +661,7 @@ private fun StopLabelCard(map: org.maplibre.android.maps.MapLibreMap?, tick: Int
             .onSizeChanged { w = it.width; h = it.height }
             .graphicsLayer { scaleX = 0.7f + 0.3f * k; scaleY = 0.7f + 0.3f * k; alpha = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
             .widthIn(max = 240.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(cs.overMap)
+            .mapLift(androidx.compose.foundation.shape.RoundedCornerShape(18.dp), cs.background.luminance() < 0.5f).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(cs.overMap)
             .border(1.dp, cs.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
             .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,

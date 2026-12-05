@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -143,13 +144,16 @@ fun TileFlags(reactions: List<Pair<String, Int>>, comments: Int, onComments: () 
 
 /** The pencil beside a day's date that starts a story on a day without one. */
 @Composable
-fun WriteStoryButton(onClick: () -> Unit) {
+fun WriteStoryButton(tone: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
+    // A light, lively tint with a deep pencil of the same colour, not a darker grey under a dark icon (Mark).
+    val dark = cs.background.luminance() < 0.5f
+    val (bg, fg) = if (tone != null && Vibe.proposal == "cover") Vibe.pair(tone, dark) else cs.primaryContainer to cs.onPrimaryContainer
     Box(
-        Modifier.padding(start = 8.dp).size(34.dp).clip(CircleShape).background(cs.surfaceContainerHigh).clickable { haptics(Haptic.Tap); onClick() },
+        Modifier.padding(start = 8.dp).size(34.dp).clip(CircleShape).background(bg).clickable { haptics(Haptic.Tap); onClick() },
         contentAlignment = Alignment.Center,
-    ) { LineIcon(Glyphs.pencil, cs.onSurfaceVariant, size = 16.dp, stroke = 2f) }
+    ) { LineIcon(Glyphs.pencil, fg, size = 16.dp, stroke = 2f) }
 }
 
 /**

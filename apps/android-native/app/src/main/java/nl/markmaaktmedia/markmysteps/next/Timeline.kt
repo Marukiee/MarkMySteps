@@ -219,6 +219,8 @@ private fun LiveTimeline(
     trip: Trip, media: List<Media>, onPhoto: (Media) -> Unit, bounds: TileBounds?, hidden: String?, onJump: (() -> Float?) -> Unit,
     talk0: TripTalk?, onComments: (Media) -> Unit, marks: TimelineMarks?,
 ) {
+    // The cover's colour, for the day pencil's lively tint (the same as the figures above).
+    val pencilTone = coverTone(trip) ?: trip.color
     // Where each day's heading sits, so a place tile can scroll to its first day.
     val dayAt = androidx.compose.runtime.remember { HashMap<LocalDate, androidx.compose.ui.layout.LayoutCoordinates>() }
     // The trip's day stories and the talk around them: from the trip page, else read here once.
@@ -365,7 +367,7 @@ private fun LiveTimeline(
                     canEdit && editingDay != dayKey && notes.none { it.day == dayKey },
                     enter = androidx.compose.animation.fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.6f),
                     exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.scaleOut(MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.6f),
-                ) { WriteStoryButton { editingDay = dayKey } }
+                ) { WriteStoryButton(tone = pencilTone) { editingDay = dayKey } }
             }
             if (stop != null) {
                 // Where you were and that day's real weather there.
