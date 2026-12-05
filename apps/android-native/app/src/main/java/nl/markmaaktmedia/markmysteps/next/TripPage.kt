@@ -3,6 +3,7 @@ package nl.markmaaktmedia.markmysteps.next
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
@@ -355,13 +356,21 @@ fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? 
                         tab,
                         transitionSpec = {
                             val dir = if (targetState > initialState) 1 else -1
-                            (androidx.compose.animation.slideInHorizontally(tabMotion.defaultSpatialSpec()) { w -> dir * w / 5 } + androidx.compose.animation.fadeIn(tabMotion.defaultEffectsSpec())) togetherWith
-                                (androidx.compose.animation.slideOutHorizontally(tabMotion.defaultSpatialSpec()) { w -> -dir * w / 5 } + androidx.compose.animation.fadeOut(tabMotion.fastEffectsSpec())) using
+                            // The fade is done below, not with fadeIn/fadeOut: those fade through an offscreen layer that
+                            // cuts off everything outside the column, so the places row stopped short of the screen edge.
+                            androidx.compose.animation.slideInHorizontally(tabMotion.defaultSpatialSpec()) { w -> dir * w / 5 } togetherWith
+                                androidx.compose.animation.slideOutHorizontally(tabMotion.defaultSpatialSpec()) { w -> -dir * w / 5 } using
                                 androidx.compose.animation.SizeTransform(clip = false)
                         },
                         label = "tripTab",
                     ) { which ->
-                        Column {
+                        val shown by transition.animateFloat(
+                            transitionSpec = {
+                                if (targetState == androidx.compose.animation.EnterExitState.Visible) tabMotion.defaultEffectsSpec() else tabMotion.fastEffectsSpec()
+                            },
+                            label = "tabFade",
+                        ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+                        Column(Modifier.graphicsLayer { alpha = shown; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) {
                             if (which == 0) Timeline(
                                 trip, dark, media, onPhoto = { m -> viewing = m.id }, bounds = tiles, hidden = openPhoto, onJump = { where -> scope.launch {
                                     // Up to three passes: each one lands where the day is now, until it is in place.
