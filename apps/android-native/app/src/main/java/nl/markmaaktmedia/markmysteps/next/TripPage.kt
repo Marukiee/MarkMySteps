@@ -325,7 +325,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                         onPhotosOff = { mapSheet = true }, onNote = { if (mapNote?.second == true) openAppSettings(context) },
                     ) {
                         RoundButton(onClick = { bigMap = true }, label = Lang.text(R.string.a11y_expand)) {
-                            LineIcon(listOf(P("M4 9V4h5"), P("M20 9V4h-5"), P("M4 15v5h5"), P("M20 15v5h-5")), cs.onSurface, size = 20.dp, stroke = 2.2f)
+                            LineIcon(listOf(P("M4 9V4h5"), P("M20 9V4h-5"), P("M4 15v5h5"), P("M20 15v5h-5")), cs.onButton, size = 20.dp, stroke = 2.2f)
                         }
                     }
                 }
@@ -418,11 +418,11 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
         }
 
         // Back and the menu float over the map, in the corners where they belong.
-        // Over the map the buttons are cream with a soft shadow (Mark's choice D); once the bar stands at the top it
-        // takes a wash of the cover and the buttons its tint, without a shadow.
+        // The buttons wear the cover's tint, over the map with a soft shadow; once the bar stands at the top it takes
+        // a wash of the cover and the buttons lose the shadow (Mark).
         val wash = androidx.compose.ui.graphics.lerp(cs.background, cs.primaryContainer, 0.55f)
-        val topBg = androidx.compose.ui.graphics.lerp(cs.overMap, cs.button, bar)
-        val topInk = androidx.compose.ui.graphics.lerp(cs.onSurface, cs.onButton, bar)
+        val topBg = cs.button
+        val topInk = cs.onButton
         Column(Modifier.background(wash.copy(alpha = bar))) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -512,7 +512,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 Column {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Box(Modifier.padding(12.dp)) {
-                        RoundButton(onClick = { bigMap = false }, label = Lang.text(R.string.common_close)) { LineIcon(listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onSurface, size = 22.dp, stroke = 2.2f) }
+                        RoundButton(onClick = { bigMap = false }, label = Lang.text(R.string.common_close)) { LineIcon(listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onButton, size = 22.dp, stroke = 2.2f) }
                     }
                 }
             }
@@ -609,9 +609,10 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
 @Composable
 private fun RoundButton(onClick: () -> Unit = {}, label: String? = null, bg: Color? = null, lift: Float = 1f, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    // Cream with a soft warm shadow over the map (Mark's choice D); [bg] and [lift] let the top bar tint it.
+    // The lively pair (on a trip's page the cover's tint) with a soft warm shadow over the map; [lift] drops the
+    // shadow in the bar at the top.
     Box(
-        Modifier.size(48.dp).mapLift(CircleShape, cs.background.luminance() < 0.5f, lift).clip(CircleShape).background(bg ?: cs.overMap).press(onClick).then(if (label != null) Modifier.a11y(label) else Modifier),
+        Modifier.size(48.dp).mapLift(CircleShape, cs.background.luminance() < 0.5f, lift).clip(CircleShape).background(bg ?: cs.button).press(onClick).then(if (label != null) Modifier.a11y(label) else Modifier),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
