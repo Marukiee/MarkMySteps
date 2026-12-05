@@ -83,8 +83,9 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       haar omslag (één tint, Marks keuze), ook de vaste balk bovenin en zijn
       knoppen. De omslagkleur is nu overal de levendige kleur van de foto.
       Android, iPhone en web. Nog na te lopen op de echte telefoon.
-- [x] Kaartknoppen crème met warme zachte schaduw (keuze D), de groep
-      rechtsboven werpt één schaduw. Android en web; iPhone heeft glas.
+- [x] Kaartknoppen met warme zachte schaduw, de groep rechtsboven werpt één
+      schaduw. Op een reispagina in de tint van de omslag (6 dec), elders
+      crème (keuze D). Android en web; iPhone houdt glas.
 
 - [x] Aftelkaart: "dagen" en "tot vertrek" dichter op elkaar, "tot vertrek"
       op de basislijn van het getal (niet de onderkant van de g). Android,

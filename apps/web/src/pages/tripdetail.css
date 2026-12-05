@@ -1333,6 +1333,30 @@ body.side-resizing .trip-detail > :not(.side-resizer) {
   --td-btn-drop: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.3)) drop-shadow(0 1px 4px rgb(0 0 0 / 0.35));
 }
 
+/* A trip page that wears its cover gives its map buttons the cover's tint too,
+   with the same soft shadow (Mark, 2026-12-06): a light tint with a deep ink of
+   the same hue, as Android. Cards and labels on the map stay cream. */
+.cover-toned {
+  --td-btn: var(--button);
+  --td-btn-hover: color-mix(in srgb, var(--button) 88%, var(--on-button));
+}
+
+.cover-toned .trip-fab,
+.cover-toned .map-locate:not(.has-fix),
+.cover-toned .map-expand,
+.cover-toned .trip-backtop,
+.cover-toned .person-select-btn,
+.cover-toned .person-chip.active,
+.cover-toned .day-filter-btn:not(.on),
+.cover-toned .day-filter-btn:not(.on) svg,
+.cover-toned .map-photos-off {
+  color: var(--on-button);
+}
+
+.cover-toned .person-chip:not(.active) {
+  color: color-mix(in srgb, var(--on-button) 62%, transparent);
+}
+
 .trip-fab,
 .map-locate,
 .map-foldable:not(.map-full) .map-expand,

@@ -43,7 +43,7 @@ Gedrag en detailniveau zijn op beide gelijk.
   vibrant op Android, dezelfde groepering op tint op web en iOS), niet het
   gemiddelde. Bijna grijze omslag: de eigen kleur van de reis. Staat de balk
   bovenin vast, dan krijgt hij een waas van de tint en de knoppen de tint
-  zelf, zonder schaduw.
+  zelf, zonder schaduw. Op de iPhone blijven de knoppen in de balk glas.
 - Alles moet duidelijk loskomen van wat eronder ligt, in licht en donker: geen
   wit op lichtbeige, geen half doorzichtige knop op een kaart of foto zonder
   genoeg contrast. Controleer contrast (3:1 voor iconen, 4,5:1 voor tekst).
@@ -80,8 +80,11 @@ Gedrag en detailniveau zijn op beide gelijk.
 - Vlaggen zijn vlakke vlaggen met licht afgeronde hoeken, nooit emoji.
 - Een knop zonder vlak (alleen een icoon op een kaart) heeft ook in animaties
   geen vlak: laat geen rondje verschijnen dat er normaal niet is.
-- Knoppen op een kaart: crème zoals de galerij (web --paper) met een warme,
-  zachte schaduw (keuze D van Mark), geen kleur, geen rand. Een groep die aan
+- Knoppen op een kaart: het levendige paar met een warme, zachte schaduw. Op
+  een reispagina is dat de tint van de omslag (Mark, 6 dec), elders crème zoals
+  de galerij (web --paper, keuze D). Kaartjes en labels op een kaart blijven
+  crème. Op de iPhone blijft het glas: geen gekleurde pil per knop, de groep is
+  één glazen vorm. Een groep die aan
   elkaar zit werpt één schaduw vanuit zijn vorm (web filter: drop-shadow op de
   groep, Android één shadow op de rij), nooit een schaduw per knop: die viel
   over de buurman en stapelde. Actief mag primary. Donker: geen schaduw.
