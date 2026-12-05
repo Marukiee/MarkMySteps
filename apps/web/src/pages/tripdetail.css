@@ -1315,11 +1315,14 @@ body.side-resizing .trip-detail > :not(.side-resizer) {
      looked as if they were all being hovered. Hover darkens them a touch. */
   /* Plain beige, as the apps' overMap (Mark, after trying peach, the page colour, white and rings): a colour
      was too much, anything lighter vanished on the white map. */
-  --td-btn: var(--surface-high);
-  --td-btn-hover: color-mix(in srgb, var(--td-btn) 90%, var(--hover-ink));
-  /* A light button on a light map needs a visible edge and a soft lift to read as a button (it floats over the map). */
-  --td-btn-edge: rgb(27 37 48 / 0.16);
-  --td-btn-lift: 0 1px 6px rgb(0 0 0 / 0.12);
+  /* Cream as the gallery behind the photos, lifted off the map by a warm, soft shadow (Mark chose this,
+     variant D, over the plain beige). */
+  --td-btn: var(--paper);
+  --td-btn-hover: color-mix(in srgb, var(--td-btn) 92%, var(--hover-ink));
+  --td-btn-edge: transparent;
+  --td-btn-lift: 0 2px 4px rgb(70 45 20 / 0.12), 0 8px 22px rgb(70 45 20 / 0.18);
+  /* The same shadow for a group of buttons as one shape (see .trip-fabs below). */
+  --td-btn-drop: drop-shadow(0 2px 2px rgb(70 45 20 / 0.12)) drop-shadow(0 6px 10px rgb(70 45 20 / 0.15));
 }
 
 :root[data-theme='dark'] {
@@ -1327,6 +1330,7 @@ body.side-resizing .trip-detail > :not(.side-resizer) {
   --td-btn-hover: color-mix(in srgb, var(--td-btn) 88%, var(--hover-ink));
   --td-btn-edge: rgb(255 255 255 / 0.14);
   --td-btn-lift: 0 1px 6px rgb(0 0 0 / 0.35);
+  --td-btn-drop: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.3)) drop-shadow(0 1px 4px rgb(0 0 0 / 0.35));
 }
 
 .trip-fab,
@@ -1335,7 +1339,9 @@ body.side-resizing .trip-detail > :not(.side-resizer) {
 .trip-backtop,
 .person-select-btn,
 .person-chip,
-.map-edge-grab span {
+.map-edge-grab span,
+.trip-detail .day-filter-btn,
+.trip-detail .map-photos-off {
   background: var(--td-btn);
   border-color: var(--td-btn);
   /* A fine edge and a soft lift so the light button stands off the light map. */
@@ -1367,6 +1373,14 @@ body.side-resizing .trip-detail > :not(.side-resizer) {
 
 .trip-fabs {
   gap: 2px;
+  /* One shadow for the whole group, cast by its shape: a shadow per button fell over its neighbour, so
+     the gear darkened the map button and the shadows stacked where they met (Mark). */
+  filter: var(--td-btn-drop);
+}
+
+.trip-fabs .trip-fab,
+.trip-fabs .trip-fab:hover {
+  box-shadow: none;
 }
 
 .trip-fabs .trip-fab {
