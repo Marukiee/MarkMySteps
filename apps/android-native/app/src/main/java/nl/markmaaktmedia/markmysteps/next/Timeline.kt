@@ -220,7 +220,7 @@ private fun LiveTimeline(
     talk0: TripTalk?, onComments: (Media) -> Unit, marks: TimelineMarks?,
 ) {
     // The cover's colour, for the day pencil's lively tint (the same as the figures above).
-    val pencilTone = coverTone(trip) ?: trip.color
+    val pencilTone = Vibe.toneOf(coverTone(trip), trip.color)
     // Where each day's heading sits, so a place tile can scroll to its first day.
     val dayAt = androidx.compose.runtime.remember { HashMap<LocalDate, androidx.compose.ui.layout.LayoutCoordinates>() }
     // The trip's day stories and the talk around them: from the trip page, else read here once.

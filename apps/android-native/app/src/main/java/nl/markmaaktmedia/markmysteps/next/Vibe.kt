@@ -12,8 +12,13 @@ import androidx.compose.ui.unit.dp
  * light, lively tint of a colour with a deep ink of the same colour, never a darker beige under dark text.
  */
 object Vibe {
-    /** Test only: which of the proposals the figure tiles and the pencil show ("cover", "orange", "mix"). */
-    var proposal: String = "cover"
+    /** The cover's colour to tint with, or [fallback] when the cover is nearly grey (its hue would be noise). */
+    fun toneOf(cover: Color?, fallback: Color): Color {
+        if (cover == null) return fallback
+        val hsl = FloatArray(3)
+        androidx.core.graphics.ColorUtils.colorToHSL(cover.toArgb(), hsl)
+        return if (hsl[1] < 0.12f) fallback else cover
+    }
 
     /** A light, saturated container and a deep ink of the same hue, from any colour. */
     fun pair(base: Color, dark: Boolean): Pair<Color, Color> {
@@ -29,9 +34,6 @@ object Vibe {
                 Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s, 0.84f)))
         }
     }
-
-    /** The tile set of the stats, salmon, teal and apricot in turn, as on the web. */
-    val mix = listOf(Color(0xFFE8613C), Color(0xFF2A8F85), Color(0xFFE09A2D), Color(0xFFE8613C))
 }
 
 /** The warm, soft shadow that lifts a cream button off the map (Mark's choice D, as on the web). */

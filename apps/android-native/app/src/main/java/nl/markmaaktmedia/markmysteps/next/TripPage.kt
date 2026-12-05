@@ -707,17 +707,7 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
     val tone = coverTone(trip)
     // Lively, not darker (Mark): a light, saturated tint of the cover's colour with a deep ink of the same
     // colour, instead of a greyer beige under dark text.
-    val (vTile, vInk) = when (Vibe.proposal) {
-        "orange" -> cs.primaryContainer to cs.onPrimaryContainer
-        else -> Vibe.pair(tone ?: trip.color, dark)
-    }
-    // Each tile its own colour from the cover (proposal "palette"), in turn when the photo has fewer colours.
-    val coverColours = coverPalette(trip)
-    val paletteTiles = (0 until 4).map { k ->
-        val (t, n) = Vibe.pair(coverColours[k % coverColours.size], dark)
-        androidx.compose.animation.animateColorAsState(t, MaterialTheme.motionScheme.slowEffectsSpec(), label = "paletteTile$k") to
-            androidx.compose.animation.animateColorAsState(n, MaterialTheme.motionScheme.slowEffectsSpec(), label = "paletteInk$k")
-    }
+    val (vTile, vInk) = Vibe.pair(Vibe.toneOf(tone, trip.color), dark)
     val tile by androidx.compose.animation.animateColorAsState(vTile, MaterialTheme.motionScheme.slowEffectsSpec(), label = "factsTone")
     val ink by androidx.compose.animation.animateColorAsState(vInk, MaterialTheme.motionScheme.slowEffectsSpec(), label = "factsInk")
     // The row only fades over as a whole when its tiles change (another set of labels); a number that comes in
@@ -733,17 +723,12 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
                 topStart = 6.dp, topEnd = 6.dp,
                 bottomStart = if (i == 0) 24.dp else 6.dp, bottomEnd = if (i == lastIndex) 24.dp else 6.dp,
             )
-            val (tileHere, inkHere) = when (Vibe.proposal) {
-                "mix" -> Vibe.pair(Vibe.mix[i % Vibe.mix.size], dark)
-                "palette" -> paletteTiles.getOrNull(i % paletteTiles.size.coerceAtLeast(1))?.let { it.first.value to it.second.value } ?: (tile to ink)
-                else -> tile to ink
-            }
             Column(
-                Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f).clip(shape).background(tileHere).padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f).clip(shape).background(tile).padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 // A value not known yet is simply empty space of the number's exact height (no grey block for a
                 // split second), so the tile keeps its size; the number is there the moment it is known.
-                val style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 21.sp, letterSpacing = (-0.02).em, color = inkHere)
+                val style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 21.sp, letterSpacing = (-0.02).em, color = ink)
                 // A figure that changes once the page is open waits until the page has settled, then rolls to its
                 // new value; the first one to arrive simply stands there.
                 var shown by remember(label) { androidx.compose.runtime.mutableStateOf<String?>(value) }
@@ -772,7 +757,7 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
                     },
                     label = "fact",
                 ) { v -> Text(v ?: "0", maxLines = 1, style = if (v != null) style else style.copy(color = Color.Transparent)) }
-                Text(label, maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.sp, color = inkHere.copy(alpha = 0.78f)))
+                Text(label, maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.sp, color = ink.copy(alpha = 0.78f)))
             }
         }
     }
