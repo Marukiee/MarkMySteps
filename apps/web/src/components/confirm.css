@@ -86,8 +86,8 @@
 }
 
 .confirm-actions .btn-ghost {
-  background: var(--surface-highest);
-  border-color: var(--surface-highest);
+  background: var(--button);
+  border-color: var(--button);
 }
 
 .confirm-actions .btn-danger {

@@ -484,16 +484,18 @@ textarea {
   background: var(--accent-ink);
 }
 
+/* The light, lively pair with a deep ink (the cover's tint on a trip page),
+   not a darker beige under dark text (Mark). */
 .btn-ghost {
-  background: var(--surface-high);
-  color: var(--ink);
-  border: 1px solid var(--surface-high);
+  background: var(--button);
+  color: var(--on-button);
+  border: 1px solid var(--button);
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: var(--surface-highest);
-  border-color: var(--surface-highest);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--button) 88%, var(--on-button));
+  border-color: color-mix(in srgb, var(--button) 88%, var(--on-button));
+  color: var(--on-button);
 }
 
 .btn-danger {
@@ -744,4 +746,33 @@ textarea {
   to {
     opacity: 0;
   }
+}
+
+/* Colour instead of a darker beige (Mark, all apps): a button, chip or tile
+   that has to read better gets a light, lively tint with a deep ink of the same
+   hue. One pair for the whole app, as primaryContainer on Android. */
+:root {
+  --button: #ffdbcf;
+  --on-button: #7a2610;
+}
+
+:root[data-theme='dark'] {
+  --button: #5a2717;
+  --on-button: #ffdbce;
+}
+
+/* A trip's page wears its cover (lib/vibe.ts sets --cover-h and --cover-s):
+   the pair becomes a tint of the cover, so its figures, pencil and chips belong
+   to the photo. The same sums as Vibe.pair on Android. */
+.cover-toned {
+  --cover-sat: clamp(55%, var(--cover-s), 90%);
+  --cover-tint: hsl(var(--cover-h) var(--cover-sat) 89%);
+  --cover-ink: hsl(var(--cover-h) min(calc(var(--cover-sat) + 10%), 85%) 25%);
+  --button: var(--cover-tint);
+  --on-button: var(--cover-ink);
+}
+
+:root[data-theme='dark'] .cover-toned {
+  --cover-tint: hsl(var(--cover-h) calc(var(--cover-sat) * 0.6) 22%);
+  --cover-ink: hsl(var(--cover-h) var(--cover-sat) 84%);
 }

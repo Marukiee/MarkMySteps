@@ -355,11 +355,12 @@
   gap: 2px;
 }
 
+/* The light, lively pair with a deep ink (the cover's tint on a trip page), not a darker beige (Mark). */
 .nights-side,
 .nights-value {
   height: 40px;
-  background: var(--surface-highest);
-  color: var(--on-surface);
+  background: var(--button);
+  color: var(--on-button);
 }
 
 .nights-side {
@@ -385,7 +386,7 @@
 
 @media (hover: hover) {
   .nights-side:hover {
-    background: color-mix(in srgb, var(--surface-highest) 90%, var(--on-surface));
+    background: color-mix(in srgb, var(--button) 88%, var(--on-button));
   }
 }
 

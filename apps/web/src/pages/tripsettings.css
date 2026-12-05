@@ -25,15 +25,16 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  color: var(--ink-soft);
-  background: var(--surface-high);
+  /* The light, lively pair with a deep ink, not a darker beige (Mark). */
+  color: var(--on-button);
+  background: var(--button);
   transition: background 0.15s var(--ease), color 0.15s var(--ease),
     transform 0.15s var(--ease);
 }
 
 .ts-back:hover {
-  background: var(--surface-highest);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--button) 88%, var(--on-button));
+  color: var(--on-button);
 }
 
 .ts-back:active {

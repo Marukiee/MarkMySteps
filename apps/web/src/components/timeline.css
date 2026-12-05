@@ -85,21 +85,21 @@
   height: 34px;
   margin-left: 0.4rem;
   border-radius: 50%;
-  background: var(--surface-high);
-  color: var(--ink-soft);
+  /* The light, lively pair (the cover's tint on a trip page), not a darker beige. */
+  background: var(--button);
+  color: var(--on-button);
   vertical-align: middle;
-  transition: color 0.15s var(--ease);
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
 }
 
 @media (hover: hover) {
   .timeline-note-add:hover {
-    background: var(--accent-soft);
-    color: var(--accent-ink);
+    background: color-mix(in srgb, var(--button) 88%, var(--on-button));
   }
 }
 
 .timeline-note-add:active {
-  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--button) 82%, var(--on-button));
 }
 
 .timeline-day-meta {

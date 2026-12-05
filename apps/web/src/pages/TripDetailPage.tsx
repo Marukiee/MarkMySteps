@@ -22,6 +22,8 @@ import { Timeline } from '../components/Timeline';
 import { TrackPointsEditor } from '../components/TrackPointsEditor';
 import { TripMap, TripMapApi, Waypoint } from '../components/TripMap';
 import { TripCover } from '../components/TripCover';
+import { useCoverTone } from '../lib/coverTone';
+import { coverVars } from '../lib/vibe';
 import { TripPlanner } from '../components/TripPlanner';
 import type { TripNote } from '../components/DayNote';
 import { countStopPlaces, haversineKm, STOP_NEAR_KM, type PlannedStop } from '../lib/arc';
@@ -1126,6 +1128,10 @@ export function TripDetailPage() {
     scrollTimelineTo(item.id);
   }, [lightboxIndex, lightboxItems, scrollTimelineTo]);
 
+  // The page wears its cover (Mark): its figures, pencil and chips take a tint of the cover's colour.
+  const coverTone = useCoverTone(trip?.resolvedCoverId);
+  const toned = coverVars(coverTone, trip?.color);
+
   if (noAccess && tripId) return <TripAccessPage tripId={tripId} />;
 
   // Nothing until the trip itself has answered. Painting the map first meant a
@@ -1148,7 +1154,8 @@ export function TripDetailPage() {
     <main
       className={`trip-detail fade-in ${mapFull ? 'map-full' : ''} ${
         mapMoving ? 'map-animating' : ''
-      } ${tab === 'timeline' ? 'map-foldable' : ''}`}
+      } ${tab === 'timeline' ? 'map-foldable' : ''} ${toned ? 'cover-toned' : ''}`}
+      style={toned}
       ref={scrollRef}
     >
       <div className="trip-map-panel card" ref={mapPanelRef}>

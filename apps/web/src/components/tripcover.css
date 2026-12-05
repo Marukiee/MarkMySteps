@@ -154,6 +154,20 @@
   --td-tile: color-mix(in srgb, var(--td-tone) var(--td-tone-mix), var(--td-surface-low));
 }
 
+/* On a page that wears its cover: a light, lively tint with a deep ink of the
+   same hue, not a greyer mix under dark text (Mark). */
+.cover-toned .td-facts {
+  --td-tile: var(--cover-tint);
+}
+
+.cover-toned .td-fact-value {
+  color: var(--cover-ink);
+}
+
+.cover-toned .td-fact-label {
+  color: color-mix(in srgb, var(--cover-ink) 78%, transparent);
+}
+
 .td-fact {
   min-width: 0;
   padding: 12px;
