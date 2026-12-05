@@ -711,6 +711,13 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
         "orange" -> cs.primaryContainer to cs.onPrimaryContainer
         else -> Vibe.pair(tone ?: trip.color, dark)
     }
+    // Each tile its own colour from the cover (proposal "palette"), in turn when the photo has fewer colours.
+    val coverColours = coverPalette(trip)
+    val paletteTiles = (0 until 4).map { k ->
+        val (t, n) = Vibe.pair(coverColours[k % coverColours.size], dark)
+        androidx.compose.animation.animateColorAsState(t, MaterialTheme.motionScheme.slowEffectsSpec(), label = "paletteTile$k") to
+            androidx.compose.animation.animateColorAsState(n, MaterialTheme.motionScheme.slowEffectsSpec(), label = "paletteInk$k")
+    }
     val tile by androidx.compose.animation.animateColorAsState(vTile, MaterialTheme.motionScheme.slowEffectsSpec(), label = "factsTone")
     val ink by androidx.compose.animation.animateColorAsState(vInk, MaterialTheme.motionScheme.slowEffectsSpec(), label = "factsInk")
     // The row only fades over as a whole when its tiles change (another set of labels); a number that comes in
@@ -726,7 +733,11 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
                 topStart = 6.dp, topEnd = 6.dp,
                 bottomStart = if (i == 0) 24.dp else 6.dp, bottomEnd = if (i == lastIndex) 24.dp else 6.dp,
             )
-            val (tileHere, inkHere) = if (Vibe.proposal == "mix") Vibe.pair(Vibe.mix[i % Vibe.mix.size], dark) else tile to ink
+            val (tileHere, inkHere) = when (Vibe.proposal) {
+                "mix" -> Vibe.pair(Vibe.mix[i % Vibe.mix.size], dark)
+                "palette" -> paletteTiles.getOrNull(i % paletteTiles.size.coerceAtLeast(1))?.let { it.first.value to it.second.value } ?: (tile to ink)
+                else -> tile to ink
+            }
             Column(
                 Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f).clip(shape).background(tileHere).padding(horizontal = 12.dp, vertical = 12.dp),
             ) {

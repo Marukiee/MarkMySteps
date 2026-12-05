@@ -173,6 +173,35 @@ fun coverTone(trip: Trip): androidx.compose.ui.graphics.Color? {
     return tone
 }
 
+/**
+ * The colours of a cover photo, for figure tiles that each take one of them: the lively swatches first, then
+ * the calm ones, each a clearly different hue from those before it (at most four). One colour when the photo
+ * has just one; the trip's own colour until the photo is there.
+ */
+@Composable
+fun coverPalette(trip: Trip): List<androidx.compose.ui.graphics.Color> {
+    val id = trip.coverId ?: return listOf(trip.color)
+    val colours by produceState<List<androidx.compose.ui.graphics.Color>?>(null, id) {
+        val bitmap = Photos.load(id, "thumbnail") ?: return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val p = androidx.palette.graphics.Palette.from(bitmap).maximumColorCount(16).generate()
+            val order = listOf(p.vibrantSwatch, p.lightVibrantSwatch, p.darkVibrantSwatch, p.mutedSwatch, p.lightMutedSwatch, p.darkMutedSwatch, p.dominantSwatch)
+            val hues = ArrayList<Float>()
+            val out = ArrayList<androidx.compose.ui.graphics.Color>()
+            for (sw in order) {
+                if (sw == null || out.size == 4) continue
+                val hsl = sw.hsl
+                // Near grey says nothing about the photo's colour; a hue close to one already taken adds nothing.
+                if (hsl[1] < 0.18f) continue
+                if (hues.any { val d = kotlin.math.abs(it - hsl[0]); minOf(d, 360f - d) < 28f }) continue
+                hues += hsl[0]; out += androidx.compose.ui.graphics.Color(sw.rgb)
+            }
+            out.ifEmpty { listOfNotNull((p.dominantSwatch ?: p.mutedSwatch)?.rgb?.let { androidx.compose.ui.graphics.Color(it) }) }
+        }
+    }
+    return colours?.takeIf { it.isNotEmpty() } ?: listOf(trip.color)
+}
+
 /** A person's face: their photo from the server when they have one, else their initial on a colour. */
 @Composable
 fun Avatar(userId: String?, name: String, hasAvatar: Boolean, color: androidx.compose.ui.graphics.Color, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.CircleShape, instant: Boolean = false) {
