@@ -296,8 +296,8 @@ fun PointsEditor(tripId: String, onClose: () -> Unit) {
     FullScreenLayer(onClose) { close ->
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(cs.surfaceContainerHighest).dip { close() }, contentAlignment = Alignment.Center) {
-                    LineIcon(listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onSurface, size = 22.dp, stroke = 2.2f)
+                Box(Modifier.size(48.dp).clip(CircleShape).background(cs.button).dip { close() }, contentAlignment = Alignment.Center) {
+                    LineIcon(listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onButton, size = 22.dp, stroke = 2.2f)
                 }
                 Column(Modifier.padding(start = 14.dp)) {
                     Text(if (day == today) stringResource(R.string.points_today) else stringResource(R.string.points_of_day, shortDay(day)), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))

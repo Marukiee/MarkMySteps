@@ -287,20 +287,20 @@ fun SummaryScreen(trip: Trip, dark: Boolean, onBack: () -> Unit, exportAll: Bool
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(cs.surfaceContainerHighest).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                    LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f)
+                Box(Modifier.size(48.dp).clip(CircleShape).background(cs.button).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                    LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(betaTitle(stringResource(R.string.summary_title), cs.onSurfaceVariant, 13.sp), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 22.sp, color = cs.onSurface))
                     Text(trip.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))
                 }
                 // The versions on the server and the choices, as two round buttons joined into one group.
-                if (trip.remoteId != null && !LocalMode.on) Box(Modifier.size(48.dp).clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)).background(cs.surfaceContainerHighest).clickable { versionsOpen = true }, contentAlignment = Alignment.Center) {
-                    LineIcon(listOf(P("M9 6h12"), P("M9 12h12"), P("M9 18h12"), C(4.5f, 6f, 1.2f), C(4.5f, 12f, 1.2f), C(4.5f, 18f, 1.2f)), cs.onSurface, size = 21.dp, stroke = 2.1f)
+                if (trip.remoteId != null && !LocalMode.on) Box(Modifier.size(48.dp).clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp)).background(cs.button).clickable { versionsOpen = true }, contentAlignment = Alignment.Center) {
+                    LineIcon(listOf(P("M9 6h12"), P("M9 12h12"), P("M9 18h12"), C(4.5f, 6f, 1.2f), C(4.5f, 12f, 1.2f), C(4.5f, 18f, 1.2f)), cs.onButton, size = 21.dp, stroke = 2.1f)
                 }
                 Spacer(Modifier.width(3.dp))
-                Box(Modifier.size(48.dp).clip(if (trip.remoteId != null && !LocalMode.on) RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp) else CircleShape).background(cs.surfaceContainerHighest).clickable { optionsOpen = true }, contentAlignment = Alignment.Center) {
-                    LineIcon(Glyphs.pencil, cs.onSurface, size = 21.dp, stroke = 2.1f)
+                Box(Modifier.size(48.dp).clip(if (trip.remoteId != null && !LocalMode.on) RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp) else CircleShape).background(cs.button).clickable { optionsOpen = true }, contentAlignment = Alignment.Center) {
+                    LineIcon(Glyphs.pencil, cs.onButton, size = 21.dp, stroke = 2.1f)
                 }
             }
 

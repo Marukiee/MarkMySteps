@@ -94,8 +94,24 @@ private fun Modifier.press(onClick: () -> Unit = {}): Modifier = composed {
     clickable(source, ripple(), onClick = { haptics(Haptic.Tap); onClick() }).graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
+/**
+ * A trip's page wears the colour of its cover (Mark): the app's tonal colour becomes a light tint of the cover with
+ * a deep ink of the same hue, so its bar, buttons, figures and chips all belong to the photo.
+ */
 @Composable
 fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? = null) {
+    val cs = MaterialTheme.colorScheme
+    val (t, i) = Vibe.pair(Vibe.toneOf(coverTone(base), base.color), cs.background.luminance() < 0.5f)
+    val tint by androidx.compose.animation.animateColorAsState(t, MaterialTheme.motionScheme.slowEffectsSpec(), label = "coverTint")
+    val ink by androidx.compose.animation.animateColorAsState(i, MaterialTheme.motionScheme.slowEffectsSpec(), label = "coverInk")
+    MaterialTheme(
+        colorScheme = cs.copy(primaryContainer = tint, onPrimaryContainer = ink),
+        typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = MaterialTheme.motionScheme,
+    ) { TripPageBody(base, dark, onBack, startExtra) }
+}
+
+@Composable
+private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? = null) {
     val haptics = rememberHaptics()
     val cs = MaterialTheme.colorScheme
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -402,13 +418,18 @@ fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? 
         }
 
         // Back and the menu float over the map, in the corners where they belong.
-        Column(Modifier.background(cs.surfaceContainer.copy(alpha = bar))) {
+        // Over the map the buttons are cream with a soft shadow (Mark's choice D); once the bar stands at the top it
+        // takes a wash of the cover and the buttons its tint, without a shadow.
+        val wash = androidx.compose.ui.graphics.lerp(cs.background, cs.primaryContainer, 0.55f)
+        val topBg = androidx.compose.ui.graphics.lerp(cs.overMap, cs.button, bar)
+        val topInk = androidx.compose.ui.graphics.lerp(cs.onSurface, cs.onButton, bar)
+        Column(Modifier.background(wash.copy(alpha = bar))) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(onBack, label = Lang.text(R.string.a11y_back)) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f) }
+                RoundButton(onBack, label = Lang.text(R.string.a11y_back), bg = topBg, lift = 1f - bar) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), topInk, size = 22.dp, stroke = 2.2f) }
                 Text(
                     trip.title, maxLines = 1,
-                    style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 19.sp, color = cs.onSurface),
+                    style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 19.sp, color = cs.onButton),
                     modifier = Modifier.weight(1f).padding(horizontal = 14.dp).graphicsLayer { alpha = bar; translationY = (1f - bar) * 12.dp.toPx() },
                 )
                 // Their own buttons, as on the web: people and sharing, the map's settings, the trip's settings.
@@ -421,15 +442,15 @@ fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? 
                     if (trip.remoteId != null) add(TopButton(tripSettings == true, { tripSettings = true }, Glyphs.settings, 21.dp, 1.8f, Lang.text(R.string.a11y_trip_settings)))
                 }
                 // One shadow for the group as one shape: a shadow per button fell over its neighbour (Mark).
-                Row(Modifier.mapLift(RoundedCornerShape(24.dp), cs.background.luminance() < 0.5f), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.mapLift(RoundedCornerShape(24.dp), cs.background.luminance() < 0.5f, lift = 1f - bar), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                     buttons.forEachIndexed { i, b ->
                         val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.Dp>()
                         val outer = 24.dp; val inner = 8.dp
                         val tl by androidx.compose.animation.core.animateDpAsState(if (b.open || i == 0) outer else inner, spatial, label = "tl")
                         val tr by androidx.compose.animation.core.animateDpAsState(if (b.open || i == buttons.lastIndex) outer else inner, spatial, label = "tr")
                         val w by androidx.compose.animation.core.animateDpAsState(if (b.open) 64.dp else 54.dp, spatial, label = "w")
-                        val bg by androidx.compose.animation.animateColorAsState(if (b.open) cs.primary else cs.overMap, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "bg")
-                        val fg by androidx.compose.animation.animateColorAsState(if (b.open) cs.onPrimary else cs.onSurface, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "fg")
+                        val bg by androidx.compose.animation.animateColorAsState(if (b.open) cs.primary else topBg, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "bg")
+                        val fg by androidx.compose.animation.animateColorAsState(if (b.open) cs.onPrimary else topInk, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "fg")
                         val shape = RoundedCornerShape(topStart = tl, bottomStart = tl, topEnd = tr, bottomEnd = tr)
                         Box(Modifier.size(width = w, height = 48.dp).clip(shape).background(bg).press(b.go).a11y(b.label), contentAlignment = Alignment.Center) {
                             LineIcon(b.icon, fg, size = b.size, stroke = b.stroke)
@@ -586,11 +607,11 @@ fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? 
 }
 
 @Composable
-private fun RoundButton(onClick: () -> Unit = {}, label: String? = null, content: @Composable () -> Unit) {
+private fun RoundButton(onClick: () -> Unit = {}, label: String? = null, bg: Color? = null, lift: Float = 1f, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    // Solid tone, no shadow (Expressive separates by colour), so it reads on any part of the map.
+    // Cream with a soft warm shadow over the map (Mark's choice D); [bg] and [lift] let the top bar tint it.
     Box(
-        Modifier.size(48.dp).mapLift(CircleShape, cs.background.luminance() < 0.5f).clip(CircleShape).background(cs.overMap).press(onClick).then(if (label != null) Modifier.a11y(label) else Modifier),
+        Modifier.size(48.dp).mapLift(CircleShape, cs.background.luminance() < 0.5f, lift).clip(CircleShape).background(bg ?: cs.overMap).press(onClick).then(if (label != null) Modifier.a11y(label) else Modifier),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

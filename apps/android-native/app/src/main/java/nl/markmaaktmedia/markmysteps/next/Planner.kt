@@ -1178,13 +1178,13 @@ private fun Stepper(nights: Int, onChange: (Int) -> Unit) {
         val shape = if (left) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = inner, bottomEnd = inner)
         else RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = 20.dp, bottomEnd = 20.dp)
         Box(
-            Modifier.size(width = 40.dp, height = 40.dp).clip(shape).background(cs.surfaceContainerHighest).clickable(source, ripple(), onClick = onClick),
+            Modifier.size(width = 40.dp, height = 40.dp).clip(shape).background(cs.button).clickable(source, ripple(), onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { LineIcon(glyph, cs.onSurface, size = 16.dp, stroke = 2.4f) }
+        ) { LineIcon(glyph, cs.onButton, size = 16.dp, stroke = 2.4f) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         Side(true, Glyphs.minus) { step(-1) }
-        Box(Modifier.height(40.dp).width(54.dp).clip(RoundedCornerShape(6.dp)).background(cs.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(40.dp).width(54.dp).clip(RoundedCornerShape(6.dp)).background(cs.button), contentAlignment = Alignment.Center) {
             AnimatedContent(
                 nights,
                 transitionSpec = {
@@ -1195,8 +1195,8 @@ private fun Stepper(nights: Int, onChange: (Int) -> Unit) {
                 label = "nights",
             ) { n ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$n", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 16.sp, lineHeight = 17.sp, color = cs.onSurface))
-                    Text(if (n == 1) stringResource(R.string.planner_night) else stringResource(R.string.planner_nights), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 10.sp, lineHeight = 11.sp, color = cs.onSurfaceVariant))
+                    Text("$n", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 16.sp, lineHeight = 17.sp, color = cs.onButton))
+                    Text(if (n == 1) stringResource(R.string.planner_night) else stringResource(R.string.planner_nights), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 10.sp, lineHeight = 11.sp, color = cs.onButton.copy(alpha = 0.78f)))
                 }
             }
         }

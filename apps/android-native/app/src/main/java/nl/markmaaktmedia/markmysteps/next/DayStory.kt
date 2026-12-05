@@ -294,11 +294,11 @@ fun DayThread(talk: TripTalk, day: String, modifier: Modifier = Modifier) {
                 )
             }
             Row(
-                Modifier.clip(CircleShape).background(cs.surfaceContainerHigh).clickable { haptics(Haptic.Tap); open = true }.padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.clip(CircleShape).background(cs.button).clickable { haptics(Haptic.Tap); open = true }.padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LineIcon(Glyphs.comment, cs.onSurface, size = 15.dp, stroke = 2f)
-                Text(stringResource(R.string.comments_react), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onSurface), modifier = Modifier.padding(start = 6.dp))
+                LineIcon(Glyphs.comment, cs.onButton, size = 15.dp, stroke = 2f)
+                Text(stringResource(R.string.comments_react), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onButton), modifier = Modifier.padding(start = 6.dp))
                 if (comments.isNotEmpty()) Box(Modifier.padding(start = 8.dp).clip(CircleShape).background(cs.primary).padding(horizontal = 7.dp, vertical = 1.dp)) {
                     Text("${comments.size}", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 12.sp, color = cs.onPrimary))
                 }

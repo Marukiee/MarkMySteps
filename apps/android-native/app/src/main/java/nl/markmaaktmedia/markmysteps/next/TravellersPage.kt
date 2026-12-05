@@ -186,8 +186,8 @@ private fun TravellersList(
                 var bell by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 var unread by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
                 androidx.compose.runtime.LaunchedEffect(Data.version) { if (Data.live) unread = runCatching { Remote.noticeCount() }.getOrDefault(0) }
-                Box(Modifier.size(48.dp).clip(CircleShape).background(cs.surfaceContainerHigh).tap { if (Data.live) bell = true }.a11y(stringResource(R.string.a11y_notifications)), contentAlignment = Alignment.Center) {
-                    LineIcon(Glyphs.bell, cs.onSurface, size = 22.dp)
+                Box(Modifier.size(48.dp).clip(CircleShape).background(cs.button).tap { if (Data.live) bell = true }.a11y(stringResource(R.string.a11y_notifications)), contentAlignment = Alignment.Center) {
+                    LineIcon(Glyphs.bell, cs.onButton, size = 22.dp)
                     // The dot only when there is something unread or waiting for an answer.
                     if (unread > 0) Box(Modifier.align(Alignment.TopEnd).padding(top = 11.dp, end = 12.dp).size(9.dp).clip(CircleShape).background(cs.primary))
                 }
@@ -374,8 +374,8 @@ private fun FriendPage(f: Friend, onBack: () -> Unit, onOpenTrip: (String) -> Un
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(cs.background).verticalScroll(scroll).padding(horizontal = 16.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.surfaceContainerHigh).tap(onBack), contentAlignment = Alignment.Center) {
-            LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f)
+        Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.button).tap(onBack), contentAlignment = Alignment.Center) {
+            LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f)
         }
         Row(Modifier.padding(top = 18.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(f.id, f.name, f.hasAvatar, f.color, Modifier.size(64.dp))

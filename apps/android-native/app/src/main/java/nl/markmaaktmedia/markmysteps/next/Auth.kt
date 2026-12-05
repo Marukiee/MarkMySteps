@@ -113,8 +113,8 @@ private fun AuthScaffold(title: String, intro: String?, onBack: (() -> Unit)?, c
     Column(Modifier.fillMaxSize().background(cs.background).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) Box(Modifier.size(48.dp).clip(CircleShape).background(cs.surfaceContainerHigh).dip(onBack), contentAlignment = Alignment.Center) {
-                LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f)
+            if (onBack != null) Box(Modifier.size(48.dp).clip(CircleShape).background(cs.button).dip(onBack), contentAlignment = Alignment.Center) {
+                LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f)
             }
         }
         Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {

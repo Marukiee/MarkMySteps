@@ -449,9 +449,9 @@ fun SettingsScaffold(title: String, onBack: () -> Unit, trailing: (@Composable (
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).background(cs.surfaceContainerHigh).dip(onBack),
+                    Modifier.size(48.dp).clip(CircleShape).background(cs.button).dip(onBack),
                     contentAlignment = Alignment.Center,
-                ) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f) }
+                ) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f) }
                 Spacer(Modifier.weight(1f))
                 trailing?.invoke()
             }

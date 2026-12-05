@@ -310,9 +310,9 @@ fun BookSaveButton(trip: Trip, picked: Picked, sheets: List<Sheet>, shape: andro
     val busyOther = BookJob.state is BookJob.State.Running && !BookJob.busyWith(trip.id)
     Box {
         Box(
-            Modifier.size(48.dp).clip(shape).background(cs.surfaceContainerHighest).dip { menu = true },
+            Modifier.size(48.dp).clip(shape).background(cs.button).dip { menu = true },
             contentAlignment = androidx.compose.ui.Alignment.Center,
-        ) { LineIcon(Glyphs.download, cs.onSurface, size = 21.dp, stroke = 2.1f) }
+        ) { LineIcon(Glyphs.download, cs.onButton, size = 21.dp, stroke = 2.1f) }
         fun go(print: Boolean) {
             if (busyOther || !BookJob.start(context, trip, picked, sheets, androidx.compose.ui.graphics.Color.Unspecified, print)) haptics(Haptic.Reject)
             else haptics(Haptic.Confirm)

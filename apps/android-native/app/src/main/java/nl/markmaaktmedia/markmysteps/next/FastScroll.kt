@@ -124,11 +124,11 @@ fun FastScroll(scroll: ScrollState, marks: TimelineMarks, enabled: Boolean, topI
                     }
                 }
                 val grow by animateFloatAsState(if (dragging) 1.08f else 1f, motion.fastSpatialSpec(), label = "grow")
-                val edge by animateColorAsState(if (dragging) cs.primary else cs.outlineVariant, motion.defaultEffectsSpec(), label = "edge")
-                val ink by animateColorAsState(if (dragging) cs.primary else cs.onSurfaceVariant, motion.defaultEffectsSpec(), label = "ink")
+                val edge by animateColorAsState(if (dragging) cs.primary else cs.button, motion.defaultEffectsSpec(), label = "edge")
+                val ink by animateColorAsState(if (dragging) cs.primary else cs.onButton, motion.defaultEffectsSpec(), label = "ink")
                 Box(
                     Modifier.size(46.dp).graphicsLayer { scaleX = grow; scaleY = grow }
-                        .clip(CircleShape).background(cs.surfaceContainerHighest).border(1.5.dp, edge, CircleShape)
+                        .clip(CircleShape).background(cs.button).border(1.5.dp, edge, CircleShape)
                         .pointerInput(scroll.maxValue, track) {
                             fun moveTo(fingerY: Float) {
                                 // The finger is on the grip's middle: where it is on the track sets where the page is.

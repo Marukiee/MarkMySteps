@@ -37,5 +37,12 @@ object Vibe {
 }
 
 /** The warm, soft shadow that lifts a cream button off the map (Mark's choice D, as on the web). */
-fun Modifier.mapLift(shape: Shape, dark: Boolean = false): Modifier =
-    if (dark) this else shadow(7.dp, shape, clip = false, ambientColor = Color(0xFF46301A), spotColor = Color(0xFF46301A))
+fun Modifier.mapLift(shape: Shape, dark: Boolean = false, lift: Float = 1f): Modifier =
+    if (dark || lift <= 0.01f) this else shadow(7.dp * lift, shape, clip = false, ambientColor = Color(0xFF46301A), spotColor = Color(0xFF46301A))
+
+/**
+ * Round icon buttons and the chips beside them (back, close, bell, edit, a page's own actions): the app's lively
+ * tonal colour with a deep ink, instead of a darker beige under a dark icon. One pair, so every screen matches.
+ */
+val androidx.compose.material3.ColorScheme.button: Color get() = primaryContainer
+val androidx.compose.material3.ColorScheme.onButton: Color get() = onPrimaryContainer

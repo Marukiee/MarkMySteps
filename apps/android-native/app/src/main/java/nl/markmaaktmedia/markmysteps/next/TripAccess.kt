@@ -124,8 +124,8 @@ fun TripAccessPage(tripId: String, onBack: () -> Unit, onOpenTrip: (String) -> U
     }
     Column(Modifier.fillMaxSize().background(cs.background).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.surfaceContainerHigh).clickable { haptics(Haptic.Tap); onBack() }, contentAlignment = Alignment.Center) {
-            LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f)
+        Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.button).clickable { haptics(Haptic.Tap); onBack() }, contentAlignment = Alignment.Center) {
+            LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f)
         }
         val motion = MaterialTheme.motionScheme
         AnimatedContent(
@@ -240,8 +240,8 @@ fun ShareLinkPage(slug: String, url: String, onBack: () -> Unit, onOpenTrip: (St
     }
     Column(Modifier.fillMaxSize().background(cs.background).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.surfaceContainerHigh).clickable { haptics(Haptic.Tap); onBack() }, contentAlignment = Alignment.Center) {
-            LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f)
+        Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.button).clickable { haptics(Haptic.Tap); onBack() }, contentAlignment = Alignment.Center) {
+            LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f)
         }
         Column(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Glyph(if (gone) Glyphs.compass else Glyphs.globe, lost = gone)

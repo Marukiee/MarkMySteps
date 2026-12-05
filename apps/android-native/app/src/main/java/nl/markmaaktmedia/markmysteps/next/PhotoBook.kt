@@ -292,7 +292,7 @@ fun PhotoBook(trip: Trip, dark: Boolean, onBack: () -> Unit) {
                 Column(Modifier.fillMaxSize()) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircleButton(onBack) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f) }
+                        CircleButton(onBack) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f) }
                         Text(
                             betaTitle(androidx.compose.ui.res.stringResource(R.string.book_title), cs.onSurfaceVariant, 13.sp),
                             style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 22.sp, color = cs.onSurface),
@@ -359,7 +359,7 @@ private fun BookPages(sheets: List<Sheet>, pager: PagerState, ctx: BookContext, 
     Column(Modifier.fillMaxSize()) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircleButton(onBack) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f) }
+            CircleButton(onBack) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f) }
             Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
                 Text(betaTitle(androidx.compose.ui.res.stringResource(R.string.book_title), cs.onSurfaceVariant, 13.sp), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 22.sp, color = cs.onSurface))
                 val chosen = ctx.picked.days.sumOf { it.photos.size }
@@ -370,16 +370,16 @@ private fun BookPages(sheets: List<Sheet>, pager: PagerState, ctx: BookContext, 
                 )
             }
             val page by remember { derivedStateOf { pager.currentPage } }
-            Box(Modifier.clip(CircleShape).background(cs.surfaceContainerHighest).padding(horizontal = 12.dp, vertical = 9.dp)) {
-                Text("${page + 1} / ${sheets.size}", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurface, fontFeatureSettings = "tnum"))
+            Box(Modifier.clip(CircleShape).background(cs.button).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                Text("${page + 1} / ${sheets.size}", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onButton, fontFeatureSettings = "tnum"))
             }
             // The options and Save as PDF (Snel or Print, made in the background, BookPdf.kt), joined into one group as on the summary.
             Spacer(Modifier.width(6.dp))
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp))
-                    .background(cs.surfaceContainerHighest).clickable { optionsOpen = true },
+                    .background(cs.button).clickable { optionsOpen = true },
                 contentAlignment = Alignment.Center,
-            ) { LineIcon(Glyphs.pencil, cs.onSurface, size = 21.dp, stroke = 2.1f) }
+            ) { LineIcon(Glyphs.pencil, cs.onButton, size = 21.dp, stroke = 2.1f) }
             Spacer(Modifier.width(3.dp))
             BookSaveButton(ctx.trip, ctx.picked, sheets, RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp))
         }
@@ -515,7 +515,7 @@ private fun BookOptionsSheet(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun CircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Box(Modifier.size(48.dp).clip(CircleShape).background(cs.surfaceContainerHighest).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.size(48.dp).clip(CircleShape).background(cs.button).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }
 
 /** Sizes on a page scale with the page, as on paper. */
