@@ -1,1 +1,4 @@
-- Updatekaart in de donkere stand weer goed leesbaar
+- Reispagina in de kleur van de omslag
+- Knoppen in kleur, niet donker beige
+- Kaartknoppen crème met zachte schaduw
+- Plaatsenrij loopt door bij tabwissel

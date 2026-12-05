@@ -129,6 +129,7 @@ struct DayStoryRow: View {
     let onWrite: (Remote.Note?) -> Void
     let onDelete: (Remote.Note) -> Void
     let onComments: () -> Void
+    @Environment(\.buttonPair) var buttonPair
 
     var body: some View {
         let own = notes.first { $0.authorId != nil && $0.authorId == me }
@@ -169,9 +170,10 @@ struct DayStoryRow: View {
             Haptic.tap()
             action()
         } label: {
-            label.labelStyle(Tight()).font(.outfit(13.5, 600)).foregroundStyle(Brand.inkSoft)
+            label.labelStyle(Tight()).font(.outfit(13.5, 600)).foregroundStyle(buttonPair.ink)
                 .padding(.horizontal, 12).frame(height: 32)
-                .background(Brand.raised, in: .capsule)
+                // The cover's light tint with a deep ink, not a darker beige (Mark).
+                .background(buttonPair.tint, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.borderless)

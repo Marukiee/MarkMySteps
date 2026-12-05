@@ -77,6 +77,15 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Kleur in plaats van donkerder (5 dec): cijfertegels, ronde
+      icoonknoppen, chips en tweede knoppen in een lichte, levendige tint met
+      diepe inkt, niet meer donker beige. Een reispagina draagt de tint van
+      haar omslag (één tint, Marks keuze), ook de vaste balk bovenin en zijn
+      knoppen. De omslagkleur is nu overal de levendige kleur van de foto.
+      Android, iPhone en web. Nog na te lopen op de echte telefoon.
+- [x] Kaartknoppen crème met warme zachte schaduw (keuze D), de groep
+      rechtsboven werpt één schaduw. Android en web; iPhone heeft glas.
+
 - [x] Aftelkaart: "dagen" en "tot vertrek" dichter op elkaar, "tot vertrek"
       op de basislijn van het getal (niet de onderkant van de g). Android,
       iPhone en web.

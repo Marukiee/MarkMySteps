@@ -26,8 +26,24 @@ Gedrag en detailniveau zijn op beide gelijk.
 ## 2. Vorm en kleur
 
 - Geen schaduwen. Vlakken scheiden met tonale kleur (surfaceContainer-tonen) en
-  hooguit een fijne rand (outlineVariant, ongeveer 55 procent). Enige
-  uitzondering: een zwevende navigatiebalk met een zachte schaduw.
+  hooguit een fijne rand (outlineVariant, ongeveer 55 procent). Uitzonderingen:
+  een zwevende navigatiebalk en de knoppen op een kaart (zie onder) hebben een
+  zachte schaduw.
+- Kleur, niet donkerder: wil je iets laten opvallen of beter leesbaar maken
+  (cijfertegels, ronde icoonknoppen, chips, tweede knoppen), geef het dan een
+  lichte, levendige tint met tekst en icoon in een diepe inkt van dezelfde
+  tint. Nooit een donkerder beige onder donkere tekst of iconen. Eén paar voor
+  de hele app (Android primaryContainer met onPrimaryContainer, web --button
+  met --on-button, iOS ButtonPair.app). Velden, lijstregels, skeletten en
+  niet gekozen schakelaars blijven neutraal.
+- Een reispagina draagt de kleur van haar omslag: dat paar wordt een tint van
+  de omslag (Vibe.pair op Android, .cover-toned op het web, Vibe.pair op iOS,
+  allemaal dezelfde rekensom). Eén tint voor alle tegels, geen mix per tegel
+  (Mark koos dat). De omslagkleur is de levendige kleur van de foto (Palette
+  vibrant op Android, dezelfde groepering op tint op web en iOS), niet het
+  gemiddelde. Bijna grijze omslag: de eigen kleur van de reis. Staat de balk
+  bovenin vast, dan krijgt hij een waas van de tint en de knoppen de tint
+  zelf, zonder schaduw.
 - Alles moet duidelijk loskomen van wat eronder ligt, in licht en donker: geen
   wit op lichtbeige, geen half doorzichtige knop op een kaart of foto zonder
   genoeg contrast. Controleer contrast (3:1 voor iconen, 4,5:1 voor tekst).
@@ -64,9 +80,14 @@ Gedrag en detailniveau zijn op beide gelijk.
 - Vlaggen zijn vlakke vlaggen met licht afgeronde hoeken, nooit emoji.
 - Een knop zonder vlak (alleen een icoon op een kaart) heeft ook in animaties
   geen vlak: laat geen rondje verschijnen dat er normaal niet is.
-- Knoppen op een kaart: effen beige (Android surfaceContainerHighest, web
-  --surface-high), geen kleur, geen rand. Lichter (wit, paginakleur) valt weg
-  op een witte kaart; perzik en mint waren te veel kleur. Actief mag primary.
+- Knoppen op een kaart: crème zoals de galerij (web --paper) met een warme,
+  zachte schaduw (keuze D van Mark), geen kleur, geen rand. Een groep die aan
+  elkaar zit werpt één schaduw vanuit zijn vorm (web filter: drop-shadow op de
+  groep, Android één shadow op de rij), nooit een schaduw per knop: die viel
+  over de buurman en stapelde. Actief mag primary. Donker: geen schaduw.
+- Hover op een kaart met een foto: een donkere waas erover (::after), geen
+  filter op de kaart zelf; een filter breekt het glas (backdrop-filter) van
+  de knoppen erin.
 - Een routelijn op een kaart volgt de zoom: dun over een heel land, volle dikte
   vanaf stadsniveau. Op een satellietfoto geen witte rand eronder.
 - Een kruisje dat bij hover verschijnt krijgt ruimte (de rij schuift in), het

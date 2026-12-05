@@ -97,17 +97,19 @@ final class ImageLoader {
 
     private var tones: [String: Color] = [:]
 
-    /// The average colour of a photo, for surfaces that should belong to it.
+    /// The lively colour of a photo, for surfaces that should belong to it: as Android's Palette vibrant swatch and
+    /// the web, the colourful pixels that are not too dark or light are grouped by hue, and the group that weighs
+    /// most (many pixels, strong colour) gives its average. A photo without them gives its average.
     func tone(_ id: String) async -> Color? {
         if let hit = tones[id] { return hit }
-        guard let image = await load(id, "thumbnail"), let tone = await Self.average(image) else { return nil }
+        guard let image = await load(id, "thumbnail"), let tone = await Self.lively(image) else { return nil }
         tones[id] = tone
         return tone
     }
 
-    @concurrent nonisolated private static func average(_ image: UIImage) async -> Color? {
+    @concurrent nonisolated private static func lively(_ image: UIImage) async -> Color? {
         guard let cg = image.cgImage else { return nil }
-        let side = 8
+        let side = 32
         var px = [UInt8](repeating: 0, count: side * side * 4)
         let ok: Bool = px.withUnsafeMutableBytes { buf in
             guard let ctx = CGContext(data: buf.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
@@ -117,10 +119,25 @@ final class ImageLoader {
             return true
         }
         guard ok else { return nil }
-        var r = 0, g = 0, b = 0
-        for i in stride(from: 0, to: px.count, by: 4) { r += Int(px[i]); g += Int(px[i + 1]); b += Int(px[i + 2]) }
-        let n = Double(side * side * 255)
-        return Color(red: Double(r) / n, green: Double(g) / n, blue: Double(b) / n)
+        var bins = [(r: Double, g: Double, b: Double, w: Double)](repeating: (0, 0, 0, 0), count: 12)
+        var ar = 0.0, ag = 0.0, ab = 0.0, aw = 0.0
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let r = Double(px[i]) / 255, g = Double(px[i + 1]) / 255, b = Double(px[i + 2]) / 255
+            let mx = max(r, g, b), mn = min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+            let s = d == 0 ? 0 : d / (1 - abs(2 * l - 1))
+            let w = 1 + d * 3
+            ar += r * w; ag += g * w; ab += b * w; aw += w
+            guard s >= 0.35, l >= 0.2, l <= 0.8 else { continue }
+            var h = mx == r ? (g - b) / d : mx == g ? (b - r) / d + 2 : (r - g) / d + 4
+            h = (h * 60 + 360).truncatingRemainder(dividingBy: 360)
+            let k = Int(h / 30) % 12, vw = s * s
+            bins[k].r += r * vw; bins[k].g += g * vw; bins[k].b += b * vw; bins[k].w += vw
+        }
+        let best = bins.max { $0.w < $1.w }!
+        // A handful of colourful pixels is no colour of the photo: then its average.
+        if best.w > Double(side * side) * 0.01 { return Color(red: best.r / best.w, green: best.g / best.w, blue: best.b / best.w) }
+        guard aw > 0 else { return nil }
+        return Color(red: ar / aw, green: ag / aw, blue: ab / aw)
     }
 
     func cached(_ id: String, _ size: String) -> UIImage? { cache.object(forKey: "\(id)/\(size)" as NSString) }

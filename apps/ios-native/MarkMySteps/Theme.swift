@@ -315,3 +315,70 @@ extension View {
         modifier(LockedExplained(reason: reason, title: title))
     }
 }
+
+// MARK: Colour instead of darker
+
+/// Standing out by colour, not by darkness (Mark, all apps): a tile, chip or button that has to read better gets
+/// a light, lively tint of a colour with a deep ink of the same hue, never a darker beige under dark text. The same
+/// sums as Vibe.kt on Android and .cover-toned on the web.
+enum Vibe {
+    /// The cover's colour to tint with, or `fallback` when the cover is nearly grey (its hue would be noise).
+    static func toneOf(_ cover: Color?, fallback: Color) -> Color {
+        guard let cover, hsl(cover).s >= 0.12 else { return fallback }
+        return cover
+    }
+
+    /// A light, saturated tint and a deep ink of the same hue, each its own colour in light and dark.
+    static func pair(_ base: Color) -> ButtonPair {
+        let (h, s0, _) = hsl(base)
+        let s = min(max(s0, 0.55), 0.9)
+        let tint = dynamic(light: color(h, s, 0.89), dark: color(h, s * 0.6, 0.22))
+        let ink = dynamic(light: color(h, min(s + 0.1, 0.85), 0.25), dark: color(h, s, 0.84))
+        return ButtonPair(tint: Color(uiColor: tint), ink: Color(uiColor: ink))
+    }
+
+    /// Resolved by UIKit off the main thread too, so the provider must not be tied to the main actor.
+    nonisolated private static func dynamic(light: UIColor, dark: UIColor) -> UIColor {
+        UIColor { $0.userInterfaceStyle == .dark ? dark : light }
+    }
+
+    private static func hsl(_ c: Color) -> (h: CGFloat, s: CGFloat, l: CGFloat) {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(c).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let mx = max(r, g, b), mn = min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+        guard d > 0 else { return (0, 0, l) }
+        let s = d / (1 - abs(2 * l - 1))
+        var h: CGFloat = mx == r ? (g - b) / d : mx == g ? (b - r) / d + 2 : (r - g) / d + 4
+        h *= 60
+        if h < 0 { h += 360 }
+        return (h, s, l)
+    }
+
+    private static func color(_ h: CGFloat, _ s: CGFloat, _ l: CGFloat) -> UIColor {
+        let c = (1 - abs(2 * l - 1)) * s
+        let x = c * (1 - abs((h / 60).truncatingRemainder(dividingBy: 2) - 1))
+        let m = l - c / 2
+        let (r, g, b): (CGFloat, CGFloat, CGFloat) = switch h {
+        case ..<60: (c, x, 0)
+        case ..<120: (x, c, 0)
+        case ..<180: (0, c, x)
+        case ..<240: (0, x, c)
+        case ..<300: (x, 0, c)
+        default: (c, 0, x)
+        }
+        return UIColor(red: r + m, green: g + m, blue: b + m, alpha: 1)
+    }
+}
+
+/// The light, lively colour of buttons and chips with the ink on it.
+struct ButtonPair: Equatable {
+    var tint: Color
+    var ink: Color
+    /// The app's own pair (Android's primaryContainer); a trip's page hands down its cover's instead.
+    static let app = ButtonPair(tint: Color(light: 0xFFDBCF, dark: 0x5A2717), ink: Color(light: 0x7A2610, dark: 0xFFDBCE))
+}
+
+extension EnvironmentValues {
+    /// Round buttons and chips take this pair: the app's, or on a trip's page the tint of its cover.
+    @Entry var buttonPair: ButtonPair = .app
+}

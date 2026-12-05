@@ -277,6 +277,7 @@ private struct DayHeader: View {
     var live = false
     let line: Bool
     var onWrite: (() -> Void)? = nil
+    @Environment(\.buttonPair) private var buttonPair
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -296,9 +297,10 @@ private struct DayHeader: View {
                     } label: {
                         Image(systemName: "pencil")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Brand.inkSoft)
+                            .foregroundStyle(buttonPair.ink)
                             .frame(width: 34, height: 34)
-                            .background(Brand.raised, in: .circle)
+                            // The cover's light tint with a deep ink, not a darker beige (Mark).
+                            .background(buttonPair.tint, in: .circle)
                             .contentShape(.circle)
                     }
                     .buttonStyle(.borderless)

@@ -24,6 +24,8 @@ struct TripView: View {
     /// The photo the viewer is on, so closing flies back into that one.
     @State private var viewerCurrent = ""
     @State private var titleShown = false
+    /// The cover's lively colour: the page wears it (Mark), its figures, bar, buttons and chips in a tint of it.
+    @State private var coverTone: Color?
     @State private var pageHeight: CGFloat = 800
     @State private var topInset: CGFloat = 62
     @State private var pastMap = false
@@ -64,6 +66,9 @@ struct TripView: View {
     /// The map's height: as on Android a bit under half the screen, and low enough that the Tijdlijn and
     /// Routeplanner tabs stand clear above the floating tab bar when the trip opens.
     private var mapHeight: CGFloat { max(330, min(pageHeight * 0.46, pageHeight - 500)) }
+
+    /// The pair this page hands down: a light tint of the cover with a deep ink of the same hue.
+    private var pair: ButtonPair { Vibe.pair(Vibe.toneOf(coverTone, fallback: trip.color)) }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -150,9 +155,10 @@ struct TripView: View {
             .overlay(alignment: .top) {
                 // The bar behind the buttons: the page colour, closed at the bottom with a hairline, so nothing
                 // runs through the title.
-                Brand.paper
+                // A wash of the cover's tint, as on Android: the bar belongs to the trip.
+                pair.tint.mix(with: Brand.paper, by: 0.45)
                     .frame(height: topInset + 58)
-                    .overlay(alignment: .bottom) { Brand.line.frame(height: 0.5) }
+                    .overlay(alignment: .bottom) { pair.ink.opacity(0.12).frame(height: 0.5) }
                     .ignoresSafeArea(.container, edges: .top)
                     .opacity(titleShown ? 1 : 0)
                     .allowsHitTesting(false)
@@ -205,6 +211,12 @@ struct TripView: View {
                 }
             }
         }
+        .environment(\.buttonPair, pair)
+        .animation(.easeInOut(duration: 0.4), value: coverTone)
+        .task(id: trip.coverId) {
+            guard let id = trip.coverId else { coverTone = nil; return }
+            coverTone = await ImageLoader.shared.tone(id)
+        }
         .navigationTitle(trip.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -212,6 +224,7 @@ struct TripView: View {
             ToolbarItem(placement: .principal) {
                 Text(trip.title)
                     .font(.outfit(17, 620))
+                    .foregroundStyle(pair.ink)
                     .lineLimit(1)
                     .opacity(titleShown ? 1 : 0)
                     .offset(y: titleShown ? 0 : 8)
@@ -361,9 +374,10 @@ struct TripView: View {
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(open ? Color.white : Brand.ink)
+                .foregroundStyle(open ? Color.white : titleShown ? pair.ink : Brand.ink)
                 .frame(width: 40, height: 34)
-                .background { if open { Capsule().fill(Brand.accent) } }
+                // Over the map plain glass; once the bar stands at the top, the cover's tint inside the glass.
+                .background { if open { Capsule().fill(Brand.accent) } else if titleShown { Capsule().fill(pair.tint) } }
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -648,6 +662,7 @@ struct FactsRow: View {
     var tone: Color? = nil
     var stopsKnown = true
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.buttonPair) private var buttonPair
     /// The figures picked in trip settings; read here so a new pick shows at once.
     @AppStorage("tripFacts") private var factsData: Data?
 
@@ -728,7 +743,8 @@ struct FactsRow: View {
             guard let held, held.count == fresh.count, held[i].1 == f.1, let old = held[i].0, f.0 != nil else { return f }
             return (old, f.1)
         }
-        let tile = (tone ?? trip.color).opacity(scheme == .dark ? 0.34 : 0.24)
+        // Lively, not darker (Mark): the page's light tint of the cover with a deep ink of the same hue.
+        let tile = buttonPair.tint
         return HStack(spacing: 4) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                 VStack(alignment: .leading, spacing: 2) {
@@ -737,17 +753,17 @@ struct FactsRow: View {
                     Text(item.0 ?? "0")
                         .font(.outfit(21, 700))
                         .tracking(-0.4)
-                        .foregroundStyle(Brand.ink)
+                        .foregroundStyle(buttonPair.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .opacity(item.0 == nil ? 0 : 1)
                         .contentTransition(.numericText())
-                    Text(item.1).font(.inter(12, 500)).foregroundStyle(Brand.inkSoft).lineLimit(2)
+                    Text(item.1).font(.inter(12, 500)).foregroundStyle(buttonPair.ink.opacity(0.78)).lineLimit(2)
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(12)
-                .background { ZStack { Brand.raised; tile } }
+                .background(tile)
                 .clipShape(UnevenRoundedRectangle(
                     topLeadingRadius: 6, bottomLeadingRadius: i == 0 ? 24 : 6,
                     bottomTrailingRadius: i == items.count - 1 ? 24 : 6, topTrailingRadius: 6
