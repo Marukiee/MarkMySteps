@@ -55,6 +55,14 @@
 .stat-grid > .stat-tile:nth-child(3n + 2) { background: var(--tile-2); color: var(--tile-2-ink); --tone: var(--tile-2-ink); }
 .stat-grid > .stat-tile:nth-child(3n) { background: var(--tile-3); color: var(--tile-3-ink); --tone: var(--tile-3-ink); }
 .stat-grid > .stat-tile small { color: inherit; opacity: 0.8; }
+/* Three across, the turn above lined the colours up in columns (sand, teal, salmon twice). The last row
+   shifts one place, so the colours mix: no two the same above each other or side by side. Two across
+   (phones) the turn already mixes them. */
+@media (min-width: 560px) {
+  .stat-grid > .stat-tile:nth-child(5) { background: var(--tile-1); color: var(--tile-1-ink); --tone: var(--tile-1-ink); }
+  .stat-grid > .stat-tile:nth-child(6) { background: var(--tile-2); color: var(--tile-2-ink); --tone: var(--tile-2-ink); }
+  .stat-grid > .stat-tile:nth-child(7) { background: var(--tile-3); color: var(--tile-3-ink); --tone: var(--tile-3-ink); }
+}
 /* One connected block, as the apps: tight between tiles, round at the block's outer corners. */
 .stat-grid {
   gap: 3px;

@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from 'react';
+import { CSSProperties, KeyboardEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getLang, intlLocale, t } from '../i18n';
 import { CountryGlobe } from './CountryGlobe';
@@ -181,11 +181,24 @@ function Tile({
   onOpen?: () => void;
 }) {
   // A button once there is a list behind it, so it is reachable and said as
-  // one; until then the same tile as before.
-  const Box = onOpen ? 'button' : 'div';
+  // one; until then the same tile as before. The element itself stays a div:
+  // swapping div for button when the numbers arrived made React build the tile
+  // anew, so it flew in a second time with a blink in between (Mark).
   return (
-    <Box
-      {...(onOpen ? { type: 'button' as const, onClick: onOpen } : {})}
+    <div
+      {...(onOpen
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            onClick: onOpen,
+            onKeyDown: (e: KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpen();
+              }
+            },
+          }
+        : {})}
       className={`stat-tile ${wide ? 'stat-tile-wide' : ''} ${onOpen ? 'stat-tile-open' : ''}`}
       style={{ '--tone': tone, animationDelay: `${delay}ms` } as CSSProperties}
     >
@@ -211,7 +224,7 @@ function Tile({
         className="stat-tile-icon"
       />
       <small>{label}</small>
-    </Box>
+    </div>
   );
 }
 

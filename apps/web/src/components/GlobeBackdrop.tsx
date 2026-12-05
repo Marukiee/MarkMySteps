@@ -263,6 +263,8 @@ export function GlobeBackdrop({
     const LAYOVER_MS = 450;
     /** The end of a run, before the globe pulls back out. */
     const END_MS = 1500;
+    /** How long the light takes to die down once it reached the last stop. */
+    const END_FADE_MS = 1100;
     /**
      * A beat between wheels-down and the dot's first ring.
      *
@@ -279,6 +281,8 @@ export function GlobeBackdrop({
     let holdPoint: [number, number] | null = null;
     /** Whose journey the light is currently running, so a change can restart it. */
     let glowTripId: string | null = null;
+    /** When the light reached the last stop, for its fade there. */
+    let endHoldAt = 0;
     /**
      * A plane still in the air over a trip nobody is watching any more.
      *
@@ -1406,6 +1410,7 @@ export function GlobeBackdrop({
             if (before < total && glowDist > total) {
               glowDist = total;
               holdUntil = now + (legs[legs.length - 1]?.kind === 'flight' ? AIR_ARRIVAL_MS : END_MS);
+              endHoldAt = now;
               holdPoint = at(total)?.geo ?? null;
             }
             if (glowDist > total + TRAIL_DEG + PAUSE) {
@@ -1420,6 +1425,13 @@ export function GlobeBackdrop({
           }
           if (now >= holdUntil) holdPoint = null;
           const [gr, gg, gb] = legibleColor(act.color, dark);
+          // Once at the last stop the light dies down softly while the dot rings, instead of sitting there
+          // whole and then being gone in one frame (Mark). Past the end it stays out.
+          let endFade = 1;
+          if (glowDist >= total) {
+            const k = Math.max(0, 1 - (now - endHoldAt) / END_FADE_MS);
+            endFade = k * k * (3 - 2 * k);
+          }
 
           // Where the light is now, for the dots to light up as it reaches them.
           const head = glowDist <= total ? at(glowDist) : null;
@@ -1475,7 +1487,7 @@ export function GlobeBackdrop({
               const fade = (1 - b.t) * (1 - b.t);
               const [cr, cg, cb] = b.flying ? CONTRAIL : [gr, gg, gb];
               const weight = b.flying ? 0.45 : 1;
-              ctx!.strokeStyle = `rgba(${cr},${cg},${cb},${pass.peak * fade * weight})`;
+              ctx!.strokeStyle = `rgba(${cr},${cg},${cb},${pass.peak * fade * weight * endFade})`;
               ctx!.beginPath();
               ctx!.moveTo(a.pt[0], a.pt[1]);
               ctx!.lineTo(b.pt[0], b.pt[1]);

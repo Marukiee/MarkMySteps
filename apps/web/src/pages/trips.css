@@ -154,8 +154,22 @@
   /* Its text scales with its own width, so a narrow card in a row of three still fits its pills and faces. */
   container-type: inline-size;
   cursor: pointer;
-  transition: filter 0.15s var(--ease-std);
   animation: tripCardIn 0.5s var(--ease) backwards;
+}
+
+/* The hover veil. A filter on the card itself made it a new backdrop for everything inside, so the
+   frosted glass behind the dots jumped the moment the pointer came onto the card (Mark). A veil over
+   the photo darkens the same without touching the glass. It sits under the dots, the faces and the
+   countdown (z-index 2), and lets every click through. */
+.trip-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgb(0 0 0 / 0.07);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s var(--ease-std);
 }
 
 /* A trip does not fade in, it comes up and settles — the same movement the
@@ -177,8 +191,8 @@
 
 @media (hover: hover) {
   /* Hover darkens it a touch, as the apps' state layer; nothing moves. */
-  .trip-card:hover {
-    filter: brightness(0.93);
+  .trip-card:hover::after {
+    opacity: 1;
   }
 }
 
@@ -416,7 +430,8 @@
   align-items: center;
   gap: 0.9rem;
   padding: 0.6rem 3.2rem 0.6rem 0.6rem;
-  background: color-mix(in srgb, var(--tone, var(--accent)) 26%, var(--surface-low));
+  /* A light wash of the trip's own colour; at 26% the list read too dark (Mark). */
+  background: color-mix(in srgb, var(--tone, var(--accent)) 15%, var(--surface-low));
   border-radius: 6px;
   cursor: pointer;
   animation: fadeIn 0.35s var(--ease) backwards;
@@ -454,7 +469,7 @@
 @media (hover: hover) {
   /* A deeper tone of its own colour, as every hover: no grey. */
   .trip-card-compact:hover {
-    background: color-mix(in srgb, var(--tone, var(--accent)) 36%, color-mix(in srgb, var(--surface-low) 94%, var(--hover-ink)));
+    background: color-mix(in srgb, var(--tone, var(--accent)) 24%, color-mix(in srgb, var(--surface-low) 95%, var(--hover-ink)));
   }
 
   :root[data-theme='dark'] .trip-card-compact:hover {
@@ -574,7 +589,22 @@
   place-content: center;
   border-radius: 50%;
   color: #fff;
-  transition: transform 0.15s var(--ease-emph);
+  transition: transform 0.15s var(--ease-emph), background-color 0.15s var(--ease-std), color 0.15s var(--ease-std);
+}
+
+/* The dots answer the pointer with colour alone, nothing grows: a firmer glass on a photo, a soft round
+   tone and darker dots on a row. */
+@media (hover: hover) {
+  .trip-card .trip-menu-btn:hover {
+    background: rgb(255 255 255 / 0.34);
+  }
+  .android .trip-card .trip-menu-btn:hover {
+    background: rgb(0 0 0 / 0.4);
+  }
+  .trip-card-compact .trip-menu-btn:hover {
+    background: color-mix(in srgb, var(--tone, var(--accent)) 22%, transparent);
+    color: var(--ink);
+  }
 }
 
 /* On a photo: white glass with a light blur, so the dots read on a bright sky
@@ -594,7 +624,7 @@
 }
 
 .trip-menu-btn:active {
-  transform: scale(0.92);
+  transform: none;
 }
 
 .trip-rename {
