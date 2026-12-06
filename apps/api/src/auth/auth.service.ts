@@ -336,7 +336,7 @@ export class AuthService {
     user: { id: string; email: string; status: AccountStatus };
   }): Promise<AuthTokens> {
     // A token that was rotated moments ago is almost never an attack: it is
-    // the same phone asking again because the answer never arrived — a tunnel,
+    // the same phone asking again because the answer never arrived: a tunnel,
     // a killed WebView, a dropped connection. Treating that as replay logged
     // people out of a perfectly good session. Outside the window the old
     // behaviour stands: revoke every token this user has.
