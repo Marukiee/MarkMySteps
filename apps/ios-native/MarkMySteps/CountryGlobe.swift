@@ -289,7 +289,7 @@ struct NoticesPanel: View {
     private func text(_ n: Remote.Notice) -> String {
         let who = n.actor ?? "Iemand", trip = n.trip ?? "een reis"
         switch n.kind {
-        case "TRIP_ADDED": return "\(who) heeft je toegevoegd aan \(trip)."
+        case "TRIP_ADDED": return "\(who) nodigde je uit voor \(trip)."
         case "ACCESS_REQUESTED": return "\(who) vraagt toegang tot \(trip)."
         case "ACCESS_APPROVED": return "\(who) heeft je toegelaten tot \(trip)."
         case "ACCESS_DENIED": return "\(who) heeft je verzoek voor \(trip) afgewezen."

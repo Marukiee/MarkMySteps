@@ -6,6 +6,10 @@ struct HomeView: View {
     /// Bumped when Reizen is chosen again from another tab: the page starts at the top.
     var resetToken = 0
     @Environment(Store.self) private var store
+    /// The open invitations, handed to the sheet as one batch: a sheet whose state was made before the list came in
+    /// opened empty.
+    @State private var inviteBatch: InviteBatch?
+    @State private var askedInvites = false
     @State private var path: [String] = {
         guard let page = Launch.page, ["trip", "planner", "people", "mapstyle", "tripsettings"].contains(page) else { return [] }
         let fallback = page == "planner" ? "georgia" : "iceland"
@@ -58,6 +62,23 @@ struct HomeView: View {
             }
             .sheet(isPresented: $newTrip) {
                 NewTripSheet { id in path.append(id) }
+            }
+            // Trips you were invited to and have not answered, asked once the real trips are in.
+            .task(id: store.live) {
+                guard store.live, !askedInvites else { return }
+                askedInvites = true
+                var list: [Remote.Invite] = []
+                if Launch.invitePreview {
+                    list = store.trips.filter { $0.remoteId != nil }.prefix(2).enumerated().map { i, t in
+                        Remote.Invite(id: t.id, title: t.title, owner: ["Sanne", "Joost"][i % 2], coverId: t.coverId)
+                    }
+                } else if let found = try? await Remote.invites() {
+                    list = found
+                }
+                if !list.isEmpty { inviteBatch = InviteBatch(invites: list) }
+            }
+            .sheet(item: $inviteBatch) { batch in
+                InviteSheet(invites: batch.invites, preview: Launch.invitePreview) { id in path.append(id) }
             }
         }
     }

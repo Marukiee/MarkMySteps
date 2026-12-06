@@ -54,6 +54,8 @@ enum Launch {
     /// Screenshots only: the trip menu acts as on your own server trip (Hernoemen, Verwijderen) on a demo trip.
     /// Nothing can be sent: a demo trip has no server id, and every trip call stops on that.
     static let menuPreview = defaults.bool(forKey: "menuPreview")
+    /// Screenshots only: the invitations sheet with your own trips on it. Nothing is sent from it.
+    static let invitePreview = defaults.bool(forKey: "invitePreview")
 }
 
 enum AppTab: Hashable {

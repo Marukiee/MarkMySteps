@@ -24,6 +24,8 @@ struct Person: Hashable {
     /// The days they were along, when not the whole trip.
     var fromDate: Date? = nil
     var toDate: Date? = nil
+    /// Invited and not accepted yet: no access, not a traveller, no face on the cover.
+    var pending = false
 
     /// Twelve clearly different hues, the same as Android and the web.
     private static let palette: [UInt32] = [

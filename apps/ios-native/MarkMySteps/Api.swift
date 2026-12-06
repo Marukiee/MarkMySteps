@@ -501,11 +501,13 @@ enum Remote {
                     initial: String(name.prefix(1)).uppercased(), color: Person.color(for: m["userId"] as? String),
                     name: name, username: user?["username"] as? String ?? "", userId: m["userId"] as? String,
                     hasAvatar: user?["hasAvatar"] as? Bool ?? false, role: m["role"] as? String ?? "MEMBER",
-                    canTrack: m["canTrack"] as? Bool ?? true, fromDate: day(m["fromDate"]), toDate: day(m["toDate"])
+                    canTrack: m["canTrack"] as? Bool ?? true, fromDate: day(m["fromDate"]), toDate: day(m["toDate"]),
+                    pending: m["pending"] as? Bool ?? false
                 )
             }
             // The faces are the travellers: owner first, then the companions, yourself included; not guests.
-            let travellers = everyone.filter { $0.role != "GUEST" }
+            // Somebody invited who has not joined yet is not a face either.
+            let travellers = everyone.filter { $0.role != "GUEST" && !$0.pending }
             let members = travellers.filter { $0.role == "OWNER" } + travellers.filter { $0.role != "OWNER" }
             // Shared with you only when you are a guest on it; as a companion it is your own trip.
             let mine = rows.first { ($0["userId"] as? String ?? ($0["user"] as? [String: Any])?["id"] as? String) == me }
@@ -883,6 +885,28 @@ enum Remote {
         let requestId: String?
         let requestStatus: String?
         let detail: String?
+    }
+
+    /// A trip you were invited to and have not answered yet.
+    struct Invite: Identifiable, Hashable {
+        let id: String
+        let title: String
+        let owner: String
+        let coverId: String?
+    }
+
+    /// The open invitations: being put on somebody's trip is an invitation until you join.
+    static func invites() async throws -> [Invite] {
+        let list = try JSONSerialization.jsonObject(with: await Api.shared.get("/api/trips/invites")) as? [[String: Any]] ?? []
+        return list.compactMap { o in
+            guard let id = o["id"] as? String else { return nil }
+            return Invite(id: id, title: o["title"] as? String ?? "Reis", owner: o["ownerName"] as? String ?? "", coverId: o["coverId"] as? String)
+        }
+    }
+
+    /// Yes makes you a travel companion; no takes the invitation away.
+    static func answerInvite(_ tripId: String, join: Bool) async throws {
+        try await Api.shared.send("POST", "/api/trips/\(tripId)/invite/\(join ? "accept" : "decline")")
     }
 
     static func noticeCount() async throws -> Int {

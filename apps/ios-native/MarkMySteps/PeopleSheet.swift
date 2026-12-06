@@ -258,9 +258,13 @@ struct PeopleSheet: View {
     @ViewBuilder private func memberRow(_ p: Person) -> some View {
         HStack(spacing: 12) {
             Avatar(userId: p.userId, hasAvatar: p.hasAvatar, initial: p.initial, color: p.color, size: 38)
+                // Invited, no answer yet: there, quieter, until they join.
+                .opacity(p.pending ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 1) {
-                Text(p.name.isEmpty ? p.initial : p.name).font(.inter(16, 550)).foregroundStyle(Brand.ink).lineLimit(1)
-                let extra = [p.username.isEmpty ? nil : "@\(p.username)", along(p), p.role == "MEMBER" && !p.canTrack ? "tracken uit" : nil].compactMap { $0 }
+                Text(p.name.isEmpty ? p.initial : p.name).font(.inter(16, 550)).foregroundStyle(p.pending ? Brand.inkSoft : Brand.ink).lineLimit(1)
+                let extra = p.pending
+                    ? [p.username.isEmpty ? nil : "@\(p.username)", "uitgenodigd, nog geen antwoord"].compactMap { $0 }
+                    : [p.username.isEmpty ? nil : "@\(p.username)", along(p), p.role == "MEMBER" && !p.canTrack ? "tracken uit" : nil].compactMap { $0 }
                 if !extra.isEmpty {
                     Text(extra.joined(separator: " · ")).font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                 }

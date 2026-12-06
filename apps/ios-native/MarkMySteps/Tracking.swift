@@ -312,7 +312,7 @@ enum Notices {
         for n in shown {
             let who = n.actor ?? "Iemand", trip = n.trip ?? "een reis"
             let text: String? = switch n.kind {
-            case "TRIP_ADDED": "\(who) voegde je toe aan \(trip)"
+            case "TRIP_ADDED": "\(who) nodigde je uit voor \(trip)"
             case "ACCESS_REQUESTED": "\(who) wil meekijken met \(trip)"
             case "ACCESS_APPROVED": "Je mag meekijken met \(trip)"
             case "ACCESS_DENIED": "Je verzoek voor \(trip) is afgewezen"
