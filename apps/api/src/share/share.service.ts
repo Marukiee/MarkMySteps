@@ -6,8 +6,10 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { TripRole } from '@prisma/client';
+import { LoginAttemptsService, PASSWORD_ATTEMPTS } from '../auth/login-attempts.service';
+import { tooManyAttempts } from '../auth/two-factor.service';
 import { CryptoService } from '../common/crypto/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
@@ -31,6 +33,12 @@ export interface ShareTokenPayload {
   scope: 'share';
   slug: string;
   tripId: string;
+  /**
+   * Fingerprint of the link's password when the token was made. A new or
+   * removed password changes it, which ends every session opened under the old
+   * one. Absent on a link without a password.
+   */
+  pv?: string;
 }
 
 const SLUG_BYTES = 12; // 16 base64url chars — unguessable
@@ -38,6 +46,10 @@ const SHARE_TOKEN_TTL = '7d';
 
 @Injectable()
 export class ShareService {
+  // Wrong passwords per link, whoever sends them. The per-address limit does
+  // nothing against many addresses and one link; same idea as the sign-in lock.
+  private readonly attempts = new LoginAttemptsService();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly trips: TripsService,
@@ -153,15 +165,22 @@ export class ShareService {
     const link = await this.findBySlug(slug);
 
     if (link.passwordHash) {
+      // Checked before the password, so a right guess after the lock is no
+      // way to find out that it was right.
+      const locked = this.attempts.lockedForMs(attemptKey(slug));
+      if (locked > 0) throw tooManyAttempts(locked);
       const valid = password
         ? await argon2.verify(link.passwordHash, password).catch(() => false)
         : false;
       if (!valid) {
+        this.attempts.recordFailure(attemptKey(slug), PASSWORD_ATTEMPTS);
         throw new UnauthorizedException('Wrong password');
       }
+      this.attempts.recordSuccess(attemptKey(slug));
     }
 
     const payload: ShareTokenPayload = { scope: 'share', slug, tripId: link.tripId };
+    if (link.passwordHash) payload.pv = passwordFingerprint(link.passwordHash);
     return { token: await this.jwt.signAsync(payload, { expiresIn: SHARE_TOKEN_TTL }) };
   }
 
@@ -180,6 +199,13 @@ export class ShareService {
     const link = await this.prisma.shareLink.findUnique({ where: { slug: payload.slug } });
     if (!link || link.tripId !== payload.tripId) {
       throw new UnauthorizedException('This share link has been revoked');
+    }
+    // A session opened under an old password does not survive a new one, or
+    // the removal of it: changing the password is how an owner locks out
+    // somebody who had it. Compared as "" when the link has no password.
+    const expected = link.passwordHash ? passwordFingerprint(link.passwordHash) : '';
+    if ((payload.pv ?? '') !== expected) {
+      throw new UnauthorizedException('Invalid share token');
     }
     return payload;
   }
@@ -205,6 +231,15 @@ export class ShareService {
     }
     return link;
   }
+}
+
+function attemptKey(slug: string): string {
+  return `share:${slug}`;
+}
+
+/** Short and one-way: enough to tell one password from the next. */
+function passwordFingerprint(passwordHash: string): string {
+  return createHash('sha256').update(passwordHash).digest('hex').slice(0, 16);
 }
 
 function toInfo(

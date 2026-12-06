@@ -141,18 +141,35 @@ export class AuthService {
       }
     }
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-    const user = await this.prisma.user.create({
-      data: {
-        email: normalizedEmail,
-        username: normalizedUsername,
-        displayName: displayName.trim(),
-        passwordHash,
-        role: first ? UserRole.ADMIN : UserRole.USER,
-        status: first ? AccountStatus.APPROVED : AccountStatus.PENDING,
-        approvalSeen: first,
-        decidedAt: first ? new Date() : null,
-      },
-    });
+    let user;
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email: normalizedEmail,
+          username: normalizedUsername,
+          displayName: displayName.trim(),
+          passwordHash,
+          role: first ? UserRole.ADMIN : UserRole.USER,
+          status: first ? AccountStatus.APPROVED : AccountStatus.PENDING,
+          approvalSeen: first,
+          decidedAt: first ? new Date() : null,
+        },
+      });
+    } catch (err) {
+      // The look-up above and this insert are not one step: the same name or
+      // email arriving at the same moment passes the first and hits the
+      // unique index here. That is the same answer, not a server error.
+      if ((err as { code?: string })?.code === 'P2002') {
+        const target = (err as { meta?: { target?: unknown } }).meta?.target;
+        const onEmail = Array.isArray(target) ? target.includes('email') : String(target ?? '').includes('email');
+        throw new ConflictException(
+          onEmail
+            ? coded('An account with this email already exists', 'signup.emailTaken')
+            : coded('This username is taken', 'signup.usernameTaken'),
+        );
+      }
+      throw err;
+    }
     if (!first) await this.alerts.accountRequested(user.id);
 
     return {
@@ -285,39 +302,58 @@ export class AuthService {
     }
 
     if (stored.revokedAt) {
-      // A token that was rotated moments ago is almost never an attack: it is
-      // the same phone asking again because the answer never arrived — a tunnel,
-      // a killed WebView, a dropped connection. Treating that as replay logged
-      // people out of a perfectly good session. Outside the window the old
-      // behaviour stands: revoke every token this user has.
-      //
-      // Only a token that was swapped for a new one gets this. One revoked on
-      // purpose (logout, a password change, an admin) must stop working at once:
-      // a grace period there is a minute in which whoever stole it can still
-      // trade it for a fresh pair, and the new one is as good as the old.
-      const rotatedRecently =
-        stored.rotatedAt !== null && Date.now() - stored.rotatedAt.getTime() < REFRESH_REPLAY_GRACE_MS;
-      if (!rotatedRecently) {
-        await revokeAllSessions(this.prisma, stored.userId);
-        throw new UnauthorizedException('Invalid refresh token');
-      }
-      if (stored.user.status === AccountStatus.REJECTED) {
-        throw new ForbiddenException('This account has not been approved');
-      }
-      return this.issueTokens(stored.user.id, stored.user.email, stored.user.status);
+      return this.answerRevoked(stored);
     }
 
+    // Conditional, so two refreshes with the same token cannot both be the one
+    // that swaps it. The loser is looked at again below: if the winner swapped
+    // it a moment ago it is the lost-reply case, and anything else is refused.
     const rotatedAt = new Date();
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
+    const swapped = await this.prisma.refreshToken.updateMany({
+      where: { id: stored.id, revokedAt: null },
       data: { revokedAt: rotatedAt, rotatedAt },
     });
+    if (swapped.count === 0) {
+      const again = await this.prisma.refreshToken.findUnique({
+        where: { tokenHash },
+        include: { user: true },
+      });
+      if (!again?.revokedAt) throw new UnauthorizedException('Invalid refresh token');
+      return this.answerRevoked(again);
+    }
 
     if (stored.user.status === AccountStatus.REJECTED) {
       throw new ForbiddenException('This account has not been approved');
     }
     // Read from the row, not carried over from the old token: refreshing is
     // how a just-approved session is upgraded to a full one.
+    return this.issueTokens(stored.user.id, stored.user.email, stored.user.status);
+  }
+
+  private async answerRevoked(stored: {
+    userId: string;
+    rotatedAt: Date | null;
+    user: { id: string; email: string; status: AccountStatus };
+  }): Promise<AuthTokens> {
+    // A token that was rotated moments ago is almost never an attack: it is
+    // the same phone asking again because the answer never arrived — a tunnel,
+    // a killed WebView, a dropped connection. Treating that as replay logged
+    // people out of a perfectly good session. Outside the window the old
+    // behaviour stands: revoke every token this user has.
+    //
+    // Only a token that was swapped for a new one gets this. One revoked on
+    // purpose (logout, a password change, an admin) must stop working at once:
+    // a grace period there is a minute in which whoever stole it can still
+    // trade it for a fresh pair, and the new one is as good as the old.
+    const rotatedRecently =
+      stored.rotatedAt !== null && Date.now() - stored.rotatedAt.getTime() < REFRESH_REPLAY_GRACE_MS;
+    if (!rotatedRecently) {
+      await revokeAllSessions(this.prisma, stored.userId);
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    if (stored.user.status === AccountStatus.REJECTED) {
+      throw new ForbiddenException('This account has not been approved');
+    }
     return this.issueTokens(stored.user.id, stored.user.email, stored.user.status);
   }
 

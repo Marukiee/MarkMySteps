@@ -360,8 +360,11 @@ export class NotificationsService {
 
     const status = approve ? AccessRequestStatus.APPROVED : AccessRequestStatus.DENIED;
     await this.prisma.$transaction(async (tx) => {
-      await tx.tripAccessRequest.update({
-        where: { id: request.id },
+      // The PENDING check above was a read; this is the write that decides.
+      // Conditional, so an approve and a deny arriving together cannot both
+      // win. The loser changes nothing: throwing rolls the transaction back.
+      const won = await tx.tripAccessRequest.updateMany({
+        where: { id: request.id, status: AccessRequestStatus.PENDING },
         data: {
           status,
           grantedRole: approve ? role : null,
@@ -369,6 +372,9 @@ export class NotificationsService {
           decidedById: ownerId,
         },
       });
+      if (won.count === 0) {
+        throw new BadRequestException(coded('Dit verzoek is al beantwoord', 'access.alreadyAnswered'));
+      }
       if (approve) {
         await tx.tripMember.createMany({
           data: [{ tripId: request.tripId, userId: request.userId, role, seen: true }],

@@ -180,6 +180,22 @@ describe('AuthService.loginMfa', () => {
   });
 });
 
+describe('AuthService.register', () => {
+  it('turns a unique violation from a simultaneous sign-up into the usual conflict', async () => {
+    const { service, prisma } = build(null);
+    (prisma.user as any).count = jest.fn(async () => 1);
+    (prisma.user as any).create = jest.fn(async () => {
+      throw Object.assign(new Error('Unique constraint failed'), {
+        code: 'P2002',
+        meta: { target: ['email'] },
+      });
+    });
+    expect(
+      await status(service.register('mark@example.com', 'mark', 'Mark', PASSWORD)),
+    ).toBe(409);
+  });
+});
+
 describe('AuthService.refresh', () => {
   const now = () => new Date();
   const ago = (ms: number) => new Date(Date.now() - ms);
@@ -197,10 +213,29 @@ describe('AuthService.refresh', () => {
     const { service, prisma } = build();
     prisma.refreshToken.findUnique.mockResolvedValue(row({}));
     await service.refresh('token');
-    expect(prisma.refreshToken.update).toHaveBeenCalledWith({
-      where: { id: 'rt-1' },
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rt-1', revokedAt: null },
       data: { revokedAt: expect.any(Date), rotatedAt: expect.any(Date) },
     });
+  });
+
+  it('loses a race with a logout: the token was revoked on purpose between the read and the swap', async () => {
+    const { service, prisma } = build();
+    prisma.refreshToken.findUnique
+      .mockResolvedValueOnce(row({}))
+      .mockResolvedValueOnce(row({ revokedAt: ago(10), rotatedAt: null }));
+    prisma.refreshToken.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect(await status(service.refresh('token'))).toBe(401);
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+  });
+
+  it('a second refresh that lost the swap race falls under the grace for a token swapped a moment ago', async () => {
+    const { service, prisma } = build();
+    prisma.refreshToken.findUnique
+      .mockResolvedValueOnce(row({}))
+      .mockResolvedValueOnce(row({ revokedAt: ago(5), rotatedAt: ago(5) }));
+    prisma.refreshToken.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(service.refresh('token')).resolves.toHaveProperty('accessToken');
   });
 
   it('still answers a token that was swapped a moment ago: the reply may simply have been lost', async () => {

@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { createHash } from 'node:crypto';
 
@@ -13,17 +14,36 @@ import { createHash } from 'node:crypto';
  * Signed-in requests are keyed on the access token, which is per device and
  * rotates on its own. Anything without one still counts per address — that is
  * where login and register live, and those limits are the point.
+ *
+ * The token has to verify as a real access token first. Keyed on whatever
+ * followed "Bearer", a made-up token per request would have been a fresh
+ * budget every time, and every limit on login, register and the share unlock
+ * would have been decoration.
  */
 @Injectable()
 export class SessionThrottlerGuard extends ThrottlerGuard {
-  protected override getTracker(req: Record<string, any>): Promise<string> {
+  // Property injection keeps the base class constructor as it is. The JWT
+  // module is global, so this resolves wherever the guard is registered.
+  @Inject(JwtService) private readonly jwt!: JwtService;
+
+  protected override async getTracker(req: Record<string, any>): Promise<string> {
     const auth = (req.headers as Record<string, string | undefined>)?.authorization;
-    if (auth?.startsWith('Bearer ')) {
+    if (auth?.startsWith('Bearer ') && (await this.isAccessToken(auth.slice(7)))) {
       // Hashed, so the token itself is never a key in the storage map.
       const digest = createHash('sha256').update(auth.slice(7)).digest('hex');
-      return Promise.resolve(`session:${digest.slice(0, 32)}`);
+      return `session:${digest.slice(0, 32)}`;
     }
     const ip = (req.ips as string[] | undefined)?.[0] ?? (req.ip as string | undefined);
-    return Promise.resolve(`ip:${ip ?? 'unknown'}`);
+    return `ip:${ip ?? 'unknown'}`;
+  }
+
+  /** Same test as JwtAuthGuard: signed by us, has a subject, carries no scope. */
+  private async isAccessToken(token: string): Promise<boolean> {
+    try {
+      const payload = await this.jwt.verifyAsync<Record<string, unknown>>(token);
+      return typeof payload.sub === 'string' && payload.sub.length > 0 && !('scope' in payload);
+    } catch {
+      return false;
+    }
   }
 }
