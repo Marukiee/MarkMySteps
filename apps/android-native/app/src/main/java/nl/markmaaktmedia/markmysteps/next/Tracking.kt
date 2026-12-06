@@ -98,7 +98,10 @@ object Tracker {
         val end = lastDay ?: lastDayOf(id)
         // The last day is a day you are still on: a trip that ends today is under way until tonight.
         val until = end?.plusDays(1)?.atStartOfDay(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
-        prefs?.edit()?.putString("trip", id)?.putString("title", title)?.putString("bufferTrip", id)?.remove("status")
+        // bufferTrip only stands in for points from before each point carried its trip; it is left as it is
+        // while such points still wait, so they are never sent to this new trip.
+        val waiting = synchronized(bufferLock) { readBuffer().length() } > 0
+        prefs?.edit()?.putString("trip", id)?.putString("title", title)?.apply { if (!waiting) putString("bufferTrip", id) }?.remove("status")
             ?.apply { if (until != null) putLong("until", until) else remove("until") }?.apply()
         context.startForegroundService(Intent(context, TrackingService::class.java))
         stopIfOver(context)
@@ -149,6 +152,8 @@ object Tracker {
     /** Signing out: stop without sending the waiting points, and forget them and the log (they belong to that account). */
     fun wipe(context: Context) {
         tripId = null; tripTitle = null
+        // What the screen shows of the last position and the log is that account's too.
+        lastFix = null; lastAccuracy = null; log = emptyList(); lastError = null; lastStatus = null
         context.stopService(Intent(context, TrackingService::class.java))
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
             listOf("trip", "title", "until", "buffer", "bufferTrip", "log", "last", "lastAcc", "status").forEach { remove(it) }
@@ -172,7 +177,23 @@ object Tracker {
                 !java.time.LocalDate.parse(o.getString("startDate").take(10)).isAfter(today) && !java.time.LocalDate.parse(o.getString("endDate").take(10)).isBefore(today)
             }.getOrDefault(false)
         } ?: return
+        // Only a trip this person may track: a guest's phone, or a companion without tracking, recorded a trip
+        // the server refuses every point of, with the location service running all day for nothing.
+        if (!mayTrack(trip)) return
         start(context, trip.getString("id"), trip.optString("title"))
+    }
+
+    /** As canTrack(Trip) on a trip read from the phone's trip list: the owner, or a companion allowed to track. */
+    private fun mayTrack(trip: JSONObject): Boolean {
+        val me = Data.me?.id ?: return false
+        val members = trip.optJSONArray("members") ?: return trip.optString("ownerId") == me
+        for (i in 0 until members.length()) {
+            val m = members.optJSONObject(i) ?: continue
+            if (m.optString("userId") != me) continue
+            val role = m.optString("role")
+            return role == "OWNER" || (role == "MEMBER" && m.optBoolean("canTrack"))
+        }
+        return trip.optString("ownerId") == me
     }
 
     /** A new position: kept when it moved more than 40 m from the last one, then sent along. */
@@ -190,29 +211,69 @@ object Tracker {
             pushLog(FixLog(now, loc.longitude, loc.latitude, d[0].toInt(), acc), mergeStay = d[0] < 40f)
             if (d[0] < 40f && buffered > 0) return
         } else pushLog(FixLog(now, loc.longitude, loc.latitude, null, acc), mergeStay = false)
-        val buffer = runCatching { JSONArray(prefs?.getString("buffer", "[]")) }.getOrDefault(JSONArray())
-        buffer.put(JSONObject().put("clientId", java.util.UUID.randomUUID().toString()).put("recordedAt", java.time.Instant.ofEpochMilli(loc.time.takeIf { it > 0 } ?: now).toString())
-            .put("latitude", loc.latitude).put("longitude", loc.longitude))
-        prefs?.edit()?.putString("buffer", buffer.toString())?.apply()
-        buffered = buffer.length()
+        val trip = tripId
+        synchronized(bufferLock) {
+            val buffer = readBuffer()
+            buffer.put(JSONObject().put("clientId", java.util.UUID.randomUUID().toString()).put("recordedAt", java.time.Instant.ofEpochMilli(loc.time.takeIf { it > 0 } ?: now).toString())
+                .put("latitude", loc.latitude).put("longitude", loc.longitude).apply { if (trip != null) put("trip", trip) })
+            prefs?.edit()?.putString("buffer", buffer.toString())?.apply()
+            buffered = buffer.length()
+        }
         flush()
     }
 
-    /** Sends what waits, 400 at a time; whatever does not get through waits for the next position. */
+    /**
+     * Every read-change-write of the buffer holds this. Without it a position recorded while a batch was on its
+     * way was overwritten when the answer came back and the rest of the old snapshot was written over it.
+     */
+    private val bufferLock = Any()
+    private val flushing = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private fun readBuffer(): JSONArray = runCatching { JSONArray(prefs?.getString("buffer", "[]")) }.getOrDefault(JSONArray())
+
+    /** Takes the points with these client ids out of the buffer as it is now (not as it was when they were sent). */
+    private fun removeSent(ids: Set<String>) = synchronized(bufferLock) {
+        val buffer = readBuffer()
+        val rest = JSONArray()
+        for (i in 0 until buffer.length()) buffer.optJSONObject(i)?.takeIf { it.optString("clientId") !in ids }?.let { rest.put(it) }
+        prefs?.edit()?.putString("buffer", rest.toString())?.apply { if (rest.length() == 0 && tripId != null) putString("bufferTrip", tripId) }?.apply()
+        buffered = rest.length()
+    }
+
+    /**
+     * Sends what waits, up to 400 points of one trip at a time, each to the trip it was recorded for; whatever
+     * does not get through waits for the next position. One flush at a time. A batch the server will never take
+     * (the trip is gone, this person may no longer track it) is dropped instead of blocking every later point.
+     */
     fun flush() {
-        // The trip the waiting points belong to, also after tracking stopped.
-        val id = prefs?.getString("bufferTrip", null) ?: tripId ?: return
+        val fallback = prefs?.getString("bufferTrip", null) ?: tripId
+        if (!flushing.compareAndSet(false, true)) return
         scope.launch {
-            val buffer = runCatching { JSONArray(prefs?.getString("buffer", "[]")) }.getOrDefault(JSONArray())
-            if (buffer.length() == 0) return@launch
-            val batch = JSONArray(); for (i in 0 until minOf(400, buffer.length())) batch.put(buffer.get(i))
-            runCatching { Api.send("POST", "/api/trips/$id/points/batch", JSONObject().put("points", batch)) }
-                .onSuccess {
-                    val rest = JSONArray(); for (i in batch.length() until buffer.length()) rest.put(buffer.get(i))
-                    prefs?.edit()?.putString("buffer", rest.toString())?.apply()
-                    buffered = rest.length(); lastError = null
+            try {
+                val (trip, ids, points) = synchronized(bufferLock) {
+                    val buffer = readBuffer()
+                    val trips = (0 until buffer.length()).map { buffer.optJSONObject(it)?.optString("trip")?.takeIf { t -> t.isNotEmpty() } }
+                    val (trip, range) = TrackBatches.next(trips, fallback, 400) ?: return@launch
+                    val points = JSONArray()
+                    val ids = HashSet<String>()
+                    for (i in range) {
+                        val o = JSONObject(buffer.getJSONObject(i).toString())
+                        ids += o.optString("clientId")
+                        o.remove("trip")
+                        points.put(o)
+                    }
+                    Triple(trip, ids, points)
                 }
-                .onFailure { lastError = Lang.text(R.string.tracking_wait_network) }
+                runCatching { Api.send("POST", "/api/trips/$trip/points/batch", JSONObject().put("points", points)) }
+                    .onSuccess { removeSent(ids); lastError = null }
+                    .onFailure { e ->
+                        val status = (e as? Api.Failure)?.status ?: 0
+                        if (SessionRules.dropTrackBatch(status)) { removeSent(ids); lastError = null }
+                        else lastError = Lang.text(R.string.tracking_wait_network)
+                    }
+            } finally {
+                flushing.set(false)
+            }
         }
     }
 

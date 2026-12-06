@@ -154,8 +154,9 @@ object PhotoDisk {
  * Changes made without a connection, kept until there is one, as the web's pendingWrites.ts: the planner's
  * edits (stops added, moved, deleted, nights and transport changed) are queued when the server cannot be
  * reached and replayed in the order they were made, oldest first, once it can again. A rejected change
- * (4xx) is dropped so it cannot block everything behind it; a network failure, a rate limit or a server
- * error stops the run and keeps the rest. Kept on the phone, so it survives a restart.
+ * (4xx) is dropped so it cannot block everything behind it; a network failure, a rate limit, a server
+ * error or a session that is over stops the run and keeps the rest, and a change a server error keeps
+ * failing on is given up after a few runs (SessionRules.replay). Kept on the phone, so it survives a restart.
  *
  * Dry run: writes never leave the phone and are never queued, and the queue is never replayed, so a test
  * can neither send nor lose a real queued change.
@@ -228,7 +229,18 @@ object Offline {
                 val body = next.opt("body").takeIf { it is String } as String?
                 val outcome = runCatching { Api.replay(next.getString("method"), next.getString("path"), body) }
                 val status = (outcome.exceptionOrNull() as? Api.Failure)?.status
-                if (outcome.isFailure && (status == null || status == 0 || status == 408 || status == 429 || status >= 500)) break
+                val tries = next.optInt("tries", 0)
+                val verdict = SessionRules.replay(outcome.isFailure, status, tries)
+                if (verdict == SessionRules.Replay.Keep) {
+                    // A server error counts against the change, so one it keeps failing on is given up after a
+                    // few runs (SessionRules) instead of blocking every change queued behind it forever.
+                    if (status != null && status >= 500) synchronized(this) {
+                        val a = read()
+                        for (i in 0 until a.length()) a.optJSONObject(i)?.takeIf { it.optString("id") == next.optString("id") }?.put("tries", tries + 1)
+                        write(a)
+                    }
+                    break
+                }
                 synchronized(this) {
                     val a = read()
                     val rest = JSONArray()

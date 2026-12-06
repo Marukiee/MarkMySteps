@@ -41,7 +41,9 @@ suspend fun serverMedia(trip: Trip): List<TripPhoto> {
 object LookStore {
     class Stored(val looks: Map<String, Pair<Look, Float>>, val failed: Map<String, Long>)
 
-    private fun file(context: Context, trip: String) = File(context.filesDir, "looks2/$trip.json")
+    // The trip id comes from the server: only letters, digits and dashes reach the file name, so an id like
+    // "../x" can never point outside this folder.
+    private fun file(context: Context, trip: String) = File(context.filesDir, "looks2/${trip.replace(Regex("[^A-Za-z0-9-]"), "_")}.json")
 
     suspend fun load(context: Context, trip: String): Stored = withContext(Dispatchers.Default) {
         val f = file(context, trip)

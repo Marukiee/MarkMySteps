@@ -126,7 +126,7 @@ object Api {
             android.util.Log.i("MmsDryRun", "POST /api/auth/register {email,username,displayName,password}")
             throw Failure(Lang.text(R.string.auth_preview_note), -1)
         }
-        base = server.trim().trimEnd('/').let { if (it.startsWith("http")) it else "https://$it" }
+        base = SessionRules.serverBase(server)
         val body = JSONObject().put("email", email.trim()).put("username", username.trim()).put("displayName", displayName.trim()).put("password", password)
         val answer = JSONObject(request("POST", "/api/auth/register", body.toString(), auth = false))
         tokens(answer)
@@ -140,11 +140,11 @@ object Api {
     }
 
     /** Approved: a fresh token without "pending", so the rest of the server opens. */
-    suspend fun upgrade(): Boolean = withContext(Dispatchers.IO) { renew() }
+    suspend fun upgrade(): Boolean = withContext(Dispatchers.IO) { renewOutcome() == true }
 
     suspend fun login(server: String, identifier: String, password: String): Login = withContext(Dispatchers.IO) {
         if (previewing) throw Failure(Lang.text(R.string.auth_preview_note), -1)
-        base = server.trim().trimEnd('/').let { if (it.startsWith("http")) it else "https://$it" }
+        base = SessionRules.serverBase(server)
         val body = JSONObject().put("identifier", identifier.trim()).put("password", password)
         val answer = JSONObject(request("POST", "/api/auth/login", body.toString(), auth = false))
         if (answer.optBoolean("mfaRequired")) return@withContext Login.NeedsCode(answer.getString("mfaToken"))
@@ -176,7 +176,11 @@ object Api {
         refresh = refreshToken
         access = null
         return try {
-            if (renew()) true else { refresh = null; save(); false }
+            when (renewOutcome()) {
+                true -> true
+                false -> { refresh = null; save(); false }
+                null -> null
+            }
         } catch (_: Exception) { access = null; refresh = null; save(); null }
     }
 
@@ -184,7 +188,14 @@ object Api {
 
     /** One refresh at a time: requests that found the token expired together wait for the first refresh and
      *  use its new token, instead of each starting a session of its own. */
-    private fun renew(): Boolean {
+    private fun renew(): Boolean = renewOutcome() == true
+
+    /**
+     * true: a fresh token. false: the server turned the refresh token down, the session is over. null: nothing
+     * is known (no connection, server trouble, an answer that was no answer), so the session stays and the
+     * request that needed it counts as unreachable instead of as a sign-out (SessionRules.refreshFailed).
+     */
+    private fun renewOutcome(): Boolean? {
         val before = access
         synchronized(renewing) {
             if (access != null && access != before) return true
@@ -192,7 +203,12 @@ object Api {
             return try {
                 tokens(JSONObject(request("POST", "/api/auth/refresh", JSONObject().put("refreshToken", r).toString(), auth = false)))
                 true
-            } catch (_: Failure) { false }
+            } catch (e: Failure) {
+                SessionRules.refreshFailed(e.status)
+            } catch (_: org.json.JSONException) {
+                // A 200 that is not a token (a captive portal's page): nothing learned about the session.
+                null
+            }
         }
     }
 
@@ -228,7 +244,12 @@ object Api {
 
     private fun request(method: String, path: String, body: String? = null, auth: Boolean = true, retried: Boolean = false): String {
         if (base == LocalMode.BASE) return LocalBackend.handle(method, path, body)
-        val c = open(method, path, auth)
+        // Opened inside the handling below: a server address that is no address (a MalformedURLException is
+        // an IOException) is "unreachable" for the page, not a crash of the app.
+        val c = try { open(method, path, auth) } catch (e: java.io.IOException) {
+            ApiLog.add(method, path, 0, e.javaClass.simpleName)
+            throw Failure(Lang.text(R.string.common_unreachable))
+        }
         try {
             if (body != null) {
                 c.doOutput = true
@@ -237,7 +258,14 @@ object Api {
             }
             val code = c.responseCode
             Offline.heard(true)
-            if (code == 401 && auth && !retried && renew()) return request(method, path, body, auth, retried = true)
+            if (code == 401 && auth && !retried) {
+                when (renewOutcome()) {
+                    true -> return request(method, path, body, auth, retried = true)
+                    // The refresh could not be made: the session may be fine, the connection is not.
+                    null -> throw java.io.IOException("refresh unreachable")
+                    false -> Unit
+                }
+            }
             if (code !in 200..299) {
                 val text = c.errorStream?.bufferedReader()?.readText().orEmpty()
                 val message = runCatching { JSONObject(text).optString("message") }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -798,7 +826,9 @@ object Remote {
     /** A day's weather where you were, as the web reads it: open-meteo, the archive for days older than 90. */
     data class Weather(val maxC: Int, val code: Int)
 
-    private val weatherCache = HashMap<String, Weather?>()
+    // Asked from several IO threads at once (a trip's days in parallel); a plain HashMap can lose entries or
+    // break under that. Synchronized rather than concurrent: "no weather" is kept as a null value.
+    private val weatherCache: MutableMap<String, Weather?> = java.util.Collections.synchronizedMap(HashMap())
 
     suspend fun weather(at: LonLat, day: LocalDate): Weather? = withContext(Dispatchers.IO) {
         val key = "%.2f,%.2f,%s".format(java.util.Locale.ROOT, at.second, at.first, day)

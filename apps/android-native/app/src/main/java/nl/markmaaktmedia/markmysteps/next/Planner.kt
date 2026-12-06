@@ -308,7 +308,21 @@ fun Planner(
     val scope = rememberCoroutineScope()
     var saveError by remember { mutableStateOf<String?>(null) }
     val nightJobs = remember { HashMap<Int, Job>() }
+    // The nights changes still inside their 600 ms wait, so leaving the planner can send them at once.
+    val nightSends = remember { HashMap<Int, suspend () -> Unit>() }
     var undo by remember { mutableStateOf<Pending?>(null) }
+    // Leaving the planner (back, another tab) inside the 7 s undo or the nights wait used to cancel the change
+    // with the screen's own scope: the stop was gone from the screen and back after the next load. What is
+    // still waiting goes out now instead, in a scope that outlives this screen.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            if (!live) return@onDispose
+            undo?.let { p -> p.job?.cancel(); PlannerLeaveScope.launch { runCatching { p.commit() } } }
+            nightJobs.values.forEach { it.cancel() }
+            nightSends.values.toList().forEach { send -> PlannerLeaveScope.launch { runCatching { send() } } }
+            nightSends.clear()
+        }
+    }
     fun save(block: suspend () -> Unit) { if (live) scope.launch { runCatching { block() }.onSuccess { saveError = null }.onFailure { saveError = Lang.text(R.string.summary_save_failed) } } }
 
     /** A removal that waited for undo goes through now (a new removal, or a reorder that must name every stop the server still has). */
@@ -565,7 +579,17 @@ fun Planner(
                                 // Taps in a row become one save, after a short pause.
                                 stop.id?.let { id ->
                                     nightJobs[stop.key]?.cancel()
-                                    if (live) nightJobs[stop.key] = scope.launch { delay(600); runCatching { Remote.updateStop(trip, id, nights = stop.nights) }.onFailure { saveError = Lang.text(R.string.summary_save_failed) } }
+                                    if (live) {
+                                        val key = stop.key
+                                        val nights = stop.nights
+                                        val send: suspend () -> Unit = { Remote.updateStop(trip, id, nights = nights) }
+                                        nightSends[key] = send
+                                        nightJobs[key] = scope.launch {
+                                            delay(600)
+                                            nightSends.remove(key)
+                                            runCatching { send() }.onFailure { saveError = Lang.text(R.string.summary_save_failed) }
+                                        }
+                                    }
                                 }
                             },
                             onAddDayTrip = { place, d ->
@@ -1803,3 +1827,5 @@ private fun rememberAboveKeyboard(): AboveKeyboard {
     ) { into.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height + imeNow.value.toFloat())) }
 }
 
+/** Writes the planner still owed when it was left (see the DisposableEffect in the planner). */
+private val PlannerLeaveScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)

@@ -1,0 +1,90 @@
+package nl.markmaaktmedia.markmysteps.next
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SessionRulesTest {
+    @Test
+    fun onlyAServerThatTurnsTheRefreshDownEndsTheSession() {
+        assertEquals(false, SessionRules.refreshFailed(401))
+        assertEquals(false, SessionRules.refreshFailed(403))
+        assertEquals(false, SessionRules.refreshFailed(400))
+        // No connection, server trouble, a captive portal: not a verdict on the session.
+        assertNull(SessionRules.refreshFailed(0))
+        assertNull(SessionRules.refreshFailed(null))
+        assertNull(SessionRules.refreshFailed(502))
+        assertNull(SessionRules.refreshFailed(503))
+    }
+
+    @Test
+    fun aQueuedChangeIsKeptWhenTheSessionIsOver() {
+        assertEquals(SessionRules.Replay.Keep, SessionRules.replay(failed = true, status = 401, tries = 0))
+    }
+
+    @Test
+    fun aQueuedChangeWaitsForTheNetworkAndForABusyServer() {
+        assertEquals(SessionRules.Replay.Keep, SessionRules.replay(true, 0, 0))
+        assertEquals(SessionRules.Replay.Keep, SessionRules.replay(true, null, 0))
+        assertEquals(SessionRules.Replay.Keep, SessionRules.replay(true, 429, 0))
+        assertEquals(SessionRules.Replay.Keep, SessionRules.replay(true, 500, 0))
+    }
+
+    @Test
+    fun aChangeTheServerKeepsFailingOnStopsBlockingTheRest() {
+        assertEquals(SessionRules.Replay.Keep, SessionRules.replay(true, 500, SessionRules.MAX_SERVER_TRIES - 2))
+        assertEquals(SessionRules.Replay.Drop, SessionRules.replay(true, 500, SessionRules.MAX_SERVER_TRIES - 1))
+    }
+
+    @Test
+    fun aRejectedChangeIsDroppedAndASentOneIsDone() {
+        assertEquals(SessionRules.Replay.Drop, SessionRules.replay(true, 400, 0))
+        assertEquals(SessionRules.Replay.Drop, SessionRules.replay(true, 404, 0))
+        assertEquals(SessionRules.Replay.Done, SessionRules.replay(false, null, 0))
+    }
+
+    @Test
+    fun aServerNameThatStartsWithHttpStillGetsHttps() {
+        assertEquals("https://httpbin.example.org", SessionRules.serverBase("httpbin.example.org"))
+        assertEquals("https://http-server.example", SessionRules.serverBase(" http-server.example/ "))
+        assertEquals("https://my.server", SessionRules.serverBase("https://my.server/"))
+        assertEquals("http://192.168.1.2:3000", SessionRules.serverBase("http://192.168.1.2:3000"))
+    }
+
+    @Test
+    fun aTrackBatchTheServerWillNeverTakeIsDropped() {
+        assertEquals(true, SessionRules.dropTrackBatch(403))
+        assertEquals(true, SessionRules.dropTrackBatch(404))
+        assertEquals(true, SessionRules.dropTrackBatch(400))
+        assertEquals(false, SessionRules.dropTrackBatch(401))
+        assertEquals(false, SessionRules.dropTrackBatch(408))
+        assertEquals(false, SessionRules.dropTrackBatch(429))
+        assertEquals(false, SessionRules.dropTrackBatch(0))
+        assertEquals(false, SessionRules.dropTrackBatch(503))
+    }
+}
+
+class TrackBatchesTest {
+    @Test
+    fun pointsGoToTheTripTheyWereRecordedFor() {
+        // Trip A's points still waiting when trip B started: A's go to A first, B's after.
+        assertEquals("A" to 0..1, TrackBatches.next(listOf("A", "A", "B"), fallback = "B", max = 400))
+    }
+
+    @Test
+    fun oldPointsWithoutATripUseTheTripTheBufferWasFor() {
+        assertEquals("A" to 0..2, TrackBatches.next(listOf(null, null, null), fallback = "A", max = 400))
+        assertEquals("A" to 0..1, TrackBatches.next(listOf(null, "A", "B"), fallback = "A", max = 400))
+    }
+
+    @Test
+    fun aBatchIsAtMostTheMaximum() {
+        assertEquals("A" to 0..1, TrackBatches.next(listOf("A", "A", "A"), fallback = null, max = 2))
+    }
+
+    @Test
+    fun nothingWaitingOrNoTripMeansNoBatch() {
+        assertNull(TrackBatches.next(emptyList(), fallback = "A", max = 400))
+        assertNull(TrackBatches.next(listOf(null), fallback = null, max = 400))
+    }
+}
