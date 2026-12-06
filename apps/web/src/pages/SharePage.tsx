@@ -34,6 +34,7 @@ import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 import { photoDay } from '../lib/photoDay';
 import { shareGet } from '../lib/shareFetch';
+import { setRelayShareToken } from '../lib/viaServer';
 
 interface SharedTrip {
   title: string;
@@ -109,6 +110,12 @@ export function SharePage() {
       setError(t('share.page.openFailed'));
     }
   }
+
+  // The weather on this page is asked through the trip's own server with this visitor's link token.
+  useEffect(() => {
+    setRelayShareToken(token);
+    return () => setRelayShareToken(null);
+  }, [token]);
 
   /** The stored visitor token stopped working: forget it and ask again. */
   const expired = useCallback(() => {

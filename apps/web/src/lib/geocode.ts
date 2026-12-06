@@ -6,6 +6,7 @@
 
 import { api } from '../api/client';
 import { isLocalMode } from './localMode';
+import { fetchViaServer } from './viaServer';
 
 export interface PlaceSuggestion {
   name: string;
@@ -80,7 +81,7 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   // Bias towards cities/towns — that's what trip stops usually are.
   url.searchParams.append('osm_tag', 'place');
 
-  const res = await fetch(url, { signal });
+  const res = await fetchViaServer(url, { signal });
   if (!res.ok) return [];
   const data = (await res.json()) as { features: PhotonFeature[] };
 
@@ -166,7 +167,7 @@ export async function searchStations(
   url.searchParams.append('osm_tag', 'railway:station');
   url.searchParams.append('osm_tag', 'railway:halt');
 
-  const res = await fetch(url, { signal });
+  const res = await fetchViaServer(url, { signal });
   if (!res.ok) return [];
   const data = (await res.json()) as { features: PhotonFeature[] };
 
@@ -224,7 +225,7 @@ async function photonReverse(lat: number, lon: number, settlements: boolean) {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), REVERSE_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await fetchViaServer(url, { signal: controller.signal });
     if (!res.ok) throw new Error(String(res.status));
     const data = (await res.json()) as { features: PhotonFeature[] };
     return data.features[0]?.properties ?? null;

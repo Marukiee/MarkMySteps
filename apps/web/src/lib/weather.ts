@@ -1,3 +1,4 @@
+import { fetchViaServer } from './viaServer';
 /** Current weather via open-meteo (open, keyless, no Google). */
 
 export interface Weather {
@@ -141,7 +142,7 @@ export async function fetchWeather(
       url.searchParams.set('start_date', day);
       url.searchParams.set('end_date', day);
       url.searchParams.set('timezone', 'auto');
-      const res = await fetch(url);
+      const res = await fetchViaServer(url);
       if (res.ok) {
         const data = (await res.json()) as {
           daily?: {
@@ -167,7 +168,7 @@ export async function fetchWeather(
       url.searchParams.set('latitude', String(lat));
       url.searchParams.set('longitude', String(lon));
       url.searchParams.set('current', 'temperature_2m,weather_code');
-      const res = await fetch(url);
+      const res = await fetchViaServer(url);
       if (res.ok) {
         const data = (await res.json()) as {
           current?: { temperature_2m: number; weather_code: number };
