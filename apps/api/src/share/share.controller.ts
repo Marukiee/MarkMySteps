@@ -226,9 +226,11 @@ export class SharePublicController {
   async shareStops(
     @Param('slug') slug: string,
     @Headers('x-share-token') token: string,
-  ): Promise<PlannedStop[]> {
+  ): Promise<Omit<PlannedStop, 'notes'>[]> {
     const session = await this.requireSession(slug, token);
-    return this.stops.listUnchecked(session.tripId);
+    // The planning notes (booking codes, addresses) are the travellers' own, not
+    // for everyone with the link. The day stories are what the link shares.
+    return (await this.stops.listUnchecked(session.tripId)).map(({ notes: _notes, ...stop }) => stop);
   }
 
   /**

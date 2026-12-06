@@ -53,7 +53,8 @@ export class SummariesService {
     data: { title: string; template: string; scopeLabel: string; spec: unknown },
     files: { buffer: Buffer; mimetype: string; width: number; height: number }[],
   ): Promise<TripSummaryInfo> {
-    await this.trips.getForMember(tripId, userId);
+    // Travel companions make and keep summaries on a trip; a guest only looks.
+    await this.trips.getForEditor(tripId, userId);
     if (files.length === 0) throw new BadRequestException('A summary needs at least one page');
     if (files.length > MAX_PAGES) throw new BadRequestException(`At most ${MAX_PAGES} pages`);
     // The type comes from the bytes, not from the upload's own claim.
