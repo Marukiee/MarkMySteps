@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PointSource, TripRole } from '@prisma/client';
 import AdmZip from 'adm-zip';
+import { inflateRawSync } from 'node:zlib';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface ImportedTripSummary {
@@ -89,20 +90,14 @@ export class PolarstepsImportService {
       const base = name.split('/').pop() ?? '';
       if (base !== 'trip.json' && base !== 'locations.json') continue;
 
-      unpacked += entry.header.size;
-      if (entry.header.size > MAX_ENTRY_BYTES || unpacked > MAX_TOTAL_BYTES) {
-        throw new BadRequestException(
-          'This zip unpacks to far more than a Polarsteps export does — it is too large to import',
-        );
+      if (entry.header.size > MAX_ENTRY_BYTES || unpacked + entry.header.size > MAX_TOTAL_BYTES) {
+        throw tooLarge();
       }
-      let data: Buffer;
-      try {
-        // Unpacking stops at the size the zip stated, so a file that holds more
-        // than it claims fails here instead of growing.
-        data = entry.getData();
-      } catch {
-        throw new BadRequestException(`"${base}" in this zip is damaged and could not be read`);
-      }
+      // Unpacked here rather than by the zip library, with a hard ceiling: the
+      // size in the zip is whatever the file says, and the library's own limit
+      // switched off for an entry that claimed to be empty.
+      const data = unpackEntry(entry, Math.min(MAX_ENTRY_BYTES, MAX_TOTAL_BYTES - unpacked), base);
+      unpacked += data.length;
 
       const folder = name.slice(0, name.length - base.length);
       const bucket = folders.get(folder) ?? {};
@@ -256,4 +251,34 @@ function earliest(points: PolarstepsLocation[]): Date | undefined {
 
 function latest(points: PolarstepsLocation[]): Date | undefined {
   return points.length ? new Date(Math.max(...points.map((p) => p.time)) * 1000) : undefined;
+}
+
+function tooLarge(): BadRequestException {
+  return new BadRequestException(
+    'This zip unpacks to far more than a Polarsteps export does, it is too large to import',
+  );
+}
+
+/**
+ * One entry's bytes, never more than `limit`. Stored entries are taken as they
+ * are, deflated ones are inflated with a ceiling on the output; anything else
+ * is not something a Polarsteps export contains.
+ */
+function unpackEntry(entry: AdmZip.IZipEntry, limit: number, base: string): Buffer {
+  const raw = entry.getCompressedData();
+  if (entry.header.method === 0) {
+    if (raw.length > limit) throw tooLarge();
+    return raw;
+  }
+  if (entry.header.method !== 8) {
+    throw new BadRequestException(`"${base}" in this zip is damaged and could not be read`);
+  }
+  try {
+    return inflateRawSync(raw, { maxOutputLength: limit });
+  } catch (err) {
+    if (err instanceof RangeError || (err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') {
+      throw tooLarge();
+    }
+    throw new BadRequestException(`"${base}" in this zip is damaged and could not be read`);
+  }
 }

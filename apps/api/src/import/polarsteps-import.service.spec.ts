@@ -136,6 +136,31 @@ describe('PolarstepsImportService.importZip', () => {
     await expect(service.importZip('user-1', liar)).rejects.toThrow(BadRequestException);
   });
 
+  it('refuses an entry that claims to unpack to nothing, without unpacking it', async () => {
+    const { service, prisma } = makeService();
+    // Size 0 used to switch the unpacker's own limit off altogether.
+    const zero = buildZip([
+      { name: 'x/trip.json', data: tripJson() },
+      { name: 'x/locations.json', data: Buffer.alloc(200 * MiB), claimedSize: 0 },
+    ]);
+    const before = process.memoryUsage().rss;
+    await expect(service.importZip('user-1', zero)).rejects.toThrow(BadRequestException);
+    expect(prisma.trip.create).not.toHaveBeenCalled();
+    expect(process.memoryUsage().rss - before).toBeLessThan(150 * MiB);
+  });
+
+  it('imports a trip with more points than fit in one function call', async () => {
+    const { service } = makeService();
+    const many = Array.from({ length: 150_000 }, (_, i) => ({ lat: 41.4, lon: 2.17, time: 1_700_000_100 + i }));
+    const zip = buildZip([
+      { name: 'x/trip.json', data: tripJson() },
+      { name: 'x/locations.json', data: Buffer.from(JSON.stringify(many)) },
+    ]);
+    const result = await service.importZip('user-1', zip);
+    expect(result).toHaveLength(1);
+    expect(result[0]!.pointsImported).toBe(150_000);
+  });
+
   it('does not count the photos in an export, only the two files it reads', async () => {
     const { service } = makeService();
     const zip = buildZip([

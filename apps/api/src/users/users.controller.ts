@@ -1,3 +1,4 @@
+import { imageTypeOf } from '../common/image-type';
 import {
   BadRequestException,
   Body,
@@ -58,10 +59,12 @@ export class UsersController {
     @CurrentUser() user: JwtPayload,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<void> {
-    if (!file || !file.mimetype.startsWith('image/')) {
+    // The type comes from the bytes, not from the upload's own claim.
+    const mime = file ? imageTypeOf(file.buffer) : null;
+    if (!file || !mime) {
       throw new BadRequestException('Upload an image as multipart field "file"');
     }
-    await this.users.setAvatar(user.sub, file.buffer, file.mimetype);
+    await this.users.setAvatar(user.sub, file.buffer, mime);
   }
 
   @Delete('me/avatar')

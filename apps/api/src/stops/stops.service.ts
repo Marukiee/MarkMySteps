@@ -54,6 +54,12 @@ export class StopsService {
         select: { id: true, orderIndex: true, parentStopId: true },
       });
 
+      // The apps send their own id and replay a create whose answer never
+      // arrived. The stop is already here then: answering as if it was just
+      // made keeps that replay from failing forever on a duplicate id and
+      // blocking every change queued behind it.
+      if (dto.id && stops.some((s) => s.id === dto.id)) return;
+
       let parentStopId: string | null = null;
       if (dto.parentStopId) {
         const parent = stops.find((s) => s.id === dto.parentStopId);

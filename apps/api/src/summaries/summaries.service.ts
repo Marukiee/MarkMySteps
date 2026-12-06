@@ -1,3 +1,4 @@
+import { imageTypeOf } from '../common/image-type';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -55,7 +56,9 @@ export class SummariesService {
     await this.trips.getForMember(tripId, userId);
     if (files.length === 0) throw new BadRequestException('A summary needs at least one page');
     if (files.length > MAX_PAGES) throw new BadRequestException(`At most ${MAX_PAGES} pages`);
-    if (files.some((f) => !f.mimetype.startsWith('image/'))) {
+    // The type comes from the bytes, not from the upload's own claim.
+    const types = files.map((f) => imageTypeOf(f.buffer));
+    if (types.some((t) => t === null)) {
       throw new BadRequestException('Pages must be images');
     }
 
@@ -73,7 +76,7 @@ export class SummariesService {
             // Prisma's Bytes wants a Uint8Array; a Node Buffer is one, but
             // strict TS does not believe it.
             image: new Uint8Array(file.buffer),
-            mime: file.mimetype,
+            mime: types[index]!,
             width: file.width,
             height: file.height,
           })),

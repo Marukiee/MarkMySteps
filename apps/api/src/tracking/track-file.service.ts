@@ -253,9 +253,12 @@ function parseGpx(xml: string): { points: ParsedPoint[]; undated: number } {
 function parseKml(xml: string): { points: ParsedPoint[]; undated: number } {
   const points: ParsedPoint[] = [];
 
-  const whens = [...xml.matchAll(/<when>([^<]+)<\/when>/g)].map((m) => Date.parse(m[1] ?? ''));
-  const coords = [...xml.matchAll(/<gx:coord>([^<]+)<\/gx:coord>/g)].map((m) =>
-    (m[1] ?? '').trim().split(/\s+/).map(Number),
+  // At most MAX_POINTS of each, read one at a time: spreading every match into
+  // an array first turned a 60 MB file of short lines into millions of match
+  // objects (gigabytes) before the limit below ever applied.
+  const whens = firstMatches(xml, /<when>([^<]+)<\/when>/g, MAX_POINTS).map((m) => Date.parse(m));
+  const coords = firstMatches(xml, /<gx:coord>([^<]+)<\/gx:coord>/g, MAX_POINTS).map((m) =>
+    m.trim().split(/\s+/).map(Number),
   );
 
   for (let i = 0; i < Math.min(whens.length, coords.length, MAX_POINTS); i++) {
@@ -271,12 +274,24 @@ function parseKml(xml: string): { points: ParsedPoint[]; undated: number } {
   }
 
   // Untimed coordinates are counted so the answer can say why they were left.
-  const untimed = [...xml.matchAll(/<coordinates>([\s\S]*?)<\/coordinates>/g)].reduce(
-    (sum, m) => sum + (m[1] ?? '').trim().split(/\s+/).filter(Boolean).length,
-    0,
-  );
+  let untimed = 0;
+  if (points.length === 0) {
+    for (const m of xml.matchAll(/<coordinates>([\s\S]*?)<\/coordinates>/g)) {
+      untimed += (m[1] ?? '').trim().split(/\s+/).filter(Boolean).length;
+    }
+  }
 
   return { points, undated: points.length === 0 ? untimed : 0 };
+}
+
+/** The first `limit` captures of `pattern`, without materialising the rest. */
+function firstMatches(text: string, pattern: RegExp, limit: number): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(pattern)) {
+    if (out.length >= limit) break;
+    out.push(m[1] ?? '');
+  }
+  return out;
 }
 
 function attr(attrs: string, name: string): string | undefined {
