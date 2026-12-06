@@ -173,8 +173,7 @@ suspend fun weatherFor(trip: Trip): Weather? = withContext(Dispatchers.IO) {
     val host = if (past) "https://archive-api.open-meteo.com/v1/archive" else "https://api.open-meteo.com/v1/forecast"
     val url = "$host?latitude=%.2f&longitude=%.2f&start_date=$start&end_date=$end&daily=weathercode,temperature_2m_max&timezone=auto".format(java.util.Locale.ROOT, place.second, place.first)
     runCatching {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
-        val daily = JSONObject(c.inputStream.bufferedReader().readText()).getJSONObject("daily")
+        val daily = JSONObject(Relay.text(url)).getJSONObject("daily")
         val codes = daily.getJSONArray("weathercode").let { a -> (0 until a.length()).mapNotNull { if (a.isNull(it)) null else a.getInt(it) } }
         val temps = daily.getJSONArray("temperature_2m_max").let { a -> (0 until a.length()).mapNotNull { if (a.isNull(it)) null else a.getDouble(it) } }
         if (codes.isEmpty() || temps.isEmpty()) return@runCatching null

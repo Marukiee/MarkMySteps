@@ -135,19 +135,14 @@ object ViewerApi {
 
     /** One Photon reverse lookup: the name, "" for no result, null when that variant found nothing to go on. */
     private fun photon(query: String): String? {
-        val c = URL("https://photon.komoot.io/reverse?$query").openConnection() as HttpURLConnection
-        try {
-            c.connectTimeout = 5_000; c.readTimeout = 5_000
-            c.setRequestProperty("Accept", "application/json")
-            if (c.responseCode !in 200..299) throw java.io.IOException("photon ${c.responseCode}")
-            val features = JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("features")
-            val p = features?.optJSONObject(0)?.optJSONObject("properties") ?: return null
-            fun s(k: String) = p.optString(k).takeIf { it.isNotBlank() }
-            val city = s("city") ?: s("district") ?: s("locality") ?: s("name") ?: s("county") ?: s("state")
-            // The country in Dutch from its code ("Marokko", not "Morocco"); Photon itself has no Dutch.
-            val country = s("countrycode")?.let { java.util.Locale("", it.uppercase()).getDisplayCountry(Lang.locale).takeIf { n -> n.isNotBlank() } } ?: s("country")
-            return listOfNotNull(city, country).joinToString(", ")
-        } finally { c.disconnect() }
+        // Throws when neither your server nor Photon answered, so the caller asks again next time.
+        val features = JSONObject(Relay.text("https://photon.komoot.io/reverse?$query", 5_000)).optJSONArray("features")
+        val p = features?.optJSONObject(0)?.optJSONObject("properties") ?: return null
+        fun s(k: String) = p.optString(k).takeIf { it.isNotBlank() }
+        val city = s("city") ?: s("district") ?: s("locality") ?: s("name") ?: s("county") ?: s("state")
+        // The country in Dutch from its code ("Marokko", not "Morocco"); Photon itself has no Dutch.
+        val country = s("countrycode")?.let { java.util.Locale("", it.uppercase()).getDisplayCountry(Lang.locale).takeIf { n -> n.isNotBlank() } } ?: s("country")
+        return listOfNotNull(city, country).joinToString(", ")
     }
 
     // ---- The file itself ---------------------------------------------------------------------

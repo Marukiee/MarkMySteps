@@ -124,8 +124,7 @@ object MapRemote {
     }
 
     private fun photon(url: String): JSONArray? = runCatching {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000; setRequestProperty("Accept", "application/json") }
-        try { JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("features") } finally { c.disconnect() }
+        JSONObject(Relay.text(url)).optJSONArray("features")
     }.getOrNull()
 
     private fun dutchCountry(cc: String?, fallback: String): String =

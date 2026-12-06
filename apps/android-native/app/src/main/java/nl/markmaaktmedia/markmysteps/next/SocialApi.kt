@@ -181,15 +181,11 @@ object SocialRemote {
     /** The town at a spot and its country code, from Photon like the web (only the spot leaves the phone). */
     suspend fun townAt(lat: Double, lon: Double): Pair<String, String?>? = withContext(Dispatchers.IO) {
         fun ask(query: String): Pair<String, String?>? {
-            val c = URL("https://photon.komoot.io/reverse?$query").openConnection() as HttpURLConnection
-            return try {
-                c.connectTimeout = 6_000; c.readTimeout = 6_000
-                if (c.responseCode !in 200..299) return null
-                val p = JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("features")?.optJSONObject(0)?.optJSONObject("properties") ?: return null
-                fun s(k: String) = p.optString(k).takeIf { it.isNotBlank() }
-                val name = s("city") ?: s("district") ?: s("locality") ?: s("name") ?: s("county") ?: s("state") ?: return null
-                name to s("countrycode")?.uppercase()
-            } finally { c.disconnect() }
+            val text = runCatching { Relay.text("https://photon.komoot.io/reverse?$query", 6_000) }.getOrNull() ?: return null
+            val p = JSONObject(text).optJSONArray("features")?.optJSONObject(0)?.optJSONObject("properties") ?: return null
+            fun s(k: String) = p.optString(k).takeIf { it.isNotBlank() }
+            val name = s("city") ?: s("district") ?: s("locality") ?: s("name") ?: s("county") ?: s("state") ?: return null
+            return name to s("countrycode")?.uppercase()
         }
         runCatching { ask("lat=${coarse(lat)}&lon=${coarse(lon)}&limit=1&lang=en&osm_tag=place&radius=30") ?: ask("lat=${coarse(lat)}&lon=${coarse(lon)}&limit=1&lang=en") }.getOrNull()
     }

@@ -65,3 +65,30 @@ object TrackBatches {
         return trip to 0..end
     }
 }
+
+
+/**
+ * Weather (Open-Meteo) and place names (Photon), asked through your own server first (Mark): the phone then only
+ * talks to your server, which keeps the answers, so the places and days of a trip do not go to third parties and
+ * nothing is asked twice. When the server does not answer (down, an older version) the address is asked directly.
+ */
+object Relay {
+    val routes = listOf(
+        "https://api.open-meteo.com/v1/forecast" to "/api/proxy/weather/forecast",
+        "https://archive-api.open-meteo.com/v1/archive" to "/api/proxy/weather/archive",
+        "https://photon.komoot.io/api/" to "/api/proxy/places/search",
+        "https://photon.komoot.io/reverse" to "/api/proxy/places/reverse",
+    )
+
+    /** The answer's text; throws an IOException when neither your server nor the service answered. Blocking. */
+    fun text(url: String, timeoutMs: Int = 8_000): String {
+        Api.viaServer(url)?.let { return it }
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = timeoutMs; c.readTimeout = timeoutMs
+            c.setRequestProperty("Accept", "application/json")
+            if (c.responseCode !in 200..299) throw java.io.IOException("${java.net.URL(url).host} ${c.responseCode}")
+            return c.inputStream.bufferedReader().readText()
+        } finally { c.disconnect() }
+    }
+}

@@ -284,6 +284,13 @@ object Api {
 
     suspend fun get(path: String): String = withContext(Dispatchers.IO) { request("GET", path) }
 
+    /** A weather or place address answered by your own server (Relay); null when it should be asked directly. */
+    fun viaServer(url: String): String? {
+        if (!signedIn || base == LocalMode.BASE) return null
+        val (upstream, relay) = Relay.routes.firstOrNull { url.startsWith(it.first + "?") } ?: return null
+        return try { request("GET", relay + url.removePrefix(upstream)) } catch (_: Failure) { null }
+    }
+
     /** A change the user made themselves (a reaction, a comment): sent as it is, nothing else. */
     /**
      * Test mode: started with `--ez dryRun true`, every write is answered here and never leaves the phone, so a
@@ -739,8 +746,7 @@ object Remote {
         if (query.trim().length < 2) return@withContext emptyList()
         val url = URL("https://photon.komoot.io/api/?limit=8&lang=en&osm_tag=place&q=" + java.net.URLEncoder.encode(query.trim(), "UTF-8"))
         runCatching {
-            val c = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
-            val o = JSONObject(c.inputStream.bufferedReader().readText())
+            val o = JSONObject(Relay.text(url.toString()))
             val f = o.getJSONArray("features")
             (0 until f.length()).map { f.getJSONObject(it) }.mapNotNull { x ->
                 val p = x.getJSONObject("properties"); val g = x.getJSONObject("geometry").getJSONArray("coordinates")
@@ -840,8 +846,7 @@ object Remote {
         val host = if (old) "archive-api.open-meteo.com/v1/archive" else "api.open-meteo.com/v1/forecast"
         val url = URL("https://$host?latitude=${coarse(at.second)}&longitude=${coarse(at.first)}&daily=weather_code,temperature_2m_max,precipitation_sum,precipitation_hours&start_date=$day&end_date=$day&timezone=auto")
         val w = runCatching {
-            val c = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
-            val d = JSONObject(c.inputStream.bufferedReader().readText()).getJSONObject("daily")
+            val d = JSONObject(Relay.text(url.toString())).getJSONObject("daily")
             val t = d.getJSONArray("temperature_2m_max").optDouble(0); var code = d.getJSONArray("weather_code").optInt(0, -1)
             val mm = d.optJSONArray("precipitation_sum")?.optDouble(0, 0.0) ?: 0.0
             val hours = d.optJSONArray("precipitation_hours")?.optDouble(0, 0.0) ?: 0.0
