@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { notify } from '../lib/notify';
 import { getTrackingIntervalMin } from '../lib/prefs';
 import { BufferedPoint, bufferPoint, bufferedCount, peekPoints, removePoints } from './buffer';
+import { endOfLastDay } from '../lib/tripDays';
 
 /**
  * Battery-friendly trip tracker.
@@ -365,7 +366,8 @@ export async function flush(): Promise<void> {
 async function refreshTripDeadline(tripId: string): Promise<void> {
   try {
     const trip = await api<{ endDate: string }>(`/trips/${tripId}`);
-    const until = new Date(trip.endDate.slice(0, 10)).getTime() + DAY_MS;
+    // The end of the last day where you are, not at midnight UTC.
+    const until = endOfLastDay(trip.endDate);
     if (Number.isFinite(until)) localStorage.setItem(ACTIVE_UNTIL_KEY, String(until));
   } catch (err) {
     // The trip was deleted while it was being tracked: there is nothing left to

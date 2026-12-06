@@ -9,6 +9,7 @@ import { onTrackerChange, startTracking, TrackerState } from '../tracking/tracke
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 import './tracking-prompt.css';
+import { endOfLastDay, startOfFirstDay } from '../lib/tripDays';
 
 const DISMISS_KEY = 'mms.trackprompt.dismissed';
 const DAY = 86_400_000;
@@ -68,8 +69,8 @@ export function TrackingPrompt() {
       .then((trips) => {
         const now = Date.now();
         const active = trips.find((t) => {
-          const start = new Date(t.startDate).getTime();
-          const end = new Date(t.endDate).getTime() + DAY;
+          const start = startOfFirstDay(t.startDate);
+          const end = endOfLastDay(t.endDate);
           return now >= start - DAY && now <= end;
         });
         if (!active) return;
@@ -78,7 +79,7 @@ export function TrackingPrompt() {
         const canTrack = !!me && (me.role === 'OWNER' || (me.role === 'MEMBER' && me.canTrack));
         if (!canTrack) return;
         // autoTrack trips start silently once begun; others show the prompt.
-        if (active.autoTrack && now >= new Date(active.startDate).getTime()) {
+        if (active.autoTrack && now >= startOfFirstDay(active.startDate)) {
           // Pressing Stop is a choice that has to outlast the next launch.
           if (wasStoppedByUser(active.id)) return;
           void flightFirst(active).then((flying) => {

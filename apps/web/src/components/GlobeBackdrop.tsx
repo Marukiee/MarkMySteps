@@ -8,6 +8,7 @@ import type { Trip } from '../api/types';
 import { airportByCode } from '../lib/airports';
 import { getDefaultAirports, getGlobeStops, type GlobeStopsMode } from '../lib/prefs';
 import './globe.css';
+import { localToday } from '../lib/tripDays';
 
 /** The globe draws at most 60 frames a second, whatever the screen's rate. */
 const MIN_FRAME_MS = 1000 / 60 - 3;
@@ -95,7 +96,7 @@ export function GlobeBackdrop({
     /** Last zoom level the wordmark was told about. */
     let lastToldScale = 1;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
 
     const dayCount = (t: Trip) =>
       Math.max(

@@ -34,6 +34,7 @@ import { intlLocale, t } from '../i18n';
 import { onTrackerChange } from '../tracking/tracker';
 import './trips.css';
 import { TRIPS_CHANGED_EVENT } from '../components/InvitePopup';
+import { daysUntil as daysUntilLocal, localToday } from '../lib/tripDays';
 
 /** How many trips this browser saw last time, to size the placeholders. */
 const TRIP_COUNT_KEY = 'mms.trips.count';
@@ -271,7 +272,7 @@ export function TripsPage() {
         // number of them, under the right headings — rather than guessing, or
         // showing nothing at all.
         try {
-          const today = new Date().toISOString().slice(0, 10);
+          const today = localToday();
           const mine = list.filter((trip) => canEditTrip(trip, user?.id));
           const seen: TripShape = {
             upcoming: mine.filter((trip) => trip.endDate.slice(0, 10) >= today).length,
@@ -322,7 +323,7 @@ export function TripsPage() {
     };
   }, [trips, revealed]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   // Yours = the ones you travelled, as organiser or reisgenoot. A trip you were
   // invited to look at is somebody else's, and gets its own tab.
   const mine = (trips ?? []).filter((trip) => canEditTrip(trip, user?.id));
@@ -766,7 +767,7 @@ function TripCard({
           : t('trips.card.startsIn', { count: startsInDays });
   // An ongoing trip (started, not finished) gets its own "onderweg" pill in the
   // same spot as the countdown — those are mutually exclusive.
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localToday();
   const ongoing =
     trip.startDate.slice(0, 10) <= todayStr && trip.endDate.slice(0, 10) >= todayStr;
   // On somebody else's trip the pill says who is away — "onderweg" on a card
@@ -1052,14 +1053,8 @@ function NewTripForm({ onCreated }: { onCreated: () => void }) {
 }
 
 /** Whole days from today until a trip's start; null once it has started. */
-function daysUntil(startDate: string): number | null {
-  const start = new Date(startDate);
-  start.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const diff = Math.round((start.getTime() - today.getTime()) / 86_400_000);
-  return diff < 0 ? null : diff;
-}
+// Whole local days to the start: see lib/tripDays (a UTC date read at local midnight was a day short in the west).
+const daysUntil = (startDate: string) => daysUntilLocal(startDate);
 
 /**
  * At most two avatars, stacked tight; any extras collapse to a +N chip.

@@ -39,6 +39,7 @@ import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 import { isNative, onTrackerChange, startTracking } from '../tracking/tracker';
 import './tripsettings.css';
+import { endOfLastDay, startOfFirstDay } from '../lib/tripDays';
 
 // Curated, legible swatches for the trip colour picker.
 const TRIP_COLORS = [
@@ -99,7 +100,7 @@ export function TripSettingsPage() {
 
   const isOwner = trip?.ownerId === user?.id;
   const me = trip?.members.find((m) => m.userId === user?.id);
-  const ended = !!trip && new Date(trip.endDate).getTime() + 86_400_000 < Date.now();
+  const ended = !!trip && endOfLastDay(trip.endDate) < Date.now();
   // A guest contributes nothing to the trip — no photos of their own, from
   // Immich or from their gallery, and no track.
   const canEdit = canEditTrip(trip, user?.id);
@@ -174,8 +175,8 @@ export function TripSettingsPage() {
       const started =
         autoTrack &&
         isNative() &&
-        now >= new Date(startDate).getTime() &&
-        now <= new Date(endDate).getTime() + 86_400_000;
+        now >= startOfFirstDay(startDate) &&
+        now <= endOfLastDay(endDate);
       if (started && tripId) void startTracking(tripId);
     } catch (err) {
       // Keep the edit pending, so the next change or leaving the page retries.

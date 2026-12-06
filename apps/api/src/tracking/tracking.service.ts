@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
 import { ManualPointDto, TrackPointDto } from './dto/track-points.dto';
 import { coded } from '../common/i18n';
+import { MAX_UTC_OFFSET_MS } from '../media/photo-day';
 
 export interface BatchResult {
   received: number;
@@ -106,10 +107,13 @@ export class TrackingService {
       where: { id: tripId },
       select: { startDate: true, endDate: true },
     });
+    // Dates are DATE columns (midnight UTC), but a trip's days are the days where
+    // the traveller is: the first day starts up to 14 hours before midnight UTC
+    // (UTC+14) and the last one ends up to 12 hours after it (UTC-12). Cut at UTC
+    // midnight, the evening of the last day on the US west coast was thrown away.
     return {
-      from: trip.startDate.getTime(),
-      // Dates are DATE columns, so the end date is midnight on the last day.
-      to: trip.endDate.getTime() + 86_400_000,
+      from: trip.startDate.getTime() - MAX_UTC_OFFSET_MS,
+      to: trip.endDate.getTime() + 86_400_000 + 12 * 60 * 60 * 1000,
     };
   }
 

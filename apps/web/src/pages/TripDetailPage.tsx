@@ -44,6 +44,7 @@ import { t } from '../i18n';
 import { legTitle } from '../lib/legs';
 import './tripdetail.css';
 import { photoDay } from '../lib/photoDay';
+import { endOfLastDay, localToday } from '../lib/tripDays';
 
 /** The legs to and from home: not places the trip was at. */
 const LEG_STOP_NAMES = new Set(['Heenreis', 'Terugreis', 'Heenvlucht', 'Terugvlucht']);
@@ -965,8 +966,8 @@ export function TripDetailPage() {
   // (between start and end) — not on every past/future trip's map.
   const tripActive =
     !!trip &&
-    trip.startDate.slice(0, 10) <= new Date().toISOString().slice(0, 10) &&
-    new Date(trip.endDate).getTime() + 86_400_000 >= Date.now();
+    trip.startDate.slice(0, 10) <= localToday() &&
+    endOfLastDay(trip.endDate) >= Date.now();
 
   // The button that puts the map back on you is offered exactly when your own
   // dot is on the map to go back to.
