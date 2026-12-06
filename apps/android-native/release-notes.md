@@ -1,5 +1,5 @@
-- Geen uitlog meer bij slecht bereik
-- Trackpunten altijd bij de juiste reis
-- Offline wijzigingen blijven bewaard
-- Planner bewaart wijziging bij snel weggaan
-- Inloggen crasht niet meer
+- Reisgenoot eerst uitnodigen, dan meedoen
+- Licht op de aarde dooft soepel uit
+- Weer en plaatsen via je eigen server
+- Kies of handmatige punten mee gaan
+- Reisdagen op je eigen tijdzone

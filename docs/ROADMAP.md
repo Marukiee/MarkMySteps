@@ -267,19 +267,33 @@ iPhone
 - [x] laag: kleuren van de app konden buiten de hoofdthread crashen; servernaam met "http"; meldingen boven
       de vijf nooit getoond; routebuffer in back-ups; NaN-boog bij tegenovergestelde vliegvelden. 88e7fc2.
 
+### Ronde 2 (6 dec, na Marks keuzes)
+
+- [x] Reisgenoot toevoegen is een uitnodiging: pas na Meedoen toegang, en pas dan haalt de sync foto's
+      binnen. Pop-up of blad met Nee en Meedoen op Android, iPhone en web; ledenlijst toont
+      "uitgenodigd, nog geen antwoord". Server, web, Android, iPhone.
+- [x] Deellink toont geen planningsnotities meer; alleen reisgenoten maken samenvattingen; een gebruiker
+      verwijderen draagt zijn reizen met anderen over aan de langst zittende reisgenoot.
+- [x] Reisdagen op de dag waar je bent (tracking-einde, aankomend), ook op de server.
+- [x] Track wissen: schakelaar "Ook handmatige punten wissen", standaard uit.
+- [x] Weer en plaatsnamen via je eigen server (met cache), terugval op zelf opzoeken. Alle platforms.
+- [x] Aarde: het licht loopt bij een stop door tot in de stop en dooft uit, in plaats van te blijven
+      hangen. Alle platforms.
+- Beslist zo te laten: deellink-wachtwoord blijft minimaal 4 tekens; lid verwijderen haalt zijn foto's weg.
+
 ### Voor Mark (niet gebouwd: ontwerp of keuze)
 
-- [ ] hoog: iedereen op de server kan een ander zonder toestemming als reisgenoot toevoegen; de sync haalt
+- [x] hoog: iedereen op de server kan een ander zonder toestemming als reisgenoot toevoegen; de sync haalt
       dan diens Immich-foto's binnen voor datums die de toevoeger kiest. Dicht met een accepteerstap voor de
       uitgenodigde (nieuw scherm). `trips.service.ts` addMembersByUsername.
-- [ ] Deellink-wachtwoord mag 4 tekens zijn; 8 als minimum?
-- [ ] Gasten mogen samenvattingen maken (tot 96 MB per keer): zo laten of alleen reisgenoten?
-- [ ] Gedeelde link toont ook de planningsnotities van stops (boekingscodes): bedoeld?
-- [ ] Een gebruiker verwijderen wist al zijn reizen, ook met andere leden erop: weigeren of overdragen?
+- [x] Deellink-wachtwoord mag 4 tekens zijn; 8 als minimum?
+- [x] Gasten mogen samenvattingen maken (tot 96 MB per keer): zo laten of alleen reisgenoten?
+- [x] Gedeelde link toont ook de planningsnotities van stops (boekingscodes): bedoeld?
+- [x] Een gebruiker verwijderen wist al zijn reizen, ook met andere leden erop: weigeren of overdragen?
 - [ ] Tijdelijk wachtwoord van een beheerder wordt niet afgedwongen op de server (alleen in de app).
-- [ ] Reisdagen voor tracking en "aankomend" gaan op UTC-dagen, niet op de dag waar je bent.
-- [ ] Track wissen wist ook handmatige punten terwijl de uitleg zegt dat die blijven: wat is bedoeld?
-- [ ] Weer (Open-Meteo) en plaatsen (Komoot) gaan van de telefoon of browser naar derden; via je eigen
+- [x] Reisdagen voor tracking en "aankomend" gaan op UTC-dagen, niet op de dag waar je bent.
+- [x] Track wissen wist ook handmatige punten terwijl de uitleg zegt dat die blijven: wat is bedoeld?
+- [x] Weer (Open-Meteo) en plaatsen (Komoot) gaan van de telefoon of browser naar derden; via je eigen
       server laten lopen?
 - [ ] Een verlopen sessie op Android wist nog steeds wachtrij en punten (alleen nog bij een echte
       weigering, niet meer bij slecht bereik).
