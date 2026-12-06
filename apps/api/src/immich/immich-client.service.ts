@@ -184,12 +184,13 @@ export class ImmichClientService {
     apiKey: string,
     assetId: string,
     size: ThumbnailSize = 'preview',
+    signal?: AbortSignal,
   ): Promise<Response> {
     return this.request(
       serverUrl,
       apiKey,
       `/api/assets/${encodeURIComponent(assetId)}/thumbnail?size=${size}`,
-      { missingIsGone: true },
+      { missingIsGone: true, stream: true, signal },
     );
   }
 
@@ -200,12 +201,17 @@ export class ImmichClientService {
    * thing to look at and the wrong thing to keep: a download should hand back
    * the picture the camera took, metadata and all.
    */
-  async fetchOriginal(serverUrl: string, apiKey: string, assetId: string): Promise<Response> {
+  async fetchOriginal(
+    serverUrl: string,
+    apiKey: string,
+    assetId: string,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     return this.request(
       serverUrl,
       apiKey,
       `/api/assets/${encodeURIComponent(assetId)}/original`,
-      { missingIsGone: true },
+      { missingIsGone: true, stream: true, signal },
     );
   }
 
@@ -215,11 +221,10 @@ export class ImmichClientService {
     apiKey: string,
     assetId: string,
     range?: string,
+    signal?: AbortSignal,
   ): Promise<Response> {
-    const url = new URL(
-      `/api/assets/${encodeURIComponent(assetId)}/video/playback`,
-      serverUrl.endsWith('/') ? serverUrl : `${serverUrl}/`,
-    );
+    const url = apiUrl(serverUrl, `/api/assets/${encodeURIComponent(assetId)}/video/playback`);
+    const deadline = untilHeaders(60_000, signal);
     let res: Response;
     try {
       res = await guardedFetch(url, {
@@ -227,11 +232,13 @@ export class ImmichClientService {
           'x-api-key': apiKey,
           ...(range ? { range } : {}),
         },
-        signal: AbortSignal.timeout(60_000),
+        signal: deadline.signal,
       });
     } catch (err) {
       this.logger.warn(`Immich video request failed: ${String(err)}`);
       throw new BadGatewayException('Could not reach the Immich server');
+    } finally {
+      deadline.headersIn();
     }
     if (!res.ok && res.status !== 206) {
       throw new BadGatewayException(`Immich responded with ${res.status}`);
@@ -243,9 +250,21 @@ export class ImmichClientService {
     serverUrl: string,
     apiKey: string,
     path: string,
-    options: { method?: string; body?: unknown; missingIsGone?: boolean } = {},
+    options: {
+      method?: string;
+      body?: unknown;
+      missingIsGone?: boolean;
+      /** A body the caller streams to a client: the deadline ends with the headers. */
+      stream?: boolean;
+      /** Aborts the request, for a client that went away. */
+      signal?: AbortSignal;
+    } = {},
   ): Promise<Response> {
-    const url = new URL(path, ensureTrailingSlash(serverUrl));
+    const url = apiUrl(serverUrl, path);
+    // JSON answers keep the deadline over the whole body. A photo or video that
+    // is streamed on only has to start in time: cutting it off later killed
+    // every download that took longer than the deadline.
+    const deadline = options.stream ? untilHeaders(REQUEST_TIMEOUT_MS, options.signal) : null;
     let res: Response;
     try {
       // Never follows a redirect (an Immich API endpoint never sends one) and
@@ -258,11 +277,13 @@ export class ImmichClientService {
           ...(options.body ? { 'content-type': 'application/json' } : {}),
         },
         body: options.body ? JSON.stringify(options.body) : undefined,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: deadline?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (err) {
       this.logger.warn(`Immich request failed: ${String(err)}`);
       throw new BadGatewayException('Could not reach the Immich server');
+    } finally {
+      deadline?.headersIn();
     }
 
     if (!res.ok) {
@@ -309,4 +330,27 @@ function displayedSize(exif: RawAsset['exifInfo']): { width: number | null; heig
 
 function ensureTrailingSlash(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;
+}
+
+/**
+ * An Immich API address under the server URL. The path is made relative: with a
+ * leading slash, `new URL` threw away a base path, so an Immich served under
+ * https://host/immich/ was asked at https://host/api/ and never answered.
+ */
+function apiUrl(serverUrl: string, path: string): URL {
+  return new URL(path.replace(/^\/+/, ''), ensureTrailingSlash(serverUrl));
+}
+
+/**
+ * A signal that aborts when the headers take longer than `ms`, or when `caller`
+ * aborts (the client went away). Call headersIn() once the response is there:
+ * the deadline stops, the caller's abort keeps working for the body.
+ */
+function untilHeaders(ms: number, caller?: AbortSignal): { signal: AbortSignal; headersIn: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('Immich took too long to answer')), ms);
+  const onCaller = () => controller.abort(caller?.reason);
+  if (caller?.aborted) onCaller();
+  else caller?.addEventListener('abort', onCaller, { once: true });
+  return { signal: controller.signal, headersIn: () => clearTimeout(timer) };
 }

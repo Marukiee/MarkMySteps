@@ -162,6 +162,18 @@ export class ImmichSyncService {
             },
             select: { id: true, tripId: true, userId: true, takenAt: true, assetType: true },
           });
+          // Nothing at all from Immich while this person has photos here is
+          // far more often a new key without rights, a reinstalled or
+          // reindexing Immich or another server than every photo deleted at
+          // once. Dropping them would take every comment and reaction on them
+          // along (cascade), and those never come back. Keep them and say so.
+          if (found.length === 0 && doomed.length > 0) {
+            await this.connections.recordSyncResult(
+              userId,
+              `Immich returned no photos for this trip; the ${doomed.length} already here were kept`,
+            );
+            continue;
+          }
           dropped.push(...doomed);
           const { count: removed } = await this.prisma.mediaRef.deleteMany({
             where: { id: { in: doomed.map((d) => d.id) } },

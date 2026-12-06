@@ -834,9 +834,16 @@ export class TripsService {
     if (memberId === trip.ownerId) {
       throw new BadRequestException('The owner cannot leave their own trip');
     }
-    await this.prisma.tripMember.delete({
-      where: { tripId_userId: { tripId, userId: memberId } },
-    });
+    // Their photos go with them, as when somebody is turned down to guest:
+    // left behind they stayed on the page and in share links, still fetched
+    // with the Immich key of a person who is no longer on the trip. Their
+    // route points stay; whether those should go too is a separate question.
+    await this.prisma.$transaction([
+      this.prisma.mediaRef.deleteMany({ where: { tripId, userId: memberId } }),
+      this.prisma.tripMember.delete({
+        where: { tripId_userId: { tripId, userId: memberId } },
+      }),
+    ]);
   }
 
   private assertOwner(trip: Trip, userId: string): void {

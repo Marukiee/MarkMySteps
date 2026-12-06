@@ -20,8 +20,6 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Response as ExpressResponse } from 'express';
 import { IsOptional, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
-import { Readable } from 'node:stream';
-import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import type { JwtPayload } from '../auth/auth.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PublicCommentDto } from '../comments/comments.controller';
@@ -36,6 +34,7 @@ import { PlannedStop, StopsService } from '../stops/stops.service';
 import { RouteCollection, TrackingService } from '../tracking/tracking.service';
 import { countStopPlaces, TripsService } from '../trips/trips.service';
 import { ShareLinkInfo, ShareService, ShareTokenPayload } from './share.service';
+import { abortWhenClosed, pipeUpstream } from '../common/pipe-upstream';
 
 class CreateShareDto {
   @IsOptional()
@@ -308,12 +307,14 @@ export class SharePublicController {
             credentials.serverUrl,
             credentials.apiKey,
             media.immichAssetId,
+            abortWhenClosed(res),
           )
         : await this.immich.fetchThumbnail(
             credentials.serverUrl,
             credentials.apiKey,
             media.immichAssetId,
             size === 'preview' ? 'preview' : 'thumbnail',
+            abortWhenClosed(res),
           );
     res.setHeader('Content-Type', upstream.headers.get('content-type') ?? 'image/jpeg');
     const disposition = upstream.headers.get('content-disposition');
@@ -323,11 +324,9 @@ export class SharePublicController {
     // A media id always resolves to the same picture, so the browser can keep
     // it without revalidating — scrolling back up costs nothing.
     res.setHeader('Cache-Control', 'private, max-age=86400, immutable');
-    if (upstream.body) {
-      Readable.fromWeb(upstream.body as NodeReadableStream).pipe(res);
-    } else {
-      res.end();
-    }
+    // Through pipeline: a stream that breaks off halfway must not take the
+    // whole server down with it.
+    await pipeUpstream(upstream, res);
   }
 
   /**
@@ -360,6 +359,7 @@ export class SharePublicController {
       credentials.apiKey,
       media.immichAssetId,
       range,
+      abortWhenClosed(res),
     );
 
     res.status(upstream.status);
@@ -368,11 +368,9 @@ export class SharePublicController {
       if (value) res.setHeader(header, value);
     }
     res.setHeader('Cache-Control', 'private, no-store');
-    if (upstream.body) {
-      Readable.fromWeb(upstream.body as NodeReadableStream).pipe(res);
-    } else {
-      res.end();
-    }
+    // Through pipeline: a stream that breaks off halfway must not take the
+    // whole server down with it.
+    await pipeUpstream(upstream, res);
   }
 
   /**

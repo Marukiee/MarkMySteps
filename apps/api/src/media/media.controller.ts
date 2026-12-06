@@ -14,8 +14,6 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { Throttle } from '@nestjs/throttler';
 import type { Response as ExpressResponse } from 'express';
-import { Readable } from 'node:stream';
-import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import type { JwtPayload } from '../auth/auth.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -26,6 +24,7 @@ import { ImmichSyncService, SyncResult } from '../immich/immich-sync.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
 import { MediaItem, MediaService } from './media.service';
+import { abortWhenClosed, pipeUpstream } from '../common/pipe-upstream';
 
 interface VideoTokenPayload {
   scope: 'media-video';
@@ -136,12 +135,14 @@ export class MediaController {
               credentials.serverUrl,
               credentials.apiKey,
               media.immichAssetId,
+              abortWhenClosed(res),
             )
           : await this.immich.fetchThumbnail(
               credentials.serverUrl,
               credentials.apiKey,
               media.immichAssetId,
               size === 'thumbnail' ? 'thumbnail' : 'preview',
+              abortWhenClosed(res),
             );
     } catch (err) {
       // Gone from Immich: forget it here too, rather than serving a hole in
@@ -160,11 +161,9 @@ export class MediaController {
     if (length) res.setHeader('Content-Length', length);
     // Private: responses are per-user authorized; never cache in shared proxies.
     res.setHeader('Cache-Control', 'private, max-age=86400');
-    if (upstream.body) {
-      Readable.fromWeb(upstream.body as NodeReadableStream).pipe(res);
-    } else {
-      res.end();
-    }
+    // Through pipeline: a stream that breaks off halfway must not take the
+    // whole server down with it.
+    await pipeUpstream(upstream, res);
   }
 }
 
@@ -213,6 +212,7 @@ export class MediaVideoController {
       credentials.apiKey,
       media.immichAssetId,
       range,
+      abortWhenClosed(res),
     );
 
     res.status(upstream.status);
@@ -221,10 +221,8 @@ export class MediaVideoController {
       if (value) res.setHeader(header, value);
     }
     res.setHeader('Cache-Control', 'private, no-store');
-    if (upstream.body) {
-      Readable.fromWeb(upstream.body as NodeReadableStream).pipe(res);
-    } else {
-      res.end();
-    }
+    // Through pipeline: a stream that breaks off halfway must not take the
+    // whole server down with it.
+    await pipeUpstream(upstream, res);
   }
 }
