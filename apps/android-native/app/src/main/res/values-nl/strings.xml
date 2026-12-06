@@ -712,4 +712,8 @@
     <string name="access_invite_decline">Nee</string>
     <string name="access_invite_failed">Dat lukte niet, probeer het opnieuw</string>
     <string name="people_invited">uitgenodigd, nog geen antwoord</string>
+    <string name="tripsettings_wipe_manual">Ook handmatige punten wissen</string>
+    <string name="tripsettings_wipe_manual_hint">De punten die je zelf op de kaart zette. Staat dit uit, dan blijven ze staan.</string>
+    <string name="tripsettings_wipe_keeps_manual">Je handmatige punten blijven staan.</string>
+    <string name="tripsettings_wipe_with_manual">Je handmatige punten gaan ook weg.</string>
 </resources>

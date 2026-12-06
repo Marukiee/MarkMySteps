@@ -721,3 +721,10 @@
 :root[data-theme='dark'] .ts-danger .ts-actions-bottom {
   border-top-color: #5a3129;
 }
+
+/* The choice to take hand-placed points along, right under the day picker. */
+.ts-wipe-manual {
+  margin-top: 0.7rem;
+  padding: 0;
+  background: none;
+}

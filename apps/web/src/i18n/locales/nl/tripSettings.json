@@ -80,5 +80,9 @@
   "tripSettings.danger.routes.confirmBody": "Alleen de automatisch getekende routes (via wegen) worden verwijderd. Je eigen getrackte GPS blijft staan.",
   "tripSettings.danger.routes.done_one": "{count} automatisch routepunt verwijderd.",
   "tripSettings.danger.routes.done_other": "{count} automatische routepunten verwijderd.",
-  "tripSettings.danger.deleteTrip": "Reis verwijderen"
+  "tripSettings.danger.deleteTrip": "Reis verwijderen",
+  "tripSettings.danger.tracked.alsoManual": "Ook handmatige punten wissen",
+  "tripSettings.danger.tracked.alsoManualBody": "De punten die je zelf op de kaart zette. Staat dit uit, dan blijven ze staan.",
+  "tripSettings.danger.tracked.keepsManual": "Je handmatige punten blijven staan.",
+  "tripSettings.danger.tracked.withManual": "Je handmatige punten gaan ook weg."
 }

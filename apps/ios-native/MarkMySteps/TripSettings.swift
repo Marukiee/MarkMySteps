@@ -51,9 +51,10 @@ enum TripSettingsRemote {
         return (n("usersSynced"), n("assetsFound"), n("assetsAdded"))
     }
 
-    /// Your own tracked points, all or of one day; answers how many went.
-    static func wipeTracked(_ id: String, day: Date?) async throws -> Int {
-        let path = "/api/trips/\(id)/tracked" + (day.map { "?day=\(PlannerRemote.isoDay($0))" } ?? "")
+    /// Your own tracked points, all or of one day; `manual` takes the hand-placed ones too. Answers how many went.
+    static func wipeTracked(_ id: String, day: Date?, manual: Bool = false) async throws -> Int {
+        let query = [day.map { "day=\(PlannerRemote.isoDay($0))" }, manual ? "manual=1" : nil].compactMap { $0 }.joined(separator: "&")
+        let path = "/api/trips/\(id)/tracked" + (query.isEmpty ? "" : "?\(query)")
         let o = try JSONSerialization.jsonObject(with: await Api.shared.send("DELETE", path)) as? [String: Any]
         return (o?["deleted"] as? NSNumber)?.intValue ?? 0
     }
@@ -707,6 +708,8 @@ private struct DangerSection: View {
     @State private var busy = false
     @State private var note: String?
     @State private var typed = ""
+    /// Wiping the track also takes the points put on the map by hand: off unless chosen.
+    @State private var wipeManual = false
 
     enum Ask: Identifiable { case day, all, routes, delete, leave; var id: Self { self } }
 
@@ -727,6 +730,14 @@ private struct DangerSection: View {
                     .buttonStyle(.borderless)
                     quiet("Wis dag", enabled: day != nil) { ask = .day }
                 }
+                // The choice is the person's: points put on the map by hand stay unless they say so.
+                Toggle(isOn: $wipeManual.animation(.calm)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Ook handmatige punten wissen").font(.inter(15, 550)).foregroundStyle(Brand.ink)
+                        Text("De punten die je zelf op de kaart zette. Staat dit uit, dan blijven ze staan.").font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
+                    }
+                }
+                .tint(Brand.accent)
                 quiet("Alles wissen", enabled: true) { ask = .all }
             } header: { Text("Verwijderen") }
             Section {
@@ -783,8 +794,8 @@ private struct DangerSection: View {
 
     private func message(_ a: Ask) -> String {
         switch a {
-        case .day: "Weet je zeker dat je de tracking van \(day.map { Format.shortDay($0) } ?? "deze dag") wilt verwijderen? Dit kan niet ongedaan worden gemaakt."
-        case .all: "Weet je zeker dat je alle getrackte data van deze reis wilt verwijderen? Dit kan niet ongedaan worden gemaakt."
+        case .day: "Weet je zeker dat je de tracking van \(day.map { Format.shortDay($0) } ?? "deze dag") wilt verwijderen? Dit kan niet ongedaan worden gemaakt. " + (wipeManual ? "Je handmatige punten gaan ook weg." : "Je handmatige punten blijven staan.")
+        case .all: "Weet je zeker dat je alle getrackte data van deze reis wilt verwijderen? Dit kan niet ongedaan worden gemaakt. " + (wipeManual ? "Je handmatige punten gaan ook weg." : "Je handmatige punten blijven staan.")
         case .routes: "Alleen de automatisch getekende routes worden verwijderd. Je eigen getrackte GPS blijft staan."
         case .delete: "\(trip.title) wordt verwijderd met alle stops, routes en notities. Je foto's blijven in Immich. Typ de naam van de reis om te bevestigen."
         case .leave: "Je verdwijnt uit \(trip.title). De organisator kan je later opnieuw toevoegen."
@@ -811,11 +822,11 @@ private struct DangerSection: View {
             do {
                 switch a {
                 case .day:
-                    let n = try await TripSettingsRemote.wipeTracked(rid, day: day)
+                    let n = try await TripSettingsRemote.wipeTracked(rid, day: day, manual: wipeManual)
                     note = "\(n) \(n == 1 ? "trackpunt" : "trackpunten") verwijderd."
                     day = nil
                 case .all:
-                    let n = try await TripSettingsRemote.wipeTracked(rid, day: nil)
+                    let n = try await TripSettingsRemote.wipeTracked(rid, day: nil, manual: wipeManual)
                     note = "\(n) \(n == 1 ? "trackpunt" : "trackpunten") verwijderd."
                 case .routes:
                     let n = try await TripSettingsRemote.wipeRouteFills(rid)

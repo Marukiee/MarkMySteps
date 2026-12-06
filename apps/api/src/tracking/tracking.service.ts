@@ -267,21 +267,28 @@ export class TrackingService {
   }
 
   /**
-   * Wipes the caller's own tracked/imported route data for a trip (keeps
-   * manual waypoints). With `day` (YYYY-MM-DD) only that calendar day is
-   * cleared. The trip itself is untouched.
+   * Wipes the caller's own tracked/imported route data for a trip. Points put
+   * on the map by hand stay, unless `includeManual` (the person chooses). With
+   * `day` (YYYY-MM-DD) only that calendar day is cleared. The trip itself is
+   * untouched.
    */
   async clearTracked(
     tripId: string,
     userId: string,
     day?: string,
+    includeManual = false,
   ): Promise<{ deleted: number }> {
     await this.trips.getForEditor(tripId, userId);
     const where: Prisma.LocationPointWhereInput = {
       tripId,
       userId,
       source: {
-        in: [PointSource.TRACKED, PointSource.IMPORTED, PointSource.MANUAL, PointSource.ROUTE_FILL],
+        in: [
+          PointSource.TRACKED,
+          PointSource.IMPORTED,
+          PointSource.ROUTE_FILL,
+          ...(includeManual ? [PointSource.MANUAL] : []),
+        ],
       },
     };
     if (day) {

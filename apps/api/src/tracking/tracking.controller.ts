@@ -110,14 +110,18 @@ export class TrackingController {
     return this.tracking.addManualPoint(tripId, user.sub, dto);
   }
 
-  /** Wipe the caller's tracked route data (optionally just one day). */
+  /**
+   * Wipe the caller's tracked route data (optionally just one day). Points put
+   * on the map by hand stay unless `manual=1`: the person chooses.
+   */
   @Delete('tracked')
   clearTracked(
     @CurrentUser() user: JwtPayload,
     @Param('tripId', ParseUUIDPipe) tripId: string,
     @Query('day') day?: string,
+    @Query('manual') manual?: string,
   ): Promise<{ deleted: number }> {
-    return this.tracking.clearTracked(tripId, user.sub, day);
+    return this.tracking.clearTracked(tripId, user.sub, day, manual === '1' || manual === 'true');
   }
 
   /**

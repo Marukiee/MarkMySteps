@@ -188,9 +188,11 @@ object SettingsRemote {
 
     suspend fun sync(id: String): Sync = JSONObject(Api.send("POST", "/api/trips/$id/sync")).let { Sync(it.optInt("usersSynced"), it.optInt("assetsFound"), it.optInt("assetsAdded")) }
 
-    /** Your own tracked points, all or one day (yyyy-MM-dd); answers how many went. */
-    suspend fun wipeTracked(id: String, day: String?): Int =
-        JSONObject(Api.send("DELETE", "/api/trips/$id/tracked" + (day?.let { "?day=$it" } ?: ""))).optInt("deleted")
+    /** Your own tracked points, all or one day (yyyy-MM-dd); [manual] takes the hand-placed ones too. Answers how many went. */
+    suspend fun wipeTracked(id: String, day: String?, manual: Boolean = false): Int {
+        val query = listOfNotNull(day?.let { "day=$it" }, if (manual) "manual=1" else null).joinToString("&")
+        return JSONObject(Api.send("DELETE", "/api/trips/$id/tracked" + if (query.isEmpty()) "" else "?$query")).optInt("deleted")
+    }
 
     suspend fun wipeRouteFills(id: String): Int = JSONObject(Api.send("DELETE", "/api/trips/$id/route-fill")).optInt("deleted")
 

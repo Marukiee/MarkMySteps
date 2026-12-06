@@ -555,6 +555,8 @@ private fun DangerPanel(trip: Trip, id: String, isOwner: Boolean, canEdit: Boole
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var typed by remember { mutableStateOf("") }
+    // Wiping the track also takes the points put on the map by hand: off unless chosen.
+    var wipeManual by remember { mutableStateOf(false) }
     Header(stringResource(R.string.tripsettings_delete))
     if (canEdit) Panel {
         Text(stringResource(R.string.tripsettings_wipe_tracked), style = TitleStyle.copy(color = cs.onSurface))
@@ -562,6 +564,14 @@ private fun DangerPanel(trip: Trip, id: String, isOwner: Boolean, canEdit: Boole
         ButtonRow {
             SoftButton(day?.let { shortDate(it) } ?: stringResource(R.string.tripsettings_day_pick), { pickDay = true }, Modifier.weight(1f), icon = listOf(P("M8 2v4"), P("M16 2v4"), P("M3 10h18"), P("M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z")))
             QuietDangerButton(stringResource(R.string.tripsettings_wipe_day), { ask = "day" }, Modifier.weight(1f), enabled = day != null && !busy)
+        }
+        // The choice is the person's: points put on the map by hand stay unless they say so.
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(stringResource(R.string.tripsettings_wipe_manual), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurface))
+                Text(stringResource(R.string.tripsettings_wipe_manual_hint), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 17.sp, color = cs.onSurfaceVariant))
+            }
+            AppSwitch(wipeManual) { wipeManual = !wipeManual }
         }
         QuietDangerButton(stringResource(R.string.tripsettings_wipe_all), { ask = "all" }, Modifier.fillMaxWidth(), enabled = !busy)
     }
@@ -583,10 +593,10 @@ private fun DangerPanel(trip: Trip, id: String, isOwner: Boolean, canEdit: Boole
         scope.launch { note = runCatching { block() }.fold({ it to false }, { (it.message ?: Lang.text(R.string.tripsettings_wipe_failed)) to true }); busy = false }
     }
     when (ask) {
-        "day" -> Confirm(stringResource(R.string.tripsettings_wipe_tracking_title), stringResource(R.string.tripsettings_wipe_day_text, "${day?.let { shortDate(it) }}"), stringResource(R.string.tripsettings_wipe),
-            onConfirm = { val d = day; run { val n = SettingsRemote.wipeTracked(id, d); day = null; Lang.plural(R.plurals.tripsettings_wiped_track, n) } }, onDismiss = { ask = null })
-        "all" -> Confirm(stringResource(R.string.tripsettings_wipe_tracking_title), stringResource(R.string.tripsettings_wipe_all_text), stringResource(R.string.tripsettings_wipe),
-            onConfirm = { run { val n = SettingsRemote.wipeTracked(id, null); Lang.plural(R.plurals.tripsettings_wiped_track, n) } }, onDismiss = { ask = null })
+        "day" -> Confirm(stringResource(R.string.tripsettings_wipe_tracking_title), stringResource(R.string.tripsettings_wipe_day_text, "${day?.let { shortDate(it) }}") + " " + stringResource(if (wipeManual) R.string.tripsettings_wipe_with_manual else R.string.tripsettings_wipe_keeps_manual), stringResource(R.string.tripsettings_wipe),
+            onConfirm = { val d = day; val m = wipeManual; run { val n = SettingsRemote.wipeTracked(id, d, m); day = null; Lang.plural(R.plurals.tripsettings_wiped_track, n) } }, onDismiss = { ask = null })
+        "all" -> Confirm(stringResource(R.string.tripsettings_wipe_tracking_title), stringResource(R.string.tripsettings_wipe_all_text) + " " + stringResource(if (wipeManual) R.string.tripsettings_wipe_with_manual else R.string.tripsettings_wipe_keeps_manual), stringResource(R.string.tripsettings_wipe),
+            onConfirm = { val m = wipeManual; run { val n = SettingsRemote.wipeTracked(id, null, m); Lang.plural(R.plurals.tripsettings_wiped_track, n) } }, onDismiss = { ask = null })
         "routes" -> Confirm(stringResource(R.string.tripsettings_wipe_routes_title), stringResource(R.string.tripsettings_wipe_routes_text), stringResource(R.string.tripsettings_wipe),
             onConfirm = { run { val n = SettingsRemote.wipeRouteFills(id); Lang.plural(R.plurals.tripsettings_wiped_routes, n) } }, onDismiss = { ask = null })
         "delete" -> Confirm(

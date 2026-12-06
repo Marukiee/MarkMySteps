@@ -713,4 +713,8 @@
     <string name="access_invite_decline">No</string>
     <string name="access_invite_failed">That did not work, try again</string>
     <string name="people_invited">invited, no answer yet</string>
+    <string name="tripsettings_wipe_manual">Also wipe manual points</string>
+    <string name="tripsettings_wipe_manual_hint">The points you put on the map yourself. With this off, they stay.</string>
+    <string name="tripsettings_wipe_keeps_manual">Your manual points stay.</string>
+    <string name="tripsettings_wipe_with_manual">Your manual points go too.</string>
 </resources>

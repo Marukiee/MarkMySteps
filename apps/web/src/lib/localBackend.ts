@@ -712,8 +712,12 @@ route('DELETE', '/trips/:id/points/:pointId', async (_req, [, pointId]) => {
 
 route('DELETE', '/trips/:id/tracked', async (req, [id]) => {
   const day = req.query.get('day');
+  // Points put on the map by hand stay unless the person chose to wipe them too, as on the server.
+  const manual = req.query.get('manual') === '1';
   const points = await dbByTrip<StoredPoint>('points', id!);
-  const doomed = points.filter((p) => !day || p.recordedAt.slice(0, 10) === day);
+  const doomed = points.filter(
+    (p) => (!day || p.recordedAt.slice(0, 10) === day) && (manual || p.source !== 'MANUAL'),
+  );
   await dbDeleteMany('points', doomed.map((p) => p.id));
   return { deleted: doomed.length };
 });

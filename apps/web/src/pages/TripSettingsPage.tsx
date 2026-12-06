@@ -63,6 +63,8 @@ export function TripSettingsPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [autoTrack, setAutoTrack] = useState(false);
+  /** Wiping the track also takes the points put on the map by hand: off unless chosen. */
+  const [wipeManual, setWipeManual] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -249,9 +251,12 @@ export function TripSettingsPage() {
     if (!tripId) return;
     const ok = await confirmModal({
       title: t('tripSettings.danger.tracked.confirmTitle'),
-      body: day
-        ? t('tripSettings.danger.tracked.confirmDay', { day })
-        : t('tripSettings.danger.tracked.confirmAll'),
+      body:
+        (day
+          ? t('tripSettings.danger.tracked.confirmDay', { day })
+          : t('tripSettings.danger.tracked.confirmAll')) +
+        ' ' +
+        (wipeManual ? t('tripSettings.danger.tracked.withManual') : t('tripSettings.danger.tracked.keepsManual')),
       confirmLabel: t('tripSettings.danger.wipe'),
       danger: true,
     });
@@ -260,7 +265,7 @@ export function TripSettingsPage() {
     setClearMsg(null);
     try {
       const res = await api<{ deleted: number }>(
-        `/trips/${tripId}/tracked${day ? `?day=${day}` : ''}`,
+        `/trips/${tripId}/tracked?${new URLSearchParams({ ...(day ? { day } : {}), ...(wipeManual ? { manual: '1' } : {}) })}`,
         { method: 'DELETE' },
       );
       setClearMsg(t('tripSettings.danger.tracked.done', { count: res.deleted }));
@@ -685,6 +690,18 @@ export function TripSettingsPage() {
                     {t('tripSettings.danger.tracked.wipeDay')}
                   </button>
                 </div>
+                {/* The choice is the person's: points put on the map by hand stay unless they say so. */}
+                <label className="ts-toggle ts-wipe-manual">
+                  <div>
+                    <strong>{t('tripSettings.danger.tracked.alsoManual')}</strong>
+                    <span className="muted">{t('tripSettings.danger.tracked.alsoManualBody')}</span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={wipeManual}
+                    onChange={(e) => setWipeManual(e.target.checked)}
+                  />
+                </label>
               </div>
               <button
                 className="btn btn-danger"

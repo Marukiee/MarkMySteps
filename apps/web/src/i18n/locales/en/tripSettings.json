@@ -80,5 +80,9 @@
   "tripSettings.danger.routes.confirmBody": "Only the automatically drawn routes (along roads) are deleted. Your own tracked GPS stays.",
   "tripSettings.danger.routes.done_one": "{count} automatic route point deleted.",
   "tripSettings.danger.routes.done_other": "{count} automatic route points deleted.",
-  "tripSettings.danger.deleteTrip": "Delete trip"
+  "tripSettings.danger.deleteTrip": "Delete trip",
+  "tripSettings.danger.tracked.alsoManual": "Also wipe manual points",
+  "tripSettings.danger.tracked.alsoManualBody": "The points you put on the map yourself. With this off, they stay.",
+  "tripSettings.danger.tracked.keepsManual": "Your manual points stay.",
+  "tripSettings.danger.tracked.withManual": "Your manual points go too."
 }
