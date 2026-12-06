@@ -35,7 +35,7 @@
   "social.bell.openTrip": "Reis openen",
   "social.bell.ignore": "Verzoek negeren",
   "social.bell.remove": "Melding weghalen",
-  "social.bell.tripAdded": "{who} heeft je toegevoegd aan {trip}.",
+  "social.bell.tripAdded": "{who} nodigde je uit voor {trip}.",
   "social.bell.accessRequested": "{who} vraagt toegang tot {trip}.",
   "social.bell.accessApproved": "{who} heeft je toegelaten tot {trip}.",
   "social.bell.accessDenied": "{who} heeft je verzoek voor {trip} afgewezen.",
@@ -46,8 +46,8 @@
   "social.bell.ago.yesterday": "gisteren",
   "social.bell.ago.days_one": "{count} dag geleden",
   "social.bell.ago.days_other": "{count} dagen geleden",
-  "social.invite.title_one": "Je bent toegevoegd aan {count} reis!",
-  "social.invite.title_other": "Je bent toegevoegd aan {count} reizen!",
+  "social.invite.title_one": "Je bent uitgenodigd voor {count} reis",
+  "social.invite.title_other": "Je bent uitgenodigd voor {count} reizen",
   "social.invite.by": "door {name}",
   "social.invite.later": "Later",
   "social.invite.viewTrip": "Bekijk de reis",
@@ -86,5 +86,8 @@
   "social.reactions.likes_other": "{count} likes",
   "social.reactions.change": "Je like wijzigen",
   "social.reactions.like": "Like",
-  "social.reactions.unlike": "Like weghalen"
+  "social.reactions.unlike": "Like weghalen",
+  "social.invite.why": "Pas als je meedoet zie je de reis en komen je foto's erbij.",
+  "social.invite.accept": "Meedoen",
+  "social.invite.decline": "Nee"
 }

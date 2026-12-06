@@ -246,3 +246,9 @@
 .member-menu > button.member-menu-danger svg {
   color: #b3402a;
 }
+
+/* Invited, no answer yet: the row is there, quieter, until they join. */
+.members-list li.is-invited {
+  opacity: 0.62;
+  transition: opacity 0.3s var(--ease);
+}

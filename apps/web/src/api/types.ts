@@ -50,6 +50,8 @@ export interface TripMember {
   userId: string;
   role: TripRole;
   canTrack: boolean;
+  /** Invited and not accepted yet (missing on an older server: accepted). */
+  pending?: boolean;
   /** The days they were there, 'YYYY-MM-DD'; null (or missing on an older
    *  server) is from the first day or to the last. */
   fromDate?: string | null;

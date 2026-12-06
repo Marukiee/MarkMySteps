@@ -93,5 +93,6 @@
   "trips.coverPreview.intro": "When a trip has no photos yet, it gets its own colour and a little icon that follows from its name. Anything not recognised keeps the compass.",
   "trips.coverPreview.try": "Try it yourself",
   "trips.coverPreview.placeholder": "Type a trip name",
-  "trips.coverPreview.fallbackSample": "Valencia in May"
+  "trips.coverPreview.fallbackSample": "Valencia in May",
+  "trips.members.invited": "invited, no answer yet"
 }

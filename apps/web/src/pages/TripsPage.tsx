@@ -33,6 +33,7 @@ import { tripGlyph, tripGlyphSize, tripGlyphStroke } from '../lib/tripGlyph';
 import { intlLocale, t } from '../i18n';
 import { onTrackerChange } from '../tracking/tracker';
 import './trips.css';
+import { TRIPS_CHANGED_EVENT } from '../components/InvitePopup';
 
 /** How many trips this browser saw last time, to size the placeholders. */
 const TRIP_COUNT_KEY = 'mms.trips.count';
@@ -287,6 +288,13 @@ export function TripsPage() {
   }
 
   useEffect(load, []);
+  // A trip you just joined from an invitation belongs on the list straight away.
+  useEffect(() => {
+    const reload = () => load();
+    window.addEventListener(TRIPS_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(TRIPS_CHANGED_EVENT, reload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /**
    * The cards arrive once there is a screen to arrive on.

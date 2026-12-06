@@ -31,7 +31,8 @@ export function TripCover({
   // As the apps: the cover's tone, else the trip's own colour, else a calm tone of its own, so the figures
   // always lean to the trip instead of plain beige.
   const tone = useCoverTone(coverId) ?? trip.color ?? fallbackTone(trip.id);
-  const people = trip.members.filter((m) => m.role !== 'GUEST');
+  // Not a face on the cover until they joined.
+  const people = trip.members.filter((m) => m.role !== 'GUEST' && !m.pending);
   return (
     <div className="td-cover-block">
       <div className={`td-cover ${coverId ? 'has-photo' : 'no-photo'}`}

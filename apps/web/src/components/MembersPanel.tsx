@@ -92,13 +92,16 @@ export function MembersPanel({ trip, onChanged }: { trip: Trip; onChanged: () =>
   /** The line under a name: what they are on this trip, in a few words. */
   const subtitle = (m: Member) =>
     [
-      m.role === 'OWNER'
-        ? t('trips.members.role.owner')
-        : m.role === 'GUEST'
-          ? t('trips.members.role.guest')
-          : t('trips.members.role.member'),
-      m.role !== 'GUEST' && partial(m) ? daysLabel(m) : null,
-      m.role === 'MEMBER' && !m.canTrack ? t('trips.members.noTracking') : null,
+      // Not on the trip until they say yes: that is all there is to say yet.
+      m.pending
+        ? t('trips.members.invited')
+        : m.role === 'OWNER'
+          ? t('trips.members.role.owner')
+          : m.role === 'GUEST'
+            ? t('trips.members.role.guest')
+            : t('trips.members.role.member'),
+      !m.pending && m.role !== 'GUEST' && partial(m) ? daysLabel(m) : null,
+      !m.pending && m.role === 'MEMBER' && !m.canTrack ? t('trips.members.noTracking') : null,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -168,7 +171,10 @@ export function MembersPanel({ trip, onChanged }: { trip: Trip; onChanged: () =>
       <p className="muted members-hint">{t('trips.members.hint')}</p>
       <ul className="members-list">
         {members.map((member) => (
-          <li key={member.userId} className={member.role === 'GUEST' ? 'is-guest' : ''}>
+          <li
+            key={member.userId}
+            className={[member.role === 'GUEST' ? 'is-guest' : '', member.pending ? 'is-invited' : ''].join(' ')}
+          >
             <Avatar
               userId={member.userId}
               displayName={member.user.displayName}

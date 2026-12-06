@@ -93,5 +93,6 @@
   "trips.coverPreview.intro": "Heeft een reis nog geen foto's, dan krijgt hij zijn eigen kleur en een icoontje dat uit de naam volgt. Wat niet herkend wordt houdt het kompas.",
   "trips.coverPreview.try": "Zelf proberen",
   "trips.coverPreview.placeholder": "Typ een reisnaam",
-  "trips.coverPreview.fallbackSample": "Valencia in mei"
+  "trips.coverPreview.fallbackSample": "Valencia in mei",
+  "trips.members.invited": "uitgenodigd, nog geen antwoord"
 }

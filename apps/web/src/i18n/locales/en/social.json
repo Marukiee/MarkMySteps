@@ -35,7 +35,7 @@
   "social.bell.openTrip": "Open trip",
   "social.bell.ignore": "Ignore request",
   "social.bell.remove": "Remove notification",
-  "social.bell.tripAdded": "{who} added you to {trip}.",
+  "social.bell.tripAdded": "{who} invited you to {trip}.",
   "social.bell.accessRequested": "{who} is asking for access to {trip}.",
   "social.bell.accessApproved": "{who} let you into {trip}.",
   "social.bell.accessDenied": "{who} declined your request for {trip}.",
@@ -46,8 +46,8 @@
   "social.bell.ago.yesterday": "yesterday",
   "social.bell.ago.days_one": "{count} day ago",
   "social.bell.ago.days_other": "{count} days ago",
-  "social.invite.title_one": "You’ve been added to {count} trip!",
-  "social.invite.title_other": "You’ve been added to {count} trips!",
+  "social.invite.title_one": "You're invited to {count} trip",
+  "social.invite.title_other": "You're invited to {count} trips",
   "social.invite.by": "by {name}",
   "social.invite.later": "Later",
   "social.invite.viewTrip": "View trip",
@@ -86,5 +86,8 @@
   "social.reactions.likes_other": "{count} likes",
   "social.reactions.change": "Change your like",
   "social.reactions.like": "Like",
-  "social.reactions.unlike": "Remove like"
+  "social.reactions.unlike": "Remove like",
+  "social.invite.why": "Only once you join do you see the trip and do your photos come in.",
+  "social.invite.accept": "Join",
+  "social.invite.decline": "No"
 }
