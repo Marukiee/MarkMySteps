@@ -62,3 +62,8 @@ export async function removePoints(clientIds: string[]): Promise<void> {
     transaction.onerror = () => reject(transaction.error as Error);
   });
 }
+
+/** Drops every buffered point, for logout: they belong to the session that ended. */
+export function clearPoints(): Promise<void> {
+  return tx('readwrite', (store) => store.clear()).then(() => undefined);
+}

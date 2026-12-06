@@ -38,9 +38,10 @@ export function setServerBase(url: string): void {
   localStorage.setItem(SERVER_KEY, url.replace(/\/+$/, ''));
 }
 
-let onLogout: (() => void) | null = null;
+/** `expired`: the server ended the session, the person did not sign out. */
+let onLogout: ((expired?: boolean) => void) | null = null;
 
-export function setLogoutHandler(handler: () => void): void {
+export function setLogoutHandler(handler: (expired?: boolean) => void): void {
   onLogout = handler;
 }
 
@@ -171,8 +172,13 @@ export async function tryRefresh(): Promise<RefreshOutcome> {
  * Answers worth waiting a moment for rather than failing on: a rate limit the
  * server will lift by itself, and a server that is briefly not there.
  */
-function isTransient(status: number): boolean {
-  return status === 429 || status === 502 || status === 503 || status === 504;
+function isTransient(status: number, method: string): boolean {
+  if (status === 429 || status === 503) return true;
+  // A gateway error says nothing about whether the server already handled the
+  // request, so only a read may be repeated: repeating a POST could create the
+  // same comment, link or trip twice.
+  const idempotent = method === 'GET' || method === 'HEAD';
+  return idempotent && (status === 502 || status === 504);
 }
 
 const MAX_TRANSIENT_RETRIES = 2;
@@ -246,7 +252,7 @@ export async function api<T>(
   // writes, the trip, the points of today — and the rate limit trips. Waiting
   // out the limit is the whole fix; "Too Many Requests" was never a message
   // for a person to read.
-  if (isTransient(res.status) && transientTries < MAX_TRANSIENT_RETRIES) {
+  if (isTransient(res.status, method.toUpperCase()) && transientTries < MAX_TRANSIENT_RETRIES) {
     await sleep(retryDelayMs(res, transientTries));
     return api<T>(path, options, isRetry, transientTries + 1);
   }
@@ -261,7 +267,7 @@ export async function api<T>(
     // long before a 30-day token expires.
     if (outcome === 'invalid') {
       clearTokens();
-      onLogout?.();
+      onLogout?.(true);
       throw new ApiError(401, t('app.error.sessionExpired'));
     }
     throw new ApiError(503, t('app.error.serverUnreachable'));

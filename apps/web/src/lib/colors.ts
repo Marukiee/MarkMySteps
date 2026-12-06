@@ -27,8 +27,23 @@ export function lighten(hex: string, amount: number): string {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
+/**
+ * A trip date is a calendar day ("2026-06-15", or midnight UTC from a DATE
+ * column), not a moment. Read in the device's own zone it came out a day early
+ * west of Greenwich, so those are formatted in UTC; a real time keeps the
+ * device's zone.
+ */
+function calendarZone(iso: string): 'UTC' | undefined {
+  return /^\d{4}-\d{2}-\d{2}(T00:00(:00(\.000)?)?Z)?$/.test(iso) ? 'UTC' : undefined;
+}
+
 export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString(intlLocale(), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: calendarZone(iso),
+  });
 }
 
 /**
@@ -39,17 +54,27 @@ export function formatDate(iso: string): string {
 export function formatDateRange(from: string, to: string): string {
   const a = new Date(from);
   const b = new Date(to);
-  const day = (d: Date) => d.toLocaleDateString(intlLocale(), { day: 'numeric' });
-  const dayMonth = (d: Date) => d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' });
+  const timeZone = calendarZone(from) && calendarZone(to);
+  const utc = timeZone === 'UTC';
+  const day = (d: Date) => d.toLocaleDateString(intlLocale(), { day: 'numeric', timeZone });
+  const dayMonth = (d: Date) =>
+    d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', timeZone });
   const full = (d: Date) =>
-    d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
-  if (a.getFullYear() !== b.getFullYear()) return t('common.dateRange', { from: full(a), to: full(b) });
-  if (a.getMonth() === b.getMonth()) return t('common.dateRange', { from: day(a), to: full(b) });
+    d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone });
+  const year = (d: Date) => (utc ? d.getUTCFullYear() : d.getFullYear());
+  const month = (d: Date) => (utc ? d.getUTCMonth() : d.getMonth());
+  if (year(a) !== year(b)) return t('common.dateRange', { from: full(a), to: full(b) });
+  if (month(a) === month(b)) return t('common.dateRange', { from: day(a), to: full(b) });
   return t('common.dateRange', { from: dayMonth(a), to: full(b) });
 }
 
 export function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  return new Date(iso).toLocaleDateString(intlLocale(), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: calendarZone(iso),
+  });
 }
 
 /**

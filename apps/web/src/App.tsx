@@ -8,6 +8,7 @@ import {
   Routes,
   useLocation,
   useNavigate,
+  useParams,
 } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { BottomNav } from './components/BottomNav';
@@ -48,6 +49,17 @@ const TripSettingsPage = lazyPage(() => import('./pages/TripSettingsPage'), 'Tri
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 const SharePage = lazyPage(() => import('./pages/SharePage'), 'SharePage');
 const TripDetailPage = lazyPage(() => import('./pages/TripDetailPage'), 'TripDetailPage');
+/**
+ * A trip page keeps all its state in itself, so moving from one trip to another
+ * (a notification tap, an invite) has to start a fresh page: otherwise the new
+ * trip briefly shows the old one's photos and keeps its map filters, and a slow
+ * answer for the old trip can land on the new one.
+ */
+function KeyedTripDetailPage() {
+  const { tripId } = useParams<{ tripId: string }>();
+  return <TripDetailPage key={tripId} />;
+}
+
 const TravellerPage = lazyPage(() => import('./pages/TravellerPage'), 'TravellerPage');
 const TripsPage = lazyPage(() => import('./pages/TripsPage'), 'TripsPage');
 
@@ -172,7 +184,7 @@ export function App() {
             }
           >
             <Route path="/" element={<TripsPage />} />
-            <Route path="/trips/:tripId" element={<TripDetailPage />} />
+            <Route path="/trips/:tripId" element={<KeyedTripDetailPage />} />
             <Route path="/trips/:tripId/plan" element={<PlanPage />} />
             <Route path="/trips/:tripId/settings" element={<TripSettingsPage />} />
             <Route path="/friends" element={<FriendsPage />} />

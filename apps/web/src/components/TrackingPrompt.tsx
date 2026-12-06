@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Trip } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { clearStoppedByUser, wasStoppedByUser } from '../lib/trackStop';
 import { isNative } from '../tracking/tracker';
 import { onTrackerChange, startTracking, TrackerState } from '../tracking/tracker';
 import { t } from '../i18n';
@@ -78,6 +79,8 @@ export function TrackingPrompt() {
         if (!canTrack) return;
         // autoTrack trips start silently once begun; others show the prompt.
         if (active.autoTrack && now >= new Date(active.startDate).getTime()) {
+          // Pressing Stop is a choice that has to outlast the next launch.
+          if (wasStoppedByUser(active.id)) return;
           void flightFirst(active).then((flying) => {
             // Flown to: ask rather than track an aeroplane. Driven or by rail:
             // the journey out is the trip, so it starts itself.
@@ -122,6 +125,7 @@ export function TrackingPrompt() {
             // Leaves the same way "Later" does; it used to blink out the
             // moment the tracker reported the trip as its own.
             setLeaving(true);
+            clearStoppedByUser(trip.id);
             void startTracking(trip.id);
           }}
         >

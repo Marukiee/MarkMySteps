@@ -33,6 +33,7 @@ import { Flag } from '../components/Flag';
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 import { photoDay } from '../lib/photoDay';
+import { shareGet } from '../lib/shareFetch';
 
 interface SharedTrip {
   title: string;
@@ -75,6 +76,7 @@ export function SharePage() {
 
   useEffect(() => {
     if (!slug || token) return;
+    // Also runs again when the token is dropped (see `expired` below).
     fetch(`/api/share/${slug}/info`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(t('share.page.gone')))))
       .then((info: { title: string; hasPassword: boolean }) => {
@@ -84,26 +86,38 @@ export function SharePage() {
       })
       .catch((err: Error) => setError(err.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug]);
+  }, [slug, token]);
 
   async function unlock(event?: FormEvent) {
     event?.preventDefault();
     setError(null);
-    const res = await fetch(`/api/share/${slug}/session`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(password ? { password } : {}),
-    });
-    if (!res.ok) {
-      setError(res.status === 401 ? t('share.page.wrongPassword') : t('share.page.openFailed'));
-      return;
+    try {
+      const res = await fetch(`/api/share/${slug}/session`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(password ? { password } : {}),
+      });
+      if (!res.ok) {
+        setError(res.status === 401 ? t('share.page.wrongPassword') : t('share.page.openFailed'));
+        return;
+      }
+      const data = (await res.json()) as { token: string };
+      sessionStorage.setItem(`mms.share.${slug}`, data.token);
+      setToken(data.token);
+    } catch {
+      // No connection: say so on the form instead of doing nothing.
+      setError(t('share.page.openFailed'));
     }
-    const data = (await res.json()) as { token: string };
-    sessionStorage.setItem(`mms.share.${slug}`, data.token);
-    setToken(data.token);
   }
 
-  if (error && !token) {
+  /** The stored visitor token stopped working: forget it and ask again. */
+  const expired = useCallback(() => {
+    sessionStorage.removeItem(`mms.share.${slug}`);
+    setToken(null);
+  }, [slug]);
+
+  // With the password form up, an error (a wrong password) belongs on the form.
+  if (error && !token && !needsPassword) {
     return (
       <div className="share-gate">
         <div className="share-gate-inner">
@@ -151,7 +165,7 @@ export function SharePage() {
     );
   }
 
-  return <SharedTripView slug={slug!} token={token} />;
+  return <SharedTripView key={slug} slug={slug!} token={token} onExpired={expired} />;
 }
 
 /** One entry per day with photos — the same shape the app's timeline uses. */
@@ -164,7 +178,15 @@ interface DayEntry {
   lon: number | null;
 }
 
-function SharedTripView({ slug, token }: { slug: string; token: string }) {
+function SharedTripView({
+  slug,
+  token,
+  onExpired,
+}: {
+  slug: string;
+  token: string;
+  onExpired: () => void;
+}) {
   const [trip, setTrip] = useState<SharedTrip | null>(null);
   const [stops, setStops] = useState<SharedStop[]>([]);
   const [media, setMedia] = useState<SharedMedia[]>([]);
@@ -276,10 +298,7 @@ function SharedTripView({ slug, token }: { slug: string; token: string }) {
   };
 
   useEffect(() => {
-    const get = <T,>(path: string): Promise<T> =>
-      fetch(`/api/share/${slug}/${path}`, { headers: { 'x-share-token': token } }).then((res) =>
-        res.ok ? (res.json() as Promise<T>) : Promise.reject(new Error(String(res.status))),
-      );
+    const get = <T,>(path: string): Promise<T> => shareGet<T>(slug, token, path, onExpired);
     get<SharedTrip>('trip').then(setTrip).catch(() => undefined);
     get<SharedStop[]>('stops').then(setStops).catch(() => undefined);
     get<SharedMedia[]>('media').then(setMedia).catch(() => undefined);
@@ -331,7 +350,7 @@ function SharedTripView({ slug, token }: { slug: string; token: string }) {
       mapRef.current = null;
       setMapReady(false);
     };
-  }, [slug, token]);
+  }, [slug, token, onExpired]);
 
   /**
    * The route, drawn the way the app draws it.

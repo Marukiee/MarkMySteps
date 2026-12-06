@@ -998,9 +998,14 @@ function NewTripForm({ onCreated }: { onCreated: () => void }) {
   const [endDate, setEndDate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The disabled button only stops a second submit after a re-render; Enter in
+  // the title field can come before that and create the trip twice.
+  const submitting = useRef(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -1009,6 +1014,7 @@ function NewTripForm({ onCreated }: { onCreated: () => void }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }

@@ -89,6 +89,7 @@ import {
   startTracking,
   stopTracking,
 } from '../tracking/tracker';
+import { markStoppedByUser } from '../lib/trackStop';
 import './settings.css';
 
 type SectionId =
@@ -1012,7 +1013,10 @@ function TrackingSection() {
                 confirmLabel: t('settings.tracking.stopConfirm.confirm'),
                 danger: true,
               });
-              if (ok) void stopTracking();
+              if (ok) {
+                if (tracker.tripId) markStoppedByUser(tracker.tripId);
+                void stopTracking();
+              }
             }}
           >
             <Icon name="stop" size={15} /> {t('settings.tracking.stop')}

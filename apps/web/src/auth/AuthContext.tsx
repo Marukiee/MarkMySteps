@@ -10,6 +10,7 @@ import {
 import { api, ApiError, clearTokens, isLoggedIn, setLogoutHandler, setTokens } from '../api/client';
 import type { AuthTokens, MfaChallenge, User } from '../api/types';
 import { isLocalMode, localUser, setLocalMode } from '../lib/localMode';
+import { settleUnsent, wipeSessionData } from '../lib/sessionCleanup';
 
 interface AuthState {
   user: User | null;
@@ -81,7 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState(false);
   const [ready, setReady] = useState(false);
 
-  const logout = useCallback(() => {
+  /**
+   * `expired`: the server refused the session (a refresh token that ran out
+   * after days offline). The edits queued and the route points recorded in
+   * that time are still this person's, so they are kept for when they sign in
+   * again; only somebody else signing in throws them away (see load).
+   */
+  const logout = useCallback((expired = false) => {
+    const owner = cachedUser()?.id ?? null;
     clearTokens();
     cacheUser(null);
     // Leaving local mode is the way back to the login screen; there is no
@@ -89,12 +97,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLocalMode(false);
     setUser(null);
     setPending(false);
+    // The previous session's cache, queue and tracking must not outlive it.
+    // Not awaited: signing out never waits on, or fails because of, cleanup.
+    void wipeSessionData({ keepUnsentFor: expired ? owner : null });
   }, []);
 
   /** Loads the account, or notes that it is still waiting for approval. */
   const load = useCallback(async () => {
     try {
       const me = await api<User>('/users/me');
+      // Edits and route points kept from an expired session belong to whoever
+      // had it: replayed for the same person, dropped for anyone else.
+      void settleUnsent(me.id);
       cacheUser(me);
       setUser(me);
       setPending(false);
@@ -180,6 +194,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLocalMode(true);
     setUser(localUser());
     setPending(false);
+    // Whatever a server account left behind is not the device-only account's.
+    void wipeSessionData();
   }, []);
 
   /**

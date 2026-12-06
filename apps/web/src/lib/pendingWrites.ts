@@ -63,6 +63,11 @@ export function enqueueWrite(entry: Omit<PendingWrite, 'id' | 'at'>): void {
   write([...read(), { ...entry, id: crypto.randomUUID(), at: Date.now() }]);
 }
 
+/** Forgets every queued edit: they belong to the session that just ended. */
+export function clearPendingWrites(): void {
+  write([]);
+}
+
 let flushing = false;
 
 /**
@@ -86,6 +91,10 @@ export async function flushPendingWrites(): Promise<void> {
         // ApiError means the server answered; anything else is the network.
         const status = (err as { status?: number }).status;
         if (typeof status !== 'number') return;
+        // The session is over (a refresh token that expired or was revoked
+        // while offline). The edits are fine; they just cannot be sent right
+        // now, and every entry behind this one would get the same answer.
+        if (status === 401) return;
         // A rate limit or a server having a bad minute is not a verdict on the
         // edit. Dropping it there lost work that was only ever queued because
         // there was no connection at the time.

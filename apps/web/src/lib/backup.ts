@@ -57,15 +57,41 @@ interface MmsExportPlugin {
 
 const MmsExport = registerPlugin<MmsExportPlugin>('MmsExport');
 
+/**
+ * The preferences a backup carries, and the only keys a restore will write.
+ *
+ * An allow-list on purpose: the same storage holds the session (tokens, the
+ * cached user), the mode (local or server), the server address, the queue of
+ * unsent edits and the tracker's state. A backup that could set those would
+ * turn a local-mode backup into a local-mode app after restoring it onto a
+ * server account, or let an edited file point the app at another host.
+ */
+export const BACKUP_SETTING_KEYS: readonly string[] = [
+  'mms.theme',
+  'mms.lang',
+  'mms.mapstyle',
+  'mms.airports',
+  'mms.cardsize',
+  'mms.cardsize.overrides',
+  'mms.gridZoom',
+  'mms.dynamicAccent',
+  'mms.globeStops',
+  'mms.navbar',
+  'mms.selfOnHome',
+  'mms.statsOwnPhotos',
+  'mms.thumbLimitMb',
+  'mms.track.interval',
+  'mms.tripFacts',
+  'mms.trip.sideWidth',
+  'mms.book.perPage',
+];
+
 /** Every device preference, so a restore feels like the same app. */
 function settingsSnapshot(): Record<string, string> {
   const out: Record<string, string> = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    // Only the settings — not the session tokens, and not the offline queues.
-    if (!key || !key.startsWith('mms.')) continue;
-    if (['mms.access', 'mms.refresh', 'mms.pending', 'mms.weather'].includes(key)) continue;
-    out[key] = localStorage.getItem(key) ?? '';
+  for (const key of BACKUP_SETTING_KEYS) {
+    const value = localStorage.getItem(key);
+    if (value !== null) out[key] = value;
   }
   return out;
 }
@@ -266,8 +292,10 @@ export async function restoreBackup(
           parentStopId: stop.parentStopId ?? undefined,
           dayTripDate: stop.parentStopId ? stop.arrivalDate.slice(0, 10) : undefined,
         },
-      }).catch(() => undefined);
-      result.stops += 1;
+      }).then(
+        () => (result.stops += 1),
+        () => undefined,
+      );
     }
     // Appending kept them in order, but only by luck of the ordering above —
     // this makes it exact.
@@ -293,23 +321,29 @@ export async function restoreBackup(
             longitude: p.longitude,
           })),
         },
-      }).catch(() => undefined);
-      result.points += slice.length;
+      }).then(
+        () => (result.points += slice.length),
+        () => undefined,
+      );
     }
 
     for (const note of notes) {
+      // PUT, as the page saves a story: the server has no POST for notes, so
+      // this used to fail unseen and drop every day story of the backup.
       await api(`/trips/${trip.id}/notes`, {
-        method: 'POST',
+        method: 'PUT',
         body: { day: note.day, body: note.body },
-      }).catch(() => undefined);
-      result.notes += 1;
+      }).then(
+        () => (result.notes += 1),
+        () => undefined,
+      );
     }
   }
   onProgress?.(backup.trips.length, backup.trips.length, '');
 
   if (options.settings && backup.settings) {
     for (const [key, value] of Object.entries(backup.settings)) {
-      if (!key.startsWith('mms.')) continue;
+      if (!BACKUP_SETTING_KEYS.includes(key) || typeof value !== 'string') continue;
       localStorage.setItem(key, value);
     }
   }

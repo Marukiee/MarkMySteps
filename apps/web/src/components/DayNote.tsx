@@ -46,7 +46,11 @@ export function DayNote({
   const [draft, setDraft] = useState(own?.body ?? '');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setDraft(own?.body ?? ''), [own?.body]);
+  // Follow the stored story only while nobody is typing: a refetch (an edit on
+  // another device, a co-traveller's change) must not replace a draft under way.
+  useEffect(() => {
+    if (!editing) setDraft(own?.body ?? '');
+  }, [own?.body, editing]);
   useEffect(() => {
     if (startEditing) setEditing(true);
   }, [startEditing]);
@@ -62,6 +66,9 @@ export function DayNote({
     try {
       await onSave(day, draft);
       stopEditing();
+    } catch {
+      // Offline or refused: stay in the editor with the text intact so it can
+      // be saved again, instead of an unhandled rejection.
     } finally {
       setBusy(false);
     }

@@ -8,6 +8,7 @@ import {
   startTracking,
   stopTracking,
 } from '../tracking/tracker';
+import { clearStoppedByUser, markStoppedByUser } from '../lib/trackStop';
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 import { Icon } from './Icon';
@@ -50,7 +51,16 @@ export function TrackButton({ tripId }: { tripId: string }) {
     <>
       <button
         className={`btn ${activeHere ? 'btn-danger' : 'btn-ghost'}`}
-        onClick={() => (activeHere ? void stopTracking() : void startTracking(tripId))}
+        onClick={() => {
+          if (activeHere) {
+            // Remembered, so an auto-track trip does not restart at next launch.
+            markStoppedByUser(tripId);
+            void stopTracking();
+          } else {
+            clearStoppedByUser(tripId);
+            void startTracking(tripId);
+          }
+        }}
       >
         {activeHere ? (
           <>

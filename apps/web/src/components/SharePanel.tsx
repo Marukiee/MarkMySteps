@@ -59,8 +59,14 @@ export function SharePanel({ tripId, ownerView }: { tripId: string; ownerView: b
       .catch(() => setLinks([]));
   }, [tripId]);
 
+  // A ref, not state: a double tap or a second Enter arrives before React has
+  // re-rendered, and each would otherwise make its own public link.
+  const creating = useRef(false);
+
   async function createLink(event: FormEvent) {
     event.preventDefault();
+    if (creating.current) return;
+    creating.current = true;
     setError(null);
     try {
       const link = await api<ShareLinkInfo>(`/trips/${tripId}/share`, {
@@ -71,6 +77,8 @@ export function SharePanel({ tripId, ownerView }: { tripId: string; ownerView: b
       setPassword('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('share.panel.createFailed'));
+    } finally {
+      creating.current = false;
     }
   }
 

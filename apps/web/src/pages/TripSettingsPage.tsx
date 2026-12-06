@@ -114,6 +114,12 @@ export function TripSettingsPage() {
    */
   const dirty = useRef(false);
   const saveTimer = useRef<number | null>(null);
+  // The newest field values. The unmount cleanup below belongs to the first
+  // render, so without this it would send that render's empty title and dates.
+  const latest = useRef({ title, startDate, endDate, autoTrack });
+  latest.current = { title, startDate, endDate, autoTrack };
+  // Which save is the newest, so a slow older answer can be ignored.
+  const saveSeq = useRef(0);
 
   useEffect(() => {
     if (!trip || !isOwner) return;
@@ -145,6 +151,9 @@ export function TripSettingsPage() {
   async function save(e?: FormEvent) {
     e?.preventDefault();
     if (!tripId) return;
+    // Always the newest values, also when called from the unmount cleanup.
+    const { title, startDate, endDate, autoTrack } = latest.current;
+    const seq = ++saveSeq.current;
     setError(null);
     dirty.current = false;
     setSaving(true);
@@ -153,6 +162,8 @@ export function TripSettingsPage() {
         method: 'PATCH',
         body: { title, startDate, endDate, autoTrack },
       });
+      // An older answer must not overwrite what a newer save already settled.
+      if (seq !== saveSeq.current) return;
       // Keep the local copy in step, or the effect above sees an edit again.
       setTrip((prev) => (prev ? { ...prev, title, startDate, endDate, autoTrack } : prev));
       setSaved(true);
@@ -167,9 +178,11 @@ export function TripSettingsPage() {
         now <= new Date(endDate).getTime() + 86_400_000;
       if (started && tripId) void startTracking(tripId);
     } catch (err) {
+      // Keep the edit pending, so the next change or leaving the page retries.
+      if (seq === saveSeq.current) dirty.current = true;
       setError(err instanceof Error ? err.message : t('tripSettings.error.save'));
     } finally {
-      setSaving(false);
+      if (seq === saveSeq.current) setSaving(false);
     }
   }
 

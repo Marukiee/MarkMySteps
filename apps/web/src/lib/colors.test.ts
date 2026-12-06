@@ -1,0 +1,39 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../i18n', () => ({
+  t: (_key: string, v: { from: string; to: string }) => `${v.from} - ${v.to}`,
+  intlLocale: () => 'nl-NL',
+}));
+import { formatDate, formatDateRange, formatDay } from './colors';
+
+// West of Greenwich a trip date ("2026-06-15", or midnight UTC from a DATE
+// column) used to be read as the evening before.
+describe('trip dates west of Greenwich', () => {
+  let before: string | undefined;
+  beforeEach(() => {
+    before = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+  });
+  afterEach(() => {
+    process.env.TZ = before;
+  });
+
+  it('formatDate keeps the day of a date-only value', () => {
+    expect(formatDate('2026-06-15')).toMatch(/15/);
+  });
+
+  it('formatDate keeps the day of a midnight-UTC value', () => {
+    expect(formatDate('2026-06-15T00:00:00.000Z')).toMatch(/15/);
+  });
+
+  it('formatDay keeps the day', () => {
+    expect(formatDay('2026-06-15')).toMatch(/15/);
+  });
+
+  it('formatDateRange keeps both days and the month', () => {
+    const text = formatDateRange('2026-07-01', '2026-07-09');
+    expect(text).toMatch(/\b1\b/);
+    expect(text).toMatch(/\b9\b/);
+    expect(text).not.toMatch(/30/);
+  });
+});

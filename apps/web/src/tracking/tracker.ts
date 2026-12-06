@@ -341,8 +341,15 @@ export async function flush(): Promise<void> {
       await removePoints(ids);
       emit({ lastError: null });
     } catch (err) {
+      // The trip is gone or we may no longer track it: these points can never
+      // be accepted, and keeping them would block the buffer for good.
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+        await removePoints(tripPoints.map((p) => p.clientId)).catch(() => undefined);
+        continue;
+      }
       emit({ lastError: err instanceof Error ? err.message : t('trip.tracking.error.upload') });
-      return; // network problem — retry next flush
+      // Anything else (network, server): keep this trip's points for the next
+      // flush, but still try the other trips instead of giving up on all.
     }
   }
   emit({ buffered: await bufferedCount() });

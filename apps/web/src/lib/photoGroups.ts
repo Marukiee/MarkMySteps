@@ -155,6 +155,7 @@ export class PhotoLayer {
   private groups: PhotoGroup[] | null = null;
   private frame = 0;
   private thumbs = new Map<string, string>();
+  private destroyed = false;
 
   constructor(
     private map: MapLibreMap,
@@ -184,6 +185,11 @@ export class PhotoLayer {
     cancelAnimationFrame(this.frame);
     for (const s of this.shown.values()) this.removeShown(s);
     this.shown.clear();
+    // The thumbnails were fetched by this layer and are owned by it: an object
+    // URL pins its picture in memory until it is revoked.
+    this.destroyed = true;
+    for (const url of this.thumbs.values()) URL.revokeObjectURL(url);
+    this.thumbs.clear();
   }
 
   private apply(groups: PhotoGroup[], why: 'set' | 'zoom'): void {
@@ -245,6 +251,8 @@ export class PhotoLayer {
       const id = g.front.id;
       void fetchBlobUrl(`/media/${id}/thumbnail?size=thumbnail`)
         .then((url) => {
+          // Arrived after the layer was taken down: nobody will show or free it.
+          if (this.destroyed) return URL.revokeObjectURL(url);
           this.thumbs.set(id, url);
           face.style.backgroundImage = `url("${url}")`;
         })

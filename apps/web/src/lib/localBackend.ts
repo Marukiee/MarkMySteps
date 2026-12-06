@@ -35,6 +35,24 @@ class LocalNotFound extends Error {
   }
 }
 
+/** A body the API would have refused (400), so a bad PATCH can never wipe data. */
+class LocalBadRequest extends Error {
+  readonly status = 400;
+
+  constructor() {
+    super(t('tripSettings.error.save'));
+  }
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}/;
+
+/** A real calendar day, as the API's @IsDateString plus parseDates accept it. */
+function validDay(value: unknown): boolean {
+  if (typeof value !== 'string' || !DAY_RE.test(value)) return false;
+  const ms = Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value.slice(0, 10);
+}
+
 interface StoredTrip {
   id: string;
   title: string;
@@ -447,6 +465,13 @@ route('GET', '/trips/:id', async (_req, [id]) => tripView(await requireTrip(id!)
 
 route('PATCH', '/trips/:id', async (req, [id]) => {
   const trip = await requireTrip(id!);
+  // Validate like the API: an empty title or date must never reach the media
+  // cleanup below, which would read every photo as "outside the trip".
+  if (req.body.title !== undefined && String(req.body.title).trim() === '') {
+    throw new LocalBadRequest();
+  }
+  if (req.body.startDate !== undefined && !validDay(req.body.startDate)) throw new LocalBadRequest();
+  if (req.body.endDate !== undefined && !validDay(req.body.endDate)) throw new LocalBadRequest();
   const next: StoredTrip = {
     ...trip,
     ...(req.body.title !== undefined ? { title: String(req.body.title).trim() } : {}),
@@ -470,6 +495,7 @@ route('PATCH', '/trips/:id', async (req, [id]) => {
       : {}),
     updatedAt: new Date().toISOString(),
   };
+  if (next.endDate < next.startDate) throw new LocalBadRequest();
   await dbPut('trips', next);
   // Shortening a trip drops the photos that now fall outside it, as the API does.
   if (req.body.startDate !== undefined || req.body.endDate !== undefined) {
@@ -946,8 +972,8 @@ route('GET', '/trips/:id/notes', async (_req, [id]) => {
   return notes.sort((a, b) => a.day.localeCompare(b.day));
 });
 
-route('POST', '/trips/:id/notes', async (req, [id]) => {
-  const tripId = id!;
+/** Saves the day's story and returns the note. */
+async function saveNote(req: { body: Record<string, unknown> }, tripId: string) {
   const day = String(req.body.day).slice(0, 10);
   const existing = (await dbByTrip<StoredNote>('notes', tripId)).find((n) => n.day === day);
   const now = new Date().toISOString();
@@ -965,6 +991,15 @@ route('POST', '/trips/:id/notes', async (req, [id]) => {
       };
   await dbPut('notes', note);
   return note;
+}
+
+route('POST', '/trips/:id/notes', async (req, [id]) => saveNote(req, id!));
+
+// The page (and the server) use PUT and get the whole sorted list back.
+route('PUT', '/trips/:id/notes', async (req, [id]) => {
+  await saveNote(req, id!);
+  const notes = await dbByTrip<StoredNote>('notes', id!);
+  return notes.sort((a, b) => a.day.localeCompare(b.day));
 });
 
 route('DELETE', '/trips/:id/notes/:noteId', async (_req, [, noteId]) => {

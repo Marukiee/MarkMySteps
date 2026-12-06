@@ -149,6 +149,15 @@ export async function enforceThumbBudget(): Promise<void> {
   }
 }
 
+/** Throws the cached API answers away, so the next person on this device never sees them. */
+export async function clearDataCache(): Promise<void> {
+  try {
+    await caches.delete(DATA_CACHE);
+  } catch {
+    /* best-effort */
+  }
+}
+
 /** Throws the whole thumbnail cache away. */
 export async function clearThumbCache(): Promise<void> {
   try {

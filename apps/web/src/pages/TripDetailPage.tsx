@@ -23,6 +23,7 @@ import { TrackPointsEditor } from '../components/TrackPointsEditor';
 import { TripMap, TripMapApi, Waypoint } from '../components/TripMap';
 import { TripCover } from '../components/TripCover';
 import { useCoverTone } from '../lib/coverTone';
+import { latestOnly } from '../lib/latest';
 import { coverVars } from '../lib/vibe';
 import { TripPlanner } from '../components/TripPlanner';
 import type { TripNote } from '../components/DayNote';
@@ -443,13 +444,19 @@ export function TripDetailPage() {
   // something the next "the route changed" refetch can quietly undo.
   const dayRef = useRef<string | null>(null);
   dayRef.current = day;
+  // Route answers can land out of order (tap day 3, then 4; or a live reload in
+  // between), so only the newest request may set the line.
+  const nextRouteRequest = useRef(latestOnly()).current;
   const reloadRoutes = useCallback(() => {
     if (!tripId) return;
+    const isLatest = nextRouteRequest();
     const filter = dayRef.current ? `?day=${dayRef.current}` : '';
     api<RouteCollection>(`/trips/${tripId}/route${filter}`)
-      .then(setRoutes)
+      .then((collection) => {
+        if (isLatest()) setRoutes(collection);
+      })
       .catch(() => undefined);
-  }, [tripId]);
+  }, [tripId, nextRouteRequest]);
 
   const loadData = useCallback(() => {
     if (!tripId) return;
@@ -525,8 +532,10 @@ export function TripDetailPage() {
     }
     if (!tripId) return;
     const filter = day ? `?day=${day}` : '';
+    const isLatest = nextRouteRequest();
     api<RouteCollection>(`/trips/${tripId}/route${filter}`)
       .then((collection) => {
+        if (!isLatest()) return;
         setRoutes(collection);
         if (!day) {
           // Back to the whole trip: frame the whole trip again.
@@ -541,7 +550,7 @@ export function TripDetailPage() {
         window.setTimeout(() => mapApiRef.current?.glowRoutes(), coords.length > 0 ? 780 : 150);
       })
       .catch(() => undefined);
-  }, [day, tripId]);
+  }, [day, tripId, nextRouteRequest]);
 
   const deleteWaypoint = useCallback(
     async (id: string) => {
