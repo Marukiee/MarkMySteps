@@ -488,7 +488,7 @@
     <string name="notices_days_ago">%1$d dagen geleden</string>
     <string name="notices_someone">Iemand</string>
     <string name="notices_a_trip">een reis</string>
-    <string name="notices_trip_added">%1$s heeft je toegevoegd aan %2$s.</string>
+    <string name="notices_trip_added">%1$s nodigde je uit voor %2$s.</string>
     <string name="notices_access_requested">%1$s vraagt toegang tot %2$s.</string>
     <string name="notices_access_approved">%1$s heeft je toegelaten tot %2$s.</string>
     <string name="notices_access_denied">%1$s heeft je verzoek voor %2$s afgewezen.</string>

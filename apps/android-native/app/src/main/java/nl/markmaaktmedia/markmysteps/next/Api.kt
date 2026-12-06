@@ -930,11 +930,13 @@ object Remote {
                     m.getString("userId"), u.optString("displayName"), u.optString("username"), u.optBoolean("hasAvatar"),
                     m.optString("role"), m.optBoolean("canTrack"),
                     m.optString("fromDate").takeIf { it.isNotBlank() && it != "null" }, m.optString("toDate").takeIf { it.isNotBlank() && it != "null" },
+                    pending = m.optBoolean("pending"),
                 )
             }
             // Faces are the people who travelled; guests only look along and are not counted.
             // The owner first, as on the web and the iPhone; you are counted like any traveller.
-            val people = memberList.filter { it.role != "GUEST" }.sortedBy { if (it.role == "OWNER") 0 else 1 }.mapIndexed { k, m ->
+            // Somebody invited who has not joined yet is not a face either.
+            val people = memberList.filter { it.role != "GUEST" && !it.pending }.sortedBy { if (it.role == "OWNER") 0 else 1 }.mapIndexed { k, m ->
                 Person(m.name.take(1).uppercase(), personColor(m.userId), m.userId, m.hasAvatar, m.name)
             }
             val ongoing = !start.isAfter(today) && !end.isBefore(today)

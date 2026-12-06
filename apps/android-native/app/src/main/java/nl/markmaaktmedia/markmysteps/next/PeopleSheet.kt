@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -189,17 +190,25 @@ private fun MemberRow(
 ) {
     val cs = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
+    // Invited, no answer yet: the row is there, quieter, until they join.
+    val quiet by androidx.compose.animation.core.animateFloatAsState(if (m.pending) 0.6f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "invited")
     Row(Modifier.fillMaxWidth().clip(slab(i, n)).background(cs.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(m.userId, m.name, m.hasAvatar, personColor(m.userId), Modifier.size(44.dp))
+        Avatar(m.userId, m.name, m.hasAvatar, personColor(m.userId), Modifier.size(44.dp).then(Modifier.graphicsLayer { alpha = quiet }))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(m.name, maxLines = 1, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.5.sp, color = cs.onSurface))
-            val role = when (m.role) { "OWNER" -> stringResource(R.string.people_role_owner); "GUEST" -> stringResource(R.string.people_role_guest); else -> stringResource(R.string.people_role_companion) }
+            // Not on the trip until they say yes: that is all there is to say yet.
+            val role = when {
+                m.pending -> stringResource(R.string.people_invited)
+                m.role == "OWNER" -> stringResource(R.string.people_role_owner)
+                m.role == "GUEST" -> stringResource(R.string.people_role_guest)
+                else -> stringResource(R.string.people_role_companion)
+            }
             // A companion who was only there part of the time: which days, as the web writes them.
-            val days = if (m.role != "GUEST" && (m.from != null || m.to != null)) {
+            val days = if (!m.pending && m.role != "GUEST" && (m.from != null || m.to != null)) {
                 val a = parseDay(m.from) ?: tripFirst; val b = parseDay(m.to) ?: tripLast
                 if (a != null && b != null) " · ${shortRange(a, b)}" else stringResource(R.string.people_part_of_trip)
             } else ""
-            val track = if (m.role != "GUEST" && !m.canTrack) stringResource(R.string.people_no_tracking) else ""
+            val track = if (!m.pending && m.role != "GUEST" && !m.canTrack) stringResource(R.string.people_no_tracking) else ""
             // The handle on its own line and the role under it, so neither is ever cut off.
             Text("@${m.username}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))
             Text(role.replaceFirstChar { it.uppercase() } + days + track, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))

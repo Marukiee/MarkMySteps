@@ -106,7 +106,7 @@ object SocialRemote {
         Api.send("POST", "/api/trips/$tripId/access", JSONObject().apply { message.trim().takeIf { it.isNotEmpty() }?.let { put("message", it.take(300)) } })
     }
 
-    // ---- Trips you were added to -------------------------------------------------------------
+    // ---- Trips you were invited to -----------------------------------------------------------
 
     data class Invite(val id: String, val title: String, val owner: String, val coverId: String?)
 
@@ -116,6 +116,11 @@ object SocialRemote {
     }
 
     suspend fun invitesSeen() { Api.send("POST", "/api/trips/invites/seen") }
+
+    /** Yes or no to an invitation: yes makes you a travel companion, no takes the invitation away. */
+    suspend fun answerInvite(tripId: String, join: Boolean) {
+        Api.send("POST", "/api/trips/$tripId/invite/${if (join) "accept" else "decline"}")
+    }
 
     // ---- What is behind the figures ----------------------------------------------------------
 

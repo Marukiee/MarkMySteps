@@ -496,7 +496,7 @@
     <string name="tracking_no_access">Geen toegang tot je locatie</string>
     <string name="tracking_someone">Iemand</string>
     <string name="tracking_a_trip">een reis</string>
-    <string name="tracking_trip_added">%1$s voegde je toe aan %2$s</string>
+    <string name="tracking_trip_added">%1$s nodigde je uit voor %2$s</string>
     <string name="tracking_access_requested">%1$s wil meekijken met %2$s</string>
     <string name="tracking_access_approved">Je mag meekijken met %1$s</string>
     <string name="tracking_access_denied">Je verzoek voor %1$s is afgewezen</string>
@@ -706,4 +706,10 @@
     <string name="a11y_expand">Kaart vergroten</string>
     <string name="map_day_n">Dag %1$d</string>
     <string name="login_no_server_short">Zonder server</string>
+    <plurals name="access_invited"><item quantity="one">Je bent uitgenodigd voor %1$d reis</item><item quantity="other">Je bent uitgenodigd voor %1$d reizen</item></plurals>
+    <string name="access_invite_why">Pas als je meedoet zie je de reis en komen je foto\'s erbij.</string>
+    <string name="access_invite_join">Meedoen</string>
+    <string name="access_invite_decline">Nee</string>
+    <string name="access_invite_failed">Dat lukte niet, probeer het opnieuw</string>
+    <string name="people_invited">uitgenodigd, nog geen antwoord</string>
 </resources>

@@ -497,7 +497,7 @@
     <string name="tracking_no_access">No access to your location</string>
     <string name="tracking_someone">Someone</string>
     <string name="tracking_a_trip">a trip</string>
-    <string name="tracking_trip_added">%1$s added you to %2$s</string>
+    <string name="tracking_trip_added">%1$s invited you to %2$s</string>
     <string name="tracking_access_requested">%1$s wants to follow along with %2$s</string>
     <string name="tracking_access_approved">You may follow along with %1$s</string>
     <string name="tracking_access_denied">Your request for %1$s was declined</string>
@@ -707,4 +707,10 @@
     <string name="a11y_expand">Enlarge map</string>
     <string name="map_day_n">Day %1$d</string>
     <string name="login_no_server_short">No server</string>
+    <plurals name="access_invited"><item quantity="one">You are invited to %1$d trip</item><item quantity="other">You are invited to %1$d trips</item></plurals>
+    <string name="access_invite_why">Only once you join do you see the trip and do your photos come in.</string>
+    <string name="access_invite_join">Join</string>
+    <string name="access_invite_decline">No</string>
+    <string name="access_invite_failed">That did not work, try again</string>
+    <string name="people_invited">invited, no answer yet</string>
 </resources>

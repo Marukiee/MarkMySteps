@@ -59,6 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
+import androidx.compose.animation.animateContentSize
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 
@@ -276,9 +280,10 @@ fun openOutside(context: android.content.Context, url: String) {
 }
 
 /**
- * "Je bent toegevoegd aan x reizen!" once, when someone put you on trips: their names and who, with Later and
- * Bekijk de reis (or Naar mijn reizen for more than one). Closing it is what marks it seen, on every device.
- * [preview] (adb extra invitePreview) shows it with your own trips and never marks anything.
+ * The trips you were invited to, each with Nee and Meedoen. Being put on somebody's trip is an invitation: until
+ * you join, the trip is not yours and nothing of yours (photos, route) goes into it. An answered row folds away
+ * and the rest close up; joining the one trip you were asked to opens it. Later keeps them for the next launch.
+ * [preview] (adb extra invitePreview) shows it with your own trips and never sends anything.
  */
 @Composable
 fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
@@ -286,53 +291,99 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var invites by remember { mutableStateOf<List<SocialRemote.Invite>>(emptyList()) }
     var shown by remember { mutableStateOf(false) }
+    var asked by remember { mutableIntStateOf(0) }
+    val answered = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Data.live) {
         if (!Data.live) return@LaunchedEffect
         invites = if (preview) Data.all.filter { it.remoteId != null }.take(2).map { SocialRemote.Invite(it.id, it.title, listOf("Sanne", "Joost")[it.title.length % 2], it.coverId) }
         else runCatching { SocialRemote.invites() }.getOrNull().orEmpty()
+        asked = invites.size
+        answered.clear()
         shown = invites.isNotEmpty()
     }
     if (!shown || invites.isEmpty()) return
-    fun close(goTo: String?) {
-        shown = false
-        if (!preview) scope.launch { runCatching { SocialRemote.invitesSeen() } }
-        if (goTo != null && !preview) onOpenTrip(goTo)
+    fun close() { shown = false }
+    fun answer(inv: SocialRemote.Invite, join: Boolean) {
+        if (busy != null || answered.containsKey(inv.id)) return
+        busy = inv.id; failed = null
+        scope.launch {
+            val ok = preview || runCatching { SocialRemote.answerInvite(inv.id, join) }.isSuccess
+            busy = null
+            if (!ok) { failed = inv.id; return@launch }
+            answered[inv.id] = join
+            // Joined: the trip belongs on the list, and on the page it opens on.
+            if (join && !preview) runCatching { Data.load() }
+            delay(360)
+            if (invites.all { answered.containsKey(it.id) }) {
+                close()
+                val joined = answered.filterValues { it }.keys
+                if (!preview && asked == 1 && joined.size == 1) onOpenTrip(joined.first())
+            }
+        }
     }
-    val single = invites.size == 1
     val grow = remember { Animatable(0.9f) }
     val motion = MaterialTheme.motionScheme
     LaunchedEffect(Unit) { grow.animateTo(1f, motion.defaultSpatialSpec()) }
-    Dialog(onDismissRequest = { close(null) }) {
+    Dialog(onDismissRequest = { close() }) {
         Column(
             Modifier.widthIn(max = 380.dp).fillMaxWidth().graphicsLayer { scaleX = grow.value; scaleY = grow.value }
-                .clip(RoundedCornerShape(32.dp)).background(cs.surfaceContainerLow).padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp),
+                .clip(RoundedCornerShape(32.dp)).background(cs.surfaceContainerLow)
+                .animateContentSize(motion.defaultSpatialSpec())
+                .padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             LineIcon(Glyphs.logo, cs.primary, size = 48.dp, stroke = 2.1f)
             Text(
-                pluralStringResource(R.plurals.access_added, invites.size, invites.size), textAlign = TextAlign.Center,
+                pluralStringResource(R.plurals.access_invited, asked, asked), textAlign = TextAlign.Center,
                 style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 23.sp, lineHeight = 27.sp, color = cs.onSurface), modifier = Modifier.padding(top = 14.dp),
             )
+            Text(
+                stringResource(R.string.access_invite_why), textAlign = TextAlign.Center,
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 19.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 8.dp).widthIn(max = 290.dp),
+            )
             Column(Modifier.padding(top = 18.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                invites.forEachIndexed { i, inv ->
-                    val top = if (i == 0) 20.dp else 6.dp; val bottom = if (i == invites.lastIndex) 20.dp else 6.dp
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom)).background(cs.surfaceContainerHigh).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // A photo when the trip has one; a pin when it does not, never an empty frame.
-                        if (inv.coverId != null) RemotePhoto(inv.coverId, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
-                        else Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(cs.secondaryContainer), contentAlignment = Alignment.Center) { LineIcon(Glyphs.pin, cs.onSecondaryContainer, size = 18.dp) }
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(inv.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.sp, color = cs.onSurface))
-                            Text(stringResource(R.string.access_invite_by, inv.owner), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))
+                val open = invites.filter { !answered.containsKey(it.id) }
+                invites.forEach { inv ->
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !answered.containsKey(inv.id),
+                        enter = androidx.compose.animation.EnterTransition.None,
+                        exit = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeOut(motion.fastEffectsSpec()),
+                    ) {
+                        // Round outside, tight where rows meet, recounted as rows fold away.
+                        val i = open.indexOf(inv).coerceAtLeast(0)
+                        val top = if (i == 0) 20.dp else 6.dp; val bottom = if (i == open.lastIndex) 20.dp else 6.dp
+                        // The name gets the whole width; the answer sits under it, No and Join side by side.
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom)).background(cs.surfaceContainerHigh).padding(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // A photo when the trip has one; a pin when it does not, never an empty frame.
+                                if (inv.coverId != null) RemotePhoto(inv.coverId, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
+                                else Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(cs.secondaryContainer), contentAlignment = Alignment.Center) { LineIcon(Glyphs.pin, cs.onSecondaryContainer, size = 18.dp) }
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(inv.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 20.sp, color = cs.onSurface))
+                                    Text(
+                                        if (failed == inv.id) stringResource(R.string.access_invite_failed) else stringResource(R.string.access_invite_by, inv.owner),
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = if (failed == inv.id) cs.error else cs.onSurfaceVariant),
+                                    )
+                                }
+                            }
+                            Row(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val small = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.5.sp)
+                                FilledTonalButton(onClick = { answer(inv, false) }, enabled = busy != inv.id, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(42.dp)) {
+                                    Text(stringResource(R.string.access_invite_decline), style = small)
+                                }
+                                Button(onClick = { answer(inv, true) }, enabled = busy != inv.id, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1.4f).height(42.dp)) {
+                                    Text(stringResource(R.string.access_invite_join), style = small)
+                                }
+                            }
                         }
                     }
                 }
             }
-            Row(Modifier.padding(top = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val label = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)
-                FilledTonalButton(onClick = { close(null) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(50.dp)) { Text(stringResource(R.string.access_later), style = label) }
-                Button(onClick = { close(if (single) invites.first().id else null) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1.4f).height(50.dp)) {
-                    Text(if (single) stringResource(R.string.access_view_trip) else stringResource(R.string.access_to_my_trips), maxLines = 1, style = label)
-                }
+            FilledTonalButton(onClick = { close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 20.dp).fillMaxWidth().height(50.dp)) {
+                Text(stringResource(R.string.access_later), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp))
             }
         }
     }

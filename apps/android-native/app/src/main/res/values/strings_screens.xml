@@ -488,7 +488,7 @@
     <string name="notices_days_ago">%1$d days ago</string>
     <string name="notices_someone">Someone</string>
     <string name="notices_a_trip">a trip</string>
-    <string name="notices_trip_added">%1$s added you to %2$s.</string>
+    <string name="notices_trip_added">%1$s invited you to %2$s.</string>
     <string name="notices_access_requested">%1$s is asking for access to %2$s.</string>
     <string name="notices_access_approved">%1$s let you into %2$s.</string>
     <string name="notices_access_denied">%1$s declined your request for %2$s.</string>

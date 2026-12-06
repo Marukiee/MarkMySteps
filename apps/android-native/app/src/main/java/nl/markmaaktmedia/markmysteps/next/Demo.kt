@@ -112,6 +112,8 @@ data class Trip(
 data class Member(
     val userId: String, val name: String, val username: String, val hasAvatar: Boolean,
     val role: String, val canTrack: Boolean, val from: String?, val to: String?,
+    /** Invited and not accepted yet: no access, not a traveller, no face on the cover. */
+    val pending: Boolean = false,
 )
 
 /** The home airport (the first of Instellingen › Voorkeuren): a flight from here gets no dot of its own on the globe. */
