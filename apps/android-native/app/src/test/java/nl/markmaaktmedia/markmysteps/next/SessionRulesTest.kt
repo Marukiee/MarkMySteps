@@ -88,3 +88,26 @@ class TrackBatchesTest {
         assertNull(TrackBatches.next(listOf(null), fallback = null, max = 400))
     }
 }
+
+class TailRuleTest {
+    @Test
+    fun atAStopTheTailRunsIntoTheHeadInsteadOfHanging() {
+        var tail = 4.0
+        val head = 10.0
+        repeat(10) { tail = TailRule.next(tail, head, trail = 6.0, waiting = true, sweep = 1.0) }
+        assertEquals(10.0, tail, 1e-9)
+    }
+
+    @Test
+    fun leavingTheStopTheTailGrowsOutOfItAgain() {
+        // Head moved 2 degrees on from the stop where the tail ended up.
+        assertEquals(10.0, TailRule.next(10.0, 12.0, trail = 6.0, waiting = false, sweep = 1.0), 1e-9)
+        // Once a full trail ahead, the tail follows at that distance.
+        assertEquals(11.0, TailRule.next(10.0, 17.0, trail = 6.0, waiting = false, sweep = 1.0), 1e-9)
+    }
+
+    @Test
+    fun theTailIsNeverAheadOfTheHead() {
+        assertEquals(3.0, TailRule.next(5.0, 3.0, trail = 6.0, waiting = false, sweep = 1.0), 1e-9)
+    }
+}

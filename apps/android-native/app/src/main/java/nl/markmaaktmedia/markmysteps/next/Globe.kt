@@ -946,12 +946,16 @@ private fun DrawScope.drawJourney(motion: GlobeMotion, proj: Ortho, style: Globe
     }
     val trail = motion.trailOf(act)
     val s = headScratch
+    // From the head back to where the tail is: shorter while the head waits at a stop and the tail runs into it.
+    val span = max(0.0, motion.glowDist - motion.tailDist)
+    // Fading as it shortens, so arriving reads as the light running on and going out, not a streak left behind.
+    val left = min(1.0, span / max(trail, 1e-6)).toFloat()
 
     // Sampled head to tail; a sample off the route is dropped, so the ribbon slides on and off.
     var n = 0
     for (i in 0..28) {
         val t = i / 28.0
-        val d = motion.glowDist - trail * t
+        val d = motion.glowDist - span * t
         if (d < 0 || d > total) continue
         if (!act.at(d, s)) continue
         val flying = s[2] > 0.5
@@ -979,7 +983,7 @@ private fun DrawScope.drawJourney(motion: GlobeMotion, proj: Ortho, style: Globe
             val fade = (1 - ribbonT[i]) * (1 - ribbonT[i])
             val air = ribbonAir[i]
             val c = if (air) contrail else glow
-            drawLine(c, Offset(ax, ay), Offset(bx, by), width, StrokeCap.Round, alpha = peak * fade * (if (air) 0.45f else 1f))
+            drawLine(c, Offset(ax, ay), Offset(bx, by), width, StrokeCap.Round, alpha = peak * fade * left * (if (air) 0.45f else 1f))
         }
     }
 

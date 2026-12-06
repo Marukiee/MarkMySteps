@@ -284,6 +284,12 @@ internal class GlobeMotion(startLon: Double) {
     var selectedId: String? = null
 
     var glowDist = 0.0
+    /**
+     * Where the light's tail is, behind the head. Not a fixed length behind it: when the head waits at a stop the
+     * tail keeps going and slides into the stop, fading as it goes, instead of hanging there frozen until the head
+     * moves on (Mark). Leaving the stop, the tail grows out of it again.
+     */
+    var tailDist = 0.0
     private var glowRuns = 0
     private var glowRunsNeeded = 2
     private var holdUntil = 0.0
@@ -385,7 +391,7 @@ internal class GlobeMotion(startLon: Double) {
                     tourPhase = 1
                     tourIdx = tapped
                     lastFocusId = selectedId
-                    glowDist = 0.0
+                    glowDist = 0.0; tailDist = 0.0
                     glowRuns = 0
                     holdUntil = 0.0
                     phaseStart = now
@@ -408,7 +414,7 @@ internal class GlobeMotion(startLon: Double) {
                     tourIdx = trips.indexOfFirst { it.id == nextId }.coerceAtLeast(0)
                     lastFocusId = trips[tourIdx].id
                     selectedId = null
-                    glowDist = 0.0
+                    glowDist = 0.0; tailDist = 0.0
                     glowRuns = 0
                     holdUntil = 0.0
                     phaseStart = now
@@ -469,7 +475,7 @@ internal class GlobeMotion(startLon: Double) {
     private fun stepGlow(activeId: String?, dt: Double) {
         // Every highlight starts its trip over.
         if (activeId != glowTripId) {
-            glowDist = 0.0
+            glowDist = 0.0; tailDist = 0.0
             glowRuns = 0
             holdUntil = 0.0
             glowTripId = activeId
@@ -501,10 +507,11 @@ internal class GlobeMotion(startLon: Double) {
                     holdUntil = now + if (act.legs.last() is FlightLeg) AIR_ARRIVAL_MS else END_MS
                 }
                 if (glowDist > total + trail + PAUSE_DEG) {
-                    if (glowRuns + 1 < glowRunsNeeded) glowDist = 0.0
+                    if (glowRuns + 1 < glowRunsNeeded) { glowDist = 0.0; tailDist = 0.0 }
                     glowRuns += 1
                 }
             }
+            tailDist = TailRule.next(tailDist, glowDist, trail, waiting = now < holdUntil || glowRuns >= glowRunsNeeded, sweep = max(speed * 1.5, trail / 40.0) * (dt * 60))
         } else {
             // A city trip has no route to run: its rings play for a while instead.
             glowRunsNeeded = 2
@@ -550,4 +557,15 @@ internal class GlobeMotion(startLon: Double) {
 
     /** A per-frame lerp factor from the web's 60 Hz loop, made frame-rate independent. */
     private fun perFrame(k: Double, dt: Double): Float = (1 - (1 - k).pow(dt * 60)).toFloat()
+}
+
+/** How the light's tail follows its head (see GlobeMotion.tailDist). */
+internal object TailRule {
+    /**
+     * Waiting at a stop (or done): the tail runs on into the head by [sweep] a frame, quickly enough to be in before
+     * the head leaves. On the move: never more than [trail] behind the head, and never ahead of it, so leaving a stop
+     * the tail grows out of it instead of jumping back.
+     */
+    fun next(tail: Double, head: Double, trail: Double, waiting: Boolean, sweep: Double): Double =
+        if (waiting) kotlin.math.min(head, tail + sweep) else kotlin.math.min(head, kotlin.math.max(tail, head - trail))
 }
