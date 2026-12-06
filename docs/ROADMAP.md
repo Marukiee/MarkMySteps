@@ -187,6 +187,119 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 - [x] Viewer: hartje opent en sluit, tikken op de foto reageert meteen, geen
       hapering bij vegen. iPhone: ja (gebouwd, nog niet door Mark gezien)
 
+## Controle 2026-12
+
+Codecontrole van 6 december 2026: vier reviews (API, web, Android, iPhone), elke ernstige vondst zelf
+nagelezen in de code, echte fouten gefixt met een test die zonder de fix faalt. Commits op branch
+`claude/controle-2026-12`: API 9b841b4, 22c54e2, e16bd2b; web 104729d; Android 9c36365; iPhone 88e7fc2.
+Tests: API 191 (was 144), web 49 (was 15), Android 11 nieuwe unittests, iPhone 17. Ernst: hoog, middel, laag.
+
+### Gefixt
+
+API (apps/api)
+- [x] hoog: rate limits waren te omzeilen met een verzonnen Bearer-token per verzoek (inloggen,
+      registreren, deellink-wachtwoord). Nu alleen een echt geldig token als sessie, anders per adres.
+      `common/throttler`, 9b841b4, test session-throttler.guard.spec.
+- [x] hoog: een Immich-stroom die halverwege afbrak liet de hele server vallen; een vertrekkende bezoeker
+      stopte de download niet; lange downloads werden na 15 of 60 s afgekapt. `common/pipe-upstream`,
+      `immich-client`, 22c54e2, tests pipe-upstream.spec, immich-client.service.spec.
+- [x] hoog: Polarsteps-zip met een ingang die grootte 0 opgaf werd zonder grens uitgepakt (geheugen vol).
+      Nu zelf uitgepakt met een plafond. `import/polarsteps-import`, e16bd2b, test "claims to unpack to nothing".
+- [x] hoog (deels): deellink-sessies bleven 7 dagen geldig na een nieuw wachtwoord; geen slot per link.
+      Nu vervalt een sessie bij een nieuw of verwijderd wachtwoord, en 10 fouten zetten de link 15 min op
+      slot. Bestaande bezoekers met wachtwoord moeten na de update 1 keer opnieuw. `share/share.service`,
+      9b841b4, test share.service.spec.
+- [x] middel: afgewezen of verwijderd account hield toegang tot het token verliep; nu binnen 30 s dicht.
+      `auth/guards/jwt-auth.guard`, 9b841b4.
+- [x] middel: races bij verversen, goedkeuren of weigeren van een verzoek en registreren. 9b841b4.
+- [x] middel: lid verwijderen liet zijn foto's in de reis (zoals bij gast maken nu ook weg). 22c54e2.
+- [x] middel: sync die van Immich niets terugkreeg wiste alle foto's met reacties en commentaar. Nu blijven
+      ze staan en staat de reden bij de sync-fout. 22c54e2, test immich-sync.service.spec.
+- [x] middel: samenvattingspagina's en avatars werden opgeslagen met het type dat de upload opgaf (SVG
+      met script, of een type dat elke latere weergave liet falen). Nu alleen png, jpeg, webp of gif,
+      gelezen uit de bytes. e16bd2b, tests image-type.spec, summaries.service.spec.
+- [x] middel: KML-import bouwde miljoenen treffers voor de puntengrens gold. e16bd2b.
+- [x] middel: een herhaald verzoek om een stop te maken (zelfde id, eerste antwoord kwijt) gaf een 500 en
+      blokkeerde de offline wachtrij van de apps. Nu wordt het herkend. e16bd2b, test stops-create.spec.
+- [x] laag: Immich achter een subpad (https://host/immich/) werkte niet. 22c54e2.
+
+Web (apps/web)
+- [x] hoog: reisinstellingen verlaten binnen 0,7 s na typen stuurde een lege titel en lege datums; in de
+      lokale modus verdwenen daarmee titel, datums en alle foto's van de reis. 104729d, test localBackend.test.
+- [x] middel: dagverhalen opslaan werkte niet in de lokale modus, en een back-up terugzetten liet alle
+      verhalen vallen (PUT tegenover POST). 104729d.
+- [x] middel: een verwijderde of verboden reis blokkeerde voorgoed het versturen van trackpunten. 104729d,
+      test tracker.test.
+- [x] middel: offline wachtrij werd gewist bij een verlopen sessie; uitloggen liet cache, wachtrij,
+      tracking en punten staan voor de volgende gebruiker. Nu: zelf uitloggen wist alles, een sessie die
+      de server beeindigt bewaart wachtrij en punten voor dezelfde persoon. 104729d, test sessionCleanup.test.
+- [x] middel: Stop op een reis met automatisch tracken gold maar tot de volgende start. 104729d.
+- [x] middel: back-up terugzetten schreef ook sessie-, server- en wachtrijsleutels terug en telde mislukte
+      stappen als gelukt. 104729d, test backup.test.
+- [x] middel: reispagina hield bij het wisselen van reis de oude gegevens; routes konden in de verkeerde
+      volgorde binnenkomen. 104729d, test latest.test.
+- [x] laag: POST herhaald bij een 502/504 (dubbele reacties of links), concept dagverhaal overschreven
+      tijdens typen, deellink leeg na verlopen token, dubbel tikken maakte twee links of reizen, datums een
+      dag te vroeg ten westen van Greenwich, fotoduimpjes op de kaart niet vrijgegeven. 104729d, tests
+      client.test, shareFetch.test, colors.test.
+
+Android
+- [x] hoog: een verversing van de login die mislukte door geen bereik of serverstoring logde je uit en
+      wiste offline wachtrij en ongeposte punten. Nu alleen bij een echte weigering. 9c36365, test SessionRulesTest.
+- [x] hoog: offline wachtrij gooide wijzigingen weg bij een verlopen sessie en liep vast op een herhaalde
+      serverfout. 9c36365, test SessionRulesTest.
+- [x] middel: punten van reis A konden bij reis B terechtkomen; een punt tijdens het versturen ging
+      verloren; een geweigerde batch blokkeerde alles; automatisch tracken startte ook voor gasten.
+      9c36365, test TrackBatchesTest.
+- [x] middel: planner verlaten binnen de 7 s ongedaan maken of de nachtenwachttijd verloor de wijziging. 9c36365.
+- [x] middel: een servernaam die met "http" begint liet het inloggen crashen. 9c36365, test SessionRulesTest.
+- [x] laag: laatste positie en logboek bleven na uitloggen in beeld; server-id kon buiten de map schrijven;
+      weercache niet threadveilig. 9c36365.
+
+iPhone
+- [x] middel: punten van reis A konden bij reis B terechtkomen; een geweigerde batch blokkeerde alles;
+      tracking liep door na verwijderen of verlaten van de reis. 88e7fc2.
+- [x] middel: een verversing die nog liep bij uitloggen zette een nieuwe sessie terug in de sleutelhanger;
+      een herhaling na een serverwissel stuurde het oude token naar de nieuwe server; een lading na
+      uitloggen toonde het oude account. 88e7fc2.
+- [x] middel: plaatsnaam van een foto werd met de exacte positie bij Komoot opgezocht; nu afgerond (ongeveer
+      1 km). 88e7fc2.
+- [x] laag: kleuren van de app konden buiten de hoofdthread crashen; servernaam met "http"; meldingen boven
+      de vijf nooit getoond; routebuffer in back-ups; NaN-boog bij tegenovergestelde vliegvelden. 88e7fc2.
+
+### Voor Mark (niet gebouwd: ontwerp of keuze)
+
+- [ ] hoog: iedereen op de server kan een ander zonder toestemming als reisgenoot toevoegen; de sync haalt
+      dan diens Immich-foto's binnen voor datums die de toevoeger kiest. Dicht met een accepteerstap voor de
+      uitgenodigde (nieuw scherm). `trips.service.ts` addMembersByUsername.
+- [ ] Deellink-wachtwoord mag 4 tekens zijn; 8 als minimum?
+- [ ] Gasten mogen samenvattingen maken (tot 96 MB per keer): zo laten of alleen reisgenoten?
+- [ ] Gedeelde link toont ook de planningsnotities van stops (boekingscodes): bedoeld?
+- [ ] Een gebruiker verwijderen wist al zijn reizen, ook met andere leden erop: weigeren of overdragen?
+- [ ] Tijdelijk wachtwoord van een beheerder wordt niet afgedwongen op de server (alleen in de app).
+- [ ] Reisdagen voor tracking en "aankomend" gaan op UTC-dagen, niet op de dag waar je bent.
+- [ ] Track wissen wist ook handmatige punten terwijl de uitleg zegt dat die blijven: wat is bedoeld?
+- [ ] Weer (Open-Meteo) en plaatsen (Komoot) gaan van de telefoon of browser naar derden; via je eigen
+      server laten lopen?
+- [ ] Een verlopen sessie op Android wist nog steeds wachtrij en punten (alleen nog bij een echte
+      weigering, niet meer bij slecht bereik).
+
+### Open (laag, later)
+
+- [ ] Android: dienst kan stoppen voor hij zichtbaar is (crashrisico, alleen op een toestel te testen);
+      kapotte reis in de lijst kan het laden breken; oude refresh-token niet ingetrokken bij serverwissel;
+      volgorde van planner-wijzigingen online; updatecode: controlesom optioneel (in de updater zelf
+      melden, nooit in de app wijzigen).
+- [ ] iPhone: Immich-link blijft na accountwissel, bestandsnaam ".." bij delen, kleine dataraces in de
+      fotocache, downloads niet geannuleerd bij wegscrollen, terugzetten telt mislukte stappen, reactie
+      terugdraaien overschrijft nieuwere, "toevoegen als gast" kan stil reisgenoot laten, reisinstellingen
+      sturen alle velden mee, avatar-cache bij lege id.
+- [ ] Web: InvitePopup markeert alle uitnodigingen als gezien, blob-URL's van GPX-export en avatar,
+      gelijktijdig starten van tracking, oude PlanPage-route opruimen.
+- [ ] API: foto vergeten bij de eerste 404 van Immich, queryparameters die een 500 geven, oude tokens en
+      meldingen nooit opgeruimd, commentaar en reacties op een deellink zonder plafond, eerste account
+      wordt beheerder (setup-token).
+
 ## Open lijst voor een grote ronde
 
 - [ ] **Website markmysteps.nl**: een showcase in de stijl van de app, gehost

@@ -1,4 +1,5 @@
-- Reispagina in de kleur van de omslag
-- Knoppen in kleur, niet donker beige
-- Kaartknoppen crème met zachte schaduw
-- Plaatsenrij loopt door bij tabwissel
+- Geen uitlog meer bij slecht bereik
+- Trackpunten altijd bij de juiste reis
+- Offline wijzigingen blijven bewaard
+- Planner bewaart wijziging bij snel weggaan
+- Inloggen crasht niet meer
