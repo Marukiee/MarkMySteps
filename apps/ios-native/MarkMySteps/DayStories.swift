@@ -80,7 +80,7 @@ extension Remote {
         guard ahead <= 14 else { return nil }
         let host = -ahead > 7 ? "archive-api.open-meteo.com/v1/archive" : "api.open-meteo.com/v1/forecast"
         guard let url = URL(string: "https://\(host)?latitude=\(at.lat)&longitude=\(at.lon)&daily=weather_code,temperature_2m_max,precipitation_sum,precipitation_hours&start_date=\(iso)&end_date=\(iso)&timezone=auto"),
-              let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8)),
+              let data = try? await Relay.data(url),
               let daily = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["daily"] as? [String: Any],
               let t = (daily["temperature_2m_max"] as? [Any])?.first as? Double,
               var code = ((daily["weather_code"] as? [Any])?.first as? NSNumber)?.intValue else {

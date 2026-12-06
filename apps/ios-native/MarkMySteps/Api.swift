@@ -213,6 +213,12 @@ final class Api {
 
     func get(_ path: String) async throws -> Data { try await request("GET", path) }
 
+    /// A weather or place address answered by your own server (see Relay); nil when it should be asked directly.
+    func viaServer(_ url: String) async -> Data? {
+        guard signedIn, let route = Relay.routes.first(where: { url.hasPrefix($0.upstream + "?") }) else { return nil }
+        return try? await request("GET", route.relay + url.dropFirst(route.upstream.count))
+    }
+
     /// Test mode: started with `-dryRun YES`, every write is answered here and never leaves the phone, so a
     /// test can tap delete, rename or answer a request on real data without changing anything. Like Android's `Api.dryRun`.
     static let dryRun: Bool = UserDefaults.standard.bool(forKey: "dryRun")
@@ -820,7 +826,7 @@ enum Remote {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard q.count >= 2, let enc = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let url = URL(string: "https://photon.komoot.io/api/?limit=8&lang=en&osm_tag=place&q=\(enc)") else { return [] }
-        guard let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8)),
+        guard let data = try? await Relay.data(url),
               let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
         var seen = Set<String>()
         return (o["features"] as? [[String: Any]] ?? []).compactMap { f -> Place? in

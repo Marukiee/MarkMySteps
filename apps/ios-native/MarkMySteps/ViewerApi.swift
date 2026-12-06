@@ -122,10 +122,7 @@ enum ViewerApi {
     /// One Photon reverse lookup: the name, "" for no result, nil when this variant found nothing to go on.
     private static func photon(_ query: String) async throws -> String? {
         guard let url = URL(string: "https://photon.komoot.io/reverse?\(query)") else { return nil }
-        var req = URLRequest(url: url, timeoutInterval: 5)
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: req)
-        guard let code = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(code) else { throw Api.Failure(message: "photon") }
+        let data = try await Relay.data(url, timeout: 5)
         let o = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         guard let p = (o?["features"] as? [[String: Any]])?.first?["properties"] as? [String: Any] else { return nil }
         func s(_ k: String) -> String? { (p[k] as? String).flatMap { $0.isEmpty ? nil : $0 } }

@@ -391,3 +391,28 @@ extension UIColor {
         UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) }
     }
 }
+
+
+/// Weather (Open-Meteo) and place names (Photon), asked through your own server first (Mark): the phone then only talks
+/// to your server, which keeps the answers, so the places and days of a trip do not go to third parties and nothing is
+/// asked twice. When the server does not answer (down, an older version) the address is asked directly, as before.
+enum Relay {
+    static let routes: [(upstream: String, relay: String)] = [
+        ("https://api.open-meteo.com/v1/forecast", "/api/proxy/weather/forecast"),
+        ("https://archive-api.open-meteo.com/v1/archive", "/api/proxy/weather/archive"),
+        ("https://photon.komoot.io/api/", "/api/proxy/places/search"),
+        ("https://photon.komoot.io/reverse", "/api/proxy/places/reverse"),
+    ]
+
+    /// The answer; throws when neither your server nor the service answered.
+    static func data(_ url: URL, timeout: TimeInterval = 8) async throws -> Data {
+        if let viaServer = await Api.shared.viaServer(url.absoluteString) { return viaServer }
+        var req = URLRequest(url: url, timeoutInterval: timeout)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard let code = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(code) else {
+            throw Api.Failure(message: url.host() ?? "service")
+        }
+        return data
+    }
+}
