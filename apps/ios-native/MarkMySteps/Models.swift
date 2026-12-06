@@ -327,7 +327,9 @@ extension Geo {
         let lon1 = from.lon * rad, lat1 = from.lat * rad, lon2 = to.lon * rad, lat2 = to.lat * rad
         let h = pow(sin((lat2 - lat1) / 2), 2) + cos(lat1) * cos(lat2) * pow(sin((lon2 - lon1) / 2), 2)
         let d = 2 * asin(min(1, h.squareRoot()))
-        if d < 1e-9 { return [from, to] }
+        // The same spot, or the exact other side of the earth (a mistyped airport): sin(d) is zero there and the
+        // arc below would divide by it, giving NaN points for the map.
+        if d < 1e-9 || abs(d - .pi) < 1e-6 { return [from, to] }
         var base: [(Double, Double)] = (0...steps).map { i in
             let f = Double(i) / Double(steps)
             let a = sin((1 - f) * d) / sin(d), b = sin(f * d) / sin(d)

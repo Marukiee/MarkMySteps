@@ -106,9 +106,11 @@ enum ViewerApi {
     static func placeName(lat: Double, lon: Double) async throws -> String? {
         let key = String(format: "%.2f,%.2f", lat, lon)
         if let hit = places[key] { return hit }
-        let first = try await photon("lat=\(lat)&lon=\(lon)&limit=1&lang=en&osm_tag=place&radius=30")
+        // Asked with the rounded spot (about a kilometre), as the cache already keys it: the town is the same, and
+        // the exact position of a photo taken at home never leaves the phone for a third party.
+        let first = try await photon("lat=\(String(format: "%.2f", lat))&lon=\(String(format: "%.2f", lon))&limit=1&lang=en&osm_tag=place&radius=30")
         let name: String
-        if let first { name = first } else { name = try await photon("lat=\(lat)&lon=\(lon)&limit=1&lang=en") ?? "" }
+        if let first { name = first } else { name = try await photon("lat=\(String(format: "%.2f", lat))&lon=\(String(format: "%.2f", lon))&limit=1&lang=en") ?? "" }
         let value: String? = name.isEmpty ? nil : name
         places[key] = .some(value)
         return value

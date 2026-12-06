@@ -13,9 +13,9 @@ struct MarkMyStepsApp: App {
         // Plain UIColors with the asset's values: reading the asset catalog this early made SwiftUI lose the app's
         // accent colour (everything turned system blue).
         let segments = UISegmentedControl.appearance()
-        segments.selectedSegmentTintColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xF0714D) : UIColor(hex: 0xE8613C) }
+        segments.selectedSegmentTintColor = UIColor.lightDark(0xE8613C, 0xF0714D)
         segments.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: Fonts.ui("Inter", 14, 620)], for: .selected)
-        segments.setTitleTextAttributes([.foregroundColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xEEF1F4) : UIColor(hex: 0x1B2530) },
+        segments.setTitleTextAttributes([.foregroundColor: UIColor.lightDark(0x1B2530, 0xEEF1F4),
                                          .font: Fonts.ui("Inter", 14, 520)], for: .normal)
     }
 

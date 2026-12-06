@@ -822,10 +822,13 @@ private struct DangerSection: View {
                     note = "\(n) \(n == 1 ? "routepunt" : "routepunten") verwijderd."
                 case .delete:
                     try await Remote.deleteTrip(trip)
+                    // Tracking a trip that is gone kept the location on and posted to it for nothing.
+                    if Tracker.shared.tripId == rid { Tracker.shared.stop() }
                     await store.load()
                     onGone()
                 case .leave:
                     try await Remote.leaveTrip(trip, me: store.me?.id ?? "")
+                    if Tracker.shared.tripId == rid { Tracker.shared.stop() }
                     await store.load()
                     onGone()
                 }

@@ -70,6 +70,10 @@ final class Api {
     private var refresh: String?
     /// One refresh at a time, however many requests found their token expired.
     private var renewing: Task<Renewal, Never>?
+    /// Goes up when the session ends (sign out, another server). A refresh or a retry that started under an
+    /// older session finds it changed and stores nothing: a refresh answer arriving after signing out wrote a
+    /// live session back into the Keychain, and a retry after a server change sent the old server's token on.
+    private var epoch = 0
 
     /// How a token refresh went. Only a refresh the server turns down ends the session; no network (a train,
     /// a tunnel, a timeout) keeps the tokens and the last trips, so nobody is ever signed out by a bad connection.
@@ -89,6 +93,8 @@ final class Api {
     }
 
     var signedIn: Bool { access != nil && !base.isEmpty }
+    /// Which session this is: changes on every sign out or server change (see `epoch`).
+    var session: Int { epoch }
     /// A new account that waits for the server's admin: its token opens nothing but the status, so the app shows
     /// the waiting page instead of loading trips. Read from the token's own "pending" flag, as Android does, so it
     /// also holds after signing in with a password while still waiting.
@@ -117,7 +123,8 @@ final class Api {
     func login(server: String, identifier: String, password: String) async throws -> Login {
         var b = server.trimmingCharacters(in: .whitespacesAndNewlines)
         while b.hasSuffix("/") { b.removeLast() }
-        if !b.hasPrefix("http") { b = "https://" + b }
+        // "httpserver.nl" starts with "http" but has no scheme.
+        if !b.hasPrefix("https://") && !b.hasPrefix("http://") { b = "https://" + b }
         base = b
         UserDefaults.standard.set(b, forKey: "server")
         let answer = try json(await request("POST", "/api/auth/login", body: ["identifier": identifier.trimmingCharacters(in: .whitespaces), "password": password], auth: false))
@@ -140,7 +147,8 @@ final class Api {
         }
         var b = server.trimmingCharacters(in: .whitespacesAndNewlines)
         while b.hasSuffix("/") { b.removeLast() }
-        if !b.hasPrefix("http") { b = "https://" + b }
+        // "httpserver.nl" starts with "http" but has no scheme.
+        if !b.hasPrefix("https://") && !b.hasPrefix("http://") { b = "https://" + b }
         base = b
         UserDefaults.standard.set(b, forKey: "server")
         let answer = try json(await request("POST", "/api/auth/register", body: [
@@ -161,6 +169,9 @@ final class Api {
 
     /// Another server, from Diensten: the login page then opens on it. Tokens belong to the old one, so sign out after.
     func setServer(_ address: String) {
+        epoch += 1
+        renewing?.cancel()
+        renewing = nil
         // The tokens go first, so they are never stored next to a server they do not belong to.
         access = nil
         refresh = nil
@@ -182,6 +193,9 @@ final class Api {
             req.httpBody = try? JSONSerialization.data(withJSONObject: ["refreshToken": r])
             URLSession.shared.dataTask(with: req).resume()
         }
+        epoch += 1
+        renewing?.cancel()
+        renewing = nil
         access = nil
         refresh = nil
         Keychain.set("access", nil)
@@ -282,10 +296,14 @@ final class Api {
 
     private func renew() async -> Renewal {
         if let renewing { return await renewing.value }
+        let started = epoch
         let task = Task<Renewal, Never> {
             guard let r = refresh else { return .rejected }
             do {
-                try tokens(json(await request("POST", "/api/auth/refresh", body: ["refreshToken": r], auth: false)))
+                let answer = try json(await request("POST", "/api/auth/refresh", body: ["refreshToken": r], auth: false))
+                // Signed out (or another server) while the answer was on its way: that session is over.
+                guard started == epoch else { return .rejected }
+                try tokens(answer)
                 return .renewed
             } catch let failure as Failure {
                 // 400, 401 or 403: the refresh token itself is no good any more. Anything else (no answer, 5xx)
@@ -330,8 +348,11 @@ final class Api {
         }
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         if code == 401 && auth && !retried {
+            let before = epoch
             switch await renew() {
-            case .renewed: return try await request(method, path, body: body, auth: auth, accept: accept, retried: true)
+            case .renewed where before == epoch:
+                return try await request(method, path, body: body, auth: auth, accept: accept, retried: true)
+            case .renewed: break
             case .unreachable: throw Failure(message: "Kan de server niet bereiken")
             case .rejected: break
             }
@@ -1001,16 +1022,23 @@ final class Store {
 
     func load() async {
         guard Api.shared.signedIn, !Api.shared.pending else { return }
+        // Signed out (or another account, another server) while this was loading: what comes back belongs to
+        // the session that ended and must not show up, or start tracking, under the next one.
+        let session = Api.shared.session
         do {
             let me = try await Remote.me()
+            guard session == Api.shared.session else { return }
             self.me = me
-            trips = try await Remote.trips(me: me.id)
+            let trips = try await Remote.trips(me: me.id)
+            guard session == Api.shared.session else { return }
+            self.trips = trips
             live = true
             error = nil
             version += 1
             // The figures and the people come after the trips; the page keeps their place meanwhile.
-            if let s = try? await Remote.stats(me.id) { stats = s }
-            if let f = try? await Remote.friends() { friends = f }
+            if let s = try? await Remote.stats(me.id), session == Api.shared.session { stats = s }
+            if let f = try? await Remote.friends(), session == Api.shared.session { friends = f }
+            guard session == Api.shared.session else { return }
             friendsLoaded = true
             await loadPlanned()
         } catch let failure as Api.Failure {

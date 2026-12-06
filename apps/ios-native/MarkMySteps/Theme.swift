@@ -382,3 +382,12 @@ extension EnvironmentValues {
     /// Round buttons and chips take this pair: the app's, or on a trip's page the tint of its cover.
     @Entry var buttonPair: ButtonPair = .app
 }
+
+extension UIColor {
+    /// One colour for light and one for dark, for UIKit appearance settings. Built outside the main actor: in
+    /// MarkMyStepsApp.init a provider closure inherited MainActor isolation, and UIKit resolving it on a
+    /// background thread (a segmented control drawn in a sheet's snapshot) stops the app, as Vibe.pair did.
+    nonisolated static func lightDark(_ light: UInt32, _ dark: UInt32) -> UIColor {
+        UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) }
+    }
+}

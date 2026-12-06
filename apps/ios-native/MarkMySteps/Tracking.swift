@@ -84,7 +84,9 @@ final class Tracker: NSObject {
         d.set(tripId, forKey: "track.trip")
         d.set(title, forKey: "track.title")
         d.set(end, forKey: "track.end")
-        d.set(tripId, forKey: "track.bufferTrip")
+        // track.bufferTrip only stands in for points from before each point carried its trip. While such points
+        // still wait it is left alone, so they are never sent to this new trip.
+        if readBuffer().isEmpty { d.set(tripId, forKey: "track.bufferTrip") }
         resume()
     }
 
@@ -164,31 +166,53 @@ final class Tracker: NSObject {
         var buffer = readBuffer()
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        buffer.append(["clientId": UUID().uuidString.lowercased(), "recordedAt": iso.string(from: now),
-                       "latitude": loc.coordinate.latitude, "longitude": loc.coordinate.longitude])
+        var point: [String: Any] = ["clientId": UUID().uuidString.lowercased(), "recordedAt": iso.string(from: now),
+                                    "latitude": loc.coordinate.latitude, "longitude": loc.coordinate.longitude]
+        // The trip it was recorded for, so it goes there even when another trip has started since.
+        if let tripId { point["trip"] = tripId }
+        buffer.append(point)
         writeBuffer(buffer)
         flush()
     }
 
     private var flushing = false
 
-    /// Sends what waits, 400 at a time; whatever does not get through waits for the next position.
+    /// Sends what waits, up to 400 points of one trip at a time, each to the trip it was recorded for; whatever does
+    /// not get through waits for the next position. A batch the server will never take (the trip is gone, you may no
+    /// longer track it, a point it cannot read) is dropped: kept at the head it blocked every later point for good.
     func flush() {
-        guard !flushing, let id = d.string(forKey: "track.bufferTrip") ?? tripId else { return }
+        guard !flushing else { return }
+        let fallback = d.string(forKey: "track.bufferTrip") ?? tripId
         let buffer = readBuffer()
-        guard !buffer.isEmpty else { return }
+        guard let first = buffer.first, let trip = (first["trip"] as? String) ?? fallback else { return }
+        var batch: [[String: Any]] = []
+        for point in buffer.prefix(400) {
+            guard ((point["trip"] as? String) ?? fallback) == trip else { break }
+            batch.append(point)
+        }
+        let ids = Set(batch.compactMap { $0["clientId"] as? String })
+        let body = batch.map { point in var p = point; p.removeValue(forKey: "trip"); return p }
         flushing = true
-        let batch = Array(buffer.prefix(400))
         Task {
             defer { flushing = false }
             do {
-                try await Api.shared.send("POST", "/api/trips/\(id)/points/batch", body: ["points": batch])
-                writeBuffer(Array(readBuffer().dropFirst(batch.count)))
+                try await Api.shared.send("POST", "/api/trips/\(trip)/points/batch", body: ["points": body])
+                removeSent(ids)
+                lastError = nil
+            } catch let failure as Api.Failure where (400...499).contains(failure.status) && ![401, 408, 429].contains(failure.status) {
+                removeSent(ids)
                 lastError = nil
             } catch {
                 lastError = "Wacht op netwerk"
             }
         }
+    }
+
+    /// Takes the sent points out of the buffer as it is now, not as it was when they were sent.
+    private func removeSent(_ ids: Set<String>) {
+        let rest = readBuffer().filter { !ids.contains(($0["clientId"] as? String) ?? "") }
+        writeBuffer(rest)
+        if rest.isEmpty, let tripId { d.set(tripId, forKey: "track.bufferTrip") }
     }
 
     private var bufferURL: URL {
@@ -203,7 +227,14 @@ final class Tracker: NSObject {
     }
 
     private func writeBuffer(_ list: [[String: Any]]) {
-        if let data = try? JSONSerialization.data(withJSONObject: list) { try? data.write(to: bufferURL, options: .atomic) }
+        if let data = try? JSONSerialization.data(withJSONObject: list) {
+            try? data.write(to: bufferURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            // Exact positions and times: never in an iCloud or computer backup of the phone.
+            var url = bufferURL
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? url.setResourceValues(values)
+        }
         buffered = list.count
     }
 
@@ -275,7 +306,10 @@ enum Notices {
         guard enabled, Api.shared.signedIn, await permitted(), let list = try? await Remote.notices() else { return }
         var seen = Set(d.stringArray(forKey: "notify.seen") ?? [])
         let fresh = list.filter { !$0.read && !seen.contains($0.id) }
-        for n in fresh.prefix(5) {
+        // Five at most per check; the rest stay unseen and come with the next check instead of being marked
+        // as seen without ever having been shown.
+        let shown = Array(fresh.prefix(5))
+        for n in shown {
             let who = n.actor ?? "Iemand", trip = n.trip ?? "een reis"
             let text: String? = switch n.kind {
             case "TRIP_ADDED": "\(who) voegde je toe aan \(trip)"
@@ -287,7 +321,7 @@ enum Notices {
             }
             if let text { post(id: n.id, text: text) }
         }
-        seen.formUnion(fresh.map(\.id))
+        seen.formUnion(shown.map(\.id))
         d.set(Array(seen.suffix(300)), forKey: "notify.seen")
     }
 
