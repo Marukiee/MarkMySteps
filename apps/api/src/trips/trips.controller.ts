@@ -52,6 +52,25 @@ export class TripsController {
     await this.trips.markMembershipsSeen(user.sub);
   }
 
+  /** Yes to an invitation to this trip. */
+  @Post(':id/invite/accept')
+  acceptInvite(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<TripWithMembers> {
+    return this.trips.acceptInvite(id, user.sub);
+  }
+
+  /** No to an invitation to this trip. */
+  @Post(':id/invite/decline')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async declineInvite(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.trips.declineInvite(id, user.sub);
+  }
+
   @Get(':id')
   get(
     @CurrentUser() user: JwtPayload,

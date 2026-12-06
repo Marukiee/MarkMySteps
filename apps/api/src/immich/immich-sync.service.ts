@@ -69,13 +69,14 @@ export class ImmichSyncService {
   async syncTrip(tripId: string): Promise<SyncResult> {
     const trip = await this.prisma.trip.findUniqueOrThrow({
       where: { id: tripId },
-      include: { members: { select: { userId: true, role: true } } },
+      include: { members: { select: { userId: true, role: true, pending: true } } },
     });
 
     // Guests look, they don't contribute. Pulling their Immich library into
     // somebody else's trip would put their private photos in a timeline they
     // were only invited to read — and give them a route on its map.
-    const travellers = trip.members.filter((m) => m.role !== TripRole.GUEST);
+    // Somebody invited but not yet accepted is no traveller: their Immich is never read before they say yes.
+    const travellers = trip.members.filter((m) => m.role !== TripRole.GUEST && !m.pending);
     const guestIds = trip.members.filter((m) => m.role === TripRole.GUEST).map((m) => m.userId);
     if (guestIds.length > 0) {
       // Somebody turned down to guest keeps whatever earlier syncs added, so

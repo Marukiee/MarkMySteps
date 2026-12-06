@@ -255,7 +255,9 @@ export class UsersService {
       this.prisma.tripMember.findMany({
         where: {
           userId: { not: id },
-          trip: { members: { some: { userId: id } } },
+          // Accepted on both sides: an open invitation makes nobody a travel companion yet.
+          pending: false,
+          trip: { members: { some: { userId: id, pending: false } } },
         },
         include: {
           user: {
@@ -263,7 +265,7 @@ export class UsersService {
           },
         },
       }),
-      this.prisma.tripMember.findMany({ where: { userId: id }, select: { tripId: true, role: true } }),
+      this.prisma.tripMember.findMany({ where: { userId: id, pending: false }, select: { tripId: true, role: true } }),
     ]);
     const myRole = new Map(mine.map((m) => [m.tripId, m.role]));
 
@@ -301,7 +303,7 @@ export class UsersService {
       // Seeing somebody's numbers takes any trip in common, a guest's too;
       // "trips together" counts only the ones you both travelled on.
       const common = await this.prisma.tripMember.findMany({
-        where: { userId: targetId, trip: { members: { some: { userId: viewerId } } } },
+        where: { userId: targetId, pending: false, trip: { members: { some: { userId: viewerId, pending: false } } } },
         select: { role: true, trip: { select: { members: { where: { userId: viewerId }, select: { role: true } } } } },
       });
       if (common.length === 0) throw new NotFoundException('User not found');
@@ -317,7 +319,7 @@ export class UsersService {
     if (!target) throw new NotFoundException('User not found');
 
     const trips = await this.prisma.trip.findMany({
-      where: { members: { some: { userId: targetId, role: { not: 'GUEST' } } } },
+      where: { members: { some: { userId: targetId, role: { not: 'GUEST' }, pending: false } } },
       select: {
         id: true,
         title: true,

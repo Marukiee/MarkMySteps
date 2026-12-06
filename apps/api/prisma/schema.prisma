@@ -321,6 +321,10 @@ model TripMember {
   fromDate DateTime? @db.Date
   toDate   DateTime? @db.Date
   joinedAt DateTime @default(now())
+  /// Invited and not accepted yet. Until then the person has no access to the
+  /// trip and nothing of theirs (photos, route) is pulled into it: anybody on
+  /// the server could otherwise put anybody on a trip and read their Immich.
+  pending  Boolean  @default(false)
 
   @@id([tripId, userId])
   @@map("trip_members")

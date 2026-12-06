@@ -415,7 +415,8 @@ export class NotificationsService {
     const shared = await this.prisma.tripMember.count({
       where: {
         userId: { in: travellers },
-        trip: { members: { some: { userId } } },
+        pending: false,
+        trip: { members: { some: { userId, pending: false } } },
       },
     });
     if (shared === 0) throw new NotFoundException('Trip not found');

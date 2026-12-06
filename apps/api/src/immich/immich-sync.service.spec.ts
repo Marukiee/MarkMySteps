@@ -62,4 +62,15 @@ describe('ImmichSyncService.syncTrip', () => {
     // Said, so the empty answer is visible instead of silently keeping old photos.
     expect(connections.recordSyncResult).toHaveBeenCalledWith('u1', expect.stringContaining('no photos'));
   });
+
+  it('never reads the Immich of somebody who was invited and has not accepted', async () => {
+    const { service, connections } = build([], []);
+    (TRIP.members as unknown[]).push({ userId: 'invitee', role: TripRole.MEMBER, pending: true });
+    try {
+      await service.syncTrip('t1');
+      expect(connections.getCredentials).not.toHaveBeenCalledWith('invitee');
+    } finally {
+      TRIP.members.pop();
+    }
+  });
 });

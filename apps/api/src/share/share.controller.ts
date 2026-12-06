@@ -166,7 +166,11 @@ export class SharePublicController {
         endDate: true,
         coverMediaId: true,
         // The role, so the page counts companions and not the guests.
-        members: { select: { userId: true, role: true, user: { select: { displayName: true } } } },
+        // Somebody invited who has not said yes is not on the trip yet, not even as a face here.
+        members: {
+          where: { pending: false },
+          select: { userId: true, role: true, user: { select: { displayName: true } } },
+        },
         // Fallback cover: the first photo of the trip.
         mediaRefs: { take: 1, orderBy: { takenAt: 'asc' }, select: { id: true } },
       },

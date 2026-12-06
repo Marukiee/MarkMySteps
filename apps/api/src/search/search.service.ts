@@ -76,7 +76,7 @@ export class SearchService {
     const [people, visited] = await Promise.all([
       this.peopleOf(userId),
       this.prisma.stop.findMany({
-        where: { trip: { members: { some: { userId } } }, countryCode: { not: null } },
+        where: { trip: { members: { some: { userId, pending: false } } }, countryCode: { not: null } },
         select: { countryCode: true },
         distinct: ['countryCode'],
       }),
@@ -117,7 +117,8 @@ export class SearchService {
     // The trips this account may see at all. Everything below is scoped to
     // these ids, which is both the permission check and the cheapest filter.
     const memberships = await this.prisma.tripMember.findMany({
-      where: { userId },
+      // An invitation not accepted yet gives no access, so nothing to search either.
+      where: { userId, pending: false },
       select: { tripId: true, trip: { select: { title: true } } },
     });
     const tripIds = memberships.map((m) => m.tripId);

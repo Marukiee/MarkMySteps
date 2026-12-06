@@ -32,6 +32,8 @@ export type TripMemberView = {
   userId: string;
   role: TripRole;
   canTrack: boolean;
+  /** Invited and not accepted yet: no access, not a traveller. */
+  pending: boolean;
   /** The days they were there, 'YYYY-MM-DD'; null is from the start or to the end. */
   fromDate: string | null;
   toDate: string | null;
@@ -225,6 +227,8 @@ function mapMembers(trip: RawTripRow, liveCovers?: Set<string>): TripWithMembers
       userId: m.userId,
       role: m.role,
       canTrack: m.canTrack,
+      // Invited, not accepted yet: shown as such, and not a traveller.
+      pending: m.pending,
       fromDate: m.fromDate ? isoDay(m.fromDate) : null,
       toDate: m.toDate ? isoDay(m.toDate) : null,
       user: {
@@ -347,6 +351,7 @@ type RawMember = {
   userId: string;
   role: TripRole;
   canTrack: boolean;
+  pending: boolean;
   fromDate: Date | null;
   toDate: Date | null;
   user: { displayName: string; username: string; avatarMime: string | null };
@@ -378,7 +383,8 @@ export class TripsService {
 
   async listForUser(userId: string): Promise<TripWithMembers[]> {
     const trips = await this.prisma.trip.findMany({
-      where: { members: { some: { userId } } },
+      // Invitations not accepted yet are not your trips (see listInvites).
+      where: { members: { some: { userId, pending: false } } },
       orderBy: { startDate: 'desc' },
       include: MEMBERS_INCLUDE,
     });
@@ -588,7 +594,7 @@ export class TripsService {
   /** Returns the trip if `userId` is a member; 404 otherwise (no existence leak). */
   async getForMember(tripId: string, userId: string): Promise<TripWithMembers> {
     const trip = await this.prisma.trip.findFirst({
-      where: { id: tripId, members: { some: { userId } } },
+      where: { id: tripId, members: { some: { userId, pending: false } } },
       include: MEMBERS_INCLUDE,
     });
     if (!trip) {
@@ -762,16 +768,21 @@ export class TripsService {
       );
     }
 
-    // seen: false — being put on someone else's trip is news, and the app says
-    // so once. skipDuplicates keeps a re-add from resetting that for people who
-    // were already on the trip.
+    // An invitation, not a membership: until they accept, the invitee has no
+    // access and nothing of theirs is read into this trip. Without that anybody
+    // on the server could put anybody on a trip and have the sync pull in their
+    // Immich photos. skipDuplicates keeps a re-add from touching people who are
+    // already on the trip, invited or accepted.
     await this.prisma.tripMember.createMany({
-      data: invitees.map((i) => ({
-        tripId,
-        userId: i.id,
-        role: TripRole.MEMBER,
-        seen: i.id === userId,
-      })),
+      data: invitees
+        .filter((i) => i.id !== userId)
+        .map((i) => ({
+          tripId,
+          userId: i.id,
+          role: TripRole.MEMBER,
+          seen: false,
+          pending: true,
+        })),
       skipDuplicates: true,
     });
     // The popup at launch says it once; the bell keeps it until it is read.
@@ -785,14 +796,14 @@ export class TripsService {
   }
 
   /**
-   * Trips somebody else added you to that you have not been told about yet.
-   * Read once at launch; the app announces them and marks them seen.
+   * Trips you were invited to and have not answered yet. The apps ask at launch
+   * and offer Accept and Decline; an invitation stays until it is answered.
    */
   async listUnseenMemberships(
     userId: string,
   ): Promise<{ id: string; title: string; ownerName: string; coverId: string | null }[]> {
     const rows = await this.prisma.tripMember.findMany({
-      where: { userId, seen: false },
+      where: { userId, pending: true },
       select: {
         trip: {
           select: {
@@ -816,6 +827,27 @@ export class TripsService {
       ownerName: r.trip.owner.displayName,
       coverId: pickCover(r.trip.coverMediaId, r.trip.mediaRefs[0]?.id ?? null, live),
     }));
+  }
+
+  /**
+   * Yes to an invitation: from now on a travel companion, with access, and
+   * (when not a guest) their photos come in with the next sync.
+   */
+  async acceptInvite(tripId: string, userId: string): Promise<TripWithMembers> {
+    const { count } = await this.prisma.tripMember.updateMany({
+      where: { tripId, userId, pending: true },
+      data: { pending: false, seen: true },
+    });
+    if (count === 0) throw new NotFoundException('No open invitation for this trip');
+    return this.getForMember(tripId, userId);
+  }
+
+  /** No to an invitation: off the trip, as if never invited. */
+  async declineInvite(tripId: string, userId: string): Promise<void> {
+    const { count } = await this.prisma.tripMember.deleteMany({
+      where: { tripId, userId, pending: true },
+    });
+    if (count === 0) throw new NotFoundException('No open invitation for this trip');
   }
 
   async markMembershipsSeen(userId: string): Promise<void> {
