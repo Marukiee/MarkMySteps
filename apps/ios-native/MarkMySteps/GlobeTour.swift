@@ -366,6 +366,10 @@ final class GlobeMotion {
     var selectedId: String?
 
     var glowDist = 0.0
+    /// Where the light's tail is, behind the head. When the head waits at a stop the tail keeps going and slides into
+    /// the stop, fading as it goes, instead of hanging there frozen until the head moves on (Mark). Leaving the stop,
+    /// the tail grows out of it again. As Android's TailRule.
+    var tailDist = 0.0
     private var glowRuns = 0
     private var glowRunsNeeded = 2
     private var holdUntil = 0.0
@@ -453,7 +457,7 @@ final class GlobeMotion {
             if tapped >= 0 {
                 if tourPhase != 1 || lastFocusId != selectedId {
                     tourPhase = 1; tourIdx = tapped; lastFocusId = selectedId
-                    glowDist = 0; glowRuns = 0; holdUntil = 0; phaseStart = now
+                    glowDist = 0; tailDist = 0; glowRuns = 0; holdUntil = 0; phaseStart = now
                 } else if glowRuns >= glowRunsNeeded || now - phaseStart > dur * 5 {
                     // Its journey has been shown: let go and pull back out.
                     selectedId = nil; tourPhase = 0; phaseStart = now
@@ -470,7 +474,7 @@ final class GlobeMotion {
                     let next = queue.removeFirst()
                     tourIdx = max(0, trips.firstIndex { $0.id == next } ?? 0)
                     lastFocusId = trips[tourIdx].id
-                    glowDist = 0; glowRuns = 0; holdUntil = 0; phaseStart = now
+                    glowDist = 0; tailDist = 0; glowRuns = 0; holdUntil = 0; phaseStart = now
                 } else if glowRuns >= glowRunsNeeded || now - phaseStart > dur * 5 {
                     // Held until the light has run the whole route, with a ceiling.
                     tourPhase = 0; phaseStart = now
@@ -523,7 +527,7 @@ final class GlobeMotion {
     private func stepGlow(_ activeId: String?) {
         // Every highlight starts its trip over.
         if activeId != glowTripId {
-            glowDist = 0; glowRuns = 0; holdUntil = 0; glowTripId = activeId; planeAngle = nil
+            glowDist = 0; tailDist = 0; glowRuns = 0; holdUntil = 0; glowTripId = activeId; planeAngle = nil
         }
         guard let act = active else { return }
         if !act.legs.isEmpty && act.total > ribbonMinDeg {
@@ -548,9 +552,17 @@ final class GlobeMotion {
                     holdUntil = now + ((act.legs.last?.isFlight ?? false) ? airArrival : endHold)
                 }
                 if glowDist > total + trail(act) + pauseDeg {
-                    if glowRuns + 1 < glowRunsNeeded { glowDist = 0 }
+                    if glowRuns + 1 < glowRunsNeeded { glowDist = 0; tailDist = 0 }
                     glowRuns += 1
                 }
+            }
+            let waiting = now < holdUntil || glowRuns >= glowRunsNeeded
+            if waiting {
+                // At a stop (or done): the tail runs on into the head, quickly enough to be in before it leaves.
+                tailDist = min(glowDist, tailDist + max(speed * 1.5, trail(act) / 40) * (dt * 60))
+            } else {
+                // On the move: never more than a trail behind, and never ahead of the head.
+                tailDist = min(glowDist, max(tailDist, glowDist - trail(act)))
             }
         } else {
             // A city trip has no route to run: its rings play for a while instead.
@@ -762,11 +774,15 @@ struct GlobeCanvas {
             return
         }
         let trail = motion.trail(act)
+        // From the head back to where the tail is: shorter while the head waits at a stop and the tail runs into it.
+        let span = max(0, motion.glowDist - motion.tailDist)
+        // Fading as it shortens, so arriving reads as the light running on and going out, not a streak left behind.
+        let left = min(1, span / max(trail, 1e-6))
         // Sampled head to tail; a sample off the route is dropped, so the ribbon slides on and off.
         var samples: [(CGPoint, Double, Bool)] = []
         for i in 0...28 {
             let t = Double(i) / 28
-            let d = motion.glowDist - trail * t
+            let d = motion.glowDist - span * t
             guard d >= 0, d <= total, let h = act.head(d) else { continue }
             let lift = h.flying ? bowLift(act.legs[h.leg].len, h.f) : 0
             let (pt, near) = proj.project(h.at.lon, h.at.lat, lift: lift)
@@ -787,7 +803,7 @@ struct GlobeCanvas {
                 var line = Path()
                 line.move(to: a)
                 line.addLine(to: b)
-                ctx.stroke(line, with: .color((air ? contrail : glow).opacity(peak * fade * (air ? 0.45 : 1))), style: StrokeStyle(lineWidth: width, lineCap: .round))
+                ctx.stroke(line, with: .color((air ? contrail : glow).opacity(peak * fade * left * (air ? 0.45 : 1))), style: StrokeStyle(lineWidth: width, lineCap: .round))
             }
         }
 

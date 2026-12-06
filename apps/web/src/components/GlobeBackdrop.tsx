@@ -264,8 +264,6 @@ export function GlobeBackdrop({
     const LAYOVER_MS = 450;
     /** The end of a run, before the globe pulls back out. */
     const END_MS = 1500;
-    /** How long the light takes to die down once it reached the last stop. */
-    const END_FADE_MS = 1100;
     /**
      * A beat between wheels-down and the dot's first ring.
      *
@@ -282,8 +280,14 @@ export function GlobeBackdrop({
     let holdPoint: [number, number] | null = null;
     /** Whose journey the light is currently running, so a change can restart it. */
     let glowTripId: string | null = null;
-    /** When the light reached the last stop, for its fade there. */
-    let endHoldAt = 0;
+    /**
+     * Where the light's tail is, behind the head. When the head waits at a stop
+     * (a landing, a layover, the end) the tail keeps going and slides into the
+     * stop, fading as it goes, instead of hanging there frozen until the head
+     * moves on (Mark). Leaving the stop, the tail grows out of it again. As
+     * TailRule on Android and the iPhone.
+     */
+    let tailDist = 0;
     /**
      * A plane still in the air over a trip nobody is watching any more.
      *
@@ -480,6 +484,7 @@ export function GlobeBackdrop({
             tourIdx = tapped;
             lastFocusId = selectedId;
             glowDist = 0;
+            tailDist = 0;
             glowRuns = 0;
             holdUntil = 0;
             holdPoint = null;
@@ -517,6 +522,7 @@ export function GlobeBackdrop({
             lastFocusId = trips[tourIdx]!.id;
             selectedId = null;
             glowDist = 0;
+            tailDist = 0;
             glowRuns = 0;
             // A wait belongs to the trip that was being shown, not to the next.
             holdUntil = 0;
@@ -1202,6 +1208,7 @@ export function GlobeBackdrop({
         // was heading for. Cutting it off mid-ocean was the abrupt bit.
         if (inFlight) landing = inFlight;
         glowDist = 0;
+        tailDist = 0;
         glowRuns = 0;
         holdUntil = 0;
         holdPoint = null;
@@ -1411,13 +1418,13 @@ export function GlobeBackdrop({
             if (before < total && glowDist > total) {
               glowDist = total;
               holdUntil = now + (legs[legs.length - 1]?.kind === 'flight' ? AIR_ARRIVAL_MS : END_MS);
-              endHoldAt = now;
               holdPoint = at(total)?.geo ?? null;
             }
             if (glowDist > total + TRAIL_DEG + PAUSE) {
               // Straight into the next pass; the dwell above already happened.
               if (glowRuns + 1 < glowRunsNeeded) {
                 glowDist = 0;
+                tailDist = 0;
                 flares.clear();
                 flareWait.clear();
               }
@@ -1425,14 +1432,18 @@ export function GlobeBackdrop({
             }
           }
           if (now >= holdUntil) holdPoint = null;
-          const [gr, gg, gb] = legibleColor(act.color, dark);
-          // Once at the last stop the light dies down softly while the dot rings, instead of sitting there
-          // whole and then being gone in one frame (Mark). Past the end it stays out.
-          let endFade = 1;
-          if (glowDist >= total) {
-            const k = Math.max(0, 1 - (now - endHoldAt) / END_FADE_MS);
-            endFade = k * k * (3 - 2 * k);
+          if (now < holdUntil || glowRuns >= glowRunsNeeded) {
+            // At a stop (or done): the tail runs on into the head, quickly enough to be in before it leaves.
+            tailDist = Math.min(glowDist, tailDist + Math.max(speed * 1.5, TRAIL_DEG / 40) * (dt * 60));
+          } else {
+            // On the move: never more than a trail behind, and never ahead of the head.
+            tailDist = Math.min(glowDist, Math.max(tailDist, glowDist - TRAIL_DEG));
           }
+          // From the head back to the tail, and fading as it shortens: arriving reads as the light running on
+          // and going out, not a streak left standing behind it.
+          const span = Math.max(0, glowDist - tailDist);
+          const left = Math.min(1, span / Math.max(TRAIL_DEG, 1e-6));
+          const [gr, gg, gb] = legibleColor(act.color, dark);
 
           // Where the light is now, for the dots to light up as it reaches them.
           const head = glowDist <= total ? at(glowDist) : null;
@@ -1458,7 +1469,7 @@ export function GlobeBackdrop({
           const samples: { pt: [number, number]; t: number; flying: boolean }[] = [];
           for (let i = 0; i <= STEPS; i++) {
             const t = i / STEPS; // 0 = head, 1 = tail
-            const d = glowDist - TRAIL_DEG * t;
+            const d = glowDist - span * t;
             if (d < 0 || d > total) continue;
             const sample = at(d);
             if (!sample || !sample.screen) continue;
@@ -1488,7 +1499,7 @@ export function GlobeBackdrop({
               const fade = (1 - b.t) * (1 - b.t);
               const [cr, cg, cb] = b.flying ? CONTRAIL : [gr, gg, gb];
               const weight = b.flying ? 0.45 : 1;
-              ctx!.strokeStyle = `rgba(${cr},${cg},${cb},${pass.peak * fade * weight * endFade})`;
+              ctx!.strokeStyle = `rgba(${cr},${cg},${cb},${pass.peak * fade * weight * left})`;
               ctx!.beginPath();
               ctx!.moveTo(a.pt[0], a.pt[1]);
               ctx!.lineTo(b.pt[0], b.pt[1]);
