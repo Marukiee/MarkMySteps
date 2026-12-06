@@ -19,6 +19,7 @@ import { NotesModule } from './notes/notes.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { TrackingModule } from './tracking/tracking.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ProxyModule } from './proxy/proxy.module';
 import { SearchModule } from './search/search.module';
 import { ShareModule } from './share/share.module';
 import { StopsModule } from './stops/stops.module';
@@ -59,6 +60,7 @@ import { UsersModule } from './users/users.module';
     NotesModule,
     NotificationsModule,
     AppInfoModule,
+    ProxyModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: SessionThrottlerGuard }],
 })

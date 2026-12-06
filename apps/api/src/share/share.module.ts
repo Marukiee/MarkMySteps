@@ -12,5 +12,7 @@ import { ShareService } from './share.service';
   imports: [TripsModule, CommentsModule, ReactionsModule, TrackingModule, StopsModule, ImmichModule],
   controllers: [ShareManagementController, SharePublicController],
   providers: [ShareService],
+  // The weather and place relay lets share-link visitors through on their token.
+  exports: [ShareService],
 })
 export class ShareModule {}
