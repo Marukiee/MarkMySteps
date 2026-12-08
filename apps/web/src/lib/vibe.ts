@@ -33,6 +33,12 @@ export function hueOf(colour: string | null | undefined): { h: number; s: number
   return { h, s };
 }
 
+/** [cover] when it has a colour to speak of, else [fallback]: the same choice as coverVars and Vibe.toneOf. */
+export function toneOf(cover: string | null | undefined, fallback: string | null | undefined): string | null {
+  const c = hueOf(cover);
+  return c && c.s >= 0.12 ? cover! : (fallback ?? null);
+}
+
 /**
  * The variables for an element that wears [cover]'s colour: a nearly grey cover
  * says nothing about the trip (its hue would be noise), so then [fallback].

@@ -24,7 +24,7 @@ import { TripMap, TripMapApi, Waypoint } from '../components/TripMap';
 import { TripCover } from '../components/TripCover';
 import { useCoverTone } from '../lib/coverTone';
 import { latestOnly } from '../lib/latest';
-import { coverVars } from '../lib/vibe';
+import { coverVars, toneOf } from '../lib/vibe';
 import { TripPlanner } from '../components/TripPlanner';
 import type { TripNote } from '../components/DayNote';
 import { countStopPlaces, haversineKm, STOP_NEAR_KM, type PlannedStop } from '../lib/arc';
@@ -1248,7 +1248,7 @@ export function TripDetailPage() {
           }}
           clickMode={addPointMode}
           styleUrl={getMapStyle()}
-          tint={coverTone ?? trip?.color}
+          tint={toneOf(coverTone, trip?.color)}
           // Shown whenever this trip is the one being tracked, so you can see
           // yourself move on its map.
           // Not on a trip you are only watching: your own blue dot at home,

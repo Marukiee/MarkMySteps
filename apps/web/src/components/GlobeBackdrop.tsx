@@ -193,6 +193,8 @@ export function GlobeBackdrop({
     let lastFrame = performance.now();
     const LABEL_FONT = `${11 * dpr}px 'Inter Variable', sans-serif`;
     const labelWidths = new Map<string, number>();
+    /** A long name cut short to the room beside its dot, per name and room. */
+    const labelFits = new Map<string, string>();
     // Screen rects of the drawn labels, so tapping a name opens its trip.
     let labelRects: { id: string; x: number; y: number; w: number; h: number }[] = [];
     /**
@@ -1702,25 +1704,40 @@ export function GlobeBackdrop({
         const projected = projection(base);
         if (!projected) continue;
         if (center && distance(center, base) > 90) continue;
-        const label = trip.title;
+        // 9 px from the dot to the tip of the card's small point towards it, as on iOS and Android.
+        const margin = 6 * dpr;
+        const point = 4 * dpr;
+        const off = 9 * dpr + point;
+        // Never wider than the roomier side of its dot, so it always fits beside the dot and never over it (Mark):
+        // a long name near the edge is cut short instead.
+        const room = Math.max(projected[0], w - projected[0]) - off - margin - 12 * dpr;
+        let label = trip.title;
         // Measured once per name, not on every frame.
         let tw = labelWidths.get(label);
         if (tw === undefined) {
           tw = ctx!.measureText(label).width;
           labelWidths.set(label, tw);
         }
+        if (tw > room && (showIds.has(trip.id) || (labelOpacity.get(trip.id) ?? 0) > 0.03)) {
+          const key = `${label}\u0000${Math.floor(room / (8 * dpr))}`;
+          let short = labelFits.get(key);
+          if (short === undefined) {
+            let cut = label;
+            while (cut.length > 1 && ctx!.measureText(`${cut}…`).width > room) cut = cut.slice(0, -1).trimEnd();
+            short = `${cut}…`;
+            labelFits.set(key, short);
+          }
+          label = short;
+          tw = ctx!.measureText(label).width;
+        }
         const pw = tw + 12 * dpr;
         const ph = 18 * dpr;
-        // Sits to the right of the dot; flips to the left when that would run
-        // off the canvas, and is clamped so a long title is never half cut off.
-        // 9 px from the dot to the tip of the card's small point towards it, as on iOS and Android.
-        const margin = 6 * dpr;
-        const point = 4 * dpr;
-        const off = 9 * dpr + point;
-        let px = projected[0] + off;
-        if (px + pw > w - margin) px = projected[0] - off - pw;
+        // To the right of the dot, or the left when it fits there and not on the right; clamped only as a last resort.
+        const fitsRight = projected[0] + off + pw <= w - margin;
+        const fitsLeft = projected[0] - off - pw >= margin;
+        const pointSide = fitsRight ? 1 : fitsLeft ? -1 : w - projected[0] >= projected[0] ? 1 : -1;
+        let px = pointSide > 0 ? projected[0] + off : projected[0] - off - pw;
         px = Math.max(margin, Math.min(px, w - pw - margin));
-        const pointSide = px >= projected[0] ? 1 : -1;
         const collides = overlaps({ x: px, y: projected[1] - 17 * dpr, w: pw, h: ph });
         // Suppress if not in the top-N or it would collide with a placed label.
         const target = showIds.has(trip.id) && !collides ? 1 : 0;
