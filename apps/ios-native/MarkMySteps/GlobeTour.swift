@@ -388,6 +388,9 @@ final class GlobeMotion {
     /// Which side of its dot the card goes (+1 right, -1 left), chosen when it appears.
     var cardSide: CGFloat = 1
     var cardVisible = false
+    /// The card's width once it has been laid out, so the side can be checked before it is seen.
+    var cardWidth: CGFloat = 0
+    var cardSideChecked = false
 
     init(intro: Bool) { if intro { lon = -20 } }
 
@@ -589,7 +592,7 @@ final class GlobeMotion {
         if activeId != cardTripId {
             // Fold the old card away first; the new one opens once it is gone.
             cardOpacity += (0 - cardOpacity) * perFrame(0.13)
-            if cardOpacity < 0.03 { cardTripId = activeId; cardOpacity = 0; cardSide = 0 }
+            if cardOpacity < 0.03 { cardTripId = activeId; cardOpacity = 0; cardSide = 0; cardWidth = 0; cardSideChecked = false }
         } else if cardTripId != nil {
             let target: Double = cardVisible ? 1 : 0
             // Eases in slower than it fades out: appearing was a pop.
@@ -966,7 +969,9 @@ struct GlobeHero<Overlay: View>: View {
     }
 
     /// The name card of the trip on show: it unfolds from the trip's dot, on the side away from the rest of the
-    /// trip, and opens the trip on a tap.
+    /// trip, and opens the trip on a tap. Small, with a point towards its dot instead of a dot of its own, and never
+    /// over the dot (Mark): it goes to the other side when it does not fit, and a long name is cut short so it
+    /// always fits on the roomier side.
     @ViewBuilder private func card(_ scene: GlobeScene) -> some View {
         if let id = motion.cardTripId, let tour = scene.tour.first(where: { $0.id == id }), size.width > 0 {
             let proj = GlobeCanvas.projection(size, lon: motion.lon, lat: motion.lat, zoom: motion.zoom)
@@ -974,41 +979,94 @@ struct GlobeHero<Overlay: View>: View {
             let at = scene.places.filter { $0.members.contains { $0.id == id } }.min { Geo.angle($0.at, tour.anchor) < Geo.angle($1.at, tour.anchor) }?.at ?? tour.anchor
             let (pt, near) = proj.project(at.lon, at.lat)
             let _ = motion.cardVisible = near
+            let gap: CGFloat = 9, margin: CGFloat = 8
             let _ = {
                 if motion.cardSide == 0 {
                     let (c, _) = proj.project(tour.centre.lon, tour.centre.lat)
                     motion.cardSide = c.x >= pt.x ? -1 : 1
                 }
+                // Measured (still invisible, it fades in from nothing): the other side when it does not fit here.
+                if !motion.cardSideChecked, motion.cardWidth > 0 {
+                    motion.cardSideChecked = true
+                    motion.cardSide = NameCard.side(prefer: motion.cardSide, dotX: pt.x, width: motion.cardWidth, screen: size.width, gap: gap, margin: margin)
+                }
             }()
             let o = motion.cardOpacity
             let side = motion.cardSide == 0 ? 1 : motion.cardSide
+            // Room on the roomier side, less the card's own edges, the point and the arrow.
+            let room = max(pt.x, size.width - pt.x) - gap - margin
+            let textMax = max(70, room - NameCard.chrome(arrow: onOpen != nil))
             Button { if o > 0.6 { onOpen?(id) } } label: {
-                HStack(spacing: 10) {
-                    Circle().fill(scene.color(tour.trip, dark: scheme == .dark)).frame(width: 10, height: 10)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(tour.trip.title).font(.outfit(16, 600)).foregroundStyle(Brand.ink).lineLimit(1)
-                        Text(tour.trip.dates).font(.inter(12.5, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
+                HStack(spacing: 5) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(tour.trip.title).font(.outfit(14, 600)).foregroundStyle(Brand.ink).lineLimit(1)
+                        Text(tour.trip.dates).font(.inter(11, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                     }
+                    .frame(maxWidth: textMax, alignment: .leading)
                     if onOpen != nil {
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Brand.inkSoft)
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Brand.inkSoft)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .padding(.leading, NameCard.inset + (side > 0 ? NameCard.point : 0))
+                .padding(.trailing, NameCard.inset - 2 + (side < 0 ? NameCard.point : 0))
+                .padding(.vertical, 6)
+                .glassEffect(.regular.interactive(), in: NameCardShape(side: side, point: NameCard.point))
                 .fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { motion.cardWidth = $0 }
             }
             .buttonStyle(.plain)
             .allowsHitTesting(onOpen != nil && o > 0.6)
             .opacity(o)
             .scaleEffect(0.86 + 0.14 * o, anchor: side > 0 ? .leading : .trailing)
             .alignmentGuide(.leading) { d in
-                let x = side > 0 ? pt.x + 10 : pt.x - 10 - d.width
-                return -min(max(8, x), max(8, size.width - d.width - 8))
+                let x = side > 0 ? pt.x + gap : pt.x - gap - d.width
+                return -min(max(margin, x), max(margin, size.width - d.width - margin))
             }
-            .alignmentGuide(.top) { d in -min(max(8, pt.y - d.height / 2), size.height - d.height - 8) }
+            .alignmentGuide(.top) { d in -min(max(margin, pt.y - d.height / 2), size.height - d.height - margin) }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
+    }
+}
+
+/// The globe's name card: a small rounded card with a point towards its trip's dot.
+enum NameCard {
+    /// How far the point sticks out, and the card's own inner edge.
+    static let point: CGFloat = 6
+    static let inset: CGFloat = 10
+
+    /// Everything around the name: both edges, the point, and the arrow with its spacing.
+    static func chrome(arrow: Bool) -> CGFloat { inset * 2 - 2 + point + (arrow ? 5 + 8 : 0) }
+
+    /// The side the card goes: the one asked for when it fits there, else the other one when it fits there.
+    static func side(prefer: CGFloat, dotX: CGFloat, width: CGFloat, screen: CGFloat, gap: CGFloat, margin: CGFloat) -> CGFloat {
+        let fitsRight = dotX + gap + width <= screen - margin
+        let fitsLeft = dotX - gap - width >= margin
+        if prefer > 0 { return fitsRight || !fitsLeft ? 1 : -1 }
+        return fitsLeft || !fitsRight ? -1 : 1
+    }
+}
+
+/// The name card's outline: a rounded card with a small rounded point in the middle of the side facing the dot.
+struct NameCardShape: Shape {
+    var side: CGFloat
+    /// How far the point sticks out (`NameCard.point`).
+    var point: CGFloat = 6
+    nonisolated func path(in rect: CGRect) -> Path {
+        let p = point
+        let body = side > 0 ? rect.inset(by: UIEdgeInsets(top: 0, left: p, bottom: 0, right: 0)) : rect.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: 0, right: p))
+        let card = Path(roundedRect: body, cornerRadius: min(12, body.height / 2), style: .continuous)
+        let half: CGFloat = 6.5
+        let mid = rect.midY
+        let edge = side > 0 ? body.minX : body.maxX
+        let tip = side > 0 ? rect.minX : rect.maxX
+        let lean: CGFloat = side > 0 ? 1.5 : -1.5
+        var nub = Path()
+        nub.move(to: CGPoint(x: edge + (side > 0 ? 1 : -1), y: mid - half))
+        nub.addQuadCurve(to: CGPoint(x: tip, y: mid), control: CGPoint(x: tip + lean, y: mid - 2.2))
+        nub.addQuadCurve(to: CGPoint(x: edge + (side > 0 ? 1 : -1), y: mid + half), control: CGPoint(x: tip + lean, y: mid + 2.2))
+        nub.closeSubpath()
+        // One outline, so the glass has no seam where the point meets the card.
+        return card.union(nub)
     }
 }
 

@@ -162,6 +162,11 @@ fun TripMap(
 
     val styleId = MapStylePref.id
     val key = "${trip.id}/$dark/$styleId"
+    // The ground leans a little to the cover's colour (Mark): warmer under a yellow cover, cooler under a blue
+    // one. Not on the satellite photo. The cover's colour can come in after the map, so it is kept up to date.
+    val tint = if (mapStyleUrl(dark, styleId) == null) null else Vibe.toneOf(coverTone(trip), trip.color).toArgb()
+    val tintNow = androidx.compose.runtime.rememberUpdatedState(tint)
+    val ground = androidx.compose.runtime.remember { arrayOfNulls<List<GroundTint.Paint>>(1) }
     // A map that opens on its own waits for its tiles and then fades in, so the route is not drawn on an empty
     // background; but never longer than a moment after its style is up (see below), on a slow network the map
     // shows its own background with the route first and the tiles come in on it.
@@ -229,6 +234,8 @@ fun TripMap(
             style = null
             m.setStyle(mapStyleBuilder(dark, styleId)) { st ->
                 dutchLabels(st)
+                // Read before the trip's own layers go on, then tinted at once, so the map never shows cold first.
+                ground[0] = GroundTint.read(st).also { GroundTint.paint(it, tintNow.value, dark) }
                 addLayers(st, color, dark)
                 // The flights' bows count too, so the whole route with its arcs fits on screen.
                 val bowPoints = trip.flightLegs.ifEmpty { trip.flights.map { listOf(it.first, it.second) } }.flatMap { hops -> hops.zipWithNext().flatMap { (a, b) -> flightArc(a, b, 12) } }
@@ -292,6 +299,8 @@ fun TripMap(
     }
     // A map that waits for its tiles never waits long: a moment after its style is up it fades in anyway, so a
     // slow network shows the map coming in rather than seconds of an empty page.
+    // A cover colour that arrives (or changes) after the style: tint the ground again from its own colours.
+    androidx.compose.runtime.LaunchedEffect(style, tint) { if (style != null) ground[0]?.let { GroundTint.paint(it, tint, dark) } }
     androidx.compose.runtime.LaunchedEffect(style) { if (style != null && !ready) { kotlinx.coroutines.delay(900); ready = true } }
     // The plan arrives after the map: the trip is framed again with its stops, unless someone moved the map.
     val stopCount = trip.stops.size

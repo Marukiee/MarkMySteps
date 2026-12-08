@@ -337,6 +337,17 @@ enum Vibe {
         return ButtonPair(tint: Color(uiColor: tint), ink: Color(uiColor: ink))
     }
 
+    /// What the map's ground leans towards for a cover colour (Mark): its hue, light on a light map and deep on a
+    /// dark one, so the map keeps its brightness and only its temperature follows the photo. The same sums as
+    /// GroundTint.kt and mapTint.ts; laid over the ground at `groundAmount`.
+    static func ground(_ base: Color) -> Color {
+        let (h, s, _) = hsl(base)
+        return Color(uiColor: dynamic(light: color(h, min(max(s, 0.45), 0.75), 0.82), dark: color(h, min(max(s, 0.35), 0.6), 0.2)))
+    }
+
+    /// How far the ground moves towards the cover's colour: enough to feel, not to colour the map in.
+    static let groundAmount = 0.16
+
     /// Resolved by UIKit off the main thread too, so the provider must not be tied to the main actor.
     nonisolated private static func dynamic(light: UIColor, dark: UIColor) -> UIColor {
         UIColor { $0.userInterfaceStyle == .dark ? dark : light }

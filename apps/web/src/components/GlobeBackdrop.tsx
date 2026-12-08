@@ -1713,10 +1713,14 @@ export function GlobeBackdrop({
         const ph = 18 * dpr;
         // Sits to the right of the dot; flips to the left when that would run
         // off the canvas, and is clamped so a long title is never half cut off.
+        // 9 px from the dot to the tip of the card's small point towards it, as on iOS and Android.
         const margin = 6 * dpr;
-        let px = projected[0] + 9 * dpr;
-        if (px + pw > w - margin) px = projected[0] - 9 * dpr - pw;
+        const point = 4 * dpr;
+        const off = 9 * dpr + point;
+        let px = projected[0] + off;
+        if (px + pw > w - margin) px = projected[0] - off - pw;
         px = Math.max(margin, Math.min(px, w - pw - margin));
+        const pointSide = px >= projected[0] ? 1 : -1;
         const collides = overlaps({ x: px, y: projected[1] - 17 * dpr, w: pw, h: ph });
         // Suppress if not in the top-N or it would collide with a placed label.
         const target = showIds.has(trip.id) && !collides ? 1 : 0;
@@ -1743,7 +1747,17 @@ export function GlobeBackdrop({
         ctx!.translate(-projected[0], -projected[1]);
         ctx!.fillStyle = 'rgba(255,255,255,0.94)';
         roundRect(ctx!, px, py, pw, ph, 9 * dpr);
-        ctx!.fill();
+        // The point is part of the same outline, so the two never overlap into a darker seam.
+        const edge = pointSide > 0 ? px + 1 : px + pw - 1;
+        const tip = pointSide > 0 ? px - point : px + pw + point;
+        const mid = py + ph / 2;
+        // Wound the same way round as the card (clockwise), or the bit where they overlap would be cut out.
+        const k = pointSide * dpr;
+        ctx!.moveTo(edge, mid + 5 * k);
+        ctx!.quadraticCurveTo(tip + 1.2 * k, mid + 1.6 * k, tip, mid);
+        ctx!.quadraticCurveTo(tip + 1.2 * k, mid - 1.6 * k, edge, mid - 5 * k);
+        ctx!.closePath();
+        ctx!.fill('nonzero');
         ctx!.fillStyle = '#1e2a35';
         ctx!.textBaseline = 'middle';
         ctx!.fillText(label, px + 6 * dpr, py + 9 * dpr);

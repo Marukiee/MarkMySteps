@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
@@ -697,6 +698,30 @@ private fun TouringGlobe(
     }
 }
 
+/** How far the name card's point sticks out towards its dot, in dp. */
+private const val NAME_CARD_POINT = 6f
+
+/** The name card's outline: a rounded card with a small rounded point in the middle of the side facing the dot. */
+private fun nameCardPath(size: androidx.compose.ui.geometry.Size, side: Int, radius: Float, point: Float, density: Float): Path {
+    val card = Path().apply {
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, androidx.compose.ui.geometry.CornerRadius(radius)))
+    }
+    if (side == 0) return card
+    val mid = size.height / 2
+    val half = 6.5f * density
+    val edge = if (side > 0) 1f else size.width - 1f
+    val tip = if (side > 0) -point else size.width + point
+    val lean = (if (side > 0) 1.5f else -1.5f) * density
+    val nub = Path().apply {
+        moveTo(edge, mid - half)
+        quadraticTo(tip + lean, mid - 2.2f * density, tip, mid)
+        quadraticTo(tip + lean, mid + 2.2f * density, edge, mid + half)
+        close()
+    }
+    // One outline, so there is no seam where the point meets the card.
+    return Path().apply { op(card, nub, androidx.compose.ui.graphics.PathOperation.Union) }
+}
+
 /** The name card of the trip on show: it unfolds from the trip's dot and opens the trip. */
 @Composable
 private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, box: FloatArray, onTap: () -> Unit) {
@@ -716,18 +741,22 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
     Column(
         Modifier
             .layout { measurable, constraints ->
-                val p = measurable.measure(Constraints(maxWidth = (constraints.maxWidth * 0.7f).toInt()))
+                // 9 dp from the dot to the tip of the card's point, and the point itself; the card is never wider
+                // than the roomier side of its dot, so it always fits beside it instead of over it (Mark).
+                val off = (9f + NAME_CARD_POINT) * density
+                val margin = 6f * density
+                val room = max(motion.cardX, box[0] - motion.cardX) - off - margin
+                val p = measurable.measure(Constraints(maxWidth = min(constraints.maxWidth * 0.7f, room).coerceAtLeast(90f * density).toInt()))
                 layout(p.width, p.height) {
                     tick.longValue
                     // On the chosen side of the dot, kept inside the screen.
-                    val margin = 6f * density
                     val w = box[0]
                     val h = box[1]
                     val cardX = motion.cardX
                     val cardY = motion.cardY
                     if (side[0] == 0) {
-                        val fitsLeft = cardX - 9f * density - p.width >= margin
-                        val fitsRight = cardX + 9f * density + p.width <= w - margin
+                        val fitsLeft = cardX - off - p.width >= margin
+                        val fitsRight = cardX + off + p.width <= w - margin
                         side[0] = when {
                             awayLeft && fitsLeft -> -1
                             !awayLeft && fitsRight -> 1
@@ -735,7 +764,7 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                             else -> -1
                         }
                     }
-                    var x = if (side[0] > 0) cardX + 9f * density else cardX - 9f * density - p.width
+                    var x = if (side[0] > 0) cardX + off else cardX - off - p.width
                     x = x.coerceIn(margin, max(margin, w - p.width - margin))
                     val y = (cardY - p.height / 2f).coerceIn(margin, max(margin, h - p.height - margin))
                     origin[0] = (cardX - x) / p.width
@@ -752,9 +781,11 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                 scaleX = grow
                 scaleY = grow
                 transformOrigin = TransformOrigin(origin[0], origin[1])
+                // Faded per drawing, not as one picture cut off at the card's edge, so the point outside it shows.
+                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             }
-            .clip(RoundedCornerShape(12.dp))
-            .background(cs.surface.copy(alpha = 0.96f))
+            // A small card with a point towards its dot, as on iOS and the web.
+            .drawBehind { drawPath(nameCardPath(size, side[0], 12.dp.toPx(), NAME_CARD_POINT * density, density), cs.surface.copy(alpha = 0.96f)) }
             .clickable(remember { MutableInteractionSource() }, indication = null) { if (motion.cardOpacity > 0.6f) { haptics(Haptic.Tap); onTap() } }
             .padding(horizontal = 11.dp, vertical = 7.dp),
     ) {

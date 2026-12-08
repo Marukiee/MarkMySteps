@@ -319,7 +319,10 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 )
                 // Open the map full screen, from its own corner as on the web; the day, your own spot and a word when
                 // the photos are off in the corners too. They fade away as the map scrolls under the top buttons.
-                Box(Modifier.matchParentSize().padding(start = 14.dp, end = 14.dp, bottom = 44.dp).graphicsLayer { alpha = (1f - scroll.value / (mapH.toPx() * 0.45f)).coerceIn(0f, 1f) }) {
+                // The fading layer spans the whole map and the margins sit inside it: while it fades it is drawn on
+                // its own, cut off at its edges, and with the margins outside it that cut the buttons' shadows off
+                // straight along their left and bottom side (Mark).
+                Box(Modifier.matchParentSize().graphicsLayer { alpha = (1f - scroll.value / (mapH.toPx() * 0.45f)).coerceIn(0f, 1f) }.padding(start = 14.dp, end = 14.dp, bottom = 44.dp)) {
                     MapCorners(
                         mapState, showLocate, locating, mapNote, onDays = { daySheet = true }, onLocate = { locate() },
                         onPhotosOff = { mapSheet = true }, onNote = { if (mapNote?.second == true) openAppSettings(context) },

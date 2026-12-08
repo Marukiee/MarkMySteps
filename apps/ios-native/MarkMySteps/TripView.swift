@@ -274,7 +274,7 @@ struct TripView: View {
         }
         .fullScreenCover(isPresented: $showMap) {
             // The big map opens its pins' photos itself, so closing the viewer comes back onto the big map.
-            FullMapView(trip: trip, photos: shownPhotos, focus: focus, days: mapDays, day: $mapDay)
+            FullMapView(trip: trip, photos: shownPhotos, focus: focus, days: mapDays, day: $mapDay, tint: Vibe.toneOf(coverTone, fallback: trip.color))
                 .navigationTransition(.zoom(sourceID: "map", in: ns))
         }
         .fullScreenCover(item: $viewer) { item in
@@ -493,7 +493,7 @@ struct TripView: View {
 
     private var mapHeader: some View {
         // The map moves under your finger without the page scrolling along, with your photos on it.
-        TripMap(trip: trip, interactive: true, position: $mapPosition, photos: shownPhotos, focus: focus, ns: ns, onGroup: openFromMap)
+        TripMap(trip: trip, interactive: true, position: $mapPosition, photos: shownPhotos, focus: focus, ns: ns, tint: Vibe.toneOf(coverTone, fallback: trip.color), onGroup: openFromMap)
             .frame(height: mapHeight)
             // The camera frames the trip in the part of the map left free by the bar above and the sheet below.
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
@@ -818,6 +818,8 @@ struct TripMap: View {
     var focus: MapFocus? = nil
     /// Where the photo viewer grows out of and closes back into: each pin is a source named "pin-" and its front id.
     var ns: Namespace.ID? = nil
+    /// The cover's colour: the ground of the map leans towards it, a little (not on the satellite photo).
+    var tint: Color? = nil
     /// A tapped pin: its photos, the one in front first.
     var onGroup: ([Media], Media) -> Void = { _, _ in }
     @Environment(\.colorScheme) private var scheme
@@ -834,6 +836,9 @@ struct TripMap: View {
     /// What is drawn: every group by its front photo, and the groups that just joined another, on their way into it.
     @State private var shown: [String: ShownPin] = [:]
     @State private var lastGroups: [PhotoGroup]?
+    /// The half zoom step and the stretch of world the dashed lines are cut for (see `Geo.dashes`).
+    @State private var dashZoom: Double?
+    @State private var dashArea: Geo.Area?
 
     var body: some View {
         Group {
@@ -845,15 +850,31 @@ struct TripMap: View {
         }
         .mapStyle(satellite ? MapLook.satellite.style : MapLook.chosen(look).style)
         .mapControlVisibility(.hidden)
-        .onMapCameraChange(frequency: .onEnd) { ctx in span = ctx.region.span }
+        .onMapCameraChange(frequency: .onEnd) { ctx in span = ctx.region.span; placeDashes(ctx.region) }
         .onMapCameraChange(frequency: .continuous) { ctx in
             liveSpan = ctx.region.span
+            if halfStep(ctx.region.span) != dashZoom { placeDashes(ctx.region) }
             let next = PhotoLevels.step(zoom: zoom(ctx.region.span))
             if next != step { step = next; regroup() }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onAppear { regroup() }
         .onChange(of: photos.map(\.id)) { regroup() }
+    }
+
+    private func halfStep(_ span: MKCoordinateSpan?) -> Double { (zoom(span) * 2).rounded(.down) / 2 }
+
+    /// The dashes are cut again at each half zoom step, and for the view plus a screen around it once the camera
+    /// stops, so there are never thousands of them and the ones in sight are always there.
+    private func placeDashes(_ region: MKCoordinateRegion) {
+        dashZoom = halfStep(region.span)
+        let c = Geo.mercator(LonLat(region.center.longitude, region.center.latitude))
+        let half = 1.5 * region.span.longitudeDelta / 360
+        dashArea = Geo.Area(x0: c.0 - half, y0: c.1 - 2.5 * half, x1: c.0 + half, y1: c.1 + 2.5 * half)
+    }
+
+    private func dashed(_ line: [LonLat], dash: Double, gap: Double) -> [[CLLocationCoordinate2D]] {
+        Geo.dashes(line, dash: dash, gap: gap, zoom: dashZoom ?? halfStep(span), area: dashArea).map { $0.map(\.coordinate) }
     }
 
     /// The camera's zoom as MapLibre counts it (the world 512 points wide at zoom 0), so the steps match Android.
@@ -915,23 +936,47 @@ struct TripMap: View {
 
     private var flightGrey: Color { scheme == .dark || satellite ? Color(hex: 0x9AA4B3) : Color(hex: 0x8A94A3) }
 
+    /// The world in four quarters, each edge at most a quarter of the way round, so MapKit never takes a short cut.
+    private static let quarters: [[CLLocationCoordinate2D]] = stride(from: -180.0, to: 180.0, by: 90.0).map { lon in
+        [.init(latitude: -85, longitude: lon), .init(latitude: 85, longitude: lon),
+         .init(latitude: 85, longitude: lon + 90), .init(latitude: -85, longitude: lon + 90)]
+    }
+
     @MapContentBuilder private var content: some MapContent {
         let color = Geo.legible(trip.color, dark: scheme == .dark || satellite)
+        // A thin wash of the cover's colour over land, water and roads, under the labels and the trip's own lines:
+        // warmer under a yellow cover, cooler under a blue one (Mark).
+        if let tint, !satellite, MapLook.chosen(look) != .satellite {
+            ForEach(Array(Self.quarters.enumerated()), id: \.offset) { _, quarter in
+                MapPolygon(coordinates: quarter)
+                    .foregroundStyle(Vibe.ground(tint).opacity(Vibe.groundAmount))
+                    .mapOverlayLevel(level: .aboveRoads)
+            }
+        }
         let pieces = trip.pieces
         // With one day picked the whole trip stays as a faint guide under that day's own line.
         let faint = focus == nil ? 1.0 : 0.28
-        ForEach(Array(pieces.runs.enumerated()), id: \.offset) { _, run in
-            MapPolyline(coordinates: run.map(\.coordinate))
-                .stroke(color.opacity(faint), style: StrokeStyle(lineWidth: trip.upcoming ? wide(2.2, 3) : wide(2.2, 4), lineCap: .round, lineJoin: .round, dash: trip.upcoming ? [1, 8] : []))
+        // Every dashed line is drawn as short plain lines (see `Geo.dashes`): a trip still to come as dots, a stretch
+        // without points as dashes in its colour.
+        if trip.upcoming {
+            let dots = pieces.runs.flatMap { dashed($0, dash: 1, gap: 8) }
+            ForEach(Array(dots.enumerated()), id: \.offset) { _, dot in
+                MapPolyline(coordinates: dot).stroke(color.opacity(faint), style: StrokeStyle(lineWidth: wide(2.2, 3), lineCap: .round))
+            }
+        } else {
+            ForEach(Array(pieces.runs.enumerated()), id: \.offset) { _, run in
+                MapPolyline(coordinates: run.map(\.coordinate))
+                    .stroke(color.opacity(faint), style: StrokeStyle(lineWidth: wide(2.2, 4), lineCap: .round, lineJoin: .round))
+            }
         }
-        ForEach(Array(pieces.gaps.enumerated()), id: \.offset) { _, gap in
-            MapPolyline(coordinates: [gap.0.coordinate, gap.1.coordinate])
-                .stroke(color.opacity(0.7 * faint), style: StrokeStyle(lineWidth: wide(1.8, 2.5), lineCap: .round, dash: [2, 7]))
+        let gapDashes = pieces.gaps.flatMap { dashed([$0.0, $0.1], dash: 2, gap: 7) }
+        ForEach(Array(gapDashes.enumerated()), id: \.offset) { _, d in
+            MapPolyline(coordinates: d).stroke(color.opacity(0.7 * faint), style: StrokeStyle(lineWidth: wide(1.8, 2.5), lineCap: .round))
         }
         // A flight is drawn, not recorded, so it never takes the trip's colour: short grey dashes with clear gaps.
-        ForEach(Array(pieces.bows.enumerated()), id: \.offset) { _, bow in
-            MapPolyline(coordinates: Geo.flightArc(bow.0, bow.1).map(\.coordinate))
-                .stroke(flightGrey.opacity(faint), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, dash: [2.4, 7.5]))
+        let flightDashes = pieces.bows.flatMap { dashed(Geo.flightArc($0.0, $0.1), dash: 2.4, gap: 7.5) }
+        ForEach(Array(flightDashes.enumerated()), id: \.offset) { _, d in
+            MapPolyline(coordinates: d).stroke(flightGrey.opacity(faint), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
         }
         if let focus {
             ForEach(Array(focus.route.enumerated()), id: \.offset) { _, line in
@@ -1370,6 +1415,7 @@ struct FullMapView: View {
     var focus: MapFocus? = nil
     var days: [(day: Date, photos: Int)] = []
     var day: Binding<Date?>? = nil
+    var tint: Color? = nil
     @State private var satellite = false
     @State private var viewer: ViewerItem?
     @State private var viewerCurrent = ""
@@ -1380,8 +1426,9 @@ struct FullMapView: View {
     @Environment(\.dismiss) private var dismiss
     @Namespace private var glass
 
-    init(trip: Trip, photos: [Media] = [], focus: MapFocus? = nil, days: [(day: Date, photos: Int)] = [], day: Binding<Date?>? = nil) {
+    init(trip: Trip, photos: [Media] = [], focus: MapFocus? = nil, days: [(day: Date, photos: Int)] = [], day: Binding<Date?>? = nil, tint: Color? = nil) {
         self.trip = trip
+        self.tint = tint
         self.photos = photos
         self.focus = focus
         self.days = days
@@ -1396,7 +1443,7 @@ struct FullMapView: View {
     }
 
     var body: some View {
-        TripMap(trip: trip, interactive: true, satellite: satellite, position: $position, photos: photos, focus: focus, ns: pins) { group, front in
+        TripMap(trip: trip, interactive: true, satellite: satellite, position: $position, photos: photos, focus: focus, ns: pins, tint: tint) { group, front in
             viewerCurrent = front.id
             viewer = ViewerItem(trip: trip, photos: group, start: front, source: "pin-\(front.id)")
         }

@@ -322,6 +322,67 @@ extension Trip {
 extension Geo {
     static func km(_ a: LonLat, _ b: LonLat) -> Double { angle(a, b) * rad * 6371 }
 
+    /// A part of the world in Mercator units (0...1 across and down), for the dashes in and around the view.
+    struct Area: Equatable {
+        var x0: Double, y0: Double, x1: Double, y1: Double
+        func contains(_ p: (Double, Double)) -> Bool { p.0 >= x0 && p.0 <= x1 && p.1 >= y0 && p.1 <= y1 }
+    }
+
+    static func mercator(_ p: LonLat) -> (Double, Double) {
+        let s = sin(max(min(p.lat, 85.05), -85.05) * .pi / 180)
+        return ((p.lon + 180) / 360, 0.5 - log((1 + s) / (1 - s)) / (4 * .pi))
+    }
+
+    static func unmercator(_ x: Double, _ y: Double) -> LonLat {
+        LonLat(x * 360 - 180, atan(sinh(.pi * (1 - 2 * y))) * 180 / .pi)
+    }
+
+    /// A dashed line as short lines of its own: each `dash` points long with `gap` points between them, at a zoom
+    /// where the world is 512 · 2^zoom points wide, counted from the line's start so they stay put while you pan.
+    /// MapKit draws a dashed line blurred and some three times too thick (Mark: the flights), a short plain line
+    /// sharp and as thin as asked. Only the dashes in `area` are kept, and never more than `limit`.
+    static func dashes(_ line: [LonLat], dash: Double, gap: Double, zoom: Double, area: Area? = nil, limit: Int = 900) -> [[LonLat]] {
+        guard line.count > 1, dash > 0, gap >= 0 else { return [] }
+        let k = 512 * pow(2, zoom)
+        let pts = line.map(mercator)
+        var out: [[LonLat]] = []
+        var on = true
+        var left = dash
+        var current: [(Double, Double)] = []
+        func finish() {
+            defer { current = [] }
+            guard current.count > 1 else { return }
+            if let area, !current.contains(where: area.contains) { return }
+            out.append(current.map { unmercator($0.0, $0.1) })
+        }
+        for i in 0..<(pts.count - 1) {
+            var a = pts[i]
+            let b = pts[i + 1]
+            // A step across the date line is not a step across the world.
+            if abs(b.0 - a.0) > 0.5 { finish(); continue }
+            var rest = hypot(b.0 - a.0, b.1 - a.1) * k
+            while rest > 1e-9 {
+                let step = min(left, rest)
+                let t = step / rest
+                let p = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+                if on {
+                    if current.isEmpty { current.append(a) }
+                    current.append(p)
+                }
+                a = p
+                rest -= step
+                left -= step
+                if left <= 1e-9 {
+                    if on { finish(); if out.count >= limit { return out } }
+                    on.toggle()
+                    left = on ? dash : gap
+                }
+            }
+        }
+        if on { finish() }
+        return out
+    }
+
     /// A flight as the web draws it (lib/arc.ts flightArc): a great circle, bowed
     /// away from the ground in Mercator space, more for a long flight, always northward.
     static func flightArc(_ from: LonLat, _ to: LonLat, steps: Int = 48) -> [LonLat] {
