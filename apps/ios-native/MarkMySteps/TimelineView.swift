@@ -281,15 +281,39 @@ private struct DayHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // The day and its place as one block, and the pencil beside the whole block, centred on it (Mark).
             HStack(spacing: 0) {
-                Circle().fill(Brand.accent).frame(width: 13, height: 13)
-                Text(Format.dayHeading(day.day.date))
-                    .font(.fraunces(24, 560))
-                    .tracking(-0.2)
-                    .foregroundStyle(Brand.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.leading, 14)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        Circle().fill(Brand.accent).frame(width: 13, height: 13)
+                        Text(Format.dayHeading(day.day.date))
+                            .font(.fraunces(24, 560))
+                            .tracking(-0.2)
+                            .foregroundStyle(Brand.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .padding(.leading, 14)
+                    }
+                    .frame(minHeight: 34)
+                    if let stop = day.day.stop {
+                        HStack(spacing: 6) {
+                            FlagView(flag: stop.flag, height: 13)
+                            Text(stop.name).font(.inter(15, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
+                            if live {
+                                // That day's real weather where you were.
+                                WeatherBadge(at: stop.at, day: day.day.date)
+                            } else if let t = day.weather {
+                                Image(systemName: t >= 20 ? "sun.max" : t >= 12 ? "cloud.sun" : "cloud")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(Brand.inkSoft)
+                                    .padding(.leading, 6)
+                                Text("\(t)°").font(.inter(15, 500)).foregroundStyle(Brand.inkSoft)
+                            }
+                        }
+                        .padding(.leading, 27)
+                        .padding(.top, 3)
+                    }
+                }
                 if let onWrite {
                     Button {
                         Haptic.tap()
@@ -304,31 +328,12 @@ private struct DayHeader: View {
                             .contentShape(.circle)
                     }
                     .buttonStyle(.borderless)
-                    .padding(.leading, 8)
+                    .padding(.leading, 14)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                     .accessibilityLabel("Verhaal schrijven")
                 }
             }
-            .frame(minHeight: 34)
             .animation(.smooth(duration: 0.3), value: onWrite == nil)
-            if let stop = day.day.stop {
-                HStack(spacing: 6) {
-                    FlagView(flag: stop.flag, height: 13)
-                    Text(stop.name).font(.inter(15, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
-                    if live {
-                        // That day's real weather where you were.
-                        WeatherBadge(at: stop.at, day: day.day.date)
-                    } else if let t = day.weather {
-                        Image(systemName: t >= 20 ? "sun.max" : t >= 12 ? "cloud.sun" : "cloud")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(Brand.inkSoft)
-                            .padding(.leading, 6)
-                        Text("\(t)°").font(.inter(15, 500)).foregroundStyle(Brand.inkSoft)
-                    }
-                }
-                .padding(.leading, 27)
-                .padding(.top, 3)
-            }
             Color.clear.frame(height: 12)
         }
         .background(alignment: .topLeading) {

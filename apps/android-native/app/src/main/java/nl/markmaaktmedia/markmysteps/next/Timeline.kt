@@ -353,43 +353,48 @@ private fun LiveTimeline(
                 drawLine(line, Offset(x, 22.dp.toPx()), Offset(x, if (last) 40.dp.toPx() else size.height), strokeWidth = 2.dp.toPx())
             },
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.onGloballyPositioned { dayAt[date] = it; marks?.put(date, it, stop?.name) }) {
-                Box(Modifier.size(13.dp).clip(CircleShape).background(cs.primary))
-                val weekday = date.dayOfWeek.getDisplayName(DateStyle.FULL, Dutch).replaceFirstChar { it.uppercase() }
-                Text(
-                    "$weekday ${date.dayOfMonth} ${date.month.getDisplayName(DateStyle.FULL, Dutch)}",
-                    style = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight(560), fontSize = 24.sp, letterSpacing = (-0.01).em, color = cs.onBackground),
-                    modifier = Modifier.padding(start = 14.dp).weight(1f, fill = false),
-                )
-                // A day without a story yet: the app's own pencil starts one.
-                val dayKey = date.toString()
-                androidx.compose.animation.AnimatedVisibility(
-                    canEdit && editingDay != dayKey && notes.none { it.day == dayKey },
-                    enter = androidx.compose.animation.fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.6f),
-                    exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.scaleOut(MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.6f),
-                ) { WriteStoryButton(tone = pencilTone) { editingDay = dayKey } }
-            }
-            if (stop != null) {
-                // Where you were and that day's real weather there.
-                val weather by androidx.compose.runtime.produceState<Remote.Weather?>(null, stop.at, date) { value = Remote.weather(stop.at, date) }
-                Row(Modifier.padding(start = 27.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FlagIcon(stop.flag, 14.dp)
-                    Text(
-                        stop.name,
-                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant),
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                    androidx.compose.animation.AnimatedVisibility(weather != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-                        weather?.let { w ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                LineIcon(weatherGlyph(w.code), cs.onSurfaceVariant, size = 17.dp, stroke = 1.8f, modifier = Modifier.padding(start = 12.dp))
-                                Text("${w.maxC}°", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 5.dp))
+            // The day and its place as one block, and the pencil beside the whole block, centred on it (Mark).
+            val dayKey = date.toString()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f, fill = false)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.onGloballyPositioned { dayAt[date] = it; marks?.put(date, it, stop?.name) }) {
+                        Box(Modifier.size(13.dp).clip(CircleShape).background(cs.primary))
+                        val weekday = date.dayOfWeek.getDisplayName(DateStyle.FULL, Dutch).replaceFirstChar { it.uppercase() }
+                        Text(
+                            "$weekday ${date.dayOfMonth} ${date.month.getDisplayName(DateStyle.FULL, Dutch)}",
+                            style = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight(560), fontSize = 24.sp, letterSpacing = (-0.01).em, color = cs.onBackground),
+                            modifier = Modifier.padding(start = 14.dp),
+                        )
+                    }
+                    if (stop != null) {
+                        // Where you were and that day's real weather there.
+                        val weather by androidx.compose.runtime.produceState<Remote.Weather?>(null, stop.at, date) { value = Remote.weather(stop.at, date) }
+                        Row(Modifier.padding(start = 27.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FlagIcon(stop.flag, 14.dp)
+                            Text(
+                                stop.name,
+                                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant),
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
+                            androidx.compose.animation.AnimatedVisibility(weather != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+                                weather?.let { w ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        LineIcon(weatherGlyph(w.code), cs.onSurfaceVariant, size = 17.dp, stroke = 1.8f, modifier = Modifier.padding(start = 12.dp))
+                                        Text("${w.maxC}°", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 5.dp))
+                                    }
+                                }
                             }
                         }
                     }
                 }
+                // A day without a story yet: the app's own pencil starts one.
+                androidx.compose.animation.AnimatedVisibility(
+                    canEdit && editingDay != dayKey && notes.none { it.day == dayKey },
+                    modifier = Modifier.padding(start = 14.dp),
+                    enter = androidx.compose.animation.fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.6f),
+                    exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.scaleOut(MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.6f),
+                ) { WriteStoryButton(tone = pencilTone) { editingDay = dayKey } }
             }
-            val dayKey = date.toString()
             val dayNotes = notes.filter { it.day == dayKey }
             if (dayNotes.isNotEmpty() || editingDay == dayKey) DayStory(
                 dayKey, dayNotes, canEdit, editing = editingDay == dayKey,
