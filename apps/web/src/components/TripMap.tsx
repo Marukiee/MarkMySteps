@@ -1,7 +1,8 @@
 import maplibregl, { LngLatBounds, Map as MapLibreMap, StyleSpecification } from '../lib/mapgl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LiveFix } from '../api/types';
-import { getMapStyle, getMapStyleId } from '../lib/prefs';
+import { getMapStyle, getMapStyleId, resolvedTheme } from '../lib/prefs';
+import { tintGround } from '../lib/mapTint';
 import { setDarkBackdrop } from '../lib/native';
 import type { MediaItem, RouteCollection } from '../api/types';
 import { buildLegs, haversineKm, StopPoint } from '../lib/arc';
@@ -63,6 +64,8 @@ interface TripMapProps {
   onPhotoGroup?: (mediaIds: string[], frontId: string) => void;
   clickMode?: boolean;
   styleUrl: string | StyleSpecification;
+  /** The cover's colour: the ground of the map leans towards it, a little. */
+  tint?: string | null;
   /** Live device location, shown as a Google-Maps-style dot. */
   currentLocation?: { lat: number; lng: number } | null;
   /** Hide photo markers (e.g. "show only tracked locations" mode). */
@@ -116,6 +119,7 @@ export function TripMap({
   onPhotoGroup,
   clickMode,
   styleUrl,
+  tint,
   currentLocation,
   hidePhotos,
   liveFixes,
@@ -124,6 +128,11 @@ export function TripMap({
   autoFit = true,
   onSelfClick,
 }: TripMapProps) {
+  const tintRef = useRef(tint);
+  tintRef.current = tint;
+  // Satellite is a photo: nothing to warm or cool there.
+  const paintGround = (map: MapLibreMap) =>
+    tintGround(map, getMapStyleId() === 'satellite' ? null : tintRef.current, resolvedTheme() === 'dark');
   // Read from a marker listener that is only attached once.
   const onSelfClickRef = useRef(onSelfClick);
   onSelfClickRef.current = onSelfClick;
@@ -263,6 +272,7 @@ export function TripMap({
       // Globe projection: zoomed out shows a 3D globe, zooming in eases to a
       // flat map — MapLibre handles the transition natively.
       map.setProjection({ type: 'globe' });
+      paintGround(map);
     });
     map.on('load', () => {
       loadedRef.current = true;
@@ -398,6 +408,7 @@ export function TripMap({
       map.setStyle(getMapStyle());
       map.once('style.load', () => {
         map.setProjection({ type: 'globe' });
+        paintGround(map);
         loadedRef.current = true;
         setThemeVersion((v) => v + 1);
       });
@@ -411,6 +422,12 @@ export function TripMap({
       window.removeEventListener('mms-mapstyle', onTheme);
     };
   }, []);
+
+  // A cover that arrives (or changes) after the map: tint the ground now.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map) paintGround(map);
+  }, [tint, themeVersion]);
 
   // Draw routes whenever data or filters change.
   useEffect(() => {

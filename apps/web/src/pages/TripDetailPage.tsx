@@ -1248,6 +1248,7 @@ export function TripDetailPage() {
           }}
           clickMode={addPointMode}
           styleUrl={getMapStyle()}
+          tint={coverTone ?? trip?.color}
           // Shown whenever this trip is the one being tracked, so you can see
           // yourself move on its map.
           // Not on a trip you are only watching: your own blue dot at home,
