@@ -2279,13 +2279,25 @@
     padding-right: 44px;
   }
 
-  /* On a stop the cross sits on the left edge, halfway down, clear of the name. */
+  /* On a stop the cross comes in at the right end of the stop's own row, as on
+     Heen / Terug: the row makes room (the nights move in) and the cross sits at
+     the end, level with the stop's name. Halfway down the card it sat beside a
+     day trip and read as that day trip's cross (Mark). */
   .swipe-row:has(.stop-item) .swipe-x {
-    top: 50%;
-    left: -12px;
+    top: 48px;
+    left: auto;
+    right: 14px;
     transform: translateY(-50%);
     width: 28px;
     height: 28px;
+  }
+
+  .swipe-row:has(.stop-item) .stop-main {
+    transition: padding-right 0.18s var(--ease-emph, var(--ease));
+  }
+
+  .swipe-row:has(.stop-item):hover .stop-main {
+    padding-right: 40px;
   }
 }
 
@@ -2330,4 +2342,11 @@
   .leg-rail-label {
     display: none;
   }
+}
+
+/* A photo of the trip in a place's square: it fills it like the Wikipedia one. */
+.city-thumb-own {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
 }

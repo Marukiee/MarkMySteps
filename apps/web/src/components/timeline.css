@@ -76,14 +76,21 @@
   gap: 0.5rem;
 }
 
+.timeline-day-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
 .timeline-note-add {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   /* A round button with the pencil, as the apps. */
   width: 34px;
   height: 34px;
-  margin-left: 0.4rem;
   border-radius: 50%;
   /* The light, lively pair (the cover's tint on a trip page), not a darker beige. */
   background: var(--button);

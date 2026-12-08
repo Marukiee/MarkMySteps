@@ -2,6 +2,19 @@
 
 const cache = new Map<string, Promise<string[]>>();
 
+/**
+ * Whether a Wikipedia image is a photo of the place rather than a map, a
+ * locator, a coat of arms or another drawing: those come as SVG (thumbnailed to
+ * PNG) or say so in their file name. A small village's article often has only a
+ * locator map, and that square of yellow municipalities was standing in for the
+ * place (Monachil).
+ */
+export function isPhoto(url: string): boolean {
+  const file = decodeURIComponent(url.split('/').pop() ?? '').toLowerCase();
+  if (/\.svg(\.png)?$/.test(file) || url.toLowerCase().includes('.svg/')) return false;
+  return !/(map|mapa|karte|carte|kaart|locator|location|localizaci|situaci|lage|escudo|wappen|coat_of_arms|blason|flag|bandera)/.test(file);
+}
+
 async function summaryImages(lang: string, title: string): Promise<string[]> {
   try {
     const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
@@ -12,7 +25,7 @@ async function summaryImages(lang: string, title: string): Promise<string[]> {
       originalimage?: { source?: string };
     };
     return [data.thumbnail?.source, data.originalimage?.source].filter(
-      (s): s is string => !!s,
+      (s): s is string => !!s && isPhoto(s),
     );
   } catch {
     return [];

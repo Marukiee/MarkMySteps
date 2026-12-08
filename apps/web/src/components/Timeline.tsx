@@ -184,22 +184,10 @@ export function Timeline({
         >
           <h3>
             <span className="timeline-dot" />
+            {/* The day and its place as one block, and the pencil beside the whole block, centred on it. */}
+            <span className="timeline-day-head">
             <span className="timeline-day-label">
-              <span className="timeline-day-top">
-                {formatPhotoDay(day)}
-                {/* A day without a story yet: the app's own pencil starts one. */}
-                {canEditNotes && onSaveNote && editingDay !== day && !(notesByDay.get(day)?.length) && (
-                  <button
-                    type="button"
-                    className="timeline-note-add"
-                    aria-label={t('trip.note.write')}
-                    title={t('trip.note.write')}
-                    onClick={() => setEditingDay(day)}
-                  >
-                    <Icon name="pencil" size={15} />
-                  </button>
-                )}
-              </span>
+              <span className="timeline-day-top">{formatPhotoDay(day)}</span>
               {loc && (
                 <span className="timeline-day-meta">
                   {loc.name && (
@@ -210,6 +198,19 @@ export function Timeline({
                   <WeatherBadge lat={loc.lat} lon={loc.lon} day={day} />
                 </span>
               )}
+            </span>
+            {/* A day without a story yet: the app's own pencil starts one. */}
+            {canEditNotes && onSaveNote && editingDay !== day && !(notesByDay.get(day)?.length) && (
+              <button
+                type="button"
+                className="timeline-note-add"
+                aria-label={t('trip.note.write')}
+                title={t('trip.note.write')}
+                onClick={() => setEditingDay(day)}
+              >
+                <Icon name="pencil" size={15} />
+              </button>
+            )}
             </span>
           </h3>
 

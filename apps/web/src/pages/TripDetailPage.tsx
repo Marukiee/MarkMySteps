@@ -1507,6 +1507,7 @@ export function TripDetailPage() {
             onPickConsumed={() => setPlanPick(null)}
             onFlyTo={(lng, lat) => mapApiRef.current?.flyTo(lng, lat)}
             readOnly={!canEdit}
+            media={media}
             onDrawTrain={(leg) => {
               trainGapRef.current = leg.at;
               trainPrefillRef.current = { from: leg.from, to: leg.to };

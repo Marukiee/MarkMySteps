@@ -1,6 +1,7 @@
 .day-note {
-  /* On the same left edge as the photos under it (see .timeline-grid). */
-  margin: 0.15rem 0 0.6rem calc(var(--page-pad, 0px) + 12px);
+  /* On the same left edge as the day's name above it (the heading's gap past
+     the dot), so the name, the story and its buttons line up (Mark). */
+  margin: 0.15rem 0 0.6rem 0.7rem;
   display: grid;
   gap: 0.5rem;
 }

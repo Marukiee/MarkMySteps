@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react';
 import { cityPhotoCandidates } from '../lib/cityphoto';
+import { AuthImage } from './AuthImage';
 import { Flag } from './Flag';
 
-/** Square city photo (Wikipedia) with a numbered badge; flag fallback.
- *  `index` below zero hides the badge: a day trip has no route number. */
+/** Square photo of a place with a numbered badge: a photo of the trip taken
+ *  there when there is one (Mark: the place has a photo, so show it), else the
+ *  Wikipedia one, else the flag. `index` below zero hides the badge: a day trip
+ *  has no route number. */
 export function CityThumb({
   name,
   index,
   countryCode,
   className = '',
+  photoId = null,
 }: {
   name: string;
   index: number;
   countryCode: string | null;
   className?: string;
+  /** A photo of the trip taken at this place. */
+  photoId?: string | null;
 }) {
   const [src, setSrc] = useState<string | null>(null);
   /** Arrived quickly enough to be shown at once, without easing in. */
@@ -26,6 +32,8 @@ export function CityThumb({
     let cancelled = false;
     const started = performance.now();
     setSrc(null);
+    // A photo of the trip itself needs nothing from Wikipedia.
+    if (photoId) return;
     void cityPhotoCandidates(name).then((list) => {
       const tryAt = (i: number) => {
         if (cancelled || i >= list.length) return;
@@ -43,20 +51,28 @@ export function CityThumb({
     return () => {
       cancelled = true;
     };
-  }, [name]);
+  }, [name, photoId]);
 
   return (
     <div
       className={`city-thumb ${className}`.trim()}
     >
-      {src && (
+      {photoId && (
+        <AuthImage
+          path={`/media/${photoId}/thumbnail?size=thumbnail`}
+          alt=""
+          className="city-thumb-photo city-thumb-own"
+          eager
+        />
+      )}
+      {!photoId && src && (
         <span
           className={`city-thumb-photo ${instant ? 'instant' : ''}`}
           style={{ backgroundImage: `url(${src})` }}
           aria-hidden="true"
         />
       )}
-      {!src && (
+      {!photoId && !src && (
         <span className="city-thumb-flag">
           {countryCode ? <Flag code={countryCode} /> : '🏙️'}
         </span>

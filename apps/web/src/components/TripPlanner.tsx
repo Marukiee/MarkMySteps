@@ -48,6 +48,7 @@ import { NightsStepper } from './NightsStepper';
 import { t, intlLocale } from '../i18n';
 import { tr } from '../i18n/rich';
 import { legTitle } from '../lib/legs';
+import { bestFace, type JumpPhoto, type JumpStop } from './StopJump';
 
 // Names used for the standalone outbound/return legs (any travel mode).
 const LEG_NAMES = new Set(['Heenreis', 'Terugreis', 'Heenvlucht', 'Terugvlucht']);
@@ -67,6 +68,8 @@ interface TripPlannerProps {
   onFlyTo: (lng: number, lat: number) => void;
   /** Guest view: the same itinerary, with nothing to press. */
   readOnly?: boolean;
+  /** The trip's photos, so a stop or a day trip can wear one taken there. */
+  media?: JumpPhoto[];
   /**
    * Draw the rails of a train leg. A train is the one mode the tracker cannot
    * follow — tunnels, cuttings, a steel carriage — so the planner offers to
@@ -94,7 +97,12 @@ export function TripPlanner({
   onFlyTo,
   readOnly = false,
   onDrawTrain,
+  media = [],
 }: TripPlannerProps) {
+  // The photo a stop or day trip wears: the one chosen for it, else the one of
+  // the trip taken nearest to it (as the places row picks them).
+  const faceFor = (stop: PlannedStop): string | null =>
+    stop.coverMediaId ?? (media.length > 0 ? bestFace(stop as JumpStop, stops as JumpStop[], media) : null);
   const [error, setError] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newNights, setNewNights] = useState(2);
@@ -902,7 +910,7 @@ export function TripPlanner({
                 onDrop={readOnly ? undefined : onDrop}
               >
                 <div className="stop-main">
-                  <CityThumb name={stop.name} index={index} countryCode={stop.countryCode} />
+                  <CityThumb name={stop.name} index={index} countryCode={stop.countryCode} photoId={faceFor(stop)} />
                   <div className="stop-info">
                     <strong>{legTitle(stop.name)}</strong>
                     {/* One line: shortening the range is what keeps the weather
@@ -960,6 +968,7 @@ export function TripPlanner({
                   onRemove={removeStop}
                   onFlyTo={onFlyTo}
                   readOnly={readOnly}
+                  faceFor={faceFor}
                 />
               </div>
               </SwipeToDelete>
@@ -1393,6 +1402,7 @@ function DayTrips({
   onRemove,
   onFlyTo,
   readOnly,
+  faceFor,
 }: {
   parent: PlannedStop;
   dayTrips: PlannedStop[];
@@ -1404,6 +1414,7 @@ function DayTrips({
   onRemove: (stop: PlannedStop) => void;
   onFlyTo: (lng: number, lat: number) => void;
   readOnly?: boolean;
+  faceFor?: (stop: PlannedStop) => string | null;
 }) {
   const [query, setQuery] = useState('');
   const [sugg, setSugg] = useState<PlaceSuggestion[]>([]);
@@ -1463,6 +1474,7 @@ function DayTrips({
                     index={-1}
                     countryCode={trip.countryCode}
                     className="daytrip-thumb"
+                    photoId={faceFor?.(trip) ?? null}
                   />
                   <div className="daytrip-info">
                     <strong>{trip.name}</strong>

@@ -70,7 +70,7 @@ const AT_KM = 8;
  * place's own photos the one closest to its heart wins, taken at it (8 km)
  * before its surroundings.
  */
-function bestFace(stop: JumpStop, stops: JumpStop[], media: JumpPhoto[]): string | null {
+export function bestFace(stop: JumpStop, stops: JumpStop[], media: JumpPhoto[]): string | null {
   if (stop.latitude == null || stop.longitude == null) return null;
   const places = stops.filter((s) => s.latitude != null && s.longitude != null && !LEG_NAMES.has(s.name));
   const mine: { id: string; km: number }[] = [];
