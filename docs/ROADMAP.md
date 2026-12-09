@@ -77,6 +77,21 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
+      de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en
+      labels blijven gelijk. Web, Android en iPhone (daar klein effect).
+- [x] Android: schaduw van Hele reis en de vergrootknop werd bij scrollen
+      recht afgesneden; opgelost.
+- [x] iPhone: vluchtlijnen en andere stippellijnen dun en scherp in plaats
+      van wazig en drie keer te dik. Stippelroute van een komende reis nog
+      niet gezien op de simulator.
+- [x] Naamkaart op de wereldbol kleiner, zonder puntje, met een punt naar de
+      stip en nooit meer over de stip. iPhone, Android en web.
+- [x] Pen bij de dag midden naast titel en vlag, notitie-editor uitgelijnd
+      met de titel (web), kruisje in de routeplanner rechts in de rij zoals
+      bij de vlucht (web), reisfoto als plaatje bij plaatsen in de planner en
+      geen kaartplaatjes van Wikipedia meer (web).
+
 - [x] Kleur in plaats van donkerder (5 dec): cijfertegels, ronde
       icoonknoppen, chips en tweede knoppen in een lichte, levendige tint met
       diepe inkt, niet meer donker beige. Een reispagina draagt de tint van

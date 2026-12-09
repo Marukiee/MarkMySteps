@@ -88,6 +88,21 @@ Gedrag en detailniveau zijn op beide gelijk.
   elkaar zit werpt één schaduw vanuit zijn vorm (web filter: drop-shadow op de
   groep, Android één shadow op de rij), nooit een schaduw per knop: die viel
   over de buurman en stapelde. Actief mag primary. Donker: geen schaduw.
+- De kaart van een reis leunt een beetje naar de kleur van de omslag (Mark, 8
+  dec): alleen de ondergrond (land, water, wegen, grenzen) schuift 16 procent
+  naar de tint van de omslag, licht op een lichte kaart en diep op een donkere.
+  Labels, de route en de knoppen houden hun kleur. Satelliet blijft zoals hij
+  is. Bijna grijze omslag: de eigen kleur van de reis. Web mapTint.ts, Android
+  GroundTint.kt (op de stijllagen), iPhone een waas boven de wegen en onder de
+  labels (Apple Kaarten is zelf al kleurig, daar is het effect klein).
+- Een laag die vervaagt (alpha) beslaat het hele vlak en de marges zitten
+  erin: een laag met alpha onder 1 wordt apart getekend en afgesneden aan zijn
+  rand, en sneed zo de schaduw van de knoppen recht af.
+- Gestippelde lijnen op Apple Kaarten: als losse korte lijntjes op schermmaat
+  (Geo.dashes), niet met een dash-patroon; MapKit tekent dat wazig en te dik.
+- De naamkaart op de wereldbol: klein, naam en datum, met een punt naar de stip
+  in plaats van een eigen puntje. Altijd naast de stip, nooit erover: past hij
+  aan de ene kant niet, dan de andere, en een lange naam wordt ingekort.
 - Hover op een kaart met een foto: een donkere waas erover (::after), geen
   filter op de kaart zelf; een filter breekt het glas (backdrop-filter) van
   de knoppen erin.

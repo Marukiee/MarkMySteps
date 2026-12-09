@@ -1,5 +1,4 @@
-- Reisgenoot eerst uitnodigen, dan meedoen
-- Licht op de aarde dooft soepel uit
-- Weer en plaatsen via je eigen server
-- Kies of handmatige punten mee gaan
-- Reisdagen op je eigen tijdzone
+- Kaart kleurt mee met de omslag
+- Schaduw van Hele reis niet afgekapt
+- Pen staat midden bij de dag
+- Kleinere naamkaart met punt op aarde
