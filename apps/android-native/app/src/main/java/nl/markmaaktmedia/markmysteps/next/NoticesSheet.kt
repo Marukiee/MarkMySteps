@@ -201,7 +201,7 @@ private fun NoticeRow(
             Text(ago(n.at), style = TextStyle(fontFamily = Inter, fontSize = 12.5.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 2.dp))
             if (pending) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onAnswer(rid!!, true) }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.notices_let_in), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
-                FilledTonalButton(onClick = { onAnswer(rid!!, false) }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.notices_decline), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
+                FilledTonalButton(colors = tonalButtonColors(), onClick = { onAnswer(rid!!, false) }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.notices_decline), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
             }
             if (answered != null) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 LineIcon(if (answered) Glyphs.check else listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onSurfaceVariant, size = 14.dp, stroke = 2.4f)

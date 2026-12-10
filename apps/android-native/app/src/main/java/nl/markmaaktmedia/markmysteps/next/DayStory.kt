@@ -241,7 +241,7 @@ private fun StoryEditor(day: String, start: String, onCancel: () -> Unit, onSave
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             val label = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)
-            FilledTonalButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.common_cancel), style = label) }
+            FilledTonalButton(colors = tonalButtonColors(), onClick = onCancel, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.common_cancel), style = label) }
             Button(
                 onClick = {
                     busy = true; error = null

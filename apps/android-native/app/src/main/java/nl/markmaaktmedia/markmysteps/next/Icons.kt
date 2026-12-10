@@ -44,6 +44,7 @@ object Glyphs {
     /** Opens outside the app, in the browser. */
     val external = listOf(P("M14 4h6v6"), P("M20 4 11 13"), P("M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"))
     val signOut = listOf(P("M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"), P("m15 16 4-4-4-4"), P("M19 12H9"))
+    val link = listOf(P("M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"), P("M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"))
     val globe = listOf(C(12f, 12f, 9f), P("M3 12h18"), P("M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18Z"))
     val distance = listOf(P("M4 6v12"), P("M20 6v12"), P("M4 12h16"), P("m8 9-3 3 3 3"), P("m16 9 3 3-3 3"))
     val pin = listOf(P("M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"), C(12f, 10f, 3f))

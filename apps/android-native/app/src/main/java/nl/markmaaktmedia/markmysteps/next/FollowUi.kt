@@ -68,6 +68,16 @@ import kotlinx.coroutines.launch
  * and its read-only plan. The row on the home page lives in HomeNew.kt next to the cards it reuses.
  */
 
+/** A secondary button next to a primary one: the app's lively tonal pair (cs.button on cs.onButton), never pale grey. */
+@Composable
+fun TonalButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 50.dp) {
+    val cs = MaterialTheme.colorScheme
+    androidx.compose.material3.FilledTonalButton(
+        onClick = onClick, shapes = androidx.compose.material3.ButtonDefaults.shapes(), modifier = modifier.height(height),
+        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = cs.button, contentColor = cs.onButton),
+    ) { Text(label, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)) }
+}
+
 /** Sends the link of a followed trip to another app. */
 fun shareLink(context: Context, url: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
@@ -106,8 +116,8 @@ fun FollowPlan(trip: Trip) {
                     }
                     if (stop.nights > 0) Text(
                         pluralStringResource(R.plurals.nights_count, stop.nights, stop.nights),
-                        style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onSecondaryContainer),
-                        modifier = Modifier.clip(CircleShape).background(cs.secondaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onButton),
+                        modifier = Modifier.clip(CircleShape).background(cs.button).padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
                 stop.dayTrips.forEach { dt ->
@@ -130,7 +140,12 @@ fun GuestNameHost() {
         onDismissRequest = { GuestName.answer(null) },
         title = { Text(stringResource(R.string.follow_name_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
         text = { FormField(stringResource(R.string.follow_name_field), name, { name = it.take(60) }, capitalize = true, done = { if (name.isNotBlank()) GuestName.answer(name) }) },
-        confirmButton = { DialogButtons(stringResource(R.string.follow_name_ok), danger = false, enabled = name.isNotBlank(), onConfirm = { GuestName.answer(name) }, onDismiss = { GuestName.answer(null) }) },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TonalButton(stringResource(R.string.forms_cancel), { GuestName.answer(null) }, height = 44.dp)
+                MainButton(stringResource(R.string.follow_name_ok), { GuestName.answer(name) }, Modifier.height(44.dp), enabled = name.isNotBlank())
+            }
+        },
     )
 }
 
@@ -309,7 +324,7 @@ fun FollowFlowPage(link: FollowLink, onBack: () -> Unit, onOpenTrip: (Trip) -> U
             text = { Text(stringResource(R.string.follow_ask_notify), style = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 22.sp)) },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoftButton(stringResource(R.string.follow_ask_no), { askNotify?.let { t -> askNotify = null; onOpenTrip(t) } }, Modifier.height(44.dp))
+                    TonalButton(stringResource(R.string.follow_ask_no), { askNotify?.let { t -> askNotify = null; onOpenTrip(t) } }, height = 44.dp)
                     MainButton(stringResource(R.string.follow_ask_yes), { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }, Modifier.height(44.dp))
                 }
             },

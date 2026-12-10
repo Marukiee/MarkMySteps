@@ -331,7 +331,7 @@ fun SoftButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     val cs = MaterialTheme.colorScheme
     FilledTonalButton(
         onClick = onClick, enabled = enabled && !busy, shapes = ButtonDefaults.shapes(), modifier = modifier.height(50.dp),
-        colors = if (danger) ButtonDefaults.filledTonalButtonColors(containerColor = cs.errorContainer, contentColor = cs.onErrorContainer) else ButtonDefaults.filledTonalButtonColors(),
+        colors = if (danger) ButtonDefaults.filledTonalButtonColors(containerColor = cs.errorContainer, contentColor = cs.onErrorContainer) else tonalButtonColors(),
     ) { ButtonInside(label, icon, busy) }
 }
 
@@ -431,7 +431,7 @@ fun DialogButtons(confirm: String, danger: Boolean, enabled: Boolean = true, onC
     val cs = MaterialTheme.colorScheme
     val label = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton(onClick = onDismiss, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(44.dp)) { Text(stringResource(R.string.forms_cancel), style = label) }
+        FilledTonalButton(colors = tonalButtonColors(), onClick = onDismiss, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(44.dp)) { Text(stringResource(R.string.forms_cancel), style = label) }
         Button(
             onClick = onConfirm, enabled = enabled, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(44.dp),
             colors = if (danger) ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError) else ButtonDefaults.buttonColors(),

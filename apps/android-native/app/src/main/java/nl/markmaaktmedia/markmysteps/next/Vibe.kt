@@ -20,6 +20,19 @@ object Vibe {
         return if (hsl[1] < 0.12f) fallback else cover
     }
 
+    /**
+     * The colour a trip's row is tinted with: the cover's, or the trip's own when the cover is nearly grey, brought
+     * to one fixed lightness (hue and saturation kept, saturation at least 0.4) so a dark cover never makes the row
+     * darker than the plain surface. Colour, not darker.
+     */
+    fun rowTint(cover: Color?, fallback: Color): Color {
+        val hsl = FloatArray(3)
+        androidx.core.graphics.ColorUtils.colorToHSL(toneOf(cover, fallback).toArgb(), hsl)
+        hsl[1] = hsl[1].coerceAtLeast(0.4f)
+        hsl[2] = 0.62f
+        return Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
+    }
+
     /** A light, saturated container and a deep ink of the same hue, from any colour. */
     fun pair(base: Color, dark: Boolean): Pair<Color, Color> {
         val hsl = FloatArray(3)
@@ -46,3 +59,13 @@ fun Modifier.mapLift(shape: Shape, dark: Boolean = false, lift: Float = 1f): Mod
  */
 val androidx.compose.material3.ColorScheme.button: Color get() = primaryContainer
 val androidx.compose.material3.ColorScheme.onButton: Color get() = onPrimaryContainer
+
+/**
+ * A filled tonal button in the app's own tonal pair (Niet nu, Annuleren, Later, a second action on a card): a lively
+ * tint with its deep ink, never Material's pale secondary container (Mark).
+ */
+@androidx.compose.runtime.Composable
+fun tonalButtonColors(): androidx.compose.material3.ButtonColors {
+    val cs = androidx.compose.material3.MaterialTheme.colorScheme
+    return androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = cs.button, contentColor = cs.onButton)
+}

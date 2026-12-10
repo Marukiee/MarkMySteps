@@ -7,7 +7,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import nl.markmaaktmedia.markupdate.MarkUpdate
 import nl.markmaaktmedia.markupdate.MarkUpdateConfig
 import nl.markmaaktmedia.markupdate.MarkUpdater
@@ -106,9 +108,23 @@ fun MmsUpdateCard(modifier: Modifier = Modifier) {
     }
     // The card's title and "what's new" lines take the surrounding content colour, which this page never sets, so
     // they came out black on the dark card in the dark scheme (Mark). The scheme's onSurface is the right ink.
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+    // The shared card takes its fonts and colours from MaterialTheme (markupdate stays as Keeper has it): here it gets
+    // the app's own type (Outfit for titles and labels, Inter for text) and Later on the app's tonal pair instead of
+    // grey on light grey (Mark).
+    val cs = androidx.compose.material3.MaterialTheme.colorScheme
+    val type = androidx.compose.material3.MaterialTheme.typography
+    val title = TextStyle(fontFamily = Outfit, fontWeight = androidx.compose.ui.text.font.FontWeight(650), fontSize = 17.sp, lineHeight = 22.sp)
+    val text = TextStyle(fontFamily = Inter, fontWeight = androidx.compose.ui.text.font.FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp)
+    val small = TextStyle(fontFamily = Inter, fontWeight = androidx.compose.ui.text.font.FontWeight(500), fontSize = 13.sp, lineHeight = 18.sp)
+    val label = TextStyle(fontFamily = Outfit, fontWeight = androidx.compose.ui.text.font.FontWeight(650), fontSize = 15.sp)
+    androidx.compose.material3.MaterialTheme(
+        colorScheme = cs.copy(surfaceContainerHighest = cs.button),
+        typography = type.copy(titleMedium = title, bodyMedium = text, bodySmall = small, labelLarge = label),
+        shapes = androidx.compose.material3.MaterialTheme.shapes,
+        motionScheme = androidx.compose.material3.MaterialTheme.motionScheme,
     ) {
-        UpdateCard(modifier, style = UpdateCardStyle(shape = RoundedCornerShape(28.dp)))
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides cs.onSurface) {
+            UpdateCard(modifier, style = UpdateCardStyle(shape = RoundedCornerShape(28.dp)))
+        }
     }
 }

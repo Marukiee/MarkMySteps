@@ -178,6 +178,8 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             mutableStateOf(when {
                 previews.mfa -> "login"
                 startTrip != null || startPage != null -> "app"
+                // As a guest: the app without an account, showing the trips you follow.
+                !Api.signedIn && GuestMode.on -> "app"
                 !Api.signedIn -> "login"
                 // Signed up but not let in yet; or new here and the tour not done (Auth.kt).
                 Api.pending -> "pending"
@@ -187,8 +189,11 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         var localSheet by remember { mutableStateOf(false) }
+        // Which way in the sign-in screen opens on: 0 sign in, 1 create account (from the guest home's card), 2 guest.
+        var loginStart by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
         // In after signing in, signing up or starting without a server: waiting for the admin, the tour, or the app.
         fun enter() {
+            GuestMode.stop()
             gate = when { Api.pending -> "pending"; !Onboarding.done -> "onboarding"; else -> "app" }
             if (gate != "pending") { Data.begin(); scope.launch { Data.load() } }
         }
@@ -206,7 +211,11 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         ) { which ->
         when (which) {
             "login" -> {
-                LoginPage(dark, onDone = { enter() }, onDemo = { gate = "app" }, mfaPreview = previews.mfa, onRegister = { gate = "register" }, onLocal = { localSheet = true })
+                LoginPage(
+                    dark, onDone = { enter() }, onDemo = { gate = "app" }, mfaPreview = previews.mfa,
+                    onApproved = { enter() }, onPending = { gate = "pending" },
+                    onGuest = { GuestMode.start(); Onboarding.finish(); loginStart = 0; gate = "app" }, onLocal = { localSheet = true }, startMode = loginStart,
+                )
                 if (localSheet) LocalModeSheet(onDismiss = { localSheet = false }, onStart = { localSheet = false; LocalMode.start(); enter() })
                 return@AnimatedContent
             }
@@ -228,10 +237,47 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             val mine = Data.all.firstOrNull { it.id == id || it.remoteId == id } ?: Data.find(id)
             if (mine != null) { outside = null; open = mine } else outside = "access:$id"
         }
+        // A trip link just copied (docs/VOLGEN.md 10.3): looked at only when the clipboard changed since the last
+        // time (its timestamp), so the system's "pasted from clipboard" notice does not come at every opening.
+        var clipAsk by remember { mutableStateOf<Pair<FollowLink, String>?>(null) }
+        val clipContext = androidx.compose.ui.platform.LocalContext.current
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            scope.launch {
+                // The clipboard may only be read once the window has focus.
+                kotlinx.coroutines.delay(500)
+                val cm = clipContext.getSystemService(android.content.ClipboardManager::class.java) ?: return@launch
+                val stamp = runCatching { cm.primaryClipDescription?.timestamp }.getOrNull() ?: return@launch
+                if (!FollowClip.changed(stamp, FollowStore.lastClip) || clipAsk != null || outside != null) return@launch
+                val text = runCatching { cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() }.getOrNull() ?: return@launch
+                FollowStore.lastClip = stamp
+                val link = FollowClip.candidate(text, FollowStore.items.map { it.key }.toSet(), FollowStore.dismissedKeys()) ?: return@launch
+                val info = runCatching { FollowBackend.info(link) }.getOrNull() ?: return@launch
+                clipAsk = link to info.title
+            }
+        }
+        clipAsk?.let { (link, title) ->
+            val dismiss = { FollowStore.dismiss(link.key); clipAsk = null }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = dismiss,
+                title = { Text(stringResource(R.string.follow_clip_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (title.isNotBlank()) Text(title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp))
+                        Text(stringResource(R.string.follow_clip_body), style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 21.sp))
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TonalButton(stringResource(R.string.follow_clip_no), dismiss, height = 44.dp)
+                        MainButton(stringResource(R.string.follow_go), { clipAsk = null; open = null; outside = "follow:${link.url}" }, Modifier.height(44.dp))
+                    }
+                },
+            )
+        }
         // A share or trip link that opened the app, once there are trips to look it up in.
         LaunchedEffect(DeepLink.pending, Data.version, Data.live) {
             val uri = DeepLink.pending ?: return@LaunchedEffect
-            if (!Data.live || Data.loading) return@LaunchedEffect
+            if (!GuestMode.on && (!Data.live || Data.loading)) return@LaunchedEffect
             DeepLink.pending = null
             // A tapped notification of a followed trip, then a link to a trip to follow (from any server), then a trip link of your own server.
             FollowLink.openKey(uri.toString())?.let { key ->
@@ -320,7 +366,8 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                             key.startsWith("follow:") -> FollowLink.parse(key.removePrefix("follow:"))?.let { link ->
                                 FollowFlowPage(link, onBack = { outside = null }, onOpenTrip = { t -> outside = null; open = t })
                             }
-                            key == "page2" -> SettingsPage(onSignIn = { Data.signOut(); page = 0; gate = "login" })
+                            key == "page2" -> SettingsPage(onSignIn = { if (GuestMode.on) GuestMode.stop() else Data.signOut(); loginStart = 0; page = 0; gate = "login" })
+                            GuestMode.on -> GuestHome(dark, onLogoTap, onOpenTrip = { open = it }, onFollow = { link -> outside = "follow:${link.url}" }, onAccount = { GuestMode.stop(); loginStart = 1; page = 0; gate = "login" })
                             key == "page1" -> TravellersPage(onOpenTrip = { id -> openTripId(id) }, onOpenRequests = { Data.openSettings = "accounts"; page = 2 })
                             else -> AccountHost(onSignIn = { Data.signOut(); page = 0; gate = "login" }) { openAccount -> HomeNewContent(dark, onLogoTap, onOpenTrip = { open = it }, onProfile = openAccount, onPeople = { Data.peopleFor = it.id; open = it }, tempPassword = previews.tempPassword, onFollow = { link -> outside = "follow:${link.url}" }) }
                         }
@@ -338,7 +385,7 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                 enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec()),
                 exit = slideOutVertically(motion.fastSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec()),
             ) {
-                Toolbar(page, onNav = { fromTabBack = false; open = null; page = it })
+                Toolbar(page, guest = GuestMode.on, onNav = { fromTabBack = false; open = null; page = it })
             }
             // A photo book being made into a PDF, laid out out of sight (BookPdf.kt).
             BookJobHost()
@@ -374,7 +421,7 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                     "pending" -> PendingPage(preview = true, onApproved = close, onSignOut = close)
                     else -> {
                         var sheet by remember { mutableStateOf(false) }
-                        LoginPage(dark, onDone = close, onDemo = close, onRegister = { ScreenPreview.open = "register" }, onLocal = { sheet = true })
+                        LoginPage(dark, onDone = close, onDemo = close, onApproved = close, onPending = { ScreenPreview.open = "pending" }, onGuest = close, onLocal = { sheet = true })
                         if (sheet) LocalModeSheet(onDismiss = { sheet = false }, onStart = { sheet = false; ScreenPreview.open = "onboarding-local" })
                     }
                 }
@@ -474,8 +521,6 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
                             }
                         }
                         if (Data.live && Data.trips.isEmpty()) EmptyTrips()
-                        // The trips you follow from a link, in a row of their own (FollowStore).
-                        if (Data.live) FollowedSection(dark, onOpenTrip, onFollow, modifier = Modifier.arrive(3))
                         PastOrShared(tab, onTab = { tab = it }, modifier = Modifier.padding(top = 26.dp, bottom = 4.dp).arrive(3))
                         // A trip can be shown big, as the first one here, or as a row with its photo blurred behind it.
                         // Between Afgelopen reizen and Gedeeld the list slides the way of the tab you picked
@@ -498,6 +543,8 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
                             // (Automatisch: the latest one big, the rest rows). Rows next to each other join into a slab.
                             // Every trip is its own item, so changing its size morphs it in place (card to row and
                             // back) while the trips around it slide along, instead of the list being rebuilt.
+                            // Signed in, the trips you follow sit at the top of Gedeeld (FollowStore).
+                            if (which == 1) FollowedSection(dark, onOpenTrip, onFollow)
                             val first = list.firstOrNull()
                             fun isBig(t: Trip) = CardSizePref.big(t.id, autoBig = t.id == first?.id)
                             val sizeMotion = MaterialTheme.motionScheme
@@ -527,7 +574,7 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
                                     }
                                 }
                             }
-                            if ((if (which == 0) Data.past else Data.sharedTrips).isEmpty()) {
+                            if ((if (which == 0) Data.past else Data.sharedTrips).isEmpty() && !(which == 1 && FollowStore.trips.isNotEmpty())) {
                                     Text(
                                         if (which == 0) stringResource(R.string.home_no_past) else stringResource(R.string.home_no_shared),
                                         style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant),
@@ -592,7 +639,7 @@ private fun Modifier.bouncyClickable(onClick: () -> Unit = {}, feel: Haptic? = H
 }
 
 @Composable
-private fun TopRow(onLogoTap: () -> Unit, needle: () -> Float = { 0f }, onProfile: () -> Unit = {}) {
+private fun TopRow(onLogoTap: () -> Unit, needle: () -> Float = { 0f }, onProfile: () -> Unit = {}, showProfile: Boolean = true) {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -613,7 +660,7 @@ private fun TopRow(onLogoTap: () -> Unit, needle: () -> Float = { 0f }, onProfil
         }
         Spacer(Modifier.weight(1f))
         // Your own face; a tap opens Instellingen.
-        Box(
+        if (showProfile) Box(
             Modifier.size(42.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.primaryContainer).bouncyClickable(onProfile),
             contentAlignment = Alignment.Center,
         ) {
@@ -802,7 +849,7 @@ private fun FaceStack(people: List<Person>, extraIn: Int, ring: Color) {
 @Composable
 private fun PastOrShared(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberHaptics()
-    val options = listOf(stringResource(R.string.home_past) to Data.past.size, stringResource(R.string.home_shared) to Data.shared)
+    val options = listOf(stringResource(R.string.home_past) to Data.past.size, stringResource(R.string.home_shared) to (Data.shared + FollowStore.trips.size))
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         options.forEachIndexed { i, (label, count) ->
             ToggleButton(
@@ -1053,7 +1100,7 @@ private fun TripCardMorph(
     // over from the plain surface once the photo is there instead of popping in.
     val tone = coverTone(trip)
     val bg by animateColorAsState(
-        tone?.let { it.copy(alpha = if (dark) 0.34f else 0.24f).compositeOver(cs.surfaceContainerLow) } ?: cs.surfaceContainerLow,
+        tone?.let { Vibe.rowTint(it, trip.color).copy(alpha = if (dark) 0.34f else 0.24f).compositeOver(cs.surfaceContainerLow) } ?: cs.surfaceContainerLow,
         motion.slowEffectsSpec(), label = "rowTone",
     )
     // Both faces are there only while it changes; at rest just the one on show (one menu, one set of texts).
@@ -1119,7 +1166,7 @@ fun shortMonthName(month: String): String = DateText.shortMonthOf(month)
  * with its name. The new-trip button stays beside the heading, where it was.
  */
 @Composable
-private fun Toolbar(active: Int, onNav: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun Toolbar(active: Int, onNav: (Int) -> Unit, modifier: Modifier = Modifier, guest: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     val items = listOf(Glyphs.compass to stringResource(R.string.nav_trips), Glyphs.friends to stringResource(R.string.nav_travellers), Glyphs.settings to stringResource(R.string.nav_settings))
     val haptics = rememberHaptics()
@@ -1134,7 +1181,9 @@ private fun Toolbar(active: Int, onNav: (Int) -> Unit, modifier: Modifier = Modi
             // One fixed motion for the pill moving to another tab, so a single tap and quick taps back and forth
             // look the same (springs carried their speed into the next tap and looked different every time).
             val navEase = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
-            items.forEachIndexed { i, (icon, label) ->
+            // A guest has no Reizigers: only Reizen and Instellingen.
+            items.withIndex().filter { !guest || it.index != 1 }.forEach { (i, item) ->
+                val (icon, label) = item
                 val on = i == active
                 // The orange itself fades out: towards plain transparent (black) it passed through brown.
                 val bg by animateColorAsState(if (on) cs.primary else cs.primary.copy(alpha = 0f), androidx.compose.animation.core.tween(260, easing = navEase), label = "navBg")
@@ -1214,7 +1263,7 @@ private fun FollowBadge(tripId: String, modifier: Modifier = Modifier) {
  * link is gone follows the link again.
  */
 @Composable
-private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow: (FollowLink) -> Unit, modifier: Modifier = Modifier) {
+private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow: (FollowLink) -> Unit, modifier: Modifier = Modifier, guest: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
     var paste by remember { mutableStateOf(false) }
@@ -1232,11 +1281,15 @@ private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow:
         }
     }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle(stringResource(R.string.follow_row), Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(top = if (guest) 8.dp else 14.dp, bottom = if (guest) 14.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (guest) Text(
+                stringResource(R.string.follow_row), modifier = Modifier.weight(1f),
+                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 32.sp, letterSpacing = (-0.02).em, color = cs.onBackground),
+            ) else SectionTitle(stringResource(R.string.follow_row), Modifier.weight(1f))
             androidx.compose.material3.FilledTonalButton(
                 onClick = { haptics(Haptic.Tap); paste = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(40.dp),
                 contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = cs.button, contentColor = cs.onButton),
             ) {
                 LineIcon(Glyphs.plus, LocalContentColor.current, size = 16.dp, stroke = 2.4f)
                 Spacer(Modifier.width(6.dp))
@@ -1244,11 +1297,8 @@ private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow:
             }
         }
         // A guest has no trips of anyone's but the ones followed: say what this is for, and offer the paste.
-        AnimatedVisibility(trips.isEmpty() && LocalMode.on, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(22.dp)) {
-                Text(stringResource(R.string.follow_guest_explain), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 21.sp, color = cs.onSurfaceVariant))
-                MainButton(stringResource(R.string.follow_paste), { paste = true }, Modifier.padding(top = 16.dp))
-            }
+        AnimatedVisibility(trips.isEmpty() && guest, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            FollowEmpty(onPaste = { paste = true })
         }
         trips.forEachIndexed { i, trip ->
             androidx.compose.runtime.key(trip.id) {
@@ -1270,6 +1320,48 @@ private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow:
     }
     if (paste) FollowPasteSheet(onDismiss = { paste = false }, onLink = onFollow)
     unlock?.let { (key, t) -> FollowPasswordSheet(key, onDismiss = { unlock = null }, onOpened = { unlock = null; FollowStore.trip(t.id)?.let(onOpenTrip) }) }
+}
+
+/** Like "Nog geen reizen", without an icon of its own (the button has the link): a bold title, a sentence, the main button. */
+@Composable
+private fun FollowEmpty(onPaste: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(22.dp)) {
+        Text(stringResource(R.string.follow_empty_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))
+        Text(stringResource(R.string.follow_empty_body), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp))
+        Button(onClick = onPaste, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(start = 16.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), modifier = Modifier.padding(top = 16.dp)) {
+            LineIcon(Glyphs.link, cs.onPrimary, size = 18.dp, stroke = 2.2f)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.follow_paste), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp))
+        }
+    }
+}
+
+/**
+ * The home page of a guest (no account): only the trips you follow, with a card that offers an account for
+ * keeping your own trips. No own trips, no Afgelopen or Gedeeld, no Reizigers.
+ */
+@Composable
+private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -> Unit, onFollow: (FollowLink) -> Unit, onAccount: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().background(cs.background)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Pad)) {
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            TopRow(onLogoTap, showProfile = false)
+            MmsUpdateCard(Modifier.padding(top = 12.dp))
+            Spacer(Modifier.height(18.dp))
+            FollowedSection(dark, onOpenTrip, onFollow, guest = true)
+            // Plain text on the page, not a second panel, lined up with the left edge of the panel above.
+            Column(Modifier.padding(top = 28.dp).fillMaxWidth().padding(horizontal = 22.dp)) {
+                Text(stringResource(R.string.guest_own_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))
+                Text(stringResource(R.string.guest_own_body), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp))
+                // A secondary choice here: the tonal pair, so "Link plakken" stays the one primary action.
+                TonalButton(stringResource(R.string.auth_create_account), onAccount, Modifier.padding(top = 16.dp))
+            }
+            Spacer(Modifier.height(120.dp))
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+    }
 }
 
 /** Signed in without a single trip yet: say so, and where to begin. */

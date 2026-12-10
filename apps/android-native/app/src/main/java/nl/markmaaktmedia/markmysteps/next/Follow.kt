@@ -188,6 +188,18 @@ object FollowRoutes {
     fun mayQueue(path: String) = !FollowIds.isFollowPath(path)
 }
 
+/** The clipboard rules (docs/VOLGEN.md 10.3). */
+object FollowClip {
+    /** The clipboard is only read when it changed since the last look (its description's timestamp differs). */
+    fun changed(stamp: Long, last: Long) = stamp != 0L && stamp != last
+
+    /** The trip link on the clipboard to ask about, or null: no link, already followed, or answered "Niet nu". */
+    fun candidate(text: String?, followed: Set<String>, dismissed: Set<String>): FollowLink? {
+        val link = FollowLink.parse(text ?: return null) ?: return null
+        return link.takeIf { it.key !in followed && it.key !in dismissed }
+    }
+}
+
 /** When the share token is renewed, and the notification rule. */
 object FollowRules {
     const val TOKEN_DAYS = 6L

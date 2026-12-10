@@ -84,7 +84,9 @@ fun SettingsPage(onSignIn: () -> Unit = {}) {
     LaunchedEffect(Data.openSettings) { Data.openSettings?.let { open = it; Data.openSettings = null } }
     var admin by remember { mutableStateOf(Data.live && SettingsRemote.cachedAdmin()) }
     LaunchedEffect(Data.live, Data.version) { admin = Data.live && runCatching { SettingsRemote.account().admin }.getOrDefault(false) }
-    val sections = listOfNotNull(
+    // A guest has no account: what works without one stays (look, preferences, about), and Inloggen is offered.
+    val guest = GuestMode.on
+    val allSections = listOfNotNull(
         Section("account", Glyphs.person, stringResource(R.string.settings_account), stringResource(R.string.settings_account_summary)),
         Section("display", Glyphs.sun, stringResource(R.string.settings_display), stringResource(R.string.settings_display_summary)),
         Section("prefs", Glyphs.plane, stringResource(R.string.settings_preferences), stringResource(R.string.settings_default_airports)),
@@ -95,7 +97,8 @@ fun SettingsPage(onSignIn: () -> Unit = {}) {
         // Five taps on the version in Over bring it; the page itself can hide it again.
         if (AppPrefs.developer) Section("developer", GlyphCode, stringResource(R.string.dev_title), stringResource(R.string.dev_summary)) else null,
     )
-    SlideHost(open, onClose = { open = null }, base = { SettingsMain(sections, onOpen = { open = it }) }) { id ->
+    val sections = if (guest) allSections.filter { it.id in setOf("display", "prefs", "about", "developer") } else allSections
+    SlideHost(open, onClose = { open = null }, base = { SettingsMain(sections, onOpen = { open = it }, guest = guest, onSignIn = onSignIn) }) { id ->
         val back = { open = null }
         when (id) {
             "account" -> AccountPage(back, onSignIn)
@@ -123,7 +126,7 @@ fun AccountHost(onSignIn: () -> Unit, content: @Composable (openAccount: () -> U
 }
 
 @Composable
-private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit) {
+private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit, guest: Boolean = false, onSignIn: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val pageScroll = rememberScrollState()
     Box(Modifier.fillMaxSize().background(cs.background)) {
@@ -134,8 +137,12 @@ private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit) {
                 style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 32.sp, letterSpacing = (-0.02).em, color = cs.onBackground),
                 modifier = Modifier.padding(top = 20.dp, bottom = 18.dp),
             )
-            // Who is signed in, on which server.
-            Row(
+            // A guest: what that means, and the way in.
+            if (guest) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(20.dp)) {
+                Text(stringResource(R.string.guest_settings_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))
+                Text(stringResource(R.string.guest_settings_body), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp))
+                MainButton(stringResource(R.string.login_sign_in), onSignIn, Modifier.padding(top = 16.dp))
+            } else Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).dip { onOpen("account") }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

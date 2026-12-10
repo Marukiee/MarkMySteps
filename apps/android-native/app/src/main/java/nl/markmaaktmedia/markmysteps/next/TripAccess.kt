@@ -325,7 +325,7 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
                             }
                             Row(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 val small = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.5.sp)
-                                FilledTonalButton(onClick = { answer(inv, false) }, enabled = busy != inv.id, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(42.dp)) {
+                                FilledTonalButton(colors = tonalButtonColors(), onClick = { answer(inv, false) }, enabled = busy != inv.id, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(42.dp)) {
                                     Text(stringResource(R.string.access_invite_decline), style = small)
                                 }
                                 Button(onClick = { answer(inv, true) }, enabled = busy != inv.id, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1.4f).height(42.dp)) {
@@ -336,7 +336,7 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
                     }
                 }
             }
-            FilledTonalButton(onClick = { close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 20.dp).fillMaxWidth().height(50.dp)) {
+            FilledTonalButton(colors = tonalButtonColors(), onClick = { close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 20.dp).fillMaxWidth().height(50.dp)) {
                 Text(stringResource(R.string.access_later), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp))
             }
         }

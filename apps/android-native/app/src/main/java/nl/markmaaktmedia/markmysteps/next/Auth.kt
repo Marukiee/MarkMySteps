@@ -132,8 +132,9 @@ private fun AuthScaffold(title: String, intro: String?, onBack: (() -> Unit)?, c
  * Account maken, as the web's sign-up: server, name, username, email and password (ten characters or more).
  * The first account of a server is in at once; anyone after waits for the admin ([onPending]).
  */
+/** The registration card itself: used on the page of its own and inline on the sign-in screen's "Account maken". */
 @Composable
-fun RegisterPage(preview: Boolean, onBack: () -> Unit, onApproved: () -> Unit, onPending: () -> Unit) {
+fun RegisterForm(preview: Boolean, onApproved: () -> Unit, onPending: () -> Unit, onSwitch: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var server by rememberSaveable { mutableStateOf(Api.base.removePrefix("https://")) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -142,7 +143,6 @@ fun RegisterPage(preview: Boolean, onBack: () -> Unit, onApproved: () -> Unit, o
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    BackHandler(onBack = onBack)
     val usernameOk = Regex("^[a-zA-Z0-9._-]{3,30}$").matches(username.trim())
     val emailOk = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val ready = server.isNotBlank() && name.isNotBlank() && usernameOk && emailOk && password.length >= 10
@@ -175,27 +175,44 @@ fun RegisterPage(preview: Boolean, onBack: () -> Unit, onApproved: () -> Unit, o
             }
         }
     }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        FormField(stringResource(R.string.auth_server), server, { server = it }, hint = stringResource(R.string.auth_server_hint), type = KeyboardType.Uri)
+        FormField(stringResource(R.string.auth_name), name, { name = it }, capitalize = true, autofill = androidx.compose.ui.autofill.ContentType.PersonFullName)
+        FormField(
+            stringResource(R.string.auth_username), username, { username = it.trim().take(30) }, hint = stringResource(R.string.auth_username_placeholder), prefix = "@",
+            autofill = androidx.compose.ui.autofill.ContentType.NewUsername,
+            support = stringResource(R.string.auth_username_hint), supportError = username.isNotBlank() && !usernameOk,
+        )
+        FormField(stringResource(R.string.auth_email), email, { email = it.trim() }, type = KeyboardType.Email, autofill = androidx.compose.ui.autofill.ContentType.EmailAddress)
+        FormField(
+            stringResource(R.string.auth_password), password, { password = it }, type = KeyboardType.Password, secret = true,
+            autofill = androidx.compose.ui.autofill.ContentType.NewPassword, done = ::submit,
+            support = stringResource(R.string.auth_password_hint), supportError = password.isNotEmpty() && password.length < 10,
+        )
+        Note(error, error = true)
+        MainButton(stringResource(if (busy) R.string.auth_wait else R.string.auth_create_account), ::submit, Modifier.fillMaxWidth(), busy = busy, enabled = ready)
+        if (onSwitch != null) SwitchLine(stringResource(R.string.login_have_account), stringResource(R.string.login_sign_in), onSwitch)
+    }
+}
+
+/** A line with a text button beside it, to turn the sign-in card into the registration form and back. */
+@Composable
+fun SwitchLine(text: String, action: String, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant))
+        androidx.compose.material3.TextButton(onClick = onClick) { Text(action, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 14.5.sp)) }
+    }
+}
+
+@Composable
+fun RegisterPage(preview: Boolean, onBack: () -> Unit, onApproved: () -> Unit, onPending: () -> Unit) {
+    BackHandler(onBack = onBack)
     AuthScaffold(stringResource(R.string.auth_create_account), stringResource(R.string.auth_register_intro), onBack) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            FormField(stringResource(R.string.auth_server), server, { server = it }, hint = stringResource(R.string.auth_server_hint), type = KeyboardType.Uri)
-            FormField(stringResource(R.string.auth_name), name, { name = it }, capitalize = true, autofill = androidx.compose.ui.autofill.ContentType.PersonFullName)
-            FormField(
-                stringResource(R.string.auth_username), username, { username = it.trim().take(30) }, hint = stringResource(R.string.auth_username_placeholder), prefix = "@",
-                autofill = androidx.compose.ui.autofill.ContentType.NewUsername,
-                support = stringResource(R.string.auth_username_hint), supportError = username.isNotBlank() && !usernameOk,
-            )
-            FormField(stringResource(R.string.auth_email), email, { email = it.trim() }, type = KeyboardType.Email, autofill = androidx.compose.ui.autofill.ContentType.EmailAddress)
-            FormField(
-                stringResource(R.string.auth_password), password, { password = it }, type = KeyboardType.Password, secret = true,
-                autofill = androidx.compose.ui.autofill.ContentType.NewPassword, done = ::submit,
-                support = stringResource(R.string.auth_password_hint), supportError = password.isNotEmpty() && password.length < 10,
-            )
-            Note(error, error = true)
-            MainButton(stringResource(if (busy) R.string.auth_wait else R.string.auth_create_account), ::submit, Modifier.fillMaxWidth(), busy = busy, enabled = ready)
-        }
+        RegisterForm(preview, onApproved, onPending)
         androidx.compose.material3.TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
             Text(stringResource(R.string.auth_have_account), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp))
         }
@@ -400,6 +417,8 @@ fun OnboardingPage(preview: Boolean, local: Boolean, onDone: () -> Unit) {
     }
     val slides = buildList {
         add(Slide("welcome", Glyphs.logo, R.string.onb_welcome_title, R.string.onb_welcome_body))
+        // Following someone else's trip needs no account: said right after the welcome, in the local tour.
+        if (local) add(Slide("follow", Glyphs.link, R.string.onb_follow_title, R.string.onb_follow_body))
         if (local) add(Slide("name", Glyphs.person, R.string.onb_name_title, R.string.onb_name_body) {
             FormField(stringResource(R.string.onb_name_placeholder), name, { name = it.take(60); if (!preview) LocalMode.changeName(name) }, capitalize = true)
         })
@@ -494,5 +513,30 @@ fun OnboardingPage(preview: Boolean, local: Boolean, onDone: () -> Unit) {
             }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}
+
+/**
+ * "Als gast" on the sign-in screen: follow trips that were shared with you through a link, without an account.
+ * [onGuest] opens the app as a guest; the small text button keeps the way into the app without a server open
+ * for whoever uses it that way (the sheet and the tour of the local mode).
+ */
+@Composable
+fun GuestCard(onGuest: () -> Unit, onLocal: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(64.dp).clip(CircleShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
+            LineIcon(Glyphs.link, cs.onPrimaryContainer, size = 30.dp, stroke = 2f)
+        }
+        Text(stringResource(R.string.local_title), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 22.sp, color = cs.onSurface), modifier = Modifier.padding(top = 14.dp))
+        Text(
+            stringResource(R.string.guest_intro), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 21.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
+        )
+        MainButton(stringResource(R.string.local_start), onGuest, Modifier.fillMaxWidth())
+        Text(stringResource(R.string.guest_local_hint), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 16.dp))
+        androidx.compose.material3.TextButton(onClick = onLocal) {
+            Text(stringResource(R.string.guest_local_go), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp))
+        }
     }
 }

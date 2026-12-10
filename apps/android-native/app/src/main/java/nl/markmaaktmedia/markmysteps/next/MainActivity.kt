@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         Api.init(applicationContext)
         // The trips this device follows (after Api, whose stored answers their cards are read with).
         FollowStore.init(applicationContext)
+        GuestMode.init(applicationContext)
         // Updating from the old app: its sign-in comes along once (store build only), then the trips load.
         if (BuildConfig.STORE) OldApp.adopt(this) { kotlinx.coroutines.MainScope().launch { Data.load() } }
         DeepLink.linkHost = getString(R.string.link_host)

@@ -133,6 +133,15 @@ object FollowStore {
         set(v) { prefs?.edit()?.putString("guestName", v.trim())?.apply() }
 
     /** The system's question about notifications is asked once, after the first follow. */
+    /** The timestamp of the clipboard when it was last looked at, so an unchanged clipboard is never read again. */
+    var lastClip: Long
+        get() = prefs?.getLong("lastClip", 0L) ?: 0L
+        set(v) { prefs?.edit()?.putLong("lastClip", v)?.apply() }
+
+    /** Links answered with "Niet nu": never asked about again by the clipboard. */
+    fun dismissedKeys(): Set<String> = prefs?.getStringSet("dismissed", emptySet()).orEmpty().toSet()
+    fun dismiss(key: String) { prefs?.edit()?.putStringSet("dismissed", dismissedKeys() + key)?.apply() }
+
     var askedNotifications: Boolean
         get() = prefs?.getBoolean("askedNotifications", false) == true
         set(v) { prefs?.edit()?.putBoolean("askedNotifications", v)?.apply() }
@@ -160,6 +169,18 @@ object FollowStore {
             .put("ownerId", r.ownerId).put("members", runCatching { JSONArray(r.members) }.getOrDefault(JSONArray())).put("distanceKm", r.km)
         return Remote.parseTrips(JSONArray().put(o).toString()).first().copy(photos = r.lastCount, shared = false)
     }
+}
+
+/** "Als gast": the app without an account, showing only the trips you follow. Kept over restarts. */
+object GuestMode {
+    private var prefs: android.content.SharedPreferences? = null
+    var on by androidx.compose.runtime.mutableStateOf(false); private set
+    fun init(context: android.content.Context) {
+        prefs = context.getSharedPreferences("mms.next.guest", android.content.Context.MODE_PRIVATE)
+        on = prefs?.getBoolean("on", false) == true
+    }
+    fun start() { on = true; prefs?.edit()?.putBoolean("on", true)?.apply() }
+    fun stop() { on = false; prefs?.edit()?.putBoolean("on", false)?.apply() }
 }
 
 /**

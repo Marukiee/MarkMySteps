@@ -82,7 +82,13 @@ import kotlinx.coroutines.launch
  */
 
 @Composable
-fun LoginPage(dark: Boolean, onDone: () -> Unit, onDemo: () -> Unit, mfaPreview: Boolean = false, onRegister: () -> Unit = {}, onLocal: () -> Unit = {}) {
+fun LoginPage(
+    dark: Boolean, onDone: () -> Unit, onDemo: () -> Unit, mfaPreview: Boolean = false,
+    onApproved: () -> Unit = {}, onPending: () -> Unit = {}, onGuest: () -> Unit = {}, onLocal: () -> Unit = {},
+    /** Which way in is chosen first: 0 sign in, 1 create account, 2 as a guest. */
+    startMode: Int = 0,
+) {
+    var mode by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(startMode) }
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var server by rememberSaveable { mutableStateOf(Api.base) }
@@ -152,95 +158,133 @@ fun LoginPage(dark: Boolean, onDone: () -> Unit, onDemo: () -> Unit, mfaPreview:
             )
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                AnimatedContent(
-                    mfaToken != null,
-                    transitionSpec = {
-                        (slideInHorizontally { it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
-                    },
-                    label = "step",
-                ) { second ->
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (!second) {
-                            AnimatedContent(editServer, transitionSpec = { fadeIn() togetherWith fadeOut() using androidx.compose.animation.SizeTransform(clip = false) }, label = "server") { editing ->
-                                if (editing) Field(androidx.compose.ui.res.stringResource(R.string.auth_server), server, { server = it }, androidx.compose.ui.res.stringResource(R.string.auth_server_hint), KeyboardType.Uri)
-                                else Row(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHigh).clickable { editServer = true }.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    LineIcon(Glyphs.cloud, cs.primary, size = 20.dp, stroke = 2f)
-                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                        Text(androidx.compose.ui.res.stringResource(R.string.auth_server), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 12.5.sp, color = cs.onSurfaceVariant))
-                                        Text(server.removePrefix("https://").removePrefix("http://"), maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurface))
+            // The three ways in, as one connected group like Tijdlijn and Routeplanner: the chosen one in colour. The
+            // content under it changes with it. On the second step of signing in the group is away.
+            val haptics0 = rememberHaptics()
+            AnimatedVisibility(mfaToken == null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                    listOf(
+                        androidx.compose.ui.res.stringResource(R.string.login_tab_account),
+                        androidx.compose.ui.res.stringResource(R.string.local_title),
+                    ).forEachIndexed { i, label ->
+                        androidx.compose.material3.ToggleButton(
+                            // Two choices: with an account (signing in or creating one, in the same place) or as a guest.
+                            checked = (mode == 2) == (i == 1),
+                            onCheckedChange = { if ((mode == 2) != (i == 1)) { haptics0(Haptic.Tick); error = null; mode = if (i == 1) 2 else 0 } },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shapes = if (i == 0) androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes() else androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                            colors = androidx.compose.material3.ToggleButtonDefaults.toggleButtonColors(
+                                containerColor = cs.surfaceContainerHigh, contentColor = cs.onSurfaceVariant,
+                                checkedContainerColor = cs.primary, checkedContentColor = cs.onPrimary,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) { Text(label, maxLines = 1, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.5.sp)) }
+                    }
+                }
+            }
+            val modeMotion = MaterialTheme.motionScheme
+            AnimatedContent(
+                if (mfaToken != null) 0 else mode,
+                transitionSpec = {
+                    // Sign in and create account share the card: only its content and size change, no slide.
+                    val inCard = initialState != 2 && targetState != 2
+                    val dir = if (targetState > initialState) 1 else -1
+                    // What was there stays until the new content is in; only the new one comes into view.
+                    (fadeIn(modeMotion.defaultEffectsSpec()) + slideInHorizontally(modeMotion.defaultSpatialSpec()) { w -> if (inCard) 0 else dir * w / 8 }) togetherWith
+                        fadeOut(androidx.compose.animation.core.tween(90)) using androidx.compose.animation.SizeTransform(clip = false)
+                },
+                label = "loginMode",
+            ) { which ->
+                Column {
+                    when (which) {
+                        1 -> RegisterForm(preview = false, onApproved = onApproved, onPending = onPending, onSwitch = { mode = 0 })
+                        2 -> GuestCard(onGuest, onLocal)
+                        else -> Column {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AnimatedContent(
+                        mfaToken != null,
+                        transitionSpec = {
+                            (slideInHorizontally { it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
+                        },
+                        label = "step",
+                    ) { second ->
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (!second) {
+                                AnimatedContent(editServer, transitionSpec = { fadeIn() togetherWith fadeOut() using androidx.compose.animation.SizeTransform(clip = false) }, label = "server") { editing ->
+                                    if (editing) Field(androidx.compose.ui.res.stringResource(R.string.auth_server), server, { server = it }, androidx.compose.ui.res.stringResource(R.string.auth_server_hint), KeyboardType.Uri)
+                                    else Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHigh).clickable { editServer = true }.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        LineIcon(Glyphs.cloud, cs.primary, size = 20.dp, stroke = 2f)
+                                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                            Text(androidx.compose.ui.res.stringResource(R.string.auth_server), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 12.5.sp, color = cs.onSurfaceVariant))
+                                            Text(server.removePrefix("https://").removePrefix("http://"), maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurface))
+                                        }
+                                        LineIcon(Glyphs.pencil, cs.onSurfaceVariant, size = 18.dp, stroke = 2f)
                                     }
-                                    LineIcon(Glyphs.pencil, cs.onSurfaceVariant, size = 18.dp, stroke = 2f)
                                 }
-                            }
-                            Field(androidx.compose.ui.res.stringResource(R.string.login_identifier), name, { name = it }, "", KeyboardType.Email, autofill = androidx.compose.ui.autofill.ContentType.Username)
-                            Field(androidx.compose.ui.res.stringResource(R.string.auth_password), password, { password = it }, "", KeyboardType.Password, secret = true, done = ::submit, autofill = androidx.compose.ui.autofill.ContentType.Password)
-                        } else {
-                            // The app's code or a recovery code: each its own words and field, sliding into place.
-                            AnimatedContent(recovery, transitionSpec = { (fadeIn() + slideInHorizontally { it / 6 }) togetherWith fadeOut() }, label = "codeKind") { useRecovery ->
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text(
-                                        if (useRecovery) androidx.compose.ui.res.stringResource(R.string.login_recovery_hint)
-                                        else androidx.compose.ui.res.stringResource(R.string.login_app_hint),
-                                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant),
-                                    )
-                                    if (useRecovery) Field(androidx.compose.ui.res.stringResource(R.string.login_recovery_label), code, { v ->
-                                        // As typed (the server drops spaces and dashes and ignores case); changing it here fights the keyboard. Never sent by itself.
-                                        code = v.take(24)
-                                    }, "XXXX-XXXX-XXXX-XXXX", KeyboardType.Ascii, done = ::submit, focusNow = true)
-                                    // Focus at once, and sign in by itself on the sixth digit, as on the web.
-                                    else Field(androidx.compose.ui.res.stringResource(R.string.login_code_label), code, { v ->
-                                        code = v.filter(Char::isLetterOrDigit).take(12)
-                                        if (code.length == 6 && code.all(Char::isDigit)) submit()
-                                    }, "123456", KeyboardType.Number, done = ::submit, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode, focusNow = true)
+                                Field(androidx.compose.ui.res.stringResource(R.string.login_identifier), name, { name = it }, "", KeyboardType.Email, autofill = androidx.compose.ui.autofill.ContentType.Username)
+                                Field(androidx.compose.ui.res.stringResource(R.string.auth_password), password, { password = it }, "", KeyboardType.Password, secret = true, done = ::submit, autofill = androidx.compose.ui.autofill.ContentType.Password)
+                            } else {
+                                // The app's code or a recovery code: each its own words and field, sliding into place.
+                                AnimatedContent(recovery, transitionSpec = { (fadeIn() + slideInHorizontally { it / 6 }) togetherWith fadeOut() }, label = "codeKind") { useRecovery ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Text(
+                                            if (useRecovery) androidx.compose.ui.res.stringResource(R.string.login_recovery_hint)
+                                            else androidx.compose.ui.res.stringResource(R.string.login_app_hint),
+                                            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant),
+                                        )
+                                        if (useRecovery) Field(androidx.compose.ui.res.stringResource(R.string.login_recovery_label), code, { v ->
+                                            // As typed (the server drops spaces and dashes and ignores case); changing it here fights the keyboard. Never sent by itself.
+                                            code = v.take(24)
+                                        }, "XXXX-XXXX-XXXX-XXXX", KeyboardType.Ascii, done = ::submit, focusNow = true)
+                                        // Focus at once, and sign in by itself on the sixth digit, as on the web.
+                                        else Field(androidx.compose.ui.res.stringResource(R.string.login_code_label), code, { v ->
+                                            code = v.filter(Char::isLetterOrDigit).take(12)
+                                            if (code.length == 6 && code.all(Char::isDigit)) submit()
+                                        }, "123456", KeyboardType.Number, done = ::submit, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode, focusNow = true)
+                                    }
                                 }
                             }
                         }
                     }
+                    AnimatedVisibility(error != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                        Text(
+                            error ?: "",
+                            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.error),
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    }
+                    Button(
+                        onClick = ::submit,
+                        enabled = !busy && (if (mfaToken == null) server.isNotBlank() && name.isNotBlank() && password.isNotEmpty() else code.count(Char::isLetterOrDigit) >= 6),
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = PaddingValues(vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (busy) LoadingIndicator(Modifier.size(24.dp), color = cs.onPrimary)
+                        else Text(if (mfaToken == null) androidx.compose.ui.res.stringResource(R.string.login_sign_in) else androidx.compose.ui.res.stringResource(R.string.login_confirm), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 16.sp))
+                    }
+                    // Not signed up yet: the same card turns into the registration form.
+                    AnimatedVisibility(mfaToken == null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                        SwitchLine(androidx.compose.ui.res.stringResource(R.string.login_no_account), androidx.compose.ui.res.stringResource(R.string.auth_create_account)) { mode = 1 }
+                    }
                 }
-                AnimatedVisibility(error != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                    Text(
-                        error ?: "",
-                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.error),
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
+                // On the second step: switch between the app's code and a recovery code.
+                AnimatedVisibility(mfaToken != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut(), modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    val haptics = rememberHaptics()
+                    TextButton(onClick = { haptics(Haptic.Tick); recovery = !recovery; code = ""; error = null }, modifier = Modifier.padding(top = 10.dp)) {
+                        Text(
+                            androidx.compose.ui.res.stringResource(if (recovery) R.string.auth_use_app_code else R.string.auth_use_recovery),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp),
+                        )
+                    }
                 }
-                Button(
-                    onClick = ::submit,
-                    enabled = !busy && (if (mfaToken == null) server.isNotBlank() && name.isNotBlank() && password.isNotEmpty() else code.count(Char::isLetterOrDigit) >= 6),
-                    shapes = ButtonDefaults.shapes(),
-                    contentPadding = PaddingValues(vertical = 16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (busy) LoadingIndicator(Modifier.size(24.dp), color = cs.onPrimary)
-                    else Text(if (mfaToken == null) androidx.compose.ui.res.stringResource(R.string.login_sign_in) else androidx.compose.ui.res.stringResource(R.string.login_confirm), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 16.sp))
-                }
-            }
-            // On the second step: switch between the app's code and a recovery code.
-            AnimatedVisibility(mfaToken != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut(), modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                val haptics = rememberHaptics()
-                TextButton(onClick = { haptics(Haptic.Tick); recovery = !recovery; code = ""; error = null }, modifier = Modifier.padding(top = 10.dp)) {
-                    Text(
-                        androidx.compose.ui.res.stringResource(if (recovery) R.string.auth_use_app_code else R.string.auth_use_recovery),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp),
-                    )
-                }
-            }
-            // The other ways in, as on the web: ask for an account, or keep everything on this phone (Auth.kt). Two
-            // tonal pills joined as one group, under the card.
-            AnimatedVisibility(mfaToken == null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    listOf(androidx.compose.ui.res.stringResource(R.string.auth_create_account) to onRegister, androidx.compose.ui.res.stringResource(R.string.login_no_server_short) to onLocal).forEachIndexed { i, (label, go) ->
-                        val shape = if (i == 0) RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp, topEnd = 8.dp, bottomEnd = 8.dp) else RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 26.dp, bottomEnd = 26.dp)
-                        Box(Modifier.weight(1f).height(52.dp).clip(shape).background(cs.secondaryContainer).clickable(onClick = go), contentAlignment = Alignment.Center) {
-                            Text(label, maxLines = 1, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSecondaryContainer))
                         }
                     }
                 }

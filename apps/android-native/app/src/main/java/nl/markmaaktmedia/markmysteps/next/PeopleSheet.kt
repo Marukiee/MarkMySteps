@@ -443,7 +443,7 @@ private fun LinkSettings(trip: Trip, link: Remote.ShareLink, onDismiss: () -> Un
                 }
                 error?.let { Text(it, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.sp, color = cs.error), modifier = Modifier.padding(top = 6.dp)) }
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (link.hasPassword) FilledTonalButton(onClick = {
+                    if (link.hasPassword) FilledTonalButton(colors = tonalButtonColors(), onClick = {
                         scope.launch { runCatching { Remote.setSharePassword(trip, link.id, null) }.onSuccess { onChanged(link.copy(hasPassword = false)); onDismiss() }.onFailure { error = Lang.text(R.string.summary_save_failed) } }
                     }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.people_password_remove), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
                     // Revoking is red and tonal: a step towards removing, confirmed on the next screen.
@@ -541,7 +541,7 @@ private fun DaysAlongSheet(m: Member, first: java.time.LocalDate, last: java.tim
             RangeCalendar(a, b, onChange = { x, y -> if (x != null) { a = x; b = y } }, modifier = Modifier.padding(top = 16.dp), bounds = first..last)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val label = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)
-                FilledTonalButton(onClick = { onPick(first, last); sheet.close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(50.dp)) { Text(stringResource(R.string.map_whole_trip), style = label) }
+                FilledTonalButton(colors = tonalButtonColors(), onClick = { onPick(first, last); sheet.close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(50.dp)) { Text(stringResource(R.string.map_whole_trip), style = label) }
                 androidx.compose.material3.Button(onClick = { onPick(a, b ?: a); sheet.close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(50.dp)) { Text(stringResource(R.string.home_save), style = label) }
             }
         }

@@ -197,4 +197,22 @@ class FollowTest {
         assertEquals(0, FollowRules.badge(5, 10))
         assertNotNull(FollowLink.parse("https://a.example.org/s/x"))
     }
+
+    @Test
+    fun clipboardDecision() {
+        // Only read when the timestamp changed (and exists).
+        assertTrue(FollowClip.changed(200L, 100L))
+        assertFalse(FollowClip.changed(100L, 100L))
+        assertFalse(FollowClip.changed(0L, 100L))
+        val text = "Kijk mee: https://trips.example.org/s/abc123"
+        assertEquals(key, FollowClip.candidate(text, emptySet(), emptySet())!!.key)
+        // Already followed, or answered "Niet nu": no question.
+        assertNull(FollowClip.candidate(text, setOf(key), emptySet()))
+        assertNull(FollowClip.candidate(text, emptySet(), setOf(key)))
+        // Not a trip link, or nothing there.
+        assertNull(FollowClip.candidate("https://example.org/page", emptySet(), emptySet()))
+        assertNull(FollowClip.candidate(null, emptySet(), emptySet()))
+        // Another link is still asked about.
+        assertNotNull(FollowClip.candidate(text, setOf("000000000000"), setOf("111111111111")))
+    }
 }

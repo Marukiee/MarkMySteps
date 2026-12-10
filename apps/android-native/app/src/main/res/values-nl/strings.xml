@@ -748,4 +748,21 @@
     <string name="follow_name_title">Je naam voor reacties</string>
     <string name="follow_name_field">Je naam</string>
     <string name="follow_name_ok">Opslaan</string>
+    <string name="guest_intro">Volg reizen die met je gedeeld zijn via een link, zonder account.</string>
+    <string name="guest_local_hint">Liever je eigen reizen zonder server?</string>
+    <string name="guest_local_go">Zonder server beginnen</string>
+    <string name="guest_own_title">Zelf reizen bijhouden?</string>
+    <string name="guest_own_body">Maak een account om je eigen reizen te tracken.</string>
+    <string name="guest_settings_title">Je gebruikt de app als gast</string>
+    <string name="guest_settings_body">Log in om je eigen reizen bij te houden.</string>
+    <string name="follow_empty_title">Volg een reis</string>
+    <string name="follow_empty_body">Kreeg je een link van een reis? Plak hem hier en volg de reis, zonder account.</string>
+    <string name="follow_clip_title">Reis volgen?</string>
+    <string name="follow_clip_body">Je hebt een link gekopieerd. Wil je deze reis volgen?</string>
+    <string name="follow_clip_no">Niet nu</string>
+    <string name="onb_follow_title">Volg een reis van een ander</string>
+    <string name="onb_follow_body">Kreeg je een link van een reis? Open hem, of plak hem in de app, en volg de reis zonder account.</string>
+    <string name="login_tab_account">Met account</string>
+    <string name="login_no_account">Nog geen account?</string>
+    <string name="login_have_account">Heb je al een account?</string>
 </resources>
