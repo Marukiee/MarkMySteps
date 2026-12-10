@@ -132,7 +132,7 @@ struct ServicesPage: View {
         Form {
             Group {
                 if !store.live {
-                    SignInFirst(text: "Je bekijkt de voorbeelden. Log in om je server en Immich te beheren.", onSignIn: onSignIn)
+                    SignInFirst(text: Guest.on ? "Je gebruikt de app als gast. Log in om je server en Immich te beheren." : "Je bekijkt de voorbeelden. Log in om je server en Immich te beheren.", onSignIn: onSignIn)
                 } else {
                     serverSection
                     immichSection
@@ -321,7 +321,7 @@ struct DataPage: View {
         Form {
             Group {
                 if !store.live {
-                    SignInFirst(text: "Je bekijkt de voorbeelden. Log in om een back-up te maken, iets te importeren of route-bestanden te bewaren.", onSignIn: onSignIn)
+                    SignInFirst(text: Guest.on ? "Je gebruikt de app als gast. Log in om een back-up te maken, iets te importeren of route-bestanden te bewaren." : "Je bekijkt de voorbeelden. Log in om een back-up te maken, iets te importeren of route-bestanden te bewaren.", onSignIn: onSignIn)
                 } else {
                     backupSection
                     polarstepsSection

@@ -165,6 +165,9 @@ struct Trip: Identifiable, Hashable {
     var marker: LonLat? = nil
     /// Route tracking starts by itself while the trip is under way, on a phone that allowed it.
     var autoTrack = false
+    /// A followed trip (see Follow.swift): photos that came after you last opened it, and a link that has ended.
+    var followNew = 0
+    var followGone = false
 
     struct Flight: Hashable {
         let from: LonLat

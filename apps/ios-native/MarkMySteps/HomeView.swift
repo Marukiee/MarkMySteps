@@ -6,6 +6,7 @@ struct HomeView: View {
     /// Bumped when Reizen is chosen again from another tab: the page starts at the top.
     var resetToken = 0
     @Environment(Store.self) private var store
+    @Environment(FollowStore.self) private var follows
     /// The open invitations, handed to the sheet as one batch: a sheet whose state was made before the list came in
     /// opened empty.
     @State private var inviteBatch: InviteBatch?
@@ -55,10 +56,16 @@ struct HomeView: View {
             .navigationTitle("Reizen")
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
-                if let trip = store.trips.first(where: { $0.id == id }) {
+                if let trip = store.trips.first(where: { $0.id == id }) ?? follows.trip(id: id) {
                     TripView(base: trip)
                         .navigationTransition(.zoom(sourceID: id, in: zoom))
                 }
+            }
+            // A followed trip to open (a link, a notification): straight to it.
+            .onChange(of: follows.openRequest, initial: true) { _, id in
+                guard let id else { return }
+                follows.openRequest = nil
+                path = [id]
             }
             .sheet(isPresented: $newTrip) {
                 NewTripSheet { id in path.append(id) }
@@ -110,7 +117,7 @@ struct HomeView: View {
 
     /// Your real photo in a plain circle; without one, your initial on a quiet disc.
     private var profileFace: some View {
-        let name = store.me?.name.isEmpty == false ? store.me!.name : "Mark"
+        let name = store.me?.name.isEmpty == false ? store.me!.name : (Guest.on ? "Gast" : "Mark")
         return Avatar(userId: store.me?.id, hasAvatar: store.me?.hasAvatar ?? false, initial: String(name.prefix(1)),
                       color: Brand.raised, ink: Brand.accent, size: 42)
     }
@@ -135,11 +142,14 @@ struct HomeView: View {
         HStack(alignment: .center) {
             Text("Reizen").font(.outfit(32, 650)).tracking(-0.6).foregroundStyle(Brand.ink)
             Spacer()
-            Button { newTrip = true } label: {
-                Label("Nieuwe reis", systemImage: "plus").font(.outfit(15, 600))
+            // A guest has nothing of its own on this phone, so nothing to start.
+            if showsOwn {
+                Button { newTrip = true } label: {
+                    Label("Nieuwe reis", systemImage: "plus").font(.outfit(15, 600))
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
         }
         .padding(.top, 4)
         .arrive(0)
@@ -165,6 +175,9 @@ struct HomeView: View {
             }
         }
 
+        followedSection(after: coming.count)
+
+        if showsOwn {
         Picker("Welke reizen", selection: $tab.animation(.calm)) {
             Text("Afgelopen reizen  \(store.past.count)").tag(0)
             Text("Gedeeld  \(store.shared)").tag(1)
@@ -194,6 +207,53 @@ struct HomeView: View {
             }
         } message: { trip in
             Text("Je verlaat \u{201C}\(trip.title)\u{201D}. Je kunt er altijd opnieuw op gezet worden.")
+        }
+        }
+    }
+
+    /// Your own trips are there: signed in, or the examples. A guest only follows.
+    private var showsOwn: Bool { store.live || !Guest.on }
+
+    /// "Gevolgd": the trips followed from a link, the newest first, right after the trips to come. Beside the title
+    /// the small button to paste another link. A guest without any sees what this is for.
+    @ViewBuilder private func followedSection(after count: Int) -> some View {
+        let list = follows.trips
+        if !list.isEmpty || store.live || Guest.on {
+            let isBig: (Trip) -> Bool = { sizes.big($0.id, autoBig: false) }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center) {
+                    SectionTitle(text: "Gevolgd")
+                    Spacer()
+                    Button { FollowFlow.shared.present() } label: {
+                        Label("Reis volgen", systemImage: "plus").font(.outfit(14, 600))
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                }
+                .padding(.top, 22)
+                .padding(.bottom, 12)
+                if list.isEmpty && !showsOwn {
+                    FollowEmpty().transition(.opacity)
+                } else if list.isEmpty {
+                    // With an account the row stays quiet until something is followed; the button beside the title is the way in.
+                    Text("Volg reizen die met je gedeeld zijn, zonder account.")
+                        .font(.inter(14, 500))
+                        .foregroundStyle(Brand.inkSoft)
+                        .transition(.opacity)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(list.enumerated()), id: \.element.id) { k, trip in
+                            item(trip, big: isBig(trip), prev: k > 0 ? isBig(list[k - 1]) : nil, next: k < list.count - 1 ? isBig(list[k + 1]) : nil)
+                                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        }
+                    }
+                }
+            }
+            .animation(.calm, value: list.map(\.id))
+            .arrive(2 + count)
+            .transition(.opacity)
+            .padding(.bottom, showsOwn ? 0 : 24)
         }
     }
 
@@ -264,7 +324,11 @@ struct HomeView: View {
     }
 
     private func tripMenu<L: View>(_ trip: Trip, @ViewBuilder label: () -> L) -> TripMenu<L> {
-        TripMenu(trip: trip, onRename: { renaming = trip }, onDelete: { deleting = trip }, onLeave: { leaving = trip }, label: label)
+        TripMenu(trip: trip, onRename: { renaming = trip }, onDelete: { deleting = trip }, onLeave: { leaving = trip }, onUnfollow: {
+            guard let key = trip.followKey else { return }
+            // At once and without asking: opening the link again brings it back.
+            withAnimation(.calm) { follows.remove(key) }
+        }, label: label)
     }
 
     /// The ⋯ on a card with a photo or colour behind it: a real glass button. The system menu morphs out of that
@@ -528,10 +592,12 @@ struct BigTripCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(trip.title).font(.outfit(26, 600)).tracking(-0.4).foregroundStyle(.white).lineLimit(2)
                     HStack(spacing: 6) {
+                        if trip.followGone { CardChip(text: "Deze link werkt niet meer") }
                         CardChip(text: "\(Format.shortMonth(trip.month)) \(trip.year)")
                         CardChip(text: "\(trip.days) dagen")
                         if let km = trip.km { CardChip(text: Format.km(km)) }
                         Spacer(minLength: 8)
+                        FollowBadge(trip: trip)
                         FaceStack(people: trip.people, extra: trip.extraPeople, ring: Color(hex: 0x2A2F36))
                     }
                 }
@@ -564,6 +630,7 @@ struct TripRow<M: View>: View {
                             Text(subtitle).font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                         }
                         Spacer(minLength: 0)
+                        FollowBadge(trip: trip)
                     }
                     .padding(.vertical, 10)
                     .padding(.leading, 10)
@@ -579,10 +646,35 @@ struct TripRow<M: View>: View {
     }
 
     private var subtitle: String {
+        if trip.followGone { return "Deze link werkt niet meer" }
         // The month in full, as on Android; a line too long for the row ends in an ellipsis.
         var parts = ["\(trip.month) \(trip.year)", "\(trip.days) dagen"]
         if let km = trip.km { parts.append(Format.km(km)) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// "3 nieuw" on a followed trip's card: photos that came after it was last opened.
+struct FollowBadge: View {
+    let trip: Trip
+    var body: some View {
+        Group { badge }.animation(.calm, value: trip.followNew)
+    }
+
+    @ViewBuilder private var badge: some View {
+        if trip.followNew > 0 {
+            Text("\(trip.followNew) nieuw")
+                .font(.inter(12.5, 650))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Brand.accent, in: .capsule)
+                .padding(.trailing, 4)
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+                .accessibilityLabel("\(trip.followNew) nieuwe foto's")
+        }
     }
 }
 

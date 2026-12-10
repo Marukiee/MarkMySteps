@@ -31,6 +31,9 @@ struct TripView: View {
     @State private var pastMap = false
     /// The up button steps aside while the keyboard is up, so it never covers a field's suggestions.
     @State private var keyboardUp = false
+    /// A followed trip whose link password has to be asked for again, or whose link has ended.
+    @State private var askPassword = false
+    @State private var linkGone = false
     @State private var saver = PlanSaver()
     /// Whether the stops have been read from the server, so the figures can wait in their place until then.
     @State private var stopsKnown: Bool
@@ -84,7 +87,7 @@ struct TripView: View {
                 // The cover at the top, the figures joined underneath in its tone.
                 CoverTone(trip: trip) { tone in
                     VStack(spacing: 4) {
-                        CoverCard(trip: trip) { showPeople = true }
+                        CoverCard(trip: trip, onPeople: { showPeople = true }, tappable: !trip.isFollowed)
                         FactsRow(trip: trip, photos: media?.count, tone: tone, stopsKnown: stopsKnown)
                     }
                 }
@@ -233,9 +236,15 @@ struct TripView: View {
             // connected glass group. The one whose panel is open is lit in the accent until the panel closes.
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 2) {
-                    topButton("person.2", "Mensen en delen", open: showPeople) { showPeople = true }
-                    topButton("map", "Kaartstijl", open: showMapStyle) { showMapStyle = true }
-                    topButton("slider.horizontal.3", "Reisinstellingen", open: showSettings) { showSettings = true }
+                    if trip.isFollowed {
+                        // Looking along: the map's style and the link, no people, no settings.
+                        topButton("map", "Kaartstijl", open: showMapStyle) { showMapStyle = true }
+                        followMenu
+                    } else {
+                        topButton("person.2", "Mensen en delen", open: showPeople) { showPeople = true }
+                        topButton("map", "Kaartstijl", open: showMapStyle) { showMapStyle = true }
+                        topButton("slider.horizontal.3", "Reisinstellingen", open: showSettings) { showSettings = true }
+                    }
                 }
                 .animation(.calm, value: [showPeople, showMapStyle, showSettings])
             }
@@ -258,6 +267,14 @@ struct TripView: View {
             }
         } message: { Text("Dit kan niet ongedaan worden gemaakt.") }
         .sheet(isPresented: $showPeople) { PeopleSheet(trip: trip) }
+        .sheet(isPresented: $askPassword) {
+            if let key = base.followKey {
+                FollowPasswordSheet(key: key, title: trip.title) { Task { await loadMore() } }
+            }
+        }
+        .alert("Deze link werkt niet meer", isPresented: $linkGone) {
+            Button("Oké", role: .cancel) {}
+        }
         .sheet(isPresented: $showMapStyle) { MapStyleSheet(layers: photoLayers) }
         .navigationDestination(isPresented: $showSettings) {
             TripSettingsPage(trip: store.trips.first { $0.id == trip.id }.map { fresh in
@@ -332,14 +349,41 @@ struct TripView: View {
         }
     }
 
-    private var role: String? { trip.members.first { $0.userId == store.me?.id }?.role ?? (trip.ownerId == store.me?.id ? "OWNER" : nil) }
+    /// Your role on the trip; none on a followed one, whoever is on its member list.
+    private var role: String? {
+        if trip.isFollowed { return nil }
+        return trip.members.first { $0.userId == store.me?.id }?.role ?? (trip.ownerId == store.me?.id ? "OWNER" : nil)
+    }
+
+    /// The ⋯ of a followed trip, as on its card: the link to share and letting it go.
+    private var followMenu: some View {
+        Menu {
+            if let url = base.followKey.flatMap({ FollowStore.shared.record($0)?.url }).flatMap(URL.init(string:)) {
+                ShareLink(item: url) { Label("Link delen", systemImage: "square.and.arrow.up") }
+            }
+            Button("Niet meer volgen", systemImage: "eye.slash") {
+                guard let key = base.followKey else { return }
+                dismiss()
+                // After the page has left, so the card goes away in sight on the homepage.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { withAnimation(.calm) { FollowStore.shared.remove(key) } }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Brand.ink)
+                .frame(width: 40, height: 34)
+                .contentShape(.capsule)
+        }
+        .tint(Brand.ink)
+        .accessibilityLabel("Meer voor \(trip.title)")
+    }
 
     private var stories: DayStories {
         var counts: [String: Int] = [:]
         for c in comments where c.mediaId == nil { if let d = c.day { counts[d, default: 0] += 1 } }
         return DayStories(
             notes: notes, comments: counts, me: store.me?.id,
-            canWrite: role == "OWNER" || role == "MEMBER" || Launch.menuPreview, canComment: role != nil || Launch.menuPreview,
+            canWrite: role == "OWNER" || role == "MEMBER" || Launch.menuPreview, canComment: role != nil || trip.isFollowed || Launch.menuPreview,
             onWrite: { day, note in storyEditor = StoryEditor(day: day, note: note) },
             onDelete: { note in deletingNote = note },
             onComments: { day in commentsDay = day }
@@ -561,8 +605,18 @@ struct TripView: View {
     /// A trip from the server brings its stops and photos in only when it is opened.
     private func loadMore() async {
         guard base.remoteId != nil else { return }
-        if let (stops, outbound, back) = try? await Remote.stops(base) {
-            var t = base
+        var origin = base
+        if let key = base.followKey {
+            // A followed trip: a good session first (its password may be asked again), then the trip as the link gives it.
+            guard await readyToRead(key) else { return }
+            if let object = try? await FollowBackend.tripObject(key), let fresh = FollowStore.build(object, record: FollowStore.shared.record(key)) {
+                origin = fresh
+                trip = fresh
+                if mapDay == nil { mapPosition = .rect(fresh.fittedRect(size: mapSize, insets: TripView.mapInsets)) }
+            }
+        }
+        if let (stops, outbound, back) = try? await Remote.stops(origin) {
+            var t = origin
             t.stops = stops
             t.outbound = outbound
             t.back = back
@@ -575,6 +629,11 @@ struct TripView: View {
         let loaded = (try? await Remote.media(base)) ?? []
         // The days fade in where the waiting block was, instead of popping in at once.
         withAnimation(.smooth(duration: 0.35)) { media = loaded }
+        // Opened: whatever is on the trip now counts as seen, so "n nieuw" starts again from here.
+        if let key = base.followKey {
+            let latest = try? await FollowBackend.latest(key)
+            FollowStore.shared.markSeen(key, count: latest?.count ?? loaded.count, latestTakenAt: latest?.latestTakenAt)
+        }
         // Which days have a route or photos, for the day pill on the map.
         serverDays = (try? await Remote.mapDays(base)) ?? []
         // The day stories and the comments on them, after the photos.
@@ -582,6 +641,26 @@ struct TripView: View {
         async let c = Remote.comments(base)
         notes = (try? await n) ?? notes
         comments = (try? await c) ?? comments
+    }
+}
+
+extension TripView {
+    /// Whether the followed trip can be read: a session that works, or the question for its password, or its end.
+    fileprivate func readyToRead(_ key: String) async -> Bool {
+        // A link that had ended is looked at once more before saying so.
+        if FollowStore.shared.record(key)?.gone == true {
+            await FollowStore.shared.refresh(key)
+            if FollowStore.shared.record(key)?.gone == true { linkGone = true; return false }
+        }
+        do {
+            _ = try await FollowStore.shared.token(key)
+            return true
+        } catch {
+            if FollowStore.shared.needsPassword.contains(key) { askPassword = true }
+            else if FollowStore.shared.record(key)?.gone == true { linkGone = true }
+            // Anything else (no connection): what the card knows stays on screen, and the photos kept on the phone.
+            return FollowStore.shared.record(key)?.gone == false && !FollowStore.shared.needsPassword.contains(key)
+        }
     }
 }
 
@@ -624,6 +703,8 @@ extension View {
 struct CoverCard: View {
     let trip: Trip
     var onPeople: () -> Void = {}
+    /// A followed trip has no people sheet: the faces are only shown.
+    var tappable = true
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -644,7 +725,8 @@ struct CoverCard: View {
                 FaceStack(people: trip.people, extra: trip.extraPeople, ring: .white.opacity(0.9), size: 34)
             }
             .buttonStyle(PressStyle(scale: 0.92))
-            .accessibilityLabel("Mensen en delen")
+            .disabled(!tappable)
+            .accessibilityLabel(tappable ? "Mensen en delen" : "Reizigers")
             .padding(14)
         }
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 30, bottomLeadingRadius: 6, bottomTrailingRadius: 6, topTrailingRadius: 30))

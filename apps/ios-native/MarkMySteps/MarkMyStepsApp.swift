@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 @main
 struct MarkMyStepsApp: App {
@@ -17,6 +18,8 @@ struct MarkMyStepsApp: App {
         segments.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: Fonts.ui("Inter", 14, 620)], for: .selected)
         segments.setTitleTextAttributes([.foregroundColor: UIColor.lightDark(0x1B2530, 0xEEF1F4),
                                          .font: Fonts.ui("Inter", 14, 520)], for: .normal)
+        // A tap on the notification of a followed trip opens it.
+        UNUserNotificationCenter.current().delegate = FollowNotificationDelegate.shared
     }
 
     var body: some Scene {
@@ -69,11 +72,14 @@ struct RootView: View {
     @State private var signedOut: Bool
     /// A new account still waiting for the server's admin: the waiting page, never the trips.
     @State private var pending: Bool
+    @State private var flow = FollowFlow.shared
+    @State private var follows = FollowStore.shared
     @Environment(\.scenePhase) private var phase
 
     init() {
         let page = Launch.page
-        _signedOut = State(initialValue: page == "login" || page == "register" || (page == nil && !Api.shared.signedIn))
+        // A guest (no account, only followed trips) goes straight to the homepage.
+        _signedOut = State(initialValue: page == "login" || page == "register" || (page == nil && !Api.shared.signedIn && !Guest.on))
         _pending = State(initialValue: page == "pending" || (page == nil && Api.shared.pending))
     }
 
@@ -83,15 +89,18 @@ struct RootView: View {
                 LoginView(
                     notice: store.sessionExpired ? "Je sessie is verlopen. Log opnieuw in." : nil,
                     onDone: {
+                        Guest.on = false
                         store.sessionExpired = false
                         withAnimation(.smooth(duration: 0.45)) { signedOut = false }
                         Task { await store.load() }
                     },
-                    onDemo: {
+                    onGuest: {
                         store.sessionExpired = false
+                        store.enterGuest()
                         withAnimation(.smooth(duration: 0.45)) { signedOut = false }
                     },
                     onPending: {
+                        Guest.on = false
                         withAnimation(.smooth(duration: 0.45)) { pending = true; signedOut = false }
                     }
                 )
@@ -114,18 +123,39 @@ struct RootView: View {
             }
         }
         .environment(store)
+        .environment(follows)
         .tint(Brand.accent)
+        // Following a trip: the paste sheet, the link that came in from outside, the question about notifications.
+        .sheet(isPresented: $flow.presented) { FollowSheet(flow: flow) }
+        .alert("Wil je een melding als er nieuwe foto's zijn?", isPresented: $flow.askNotify) {
+            Button("Ja") { flow.answerNotify(true) }
+            Button("Nu niet", role: .cancel) { flow.answerNotify(false) }
+        }
+        .onOpenURL { url in handle(url) }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if let url = activity.webpageURL { handle(url) }
+        }
+        // A followed trip was opened (a link, a notification): from the login page that means as a guest.
+        .onChange(of: follows.openRequest, initial: true) { _, id in
+            guard id != nil, signedOut, !pending else { return }
+            store.enterGuest()
+            withAnimation(.smooth(duration: 0.45)) { signedOut = false }
+        }
         .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
         .task {
             await store.load()
             Tracker.shared.autoStart(store.trips, me: store.me?.id)
             Notices.schedule()
+            await follows.refreshAll()
         }
         .onChange(of: phase) { _, now in
             // Back in the app: tracking picks up (or stops after the trip's last day), the notifications look again.
-            guard now == .active, store.live else { return }
-            Tracker.shared.autoStart(store.trips, me: store.me?.id)
-            Task { await Notices.check() }
+            guard now == .active else { return }
+            if store.live { Tracker.shared.autoStart(store.trips, me: store.me?.id) }
+            Task {
+                await Notices.check(foreground: true)
+                await follows.refreshAll()
+            }
         }
         // A session the server no longer accepts goes back to signing in, never on to the demo's trips.
         .onChange(of: store.sessionExpired) { _, expired in
@@ -140,6 +170,14 @@ struct RootView: View {
     }
 }
 
+extension RootView {
+    /// markmysteps://follow?link=... or a Universal Link https://host/s/slug: the same flow as pasting it.
+    fileprivate func handle(_ url: URL) {
+        if url.scheme?.lowercased() == "markmysteps", url.host?.lowercased() != "follow" { return }
+        flow.handleIncoming(url)
+    }
+}
+
 struct MainTabs: View {
     let onSignIn: () -> Void
     @State private var tab: AppTab = MainTabs.startTab
@@ -148,6 +186,7 @@ struct MainTabs: View {
     @State private var settingsReset = 0
     /// A settings page to open from elsewhere: your account from the face on the homepage, Accounts from a request.
     @State private var settingsRequest: SettingsRequest?
+    @Environment(FollowStore.self) private var follows
 
     private static var startTab: AppTab {
         switch Launch.page {
@@ -162,9 +201,11 @@ struct MainTabs: View {
             Tab("Reizen", systemImage: "safari", value: AppTab.trips) {
                 HomeView(onAvatar: { open(.account) }, resetToken: homeReset)
             }
+            // Reizigers is about your own account's people: not for a guest.
             Tab("Reizigers", systemImage: "person.2", value: AppTab.travellers) {
                 TravellersView(resetToken: travellersReset, onOpenRequests: { open(.accounts) })
             }
+            .hidden(Guest.on)
             Tab("Instellingen", systemImage: "gearshape", value: AppTab.settings) {
                 SettingsView(onSignIn: onSignIn, resetToken: settingsReset, request: settingsRequest)
             }
@@ -172,6 +213,8 @@ struct MainTabs: View {
         // The bar always stays whole, also while scrolling: never shrunk into a circle.
         .tabBarMinimizeBehavior(.never)
         .sensoryFeedback(.selection, trigger: tab)
+        // A followed trip to open: the homepage opens it.
+        .onChange(of: follows.openRequest) { _, id in if id != nil { tab = .trips } }
         .onChange(of: tab) { old, new in
             // Back on Reizen from another tab: the home page starts at the top again.
             if new == .trips && old != .trips { homeReset += 1 }

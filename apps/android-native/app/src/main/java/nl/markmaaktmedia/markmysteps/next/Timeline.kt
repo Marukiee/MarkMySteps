@@ -231,7 +231,7 @@ private fun LiveTimeline(
     androidx.compose.runtime.SideEffect { talk.scope = scope }
     val me = Data.me?.id
     // Organiser and companions write a story per day; guests read along.
-    val canEdit = trip.remoteId != null && me != null && (trip.ownerId == me || trip.members.any { it.userId == me && it.role != "GUEST" })
+    val canEdit = !FollowIds.isFollow(trip.id) && trip.remoteId != null && me != null && (trip.ownerId == me || trip.members.any { it.userId == me && it.role != "GUEST" })
     var editingDay by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var removing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<SocialRemote.DayNote?>(null) }
     val cs = MaterialTheme.colorScheme
@@ -368,7 +368,7 @@ private fun LiveTimeline(
                     }
                     if (stop != null) {
                         // Where you were and that day's real weather there.
-                        val weather by androidx.compose.runtime.produceState<Remote.Weather?>(null, stop.at, date) { value = Remote.weather(stop.at, date) }
+                        val weather by androidx.compose.runtime.produceState<Remote.Weather?>(null, stop.at, date) { value = Remote.weather(stop.at, date, own = !FollowIds.isFollow(trip.id)) }
                         Row(Modifier.padding(start = 27.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             FlagIcon(stop.flag, 14.dp)
                             Text(

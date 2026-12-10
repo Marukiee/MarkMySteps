@@ -212,7 +212,13 @@ object Api {
         }
     }
 
-    private fun open(method: String, path: String, auth: Boolean): HttpURLConnection =
+    private fun open(method: String, path: String, auth: Boolean): HttpURLConnection {
+        // Last line of defence: a followed trip's path never goes to the user's own server, whoever asks.
+        if (FollowIds.isFollowPath(path)) throw Failure(Lang.text(R.string.follow_blocked), 403)
+        return openChecked(method, path, auth)
+    }
+
+    private fun openChecked(method: String, path: String, auth: Boolean): HttpURLConnection =
         (URL(base + path).openConnection() as HttpURLConnection).apply {
             setMethod(this, method)
             connectTimeout = 15_000
@@ -243,6 +249,9 @@ object Api {
     }
 
     private fun request(method: String, path: String, body: String? = null, auth: Boolean = true, retried: Boolean = false): String {
+        // A followed trip (follow~ in the path) is answered by its own backend or refused there: before anything else,
+        // so it never reaches LocalBackend or the user's own server.
+        if (FollowIds.isFollowPath(path)) return FollowBackend.handle(method, path, body)
         if (base == LocalMode.BASE) return LocalBackend.handle(method, path, body)
         // Opened inside the handling below: a server address that is no address (a MalformedURLException is
         // an IOException) is "unreachable" for the page, not a crash of the app.
@@ -308,7 +317,8 @@ object Api {
             request(method, path, body?.toString())
         } catch (e: Failure) {
             // No connection: a planner change waits on the phone and goes out once the server is back (AppCore.kt).
-            if (e.status != 0 || !Offline.queues(method, path)) throw e
+            // Never one of a followed trip: that is not the user's server to wait for.
+            if (e.status != 0 || FollowIds.isFollowPath(path) || !Offline.queues(method, path)) throw e
             Offline.enqueue(method, path, body?.toString())
             "{}"
         }
@@ -317,6 +327,7 @@ object Api {
     /** A queued change going out at last; never queued again, and never sent in a dry run. */
     suspend fun replay(method: String, path: String, body: String?): String = withContext(Dispatchers.IO) {
         if (dryRun) return@withContext "{}"
+        if (FollowIds.isFollowPath(path)) throw Failure(Lang.text(R.string.follow_blocked), 403)
         request(method, path, body)
     }
 
@@ -325,6 +336,7 @@ object Api {
      * a GPX track). In test mode nothing is opened at all: only the path and the size are logged.
      */
     suspend fun upload(path: String, field: String, filename: String, mime: String, data: ByteArray): String = withContext(Dispatchers.IO) {
+        if (FollowIds.isFollowPath(path)) throw Failure(Lang.text(R.string.follow_blocked), 403)
         if (dryRun) {
             android.util.Log.i("MmsDryRun", "POST ${path.substringBefore('?')} [file ${data.size} bytes]")
             return@withContext "{}"
@@ -337,6 +349,7 @@ object Api {
      * scopeLabel, spec, widths, heights). In test mode or without a server nothing is sent.
      */
     suspend fun uploadMany(path: String, field: String, files: List<Pair<String, ByteArray>>, mime: String, fields: Map<String, String>): String = withContext(Dispatchers.IO) {
+        if (FollowIds.isFollowPath(path)) throw Failure(Lang.text(R.string.follow_blocked), 403)
         if (dryRun || previewing) {
             android.util.Log.i("MmsDryRun", "POST ${path.substringBefore('?')} [${files.size} files, ${files.sumOf { it.second.size }} bytes] ${fields.keys.joinToString(",", "{", "}")}")
             return@withContext "{}"
@@ -410,6 +423,7 @@ object Api {
      * so an original of fifty megabytes goes straight to disk and never sits in memory. Blocking.
      */
     fun <T> stream(path: String, retried: Boolean = false, block: (HttpURLConnection) -> T): T? {
+        if (FollowIds.isFollowPath(path)) return FollowBackend.stream(path, block)
         if (base == LocalMode.BASE) return null
         val c = open("GET", path, auth = true)
         return try {
@@ -421,6 +435,7 @@ object Api {
     }
 
     fun bytes(path: String, retried: Boolean = false): ByteArray? {
+        if (FollowIds.isFollowPath(path)) return FollowBackend.bytes(path)
         if (base == LocalMode.BASE) return null
         val c = open("GET", path, auth = true)
         return try {
@@ -765,7 +780,10 @@ object Remote {
 
     /** A playable address for a video: the server hands out a short-lived token in the URL. */
     suspend fun videoUrl(mediaId: String): String =
-        if (DeviceMedia.isDevice(mediaId)) DeviceMedia.videoUri(mediaId) else Api.base + JSONObject(Api.get("/api/media/$mediaId/video-url")).getString("url")
+        if (DeviceMedia.isDevice(mediaId)) DeviceMedia.videoUri(mediaId)
+        // A followed trip's video plays straight from the link's own server (the token in the address).
+        else if (FollowIds.isFollow(mediaId)) kotlinx.coroutines.withContext(Dispatchers.IO) { FollowBackend.videoUrlOf(mediaId) }
+        else Api.base + JSONObject(Api.get("/api/media/$mediaId/video-url")).getString("url")
 
     suspend fun renameTrip(trip: Trip, title: String) {
         Api.send("PATCH", "/api/trips/${trip.remoteId}", JSONObject().put("title", title.trim()))
@@ -836,7 +854,7 @@ object Remote {
     // break under that. Synchronized rather than concurrent: "no weather" is kept as a null value.
     private val weatherCache: MutableMap<String, Weather?> = java.util.Collections.synchronizedMap(HashMap())
 
-    suspend fun weather(at: LonLat, day: LocalDate): Weather? = withContext(Dispatchers.IO) {
+    suspend fun weather(at: LonLat, day: LocalDate, own: Boolean = true): Weather? = withContext(Dispatchers.IO) {
         val key = "%.2f,%.2f,%s".format(java.util.Locale.ROOT, at.second, at.first, day)
         if (weatherCache.containsKey(key)) return@withContext weatherCache[key]
         Api.recall("w.$key")?.split(',')?.let { p -> return@withContext Weather(p[0].toInt(), p[1].toInt()).also { weatherCache[key] = it } }
@@ -846,7 +864,7 @@ object Remote {
         val host = if (old) "archive-api.open-meteo.com/v1/archive" else "api.open-meteo.com/v1/forecast"
         val url = URL("https://$host?latitude=${coarse(at.second)}&longitude=${coarse(at.first)}&daily=weather_code,temperature_2m_max,precipitation_sum,precipitation_hours&start_date=$day&end_date=$day&timezone=auto")
         val w = runCatching {
-            val d = JSONObject(Relay.text(url.toString())).getJSONObject("daily")
+            val d = JSONObject(Relay.text(url.toString(), own = own)).getJSONObject("daily")
             val t = d.getJSONArray("temperature_2m_max").optDouble(0); var code = d.getJSONArray("weather_code").optInt(0, -1)
             val mm = d.optJSONArray("precipitation_sum")?.optDouble(0, 0.0) ?: 0.0
             val hours = d.optJSONArray("precipitation_hours")?.optDouble(0, 0.0) ?: 0.0
@@ -913,7 +931,7 @@ object Remote {
     /** The trips as last read, so the app opens on them straight away. */
     fun cachedTrips(): List<Trip>? = Api.recall("trips")?.let { runCatching { parseTrips(it) }.getOrNull() }
 
-    private fun parseTrips(raw: String): List<Trip> {
+    internal fun parseTrips(raw: String): List<Trip> {
         val me = cachedMe()?.id
         val list = JSONArray(raw)
         val today = LocalDate.now()

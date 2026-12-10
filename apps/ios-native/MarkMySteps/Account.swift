@@ -39,7 +39,7 @@ struct AccountPage: View {
             Group {
                 if !live {
                     Section {
-                        Text("Je bekijkt de voorbeelden. Log in om je profiel, wachtwoord en tweestapsverificatie te beheren.")
+                        Text(Guest.on ? "Je gebruikt de app als gast. Log in om je profiel, wachtwoord en tweestapsverificatie te beheren." : "Je bekijkt de voorbeelden. Log in om je profiel, wachtwoord en tweestapsverificatie te beheren.")
                             .font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
                         Button("Inloggen", systemImage: "person.badge.key", action: onSignIn)
                     }

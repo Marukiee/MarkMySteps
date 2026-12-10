@@ -81,8 +81,9 @@ object Relay {
     )
 
     /** The answer's text; throws an IOException when neither your server nor the service answered. Blocking. */
-    fun text(url: String, timeoutMs: Int = 8_000): String {
-        Api.viaServer(url)?.let { return it }
+    fun text(url: String, timeoutMs: Int = 8_000, own: Boolean = true): String {
+        // [own] false: a followed trip's places and weather are asked directly, never through your own server.
+        if (own) Api.viaServer(url)?.let { return it }
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
             c.connectTimeout = timeoutMs; c.readTimeout = timeoutMs

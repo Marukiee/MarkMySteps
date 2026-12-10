@@ -121,12 +121,12 @@ object ViewerApi {
      * anything there. A real answer is kept (also "nothing here"); a failed lookup is not, so it is asked again.
      * Throws when the lookup failed.
      */
-    suspend fun placeName(lat: Double, lon: Double): String? {
+    suspend fun placeName(lat: Double, lon: Double, own: Boolean = true): String? {
         val k = placeKey(lat, lon)
         synchronized(places) { if (places.containsKey(k)) return places[k] }
         // Each call gives up after five seconds; an exception (offline, timeout) is a failed lookup, not "nowhere".
         val name = withContext(Dispatchers.IO) {
-            photon("lat=${coarse(lat)}&lon=${coarse(lon)}&limit=1&lang=en&osm_tag=place&radius=30") ?: photon("lat=${coarse(lat)}&lon=${coarse(lon)}&limit=1&lang=en") ?: ""
+            photon("lat=${coarse(lat)}&lon=${coarse(lon)}&limit=1&lang=en&osm_tag=place&radius=30", own) ?: photon("lat=${coarse(lat)}&lon=${coarse(lon)}&limit=1&lang=en", own) ?: ""
         }
         val value = name.ifBlank { null }
         synchronized(places) { places[k] = value }
@@ -134,9 +134,9 @@ object ViewerApi {
     }
 
     /** One Photon reverse lookup: the name, "" for no result, null when that variant found nothing to go on. */
-    private fun photon(query: String): String? {
+    private fun photon(query: String, own: Boolean): String? {
         // Throws when neither your server nor Photon answered, so the caller asks again next time.
-        val features = JSONObject(Relay.text("https://photon.komoot.io/reverse?$query", 5_000)).optJSONArray("features")
+        val features = JSONObject(Relay.text("https://photon.komoot.io/reverse?$query", 5_000, own)).optJSONArray("features")
         val p = features?.optJSONObject(0)?.optJSONObject("properties") ?: return null
         fun s(k: String) = p.optString(k).takeIf { it.isNotBlank() }
         val city = s("city") ?: s("district") ?: s("locality") ?: s("name") ?: s("county") ?: s("state")

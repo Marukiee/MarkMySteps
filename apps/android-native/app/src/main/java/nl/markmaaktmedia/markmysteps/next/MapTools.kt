@@ -518,6 +518,7 @@ object TrackPromptPref {
 
 /** Whether you may record your route on this trip: the organiser, or a companion the organiser lets track. */
 fun canTrack(trip: Trip): Boolean {
+    if (FollowIds.isFollow(trip.id)) return false
     val me = Data.me?.id ?: return false
     val m = trip.members.firstOrNull { it.userId == me } ?: return trip.ownerId == me
     return m.role == "OWNER" || (m.role == "MEMBER" && m.canTrack)

@@ -17,8 +17,23 @@ enum PhotoDisk {
 
     nonisolated static func wanted(_ key: String) -> Bool { !key.hasSuffix("/original") && !key.hasPrefix("avatar/") }
 
+    /// Photos of followed trips live apart, one folder per follow: signing out empties the account's photos
+    /// (`clear`) and leaves these, and unfollowing a trip takes its folder.
+    nonisolated private static let followDir: URL = {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("photos-follow", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }()
+    nonisolated private static let followLimit = 300 * 1024 * 1024
+
     nonisolated private static func file(_ key: String) -> URL {
         let hash = Insecure.SHA1.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        // "follow~<key>~<photo>/<size>": the follow's own folder.
+        if let id = key.split(separator: "/", maxSplits: 1).first, let follow = FollowLogic.parseId(String(id)) {
+            let folder = followDir.appendingPathComponent(follow.key, isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return folder.appendingPathComponent(hash)
+        }
         return dir.appendingPathComponent(hash)
     }
 
@@ -34,7 +49,27 @@ enum PhotoDisk {
         guard wanted(key) else { return }
         try? data.write(to: file(key), options: .atomic)
         writes += 1
-        if writes % 150 == 1 { Task.detached(priority: .background) { trim() } }
+        if writes % 150 == 1 { Task.detached(priority: .background) { trim(); trimFollow() } }
+    }
+
+    /// The kept photos of one followed trip, when it is not followed any more.
+    nonisolated static func removeFollow(_ key: String) { try? FileManager.default.removeItem(at: followDir.appendingPathComponent(key, isDirectory: true)) }
+
+    nonisolated private static func trimFollow() {
+        let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey]
+        guard let walker = FileManager.default.enumerator(at: followDir, includingPropertiesForKeys: keys) else { return }
+        var items: [(URL, Int, Date)] = []
+        for case let url as URL in walker {
+            guard let v = try? url.resourceValues(forKeys: Set(keys)), v.fileSize != nil else { continue }
+            items.append((url, v.fileSize ?? 0, v.contentModificationDate ?? .distantPast))
+        }
+        var total = items.reduce(0) { $0 + $1.1 }
+        guard total > followLimit else { return }
+        items.sort { $0.2 < $1.2 }
+        for item in items where total > followLimit * 8 / 10 {
+            try? FileManager.default.removeItem(at: item.0)
+            total -= item.1
+        }
     }
 
     nonisolated static func remove(_ key: String) { try? FileManager.default.removeItem(at: file(key)) }

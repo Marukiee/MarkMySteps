@@ -335,6 +335,7 @@ fun LocalModeSheet(onDismiss: () -> Unit, onStart: () -> Unit) {
                 }
             }
             Block(stringResource(R.string.local_works), Glyphs.check, listOf(
+                R.string.local_follow_title to R.string.local_follow,
                 R.string.local_tracking_title to R.string.local_tracking, R.string.local_plan_title to R.string.local_plan,
                 R.string.local_photos_title to R.string.local_photos, R.string.local_maps_title to R.string.local_maps,
             ), cs.primary)

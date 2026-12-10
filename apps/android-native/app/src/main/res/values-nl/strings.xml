@@ -136,17 +136,19 @@
     <string name="auth_rejected_body">De beheerder van deze server heeft je aanvraag afgewezen. Neem contact met diegene op als je denkt dat dat niet klopt.</string>
     <string name="auth_rejected_back">Terug naar inloggen</string>
     <string name="auth_channel">Account</string>
-    <string name="local_title">Zonder server</string>
-    <string name="local_intro">Alles blijft op je toestel. Geen account, geen server, niets dat naar buiten gaat.</string>
+    <string name="local_title">Als gast</string>
+    <string name="local_intro">Geen account nodig. Volg reizen die met je gedeeld zijn, en je eigen reizen blijven op je toestel.</string>
     <string name="local_works">Werkt gewoon</string>
     <string name="local_needs">Heeft een server nodig</string>
-    <string name="local_start">Zonder server beginnen</string>
+    <string name="local_start">Verder als gast</string>
     <string name="local_tracking_title">Route-tracking</string>
     <string name="local_tracking">Je locatie wordt op je toestel bewaard, ook als je geen internet hebt. De tracker draait volledig op je telefoon.</string>
     <string name="local_plan_title">Reizen plannen</string>
     <string name="local_plan">Stops, nachten en vervoer. Alles rekent gewoon door.</string>
     <string name="local_photos_title">Foto\'s uit je galerij</string>
     <string name="local_photos">Foto\'s van je toestel worden op datum aan een reis gekoppeld en met hun GPS op de kaart gezet.</string>
+    <string name="local_follow_title">Reizen volgen</string>
+    <string name="local_follow">Open een link die je kreeg, of plak hem in de app, en volg de reis zonder account.</string>
     <string name="local_maps_title">Kaart, globe en tijdlijn</string>
     <string name="local_maps">De kaarten en de globe halen hun tegels rechtstreeks van OpenStreetMap. Geen account nodig.</string>
     <string name="local_companions_title">Reisgenoten</string>
@@ -705,7 +707,7 @@
     <string name="a11y_more">Meer opties</string>
     <string name="a11y_expand">Kaart vergroten</string>
     <string name="map_day_n">Dag %1$d</string>
-    <string name="login_no_server_short">Zonder server</string>
+    <string name="login_no_server_short">Als gast</string>
     <plurals name="access_invited"><item quantity="one">Je bent uitgenodigd voor %1$d reis</item><item quantity="other">Je bent uitgenodigd voor %1$d reizen</item></plurals>
     <string name="access_invite_why">Pas als je meedoet zie je de reis en komen je foto\'s erbij.</string>
     <string name="access_invite_join">Meedoen</string>
@@ -716,4 +718,34 @@
     <string name="tripsettings_wipe_manual_hint">De punten die je zelf op de kaart zette. Staat dit uit, dan blijven ze staan.</string>
     <string name="tripsettings_wipe_keeps_manual">Je handmatige punten blijven staan.</string>
     <string name="tripsettings_wipe_with_manual">Je handmatige punten gaan ook weg.</string>
+
+    <!-- Een reis volgen zonder account (docs/VOLGEN.md) -->
+    <string name="follow_blocked">Dat kan niet bij een reis die je volgt</string>
+    <string name="follow_gone">Deze link werkt niet meer</string>
+    <string name="follow_wrong_password">Verkeerd wachtwoord</string>
+    <string name="follow_not_trip">Dit is geen link van een reis</string>
+    <string name="follow_name_needed">Er is een naam nodig om te reageren</string>
+    <string name="follow_channel">Gevolgde reizen</string>
+    <plurals name="follow_new_photos">
+        <item quantity="one">%d nieuwe foto</item>
+        <item quantity="other">%d nieuwe foto\'s</item>
+    </plurals>
+    <string name="follow_row">Gevolgd</string>
+    <string name="follow_button">Reis volgen</string>
+    <string name="follow_field">Link van de reis</string>
+    <string name="follow_go">Volgen</string>
+    <string name="follow_paste">Link plakken</string>
+    <string name="follow_pw_title">Deze reis heeft een wachtwoord</string>
+    <string name="follow_pw_field">Wachtwoord</string>
+    <string name="follow_pw_open">Openen</string>
+    <string name="follow_share">Link delen</string>
+    <string name="follow_stop">Niet meer volgen</string>
+    <string name="follow_badge">%d nieuw</string>
+    <string name="follow_ask_notify">Wil je een melding als er nieuwe foto\'s zijn?</string>
+    <string name="follow_ask_yes">Ja</string>
+    <string name="follow_ask_no">Niet nu</string>
+    <string name="follow_guest_explain">Volg reizen die met je gedeeld zijn, zonder account.</string>
+    <string name="follow_name_title">Je naam voor reacties</string>
+    <string name="follow_name_field">Je naam</string>
+    <string name="follow_name_ok">Opslaan</string>
 </resources>

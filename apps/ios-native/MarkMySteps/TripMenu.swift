@@ -48,6 +48,7 @@ struct TripMenu<Label: View>: View {
     var onRename: () -> Void = {}
     var onDelete: () -> Void = {}
     var onLeave: () -> Void = {}
+    var onUnfollow: () -> Void = {}
     @ViewBuilder let label: Label
     @Environment(Store.self) private var store
     private let sizes = CardSizes.shared
@@ -78,7 +79,15 @@ struct TripMenu<Label: View>: View {
                 }
                 .pickerStyle(.inline)
             }
-            if trip.remoteId != nil || Launch.menuPreview {
+            if trip.isFollowed {
+                // A trip followed from a link: its link to share, and letting it go.
+                Section {
+                    if let url = trip.followKey.flatMap({ FollowStore.shared.record($0)?.url }).flatMap(URL.init(string:)) {
+                        ShareLink(item: url) { SwiftUI.Label("Link delen", systemImage: "square.and.arrow.up") }
+                    }
+                    Button("Niet meer volgen", systemImage: "eye.slash", action: onUnfollow)
+                }
+            } else if trip.remoteId != nil || Launch.menuPreview {
                 Section {
                     if mine {
                         Button("Hernoemen", systemImage: "pencil", action: onRename)

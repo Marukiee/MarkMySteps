@@ -1,4 +1,4 @@
-- Kaart kleurt mee met de omslag
-- Schaduw van Hele reis niet afgekapt
-- Pen staat midden bij de dag
-- Kleinere naamkaart met punt op aarde
+- Reizen volgen via een link
+- Als gast, zonder account
+- Melding bij nieuwe foto's
+- Deelpagina opgeknapt

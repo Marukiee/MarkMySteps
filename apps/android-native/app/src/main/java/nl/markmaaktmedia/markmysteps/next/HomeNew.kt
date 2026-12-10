@@ -25,6 +25,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import dev.chrisbanes.haze.hazeEffect
@@ -211,10 +214,10 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             "pending" -> { PendingPage(preview = false, onApproved = { enter() }, onSignOut = { Data.signOut(); gate = "login" }); return@AnimatedContent }
             "onboarding" -> { OnboardingPage(preview = false, local = LocalMode.on, onDone = { gate = "app"; scope.launch { Data.load() } }); return@AnimatedContent }
         }
-        var open by remember { mutableStateOf(Data.all.firstOrNull { it.id == startTrip }) }
+        var open by remember { mutableStateOf(startTrip?.let { Data.find(it) }) }
         // The adb extra "trip" may name a server trip, by id or title, which only exists once it has loaded.
         LaunchedEffect(Data.version) {
-            if (open == null && startTrip != null) open = Data.all.firstOrNull { it.id == startTrip || it.title == startTrip }
+            if (open == null && startTrip != null) open = Data.find(startTrip) ?: Data.all.firstOrNull { it.title == startTrip }
         }
         // Kept over a rebuild of the screen (a switch of language), so you stay where you were.
         var page by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(when (startPage) { "settings" -> 2; "travellers" -> 1; else -> 0 }) }
@@ -222,7 +225,7 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         var outside by remember { mutableStateOf(if (previews.access) "access:preview" else null) }
         /** A trip by its id: yours opens, anyone else's asks to look along. */
         fun openTripId(id: String) {
-            val mine = Data.all.firstOrNull { it.id == id || it.remoteId == id }
+            val mine = Data.all.firstOrNull { it.id == id || it.remoteId == id } ?: Data.find(id)
             if (mine != null) { outside = null; open = mine } else outside = "access:$id"
         }
         // A share or trip link that opened the app, once there are trips to look it up in.
@@ -230,9 +233,14 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             val uri = DeepLink.pending ?: return@LaunchedEffect
             if (!Data.live || Data.loading) return@LaunchedEffect
             DeepLink.pending = null
+            // A tapped notification of a followed trip, then a link to a trip to follow (from any server), then a trip link of your own server.
+            FollowLink.openKey(uri.toString())?.let { key ->
+                FollowStore.trip(FollowIds.tripId(key))?.let { outside = null; open = it }
+                return@LaunchedEffect
+            }
+            FollowLink.parse(uri.toString())?.let { link -> open = null; outside = "follow:${link.url}"; return@LaunchedEffect }
             when (val t = DeepLink.parse(uri)) {
                 is DeepLink.Target.Trip -> openTripId(t.id)
-                is DeepLink.Target.Share -> { open = null; outside = "share:${t.slug}|$uri" }
                 null -> Unit
             }
         }
@@ -305,16 +313,16 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             ) { key ->
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     holder.SaveableStateProvider(key) {
-                        val trip = Data.all.firstOrNull { it.id == key }
+                        val trip = Data.find(key)
                         when {
                             trip != null -> TripPage(trip, dark, onBack = { open = null }, startExtra = startPage)
                             key.startsWith("access:") -> TripAccessPage(key.removePrefix("access:"), onBack = { outside = null }, onOpenTrip = { id -> openTripId(id) })
-                            key.startsWith("share:") -> key.removePrefix("share:").split('|', limit = 2).let { (slug, url) ->
-                                ShareLinkPage(slug, url, onBack = { outside = null }, onOpenTrip = { id -> openTripId(id) })
+                            key.startsWith("follow:") -> FollowLink.parse(key.removePrefix("follow:"))?.let { link ->
+                                FollowFlowPage(link, onBack = { outside = null }, onOpenTrip = { t -> outside = null; open = t })
                             }
                             key == "page2" -> SettingsPage(onSignIn = { Data.signOut(); page = 0; gate = "login" })
                             key == "page1" -> TravellersPage(onOpenTrip = { id -> openTripId(id) }, onOpenRequests = { Data.openSettings = "accounts"; page = 2 })
-                            else -> AccountHost(onSignIn = { Data.signOut(); page = 0; gate = "login" }) { openAccount -> HomeNewContent(dark, onLogoTap, onOpenTrip = { open = it }, onProfile = openAccount, onPeople = { Data.peopleFor = it.id; open = it }, tempPassword = previews.tempPassword) }
+                            else -> AccountHost(onSignIn = { Data.signOut(); page = 0; gate = "login" }) { openAccount -> HomeNewContent(dark, onLogoTap, onOpenTrip = { open = it }, onProfile = openAccount, onPeople = { Data.peopleFor = it.id; open = it }, tempPassword = previews.tempPassword, onFollow = { link -> outside = "follow:${link.url}" }) }
                         }
                     }
                 }
@@ -323,9 +331,9 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                 // Only once a page without the bar is really gone: during the back gesture from a trip it stays
                 // away, and it slides in after the home page has settled, not at the first touch. With "Altijd" in
                 // Weergave it stays on the trip page too, but never over something full screen (AppCore.kt).
-                visible = if (AppPrefs.navBarAlways) Chrome.immersive == 0 else !Data.all.any { it.id == pages.targetState || it.id == pages.currentState } &&
+                visible = if (AppPrefs.navBarAlways) Chrome.immersive == 0 else Data.find(pages.targetState) == null && Data.find(pages.currentState) == null &&
                     !pages.targetState.startsWith("access:") && !pages.currentState.startsWith("access:") &&
-                    !pages.targetState.startsWith("share:") && !pages.currentState.startsWith("share:"),
+                    !pages.targetState.startsWith("follow:") && !pages.currentState.startsWith("follow:"),
                 modifier = Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec()),
                 exit = slideOutVertically(motion.fastSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec()),
@@ -334,6 +342,8 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             }
             // A photo book being made into a PDF, laid out out of sight (BookPdf.kt).
             BookJobHost()
+            // The name a guest comments under, asked once when a comment needs it (Follow.kt).
+            GuestNameHost()
             // No connection: a strip at the top says so, with the changes that wait (AppScreens.kt).
             OfflineBanner(Modifier.align(Alignment.TopCenter))
             // Someone put you on trips: said once, with the way into the trip.
@@ -377,7 +387,7 @@ private const val SharedAxisMillis = 350
 private val Emphasized = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 @Composable
-private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -> Unit, onProfile: () -> Unit = {}, onPeople: (Trip) -> Unit = {}, tempPassword: Boolean = false) {
+private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -> Unit, onProfile: () -> Unit = {}, onPeople: (Trip) -> Unit = {}, tempPassword: Boolean = false, onFollow: (FollowLink) -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val screenH = LocalConfiguration.current.screenHeightDp
     val heroH = (screenH * 0.5f).coerceIn(320f, 560f).dp
@@ -464,6 +474,8 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
                             }
                         }
                         if (Data.live && Data.trips.isEmpty()) EmptyTrips()
+                        // The trips you follow from a link, in a row of their own (FollowStore).
+                        if (Data.live) FollowedSection(dark, onOpenTrip, onFollow, modifier = Modifier.arrive(3))
                         PastOrShared(tab, onTab = { tab = it }, modifier = Modifier.padding(top = 26.dp, bottom = 4.dp).arrive(3))
                         // A trip can be shown big, as the first one here, or as a row with its photo blurred behind it.
                         // Between Afgelopen reizen and Gedeeld the list slides the way of the tab you picked
@@ -538,7 +550,7 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
             // The tiles on screen ask first; the rest of the list queues behind them.
             kotlinx.coroutines.delay(400)
             val all = Data.all
-            Photos.prefetch(all.mapNotNull { t -> t.coverId.takeIf { !CardSizePref.big(t.id, autoBig = false) || true } }, "thumbnail")
+            Photos.prefetch(all.mapNotNull { t -> t.coverId.takeIf { !CardSizePref.big(t.id, autoBig = false) || true } } + FollowStore.trips.mapNotNull { it.coverId }, "thumbnail")
             Photos.prefetch(all.filter { CardSizePref.big(it.id, autoBig = it == Data.past.firstOrNull() || it in Data.upcoming) }.mapNotNull { it.coverId }, "preview")
         }
         if (newTrip) NewTripSheet(onDismiss = { newTrip = false }, onCreated = { id ->
@@ -831,7 +843,10 @@ private fun MenuDots(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
     var leaving by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val remote = trip.remoteId != null
+    // A followed trip lives on this phone: it is not renamed, deleted or left, only shared or stopped.
+    val following = FollowIds.isFollow(trip.id)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val remote = trip.remoteId != null && !following
     val mine = remote && (trip.ownerId.isNullOrBlank() || trip.ownerId == Data.me?.id)
     val motion = MaterialTheme.motionScheme
     val veil by animateFloatAsState(if (lightCover) GlassVeilLight else GlassVeil, motion.defaultEffectsSpec(), label = "dotsVeil")
@@ -845,16 +860,23 @@ private fun MenuDots(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
             contentAlignment = Alignment.Center,
         ) { LineIcon(Glyphs.dotsCircles, if (light) dots else cs.onSurfaceVariant, size = 20.dp, filled = true) }
         val chosen = CardSizePref.overrides[trip.id] ?: CardSizePref.AUTO
+        val followKey = FollowIds.parse(trip.id)?.first
         AppMenu(menu, onDismiss = { menu = false }, groups = listOf(
             listOf(
                 MenuEntry(stringResource(R.string.home_size_auto), Glyphs.cardAuto, selected = chosen == CardSizePref.AUTO, inline = true) { CardSizePref.set(trip.id, null) },
                 MenuEntry(stringResource(R.string.home_size_large), Glyphs.cardLarge, selected = chosen == CardSizePref.LARGE, inline = true) { CardSizePref.set(trip.id, CardSizePref.LARGE) },
                 MenuEntry(stringResource(R.string.home_size_small), Glyphs.cardRow, selected = chosen == CardSizePref.COMPACT, inline = true) { CardSizePref.set(trip.id, CardSizePref.COMPACT) },
             ) + when {
+                following -> emptyList()
                 !remote -> emptyList()
                 mine -> listOf(MenuEntry(stringResource(R.string.home_rename), Glyphs.pencil) { renaming = true }, MenuEntry(stringResource(R.string.home_delete), Glyphs.trash, danger = true) { deleting = true })
                 else -> listOf(MenuEntry(stringResource(R.string.home_leave), Glyphs.signOut, danger = true) { leaving = true })
             },
+            // "Niet meer volgen" is at once, with the card folding away; following the link again brings it back.
+            if (following && followKey != null) listOfNotNull(
+                FollowStore.find(followKey)?.url?.let { url -> MenuEntry(stringResource(R.string.follow_share), Glyphs.share) { shareLink(context, url) } },
+                MenuEntry(stringResource(R.string.follow_stop), Glyphs.signOut, danger = true) { FollowStore.unfollow(followKey) },
+            ) else emptyList(),
         ), buttonColor = if (light) Color.White.copy(alpha = veil.coerceIn(0.5f, 0.95f)) else Color.Transparent, onShowing = { menuOut = it })
     }
     if (renaming) {
@@ -963,6 +985,7 @@ private fun BigTripContent(trip: Trip, onOpen: () -> Unit, onPeopleTrip: (Trip) 
                 Chip("${shortMonthName(trip.month)} ${trip.year}")
                 Chip(androidx.compose.ui.res.pluralStringResource(R.plurals.home_days_chip, trip.days, trip.days))
                 trip.km?.takeIf { it > 0 }?.let { Chip("%,d km".format(Lang.locale, it)) }
+                FollowBadge(trip.id)
                 Spacer(Modifier.weight(1f))
                 FaceStack(trip.people, trip.extraPeople, ring = Color(0xFF2A2F36))
             }
@@ -984,8 +1007,12 @@ private fun TripRowContent(trip: Trip, onOpen: () -> Unit, onPeopleTrip: (Trip) 
             Text(trip.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 18.sp, lineHeight = 21.sp, color = cs.onSurface))
             // No distance measured: say nothing rather than "0 km".
             val km = trip.km?.takeIf { it > 0 }?.let { " · " + "%,d".format(Lang.locale, it) + " km" } ?: ""
-            Text(stringResource(R.string.home_trip_line_new, DateText.longMonth(trip.month), trip.year, pluralStringResource(R.plurals.home_trip_days, trip.days, trip.days), km), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))
+            // A followed trip whose link stopped working says so, in the line where its dates were.
+            val gone = FollowIds.parse(trip.id)?.first?.let { FollowStore.find(it)?.gone } == true
+            if (gone) Text(stringResource(R.string.follow_gone), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.sp, color = cs.error))
+            else Text(stringResource(R.string.home_trip_line_new, DateText.longMonth(trip.month), trip.year, pluralStringResource(R.plurals.home_trip_days, trip.days, trip.days), km), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))
         }
+        FollowBadge(trip.id, Modifier.padding(end = 6.dp))
         MenuDots(trip, onOpen = onOpen, onPeople = if (trip.remoteId != null) ({ onPeopleTrip(trip) }) else null, light = false, autoBig = autoBig)
     }
 }
@@ -1165,6 +1192,85 @@ private fun HomePlaceholders() {
     }
 }
 
+
+/** "<n> nieuw" on the card of a followed trip with photos beyond what it showed when you last opened it. */
+@Composable
+private fun FollowBadge(tripId: String, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val n = FollowStore.badge(tripId)
+    AnimatedVisibility(n > 0, modifier = modifier, enter = fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.8f), exit = fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.8f)) {
+        Text(
+            stringResource(R.string.follow_badge, n),
+            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 12.5.sp, color = cs.onPrimary),
+            modifier = Modifier.clip(CircleShape).background(cs.primary).padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
+}
+
+/**
+ * The row "Gevolgd": the trips you follow from a link, as the same cards as the rest, newest follow first, with a
+ * small button to follow another. A guest without any sees what this is for and a way to paste a link. A card's
+ * menu stops following (it folds away); a card whose password changed asks for it again when tapped, and one whose
+ * link is gone follows the link again.
+ */
+@Composable
+private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow: (FollowLink) -> Unit, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    var paste by remember { mutableStateOf(false) }
+    var unlock by remember { mutableStateOf<Pair<String, Trip>?>(null) }
+    val trips = FollowStore.trips
+    // Fresh titles, covers and photo counts, each time the row is there.
+    LaunchedEffect(trips.size) { FollowStore.items.filter { !it.gone }.forEach { FollowBackend.refresh(it.key) } }
+    fun open(t: Trip) {
+        val key = FollowIds.parse(t.id)?.first ?: return
+        val r = FollowStore.find(key) ?: return
+        when {
+            r.gone -> onFollow(FollowLink(r.base, r.slug))
+            r.needsPassword -> unlock = key to t
+            else -> onOpenTrip(t)
+        }
+    }
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(stringResource(R.string.follow_row), Modifier.weight(1f))
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { haptics(Haptic.Tap); paste = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(40.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+            ) {
+                LineIcon(Glyphs.plus, LocalContentColor.current, size = 16.dp, stroke = 2.4f)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.follow_button), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp))
+            }
+        }
+        // A guest has no trips of anyone's but the ones followed: say what this is for, and offer the paste.
+        AnimatedVisibility(trips.isEmpty() && LocalMode.on, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(22.dp)) {
+                Text(stringResource(R.string.follow_guest_explain), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 21.sp, color = cs.onSurfaceVariant))
+                MainButton(stringResource(R.string.follow_paste), { paste = true }, Modifier.padding(top = 16.dp))
+            }
+        }
+        trips.forEachIndexed { i, trip ->
+            androidx.compose.runtime.key(trip.id) {
+                val key = FollowIds.parse(trip.id)?.first.orEmpty()
+                // The card folds away when it is taken off, and the ones under it close up.
+                AnimatedVisibility(key !in FollowStore.leaving, exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())) {
+                    fun big(t: Trip?) = t != null && CardSizePref.big(t.id, autoBig = false)
+                    val prev = trips.getOrNull(i - 1); val next = trips.getOrNull(i + 1)
+                    val isBig = big(trip)
+                    val gap = when { prev == null -> 0.dp; isBig || big(prev) -> 10.dp; else -> 3.dp }
+                    TripCardMorph(
+                        trip, big = isBig, dark = dark, upcoming = false, autoBig = false,
+                        rowTop = if (prev == null || big(prev)) 26.dp else 6.dp, rowBottom = if (next == null || big(next)) 26.dp else 6.dp,
+                        onOpen = { open(trip) }, onPeopleTrip = {}, modifier = Modifier.padding(top = gap),
+                    )
+                }
+            }
+        }
+    }
+    if (paste) FollowPasteSheet(onDismiss = { paste = false }, onLink = onFollow)
+    unlock?.let { (key, t) -> FollowPasswordSheet(key, onDismiss = { unlock = null }, onOpened = { unlock = null; FollowStore.trip(t.id)?.let(onOpenTrip) }) }
+}
 
 /** Signed in without a single trip yet: say so, and where to begin. */
 @Composable

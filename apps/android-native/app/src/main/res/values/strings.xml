@@ -137,17 +137,19 @@
     <string name="auth_rejected_body">The admin of this server has turned down your request. Get in touch with them if you think that is a mistake.</string>
     <string name="auth_rejected_back">Back to sign in</string>
     <string name="auth_channel">Account</string>
-    <string name="local_title">Without a server</string>
-    <string name="local_intro">Everything stays on your phone. No account, no server, nothing leaves it.</string>
+    <string name="local_title">As a guest</string>
+    <string name="local_intro">No account needed. Follow trips shared with you, and your own trips stay on your phone.</string>
     <string name="local_works">Works as usual</string>
     <string name="local_needs">Needs a server</string>
-    <string name="local_start">Start without a server</string>
+    <string name="local_start">Continue as a guest</string>
     <string name="local_tracking_title">Route tracking</string>
     <string name="local_tracking">Your location is kept on your phone, even without internet. The tracker runs entirely on your phone.</string>
     <string name="local_plan_title">Planning trips</string>
     <string name="local_plan">Stops, nights and transport. Everything adds up as usual.</string>
     <string name="local_photos_title">Photos from your gallery</string>
     <string name="local_photos">Photos on your phone are linked to a trip by date and put on the map with their GPS.</string>
+    <string name="local_follow_title">Following trips</string>
+    <string name="local_follow">Open a link you got, or paste it in the app, and follow the trip without an account.</string>
     <string name="local_maps_title">Map, globe and timeline</string>
     <string name="local_maps">The maps and the globe get their tiles straight from OpenStreetMap. No account needed.</string>
     <string name="local_companions_title">Travel companions</string>
@@ -706,7 +708,7 @@
     <string name="a11y_more">More options</string>
     <string name="a11y_expand">Enlarge map</string>
     <string name="map_day_n">Day %1$d</string>
-    <string name="login_no_server_short">No server</string>
+    <string name="login_no_server_short">As a guest</string>
     <plurals name="access_invited"><item quantity="one">You are invited to %1$d trip</item><item quantity="other">You are invited to %1$d trips</item></plurals>
     <string name="access_invite_why">Only once you join do you see the trip and do your photos come in.</string>
     <string name="access_invite_join">Join</string>
@@ -717,4 +719,34 @@
     <string name="tripsettings_wipe_manual_hint">The points you put on the map yourself. With this off, they stay.</string>
     <string name="tripsettings_wipe_keeps_manual">Your manual points stay.</string>
     <string name="tripsettings_wipe_with_manual">Your manual points go too.</string>
+
+    <!-- Following a shared trip without an account (docs/VOLGEN.md) -->
+    <string name="follow_blocked">That is not possible on a trip you follow</string>
+    <string name="follow_gone">This link no longer works</string>
+    <string name="follow_wrong_password">Wrong password</string>
+    <string name="follow_not_trip">This is not a link to a trip</string>
+    <string name="follow_name_needed">A name is needed to comment</string>
+    <string name="follow_channel">Followed trips</string>
+    <plurals name="follow_new_photos">
+        <item quantity="one">%d new photo</item>
+        <item quantity="other">%d new photos</item>
+    </plurals>
+    <string name="follow_row">Following</string>
+    <string name="follow_button">Follow a trip</string>
+    <string name="follow_field">Link to the trip</string>
+    <string name="follow_go">Follow</string>
+    <string name="follow_paste">Paste link</string>
+    <string name="follow_pw_title">This trip has a password</string>
+    <string name="follow_pw_field">Password</string>
+    <string name="follow_pw_open">Open</string>
+    <string name="follow_share">Share link</string>
+    <string name="follow_stop">Stop following</string>
+    <string name="follow_badge">%d new</string>
+    <string name="follow_ask_notify">Do you want a notification when there are new photos?</string>
+    <string name="follow_ask_yes">Yes</string>
+    <string name="follow_ask_no">Not now</string>
+    <string name="follow_guest_explain">Follow trips shared with you, without an account.</string>
+    <string name="follow_name_title">Your name for comments</string>
+    <string name="follow_name_field">Your name</string>
+    <string name="follow_name_ok">Save</string>
 </resources>

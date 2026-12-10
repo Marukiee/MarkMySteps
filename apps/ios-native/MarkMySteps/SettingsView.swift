@@ -100,6 +100,13 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                if Guest.on && !store.live {
+                    // A guest only follows trips; signing in is one tap away, and the follows stay.
+                    Section {
+                        Button("Inloggen", systemImage: "person.badge.key", action: onSignIn)
+                    }
+                    .listRowBackground(Brand.raised)
+                }
                 Section {
                     NavigationLink(value: SettingsSection.account) {
                         HStack(spacing: 14) {
@@ -107,7 +114,7 @@ struct SettingsView: View {
                                    color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 58)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(name).font(.outfit(20, 650)).foregroundStyle(Brand.ink)
-                                Text(store.live ? "@\(store.me?.username ?? "") · \(Api.shared.host)" : "Voorbeelden, niet ingelogd")
+                                Text(store.live ? "@\(store.me?.username ?? "") · \(Api.shared.host)" : Guest.on ? "Gast, niet ingelogd" : "Voorbeelden, niet ingelogd")
                                     .font(.inter(13.5, 500))
                                     .foregroundStyle(Brand.inkSoft)
                                     .lineLimit(1)
@@ -163,7 +170,7 @@ struct SettingsView: View {
         }
     }
 
-    private var name: String { store.me?.name.isEmpty == false ? store.me!.name : "Mark" }
+    private var name: String { store.me?.name.isEmpty == false ? store.me!.name : (Guest.on ? "Gast" : "Mark") }
 }
 
 /// The look of a settings page: grouped rows in the raised tone on the paper.

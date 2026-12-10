@@ -205,13 +205,14 @@ struct PlannerRows: View {
 
     /// Real trips save; guests only look.
     static func saves(_ trip: Trip, me: String?) -> Bool {
-        trip.remoteId != nil && (trip.members.first { $0.userId == me }?.role ?? "MEMBER") != "GUEST"
+        // A followed trip is only looked at: no stop, night or mode of it ever changes.
+        !trip.isFollowed && trip.remoteId != nil && (trip.members.first { $0.userId == me }?.role ?? "MEMBER") != "GUEST"
     }
     private var saves: Bool { Self.saves(trip, me: store.me?.id) }
 
     private func legBinding(_ key: WritableKeyPath<PlanState, Leg?>, outbound: Bool) -> Binding<Mode> {
         Binding(get: { plan[keyPath: key]?.mode ?? .car }, set: { mode in
-            guard var leg = plan[keyPath: key] else { return }
+            guard !trip.isFollowed, var leg = plan[keyPath: key] else { return }
             let old = leg.mode
             if old != mode {
                 leg.mode = mode
@@ -226,6 +227,7 @@ struct PlannerRows: View {
 
     private func stopBinding(_ stop: Binding<PlanStop>) -> Binding<PlanStop> {
         Binding(get: { stop.wrappedValue }, set: { new in
+            guard !trip.isFollowed else { return }
             var new = new
             let old = stop.wrappedValue
             if old.mode != new.mode && new.mode != .flight { new.flightNumber = nil; new.fromAirport = nil; new.toAirport = nil; new.via = [] }
@@ -241,7 +243,7 @@ struct PlannerRows: View {
     private func later(_ work: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work) }
 
     private func openLegFlight(outbound: Bool) {
-        guard let leg = outbound ? plan.outbound : plan.back else { return }
+        guard !trip.isFollowed, let leg = outbound ? plan.outbound : plan.back else { return }
         let home = Prefs.airports.first
         plan.flight = FlightTarget(
             kind: .leg(outbound: outbound), title: outbound ? "Heenvlucht" : "Terugvlucht",
@@ -252,7 +254,7 @@ struct PlannerRows: View {
     }
 
     private func openStopFlight(_ key: Int) {
-        guard let i = plan.stops.firstIndex(where: { $0.id == key }) else { return }
+        guard !trip.isFollowed, let i = plan.stops.firstIndex(where: { $0.id == key }) else { return }
         let stop = plan.stops[i]
         let prev = i > 0 ? plan.stops[i - 1] : nil
         plan.flight = FlightTarget(
@@ -277,9 +279,11 @@ struct PlannerRows: View {
                 .contentTransition(.numericText(value: Double(planned)))
                 .animation(.calm, value: planned)
             Spacer()
-            EditButton()
-                .font(.outfit(15, 600))
-                .buttonStyle(.borderless)
+            if !trip.isFollowed {
+                EditButton()
+                    .font(.outfit(15, 600))
+                    .buttonStyle(.borderless)
+            }
         }
         .plainRow(bottom: plan.error == nil ? 12 : 4)
         .id("planner")
@@ -299,10 +303,12 @@ struct PlannerRows: View {
         if let leg = plan.outbound {
             LegRow(name: "Heen", leg: leg, mode: legBinding(\.outbound, outbound: true), color: color) { openLegFlight(outbound: true) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button(role: .destructive) { removeLeg(outbound: true) } label: { Label("Verwijderen", systemImage: "trash") }
+                    if !trip.isFollowed {
+                        Button(role: .destructive) { removeLeg(outbound: true) } label: { Label("Verwijderen", systemImage: "trash") }
+                    }
                 }
                 .plainRow(bottom: 0)
-        } else {
+        } else if !trip.isFollowed {
             AddLegRow(label: "Heenreis toevoegen") { addLeg(outbound: true, mode: $0) }
                 .plainRow(bottom: plan.stops.isEmpty ? 0 : 12)
         }
@@ -340,41 +346,46 @@ struct PlannerRows: View {
             .id("stop\(stop.id)")
         }
         // The system's own swipe to delete, which also lets go of the touch afterwards,
-        // so the undo pill answers its first tap.
-        .onDelete { offsets in
+        // so the undo pill answers its first tap. A followed trip has neither this nor reordering.
+        .onDelete(perform: trip.isFollowed ? nil : { offsets in
             guard let i = offsets.first, plan.stops.indices.contains(i) else { return }
             let row = plan.stops[i]
             saver.remove(trip, $plan, send: saves, PendingDelete(kind: .stop(row, index: i), name: row.name, serverId: row.serverId, at: Date())) {
                 plan.stops.remove(at: i)
             }
-        }
-        .onMove { from, to in
+        })
+        .onMove(perform: trip.isFollowed ? nil : { from, to in
             withAnimation(.calm) { plan.stops.move(fromOffsets: from, toOffset: to) }
             guard saves else { return }
             let ids = plan.routeOrder
             saver.run($plan) { try await Remote.reorderStops(trip, ids) }
-        }
+        })
 
         if let leg = plan.back {
             LegRow(name: "Terug", leg: leg, mode: legBinding(\.back, outbound: false), color: color) { openLegFlight(outbound: false) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button(role: .destructive) { removeLeg(outbound: false) } label: { Label("Verwijderen", systemImage: "trash") }
+                    if !trip.isFollowed {
+                        Button(role: .destructive) { removeLeg(outbound: false) } label: { Label("Verwijderen", systemImage: "trash") }
+                    }
                 }
                 // The last stop draws the line down to here itself, so no gap without a line.
                 .plainRow(top: plan.stops.isEmpty ? 12 : 0)
-        } else if !plan.stops.isEmpty {
+        } else if !plan.stops.isEmpty && !trip.isFollowed {
             AddLegRow(label: "Terugreis toevoegen") { addLeg(outbound: false, mode: $0) }
                 .plainRow(top: 12)
         }
 
-        AddStopCard(trip: trip, plan: $plan, saves: saves, saver: saver, onFocus: onFocusAdd)
-            .plainRow(top: 20)
-            .id("add")
+        if !trip.isFollowed {
+            AddStopCard(trip: trip, plan: $plan, saves: saves, saver: saver, onFocus: onFocusAdd)
+                .plainRow(top: 20)
+                .id("add")
+        }
     }
 
     // MARK: Changes
 
     private func addLeg(outbound: Bool, mode: Mode) {
+        guard !trip.isFollowed else { return }
         Haptic.tap()
         let id = saves ? UUID().uuidString.lowercased() : nil
         let leg = Leg(mode: mode, from: outbound ? "Thuis" : "", to: outbound ? "" : "Thuis", km: 0, serverId: id)
@@ -387,14 +398,14 @@ struct PlannerRows: View {
     }
 
     private func removeLeg(outbound: Bool) {
-        guard let leg = outbound ? plan.outbound : plan.back else { return }
+        guard !trip.isFollowed, let leg = outbound ? plan.outbound : plan.back else { return }
         saver.remove(trip, $plan, send: saves, PendingDelete(kind: .leg(outbound: outbound, leg), name: outbound ? "Heenreis" : "Terugreis", serverId: leg.serverId, at: Date())) {
             if outbound { plan.outbound = nil } else { plan.back = nil }
         }
     }
 
     private func addDayTrip(_ key: Int, _ place: Remote.Place, _ day: Date) {
-        guard let i = plan.stops.firstIndex(where: { $0.id == key }) else { return }
+        guard !trip.isFollowed, let i = plan.stops.firstIndex(where: { $0.id == key }) else { return }
         Haptic.tap()
         let id = saves ? UUID().uuidString.lowercased() : nil
         let dt = PlanDayTrip(id: plan.nextKey, trip: DayTrip(name: place.name, flag: place.flag, at: place.at, day: day, serverId: id))
@@ -410,7 +421,7 @@ struct PlannerRows: View {
     }
 
     private func removeDayTrip(_ key: Int, _ dt: PlanDayTrip) {
-        guard let i = plan.stops.firstIndex(where: { $0.id == key }), let at = plan.stops[i].dayTrips.firstIndex(of: dt) else { return }
+        guard !trip.isFollowed, let i = plan.stops.firstIndex(where: { $0.id == key }), let at = plan.stops[i].dayTrips.firstIndex(of: dt) else { return }
         saver.remove(trip, $plan, send: saves, PendingDelete(kind: .dayTrip(stop: key, dt, index: at), name: dt.trip.name, serverId: dt.trip.serverId, at: Date())) {
             plan.stops[i].dayTrips.remove(at: at)
         }

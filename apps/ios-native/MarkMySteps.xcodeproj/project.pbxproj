@@ -181,6 +181,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(MMS_ENT_$(MMS_ENT_PICK):default=Config/Links.entitlements)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = X8Y2M32MNQ;
@@ -200,6 +201,9 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
+				MMS_ENT_OFF = Config/NoLinks.entitlements;
+				MMS_ENT_PICK = "$(MMS_LINK_HOST:default=OFF)";
+				MMS_LINK_HOST = "";
 				PRODUCT_BUNDLE_IDENTIFIER = nl.markmaaktmedia.markmysteps.next;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -219,6 +223,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(MMS_ENT_$(MMS_ENT_PICK):default=Config/Links.entitlements)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = X8Y2M32MNQ;
@@ -238,6 +243,9 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
+				MMS_ENT_OFF = Config/NoLinks.entitlements;
+				MMS_ENT_PICK = "$(MMS_LINK_HOST:default=OFF)";
+				MMS_LINK_HOST = "";
 				PRODUCT_BUNDLE_IDENTIFIER = nl.markmaaktmedia.markmysteps.next;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

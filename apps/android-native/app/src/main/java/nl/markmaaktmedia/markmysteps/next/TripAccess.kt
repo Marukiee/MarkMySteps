@@ -78,10 +78,9 @@ object DeepLink {
     /** The host the app answers links for besides your own server's: set at build time (local.properties linkHost). */
     var linkHost: String = ""
 
-    /** What a link points at: a trip by its id, or a share link by its slug; null for anything else. */
+    /** What a link points at: a trip of your own server by its id; null for anything else (a share link is FollowLink's). */
     sealed interface Target {
         data class Trip(val id: String) : Target
-        data class Share(val slug: String) : Target
     }
 
     fun parse(uri: Uri): Target? {
@@ -91,7 +90,6 @@ object DeepLink {
         val parts = uri.pathSegments.orEmpty()
         return when {
             parts.size >= 2 && parts[0] == "trips" && parts[1].matches(Regex("[0-9a-fA-F-]{36}")) -> Target.Trip(parts[1].lowercase())
-            parts.size >= 2 && parts[0] == "s" && parts[1].matches(Regex("[A-Za-z0-9_-]{1,128}")) -> Target.Share(parts[1])
             else -> null
         }
     }
@@ -218,50 +216,6 @@ private fun AccessBody(p: SocialRemote.AccessPreview, sent: Boolean, message: St
                     Text(error ?: "", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.error), modifier = Modifier.padding(top = 10.dp))
                 }
                 MainButton(if (asking) stringResource(R.string.access_sending) else stringResource(R.string.access_ask), onAsk, Modifier.padding(top = 18.dp).fillMaxWidth(), icon = Glyphs.send, busy = asking)
-            }
-        }
-    }
-}
-
-/**
- * A share link opened in the app. Signed in and on that trip, the app opens the trip itself; anything else
- * (a trip you are not on) is the public page, which lives on the web: one tap opens it there.
- */
-@Composable
-fun ShareLinkPage(slug: String, url: String, onBack: () -> Unit, onOpenTrip: (String) -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val haptics = rememberHaptics()
-    // The link's title, which is the trip's: that is how the app finds it among your own.
-    // Null while it is read; a blank title when the link is gone (revoked, or never there).
-    val info by produceState<Pair<String, Boolean>?>(null, slug) {
-        value = runCatching { org.json.JSONObject(Api.get("/api/share/${Uri.encode(slug)}/info")).let { it.optString("title").ifBlank { Lang.text(R.string.access_shared_trip) } to it.optBoolean("hasPassword") } }.getOrNull() ?: ("" to false)
-    }
-    val gone = info?.first == ""
-    LaunchedEffect(info) {
-        val title = info?.first ?: return@LaunchedEffect
-        Data.all.firstOrNull { it.remoteId != null && it.title == title }?.let { onOpenTrip(it.id) }
-    }
-    Column(Modifier.fillMaxSize().background(cs.background).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.button).clickable { haptics(Haptic.Tap); onBack() }, contentAlignment = Alignment.Center) {
-            LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f)
-        }
-        Column(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Glyph(if (gone) Glyphs.compass else Glyphs.globe, lost = gone)
-            val title = info?.first
-            AnimatedContent(title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") { t ->
-                if (t == null) Placeholder(Modifier.padding(top = 20.dp).size(width = 220.dp, height = 28.dp).clip(CircleShape))
-                else Text(if (gone) stringResource(R.string.access_link_dead) else t, textAlign = TextAlign.Center, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface), modifier = Modifier.padding(top = 20.dp))
-            }
-            if (info != null) {
-                Note(when {
-                    gone -> stringResource(R.string.access_link_revoked)
-                    info?.second == true -> stringResource(R.string.access_link_password)
-                    else -> stringResource(R.string.access_link_other)
-                })
-                if (gone) MainButton(stringResource(R.string.access_to_my_trips), onBack, Modifier.padding(top = 24.dp))
-                else MainButton(stringResource(R.string.access_open_website), { haptics(Haptic.Tap); openOutside(context, url) }, Modifier.padding(top = 24.dp), icon = Glyphs.external)
             }
         }
     }

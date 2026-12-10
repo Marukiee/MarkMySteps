@@ -3,14 +3,14 @@ import SwiftUI
 /*
  * Signing in, short and calm as on Android: the compass in a slowly turning cookie shape, the app's name and one
  * line, then one card with the server (a line you tap to change), the name and the password. An account with an
- * authenticator app gets a second step for its code. Under the card two joined pills: Account maken, and Zonder
- * server, which on iPhone explains that a phone without a server is not there yet and offers the examples.
+ * authenticator app gets a second step for its code. Under the card two joined pills: Account maken, and Als gast,
+ * which opens the homepage without an account: there the trips someone shared can be followed.
  */
 struct LoginView: View {
     /// Why signing in is asked again, e.g. an expired session.
     var notice: String? = nil
     let onDone: () -> Void
-    let onDemo: () -> Void
+    let onGuest: () -> Void
     /// A new account that waits for the server's admin.
     var onPending: () -> Void = {}
 
@@ -26,7 +26,6 @@ struct LoginView: View {
     @State private var registering = Launch.page == "register"
     /// The server is set once and rarely changed: one line to tap, a field only then.
     @State private var editServer = Api.shared.host.isEmpty
-    @State private var noServer = false
 
     private enum Field { case server, name, password, code }
 
@@ -52,10 +51,16 @@ struct LoginView: View {
                     if mfaToken == nil {
                         HStack(spacing: 3) {
                             joinedPill("Account maken", leading: true) { Haptic.tap(); registering = true }
-                            joinedPill("Zonder server", leading: false) { Haptic.tap(); noServer = true }
+                            joinedPill("Als gast", leading: false) { Haptic.tap(); onGuest() }
                         }
                         .padding(.top, 12)
                         .transition(.opacity.combined(with: .move(edge: .top)))
+                        Text("Volg reizen die met je gedeeld zijn, zonder account.")
+                            .font(.inter(13, 450))
+                            .foregroundStyle(Brand.inkSoft)
+                            .padding(.top, 10)
+                            .padding(.horizontal, 6)
+                            .transition(.opacity)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -80,12 +85,6 @@ struct LoginView: View {
         .background(Brand.paper)
         .fullScreenCover(isPresented: $registering) {
             RegisterView(onApproved: { registering = false; onDone() }, onPending: { registering = false; onPending() })
-        }
-        .alert("Zonder server", isPresented: $noServer) {
-            Button("Bekijk voorbeelden") { onDemo() }
-            Button("Annuleren", role: .cancel) {}
-        } message: {
-            Text("Op de iPhone werkt MarkMySteps nog niet zonder eigen server: daar is opslag op de telefoon voor nodig. Zolang kun je de app bekijken met voorbeeldreizen.")
         }
     }
 

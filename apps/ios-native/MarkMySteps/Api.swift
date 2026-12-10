@@ -226,6 +226,8 @@ final class Api {
     /// A change on the server, only ever from something the person tapped.
     @discardableResult
     func send(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
+        // A followed trip is answered by its share link (or refused), never by your own server, test mode or not.
+        if FollowLogic.concerns(path) { return try await FollowBackend.data(method, path, body: body) }
         if Api.dryRun && method != "GET" {
             // Only the names of the fields: a body can hold a password, a code or a key, and the log is no place for them.
             let bare = path.split(separator: "?").first.map(String.init) ?? path
@@ -242,6 +244,7 @@ final class Api {
     /// A whole file from the server (an original photo or a film), streamed to a temporary file instead of held in
     /// memory, with the token and one retry after a refresh. Answers the file and the server's response.
     func file(_ path: String, retried: Bool = false) async throws -> (URL, HTTPURLResponse) {
+        if FollowLogic.concerns(path) { return try await FollowBackend.file(path) }
         guard let url = URL(string: base + path) else { throw Failure(message: "Dat serveradres klopt niet") }
         var req = URLRequest(url: url, timeoutInterval: 120)
         req.setValue("*/*", forHTTPHeaderField: "Accept")
@@ -260,6 +263,8 @@ final class Api {
     /// A file sent as multipart form data (an avatar, a Polarsteps zip, a track). Test mode stops it here like `send`.
     @discardableResult
     func upload(_ path: String, field: String = "file", filename: String, mime: String, data: Data) async throws -> Data {
+        // Nothing is ever uploaded to a followed trip.
+        if FollowLogic.concerns(path) { throw Failure(message: FollowBackend.denied) }
         if Api.dryRun {
             Api.log.notice("MmsDryRun POST \(path, privacy: .public) {multipart:\(field, privacy: .public)}")
             return Data("{}".utf8)
@@ -268,6 +273,7 @@ final class Api {
     }
 
     private func multipart(_ path: String, field: String, filename: String, mime: String, data: Data, retried: Bool) async throws -> Data {
+        if FollowLogic.concerns(path) { throw Failure(message: FollowBackend.denied) }
         guard let url = URL(string: base + path) else { throw Failure(message: "Dat serveradres klopt niet") }
         let boundary = "mms-\(UUID().uuidString)"
         var req = URLRequest(url: url, timeoutInterval: 300)
@@ -332,6 +338,9 @@ final class Api {
     }
 
     private func request(_ method: String, _ path: String, body: [String: Any]? = nil, auth: Bool = true, accept: String = "application/json", retried: Bool = false) async throws -> Data {
+        // The one door every call of the app goes through: a path with a followed trip or photo in it is answered by
+        // the follow backend, from the share link, or refused there. It never reaches the user's own server.
+        if FollowLogic.concerns(path) { return try await FollowBackend.data(method, path, body: body) }
         guard let url = URL(string: base + path) else { throw Failure(message: "Dat serveradres klopt niet") }
         // Signing in answers quickly or not at all: 15 seconds, then a clear message instead of a spinner.
         var req = URLRequest(url: url, timeoutInterval: auth ? 30 : 15)
@@ -1029,7 +1038,8 @@ final class Store {
             plannedCountries = Cache.load("planned").flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
             live = true
         } else {
-            trips = Demo.past + [Demo.upcoming]
+            // A guest has nothing of its own on this phone: only the trips that were followed.
+            trips = Guest.on ? [] : Demo.past + [Demo.upcoming]
             live = false
         }
     }
@@ -1097,15 +1107,28 @@ final class Store {
         if let data = try? JSONEncoder().encode(codes) { Cache.save("planned", data) }
     }
 
+    /// Without an account: the homepage with only the followed trips, none of the examples.
+    func enterGuest() {
+        Guest.on = true
+        trips = []
+        me = nil
+        stats = nil
+        friends = []
+        live = false
+        version += 1
+    }
+
     func signOut() {
         // Nothing of this account keeps running: tracking stops, its waiting points go, the notifications check ends.
         Tracker.shared.reset()
         Notices.enabled = false
         Notices.cancel()
+        // The follows stay (and their quiet check for new photos with them): they belong to the phone.
+        Notices.schedule()
         Api.shared.signOut()
         Cache.clear()
         plannedCountries = []
-        trips = Demo.past + [Demo.upcoming]
+        trips = Guest.on ? [] : Demo.past + [Demo.upcoming]
         me = nil
         stats = nil
         friends = []

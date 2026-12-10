@@ -115,6 +115,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     val haptics = rememberHaptics()
     val cs = MaterialTheme.colorScheme
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // A trip you follow (FollowStore): read only, from its link's own server; no editing, settings, people or tracking.
+    val following = FollowIds.isFollow(base.id)
     // A trip from the server brings its stops and photos in only when it is opened.
     val trip by androidx.compose.runtime.produceState(base, base.id, Data.version) {
         if (base.remoteId != null) runCatching { Remote.stops(base) }
@@ -147,6 +149,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     val tiles = remember(base.id) { TileBounds() }
     var openPhoto by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var mapSheet by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var followMenu by remember { androidx.compose.runtime.mutableStateOf(false) }
     // The trip's settings, a page that slides over this one (TripSettingsPage.kt).
     var tripSettings by remember { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
     val media by androidx.compose.runtime.produceState<List<Media>?>(null, base.id, Data.version, DeviceMedia.version.intValue) {
@@ -166,6 +169,13 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     val screenH = LocalConfiguration.current.screenHeightDp
     val mapH = (screenH * 0.46f).dp
     var tab by remember { mutableIntStateOf(0) }
+    // A followed trip: its title, cover and counts are read again, and what is there now counts as seen.
+    androidx.compose.runtime.LaunchedEffect(base.id) { if (following) runCatching { Api.get("/api/trips/${base.id}") } }
+    androidx.compose.runtime.LaunchedEffect(media) {
+        val list = media ?: return@LaunchedEffect
+        val key = FollowIds.parse(base.id)?.first ?: return@LaunchedEffect
+        if (following) FollowStore.markSeen(key, list.size, list.maxOfOrNull { it.at }?.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).toString() })
+    }
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     // Once the map has scrolled away, a bar with the trip's name takes its place under the buttons.
@@ -178,7 +188,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     val me = Data.me?.id
     val myRole = trip.members.firstOrNull { it.userId == me }?.role
     // A guest only looks: no drawing on the line, no points of their own, no blue dot of theirs on this trip.
-    val canEdit = trip.remoteId != null && me != null && (trip.ownerId == me || (myRole != null && myRole != "GUEST"))
+    val canEdit = !following && trip.remoteId != null && me != null && (trip.ownerId == me || (myRole != null && myRole != "GUEST"))
     val trackingHere = Tracker.tripId != null && Tracker.tripId == trip.remoteId
     // Your own dot (and the button to it) only on a trip that is under way or being recorded, as the web.
     val ongoing = trip.ongoingDay != null || (Api.dryRun && MapDebug.ongoing)
@@ -212,7 +222,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     val inFront = lifeState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     androidx.compose.runtime.LaunchedEffect(base.remoteId, inFront) {
         val id = base.remoteId ?: return@LaunchedEffect
-        if (!inFront) return@LaunchedEffect
+        // Where companions are is not shared on a link.
+        if (!inFront || following) return@LaunchedEffect
         while (true) {
             runCatching { MapRemote.live(id) }.onSuccess { mapState.live = it }
             // Test mode only: a companion at the last stop, to see a face on the map without a trip under way. It
@@ -347,7 +358,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                     .padding(horizontal = 16.dp),
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(cs.outlineVariant))
-                CoverCard(trip, photos = media?.size, modifier = Modifier.padding(top = 14.dp), onPeople = if (trip.remoteId != null) ({ people = true }) else null)
+                CoverCard(trip, photos = media?.size, modifier = Modifier.padding(top = 14.dp), onPeople = if (trip.remoteId != null && !following) ({ people = true }) else null)
                 Facts(trip, Modifier.padding(top = 4.dp), photos = media?.size, stopsKnown = base.remoteId == null || trip !== base)
 
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -401,7 +412,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                                     }
                                 } },
                                 talk = talk, onComments = { m -> viewingComments = true; viewing = m.id }, marks = marks,
-                            ) else androidx.compose.runtime.key(trip.stops.size) {
+                            ) else if (following) FollowPlan(trip) else androidx.compose.runtime.key(trip.stops.size) {
                                 Planner(
                                     trip, dark, media = media,
                                     // A tapped stop: up to the map, which flies there.
@@ -438,11 +449,15 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 // Their own buttons, as on the web: people and sharing, the map's settings, the trip's settings.
                 // One connected group, as Material 3 Expressive does it: round on the outside, tight where they meet.
                 // The one whose panel is open turns into an orange pill, and back when the panel closes.
-                data class TopButton(val open: Boolean, val go: () -> Unit, val icon: List<Shape24>, val size: androidx.compose.ui.unit.Dp, val stroke: Float, val label: String)
+                data class TopButton(val open: Boolean, val go: () -> Unit, val icon: List<Shape24>, val size: androidx.compose.ui.unit.Dp, val stroke: Float, val label: String, val menu: (@Composable () -> Unit)? = null)
                 val buttons = buildList {
-                    if (trip.remoteId != null) add(TopButton(people, { people = true }, Glyphs.friends, 22.dp, 1.9f, Lang.text(R.string.a11y_people)))
+                    if (trip.remoteId != null && !following) add(TopButton(people, { people = true }, Glyphs.friends, 22.dp, 1.9f, Lang.text(R.string.a11y_people)))
                     add(TopButton(mapSheet, { mapSheet = true }, listOf(P("M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5Z"), P("M9 4v13.5"), P("M15 6.5V20")), 21.dp, 1.9f, Lang.text(R.string.a11y_map)))
-                    if (trip.remoteId != null) add(TopButton(tripSettings == true, { tripSettings = true }, Glyphs.settings, 21.dp, 1.8f, Lang.text(R.string.a11y_trip_settings)))
+                    // A followed trip has no settings: its place offers sharing the link and stopping.
+                    if (following) add(TopButton(followMenu, { followMenu = true }, Glyphs.dotsCircles, 22.dp, 1.8f, Lang.text(R.string.a11y_more), menu = {
+                        FollowTripMenu(base.id, followMenu, onDismiss = { followMenu = false }, onStopped = onBack)
+                    }))
+                    else if (trip.remoteId != null) add(TopButton(tripSettings == true, { tripSettings = true }, Glyphs.settings, 21.dp, 1.8f, Lang.text(R.string.a11y_trip_settings)))
                 }
                 // One shadow for the group as one shape: a shadow per button fell over its neighbour (Mark).
                 Row(Modifier.mapLift(RoundedCornerShape(24.dp), cs.background.luminance() < 0.5f, lift = 1f - bar), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -457,6 +472,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                         val shape = RoundedCornerShape(topStart = tl, bottomStart = tl, topEnd = tr, bottomEnd = tr)
                         Box(Modifier.size(width = w, height = 48.dp).clip(shape).background(bg).press(b.go).a11y(b.label), contentAlignment = Alignment.Center) {
                             LineIcon(b.icon, fg, size = b.size, stroke = b.stroke)
+                            b.menu?.invoke()
                         }
                     }
                 }

@@ -1,0 +1,318 @@
+package nl.markmaaktmedia.markmysteps.next
+
+import android.Manifest
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+
+/*
+ * The screens of following a trip without an account (docs/VOLGEN.md): the flow a link starts, the sheet for
+ * pasting a link, the question for the guest's name, the password of a link, the menu on a followed trip's page
+ * and its read-only plan. The row on the home page lives in HomeNew.kt next to the cards it reuses.
+ */
+
+/** Sends the link of a followed trip to another app. */
+fun shareLink(context: Context, url: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+    runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** The ⋯ of a followed trip's page: send its link on, or stop following (the card on the home page folds away). */
+@Composable
+fun FollowTripMenu(tripId: String, expanded: Boolean, onDismiss: () -> Unit, onStopped: () -> Unit) {
+    val context = LocalContext.current
+    val key = FollowIds.parse(tripId)?.first
+    val url = key?.let { FollowStore.find(it)?.url }
+    AppMenu(expanded, onDismiss, groups = listOf(listOfNotNull(
+        url?.let { MenuEntry(stringResource(R.string.follow_share), Glyphs.share) { shareLink(context, it) } },
+        key?.let { MenuEntry(stringResource(R.string.follow_stop), Glyphs.signOut, danger = true) { FollowStore.unfollow(it); onStopped() } },
+    )))
+}
+
+/** The stops of a followed trip, as the planner has them but only to read: no stepper, no swipe, no adding. */
+@Composable
+fun FollowPlan(trip: Trip) {
+    val cs = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        trip.stops.forEachIndexed { i, stop ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(cs.surfaceContainerLow).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(trip.color), contentAlignment = Alignment.Center) {
+                        Text("${i + 1}", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 14.sp, color = androidx.compose.ui.graphics.Color.White))
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FlagIcon(stop.flag, 14.dp, Modifier.padding(end = 8.dp))
+                            Text(stop.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 21.sp, color = cs.onSurface))
+                        }
+                        Text(stop.dates, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 2.dp))
+                    }
+                    if (stop.nights > 0) Text(
+                        pluralStringResource(R.plurals.nights_count, stop.nights, stop.nights),
+                        style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onSecondaryContainer),
+                        modifier = Modifier.clip(CircleShape).background(cs.secondaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+                stop.dayTrips.forEach { dt ->
+                    Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainer).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FlagIcon(dt.flag, 13.dp, Modifier.padding(end = 8.dp))
+                        Text(dt.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurface))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Asks for the name a guest comments under, once, when a comment or a like needs it (GuestName.ensure waits for this). */
+@Composable
+fun GuestNameHost() {
+    val ask = GuestName.request ?: return
+    var name by remember(ask) { mutableStateOf(FollowStore.guestName) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { GuestName.answer(null) },
+        title = { Text(stringResource(R.string.follow_name_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
+        text = { FormField(stringResource(R.string.follow_name_field), name, { name = it.take(60) }, capitalize = true, done = { if (name.isNotBlank()) GuestName.answer(name) }) },
+        confirmButton = { DialogButtons(stringResource(R.string.follow_name_ok), danger = false, enabled = name.isNotBlank(), onConfirm = { GuestName.answer(name) }, onDismiss = { GuestName.answer(null) }) },
+    )
+}
+
+/** "Reis volgen": a field for the link (filled in when the clipboard holds one) and Volgen. */
+@Composable
+fun FollowPasteSheet(onDismiss: () -> Unit, onLink: (FollowLink) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    var text by remember {
+        val clip = runCatching { context.getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() }.getOrNull()
+        mutableStateOf(clip?.takeIf { FollowLink.parse(it) != null }.orEmpty())
+    }
+    var error by remember { mutableStateOf(false) }
+    AppSheet(onDismiss = onDismiss) {
+        val sheet = this
+        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.follow_button), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
+            Spacer(Modifier.height(16.dp))
+            val go = {
+                val link = FollowLink.parse(text)
+                if (link == null) error = true else { onLink(link); sheet.close() }
+            }
+            FormField(
+                stringResource(R.string.follow_field), text, { text = it; error = false }, hint = "https://", type = androidx.compose.ui.text.input.KeyboardType.Uri, done = go,
+                support = if (error) stringResource(R.string.follow_not_trip) else null, supportError = true,
+            )
+            MainButton(stringResource(R.string.follow_go), go, Modifier.padding(top = 18.dp).fillMaxWidth(), enabled = text.isNotBlank())
+            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+    }
+}
+
+/** A followed trip whose link wants its password again: asked here, then the trip opens. */
+@Composable
+fun FollowPasswordSheet(key: String, onDismiss: () -> Unit, onOpened: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AppSheet(onDismiss = onDismiss) {
+        val sheet = this
+        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.follow_pw_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
+            Spacer(Modifier.height(16.dp))
+            val go = {
+                if (!busy && password.isNotEmpty()) {
+                    busy = true; error = null
+                    scope.launch {
+                        runCatching { FollowBackend.unlock(key, password) }
+                            .onSuccess { onOpened(); sheet.close() }
+                            .onFailure { error = (it as? Api.Failure)?.message ?: Lang.text(R.string.common_failed) }
+                        busy = false
+                    }
+                }
+            }
+            FormField(stringResource(R.string.follow_pw_field), password, { password = it; error = null }, secret = true, done = go, support = error, supportError = true)
+            MainButton(stringResource(R.string.follow_pw_open), go, Modifier.padding(top = 18.dp).fillMaxWidth(), busy = busy, enabled = password.isNotEmpty())
+            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+    }
+}
+
+/**
+ * A trip link opened in the app (docs/VOLGEN.md section 4), in place of the old page that sent you to the website:
+ * a trip of your own server opens as it is; one you follow already opens; otherwise the link is read (its title,
+ * a password when it has one), a session and the trip are fetched, the follow is kept, and the trip opens.
+ */
+@Composable
+fun FollowFlowPage(link: FollowLink, onBack: () -> Unit, onOpenTrip: (Trip) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    // loading, password (asked), gone (the link no longer works) or failed (no connection and the like)
+    var state by remember { mutableStateOf("loading") }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<FollowBackend.Info?>(null) }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf(0) }
+    // After the very first follow: one question about notifications, then the trip opens.
+    var askNotify by remember { mutableStateOf<Trip?>(null) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        askNotify?.let { t -> askNotify = null; onOpenTrip(t) }
+    }
+    fun finish(record: FollowRecord, first: Boolean) {
+        val trip = FollowStore.trip(FollowIds.tripId(record.key)) ?: return
+        val needsAsking = first && !FollowStore.askedNotifications && Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (needsAsking) { FollowStore.askedNotifications = true; askNotify = trip } else onOpenTrip(trip)
+    }
+    fun follow(hasPassword: Boolean, typed: String?) {
+        busy = true; failure = null
+        scope.launch {
+            val first = FollowStore.items.isEmpty()
+            runCatching { FollowBackend.follow(link, hasPassword, typed) }
+                .onSuccess { haptics(Haptic.Confirm); finish(it, first) }
+                .onFailure { e ->
+                    val f = e as? Api.Failure
+                    when {
+                        f?.status == 404 -> state = "gone"
+                        f?.status == 401 && hasPassword -> { state = "password"; failure = f.message }
+                        else -> { state = "failed"; failure = f?.message ?: Lang.text(R.string.common_failed) }
+                    }
+                }
+            busy = false
+        }
+    }
+    LaunchedEffect(link.key, attempt) {
+        state = "loading"; failure = null
+        // A trip of your own server that you are on: it opens as one of yours, not as a follow.
+        val own = Api.signedIn && !LocalMode.on && link.base.equals(Api.base.trimEnd('/'), ignoreCase = true)
+        val known = FollowStore.find(link.key)
+        if (known != null && !known.gone && !known.needsPassword) { FollowStore.trip(FollowIds.tripId(known.key))?.let { onOpenTrip(it); return@LaunchedEffect } }
+        val read = runCatching { FollowBackend.info(link) }
+        val i = read.getOrNull()
+        if (i == null) {
+            val f = read.exceptionOrNull() as? Api.Failure
+            if (f?.status == 404) state = "gone" else { state = "failed"; failure = f?.message ?: Lang.text(R.string.common_failed) }
+            return@LaunchedEffect
+        }
+        if (own) Data.all.firstOrNull { it.remoteId != null && it.title == i.title }?.let { onOpenTrip(it); return@LaunchedEffect }
+        info = i
+        if (i.hasPassword && (known == null || known.needsPassword || FollowStore.password(link.key) == null)) state = "password"
+        else follow(i.hasPassword, FollowStore.password(link.key))
+    }
+    Column(Modifier.fillMaxSize().background(cs.background).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.button).clickable { haptics(Haptic.Tap); onBack() }, contentAlignment = Alignment.Center) {
+            LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f)
+        }
+        val motion = MaterialTheme.motionScheme
+        AnimatedContent(
+            state,
+            transitionSpec = { (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f)) togetherWith fadeOut(motion.fastEffectsSpec()) },
+            label = "follow",
+        ) { which ->
+            Column(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val lost = which == "gone" || which == "failed"
+                Box(Modifier.size(84.dp).clip(CircleShape).background(if (lost) cs.surfaceContainerHigh else cs.primaryContainer), contentAlignment = Alignment.Center) {
+                    LineIcon(if (which == "password") Glyphs.lock else if (lost) Glyphs.compass else Glyphs.globe, if (lost) cs.onSurfaceVariant else cs.onPrimaryContainer, size = 38.dp, stroke = 1.9f)
+                }
+                when (which) {
+                    "loading" -> {
+                        Placeholder(Modifier.padding(top = 20.dp).size(width = 220.dp, height = 28.dp).clip(CircleShape))
+                        Placeholder(Modifier.padding(top = 12.dp).size(width = 140.dp, height = 18.dp).clip(CircleShape))
+                    }
+                    "password" -> {
+                        Text(stringResource(R.string.follow_pw_title), textAlign = TextAlign.Center, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface), modifier = Modifier.padding(top = 20.dp))
+                        info?.title?.takeIf { it.isNotBlank() }?.let { Text(it, textAlign = TextAlign.Center, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 22.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 10.dp).widthIn(max = 340.dp)) }
+                        val go = { if (!busy && password.isNotEmpty()) follow(true, password) }
+                        Column(Modifier.padding(top = 22.dp).fillMaxWidth()) {
+                            FormField(stringResource(R.string.follow_pw_field), password, { password = it; failure = null }, secret = true, done = go, support = failure, supportError = true)
+                        }
+                        MainButton(stringResource(R.string.follow_pw_open), go, Modifier.padding(top = 18.dp).fillMaxWidth(), busy = busy, enabled = password.isNotEmpty())
+                    }
+                    "gone" -> {
+                        Text(stringResource(R.string.follow_gone), textAlign = TextAlign.Center, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface), modifier = Modifier.padding(top = 20.dp))
+                        MainButton(stringResource(R.string.access_to_my_trips), onBack, Modifier.padding(top = 24.dp))
+                    }
+                    else -> {
+                        Text(failure ?: Lang.text(R.string.common_failed), textAlign = TextAlign.Center, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 22.sp, color = cs.onSurface), modifier = Modifier.padding(top = 20.dp).widthIn(max = 340.dp))
+                        MainButton(stringResource(R.string.follow_go), { attempt++ }, Modifier.padding(top = 24.dp))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(48.dp))
+    }
+    askNotify?.let {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askNotify?.let { t -> askNotify = null; onOpenTrip(t) } },
+            text = { Text(stringResource(R.string.follow_ask_notify), style = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 22.sp)) },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoftButton(stringResource(R.string.follow_ask_no), { askNotify?.let { t -> askNotify = null; onOpenTrip(t) } }, Modifier.height(44.dp))
+                    MainButton(stringResource(R.string.follow_ask_yes), { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }, Modifier.height(44.dp))
+                }
+            },
+        )
+    }
+}

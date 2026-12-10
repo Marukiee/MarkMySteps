@@ -45,6 +45,8 @@ object Data {
         private set
 
     val all: List<Trip> get() = trips
+    /** A trip by its id, among your own and the ones you follow (those live on this phone, not in your account). */
+    fun find(id: String): Trip? = trips.firstOrNull { it.id == id } ?: FollowStore.trip(id)
     /** A trip opened from a card's menu with its people sheet straight away. */
     var peopleFor by mutableStateOf<String?>(null)
     /** A settings page to open straight away the next time Instellingen shows (e.g. "accounts" from a notification). */

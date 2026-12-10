@@ -113,7 +113,8 @@ struct PhotoViewer: View {
             async let r = Remote.reactions(item.trip)
             async let c = Remote.comments(item.trip)
             async let s = ViewerApi.stops(item.trip)
-            async let i = ViewerApi.immichUrl()
+            // Your own Immich is no use on a followed trip.
+            async let i: String? = item.trip.isFollowed ? nil : ViewerApi.immichUrl()
             reactions = (try? await r) ?? Remote.Reactions()
             comments = (try? await c) ?? []
             stops = (try? await s) ?? []
@@ -676,6 +677,9 @@ struct CommentsSheet: View {
     @State private var text = ""
     @State private var sending = false
     @State private var error: String?
+    /// A guest on a followed trip gives a name once; it goes under every comment after.
+    @State private var askName = false
+    @State private var nameDraft = ""
     @FocusState private var focused: Bool
 
     private var list: [Remote.Comment] {
@@ -750,6 +754,16 @@ struct CommentsSheet: View {
             .navigationTitle("Reacties")
             .navigationBarTitleDisplayMode(.inline)
             .animation(.calm, value: list.map(\.id))
+            .alert("Hoe heet je?", isPresented: $askName) {
+                TextField("Je naam", text: $nameDraft)
+                Button("Versturen") {
+                    let name = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !name.isEmpty else { return }
+                    FollowStore.shared.guestName = String(name.prefix(60))
+                    send()
+                }
+                Button("Annuleren", role: .cancel) {}
+            } message: { Text("Zo staat je naam bij je reactie.") }
         }
         .presentationDetents([.medium, .large])
     }
@@ -757,6 +771,11 @@ struct CommentsSheet: View {
     private func send() {
         let body = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
         guard !body.isEmpty, !sending else { return }
+        if trip.isFollowed && FollowStore.shared.guestName == nil {
+            nameDraft = Store.shared.me?.name ?? ""
+            askName = true
+            return
+        }
         sending = true
         error = nil
         Task {
@@ -766,8 +785,8 @@ struct CommentsSheet: View {
                 else if let day { made = try await Remote.addDayComment(trip, day: day, body: body) }
                 else { made = nil }
                 // The server's own comment when it sends one back; otherwise shown as written.
-                let name = Store.shared.me?.name ?? ""
-                comments.append(made ?? Remote.Comment(id: UUID().uuidString, mediaId: mediaId, day: day, author: name.isEmpty ? "Jij" : name, body: body, at: Date(), canDelete: true))
+                let name = trip.isFollowed ? (FollowStore.shared.guestName ?? "") : (Store.shared.me?.name ?? "")
+                comments.append(made ?? Remote.Comment(id: UUID().uuidString, mediaId: mediaId, day: day, author: name.isEmpty ? "Jij" : name, body: body, at: Date(), canDelete: !trip.isFollowed))
                 text = ""
                 Haptic.tap()
             } catch {

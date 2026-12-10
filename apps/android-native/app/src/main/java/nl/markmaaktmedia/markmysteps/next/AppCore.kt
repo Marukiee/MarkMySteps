@@ -85,16 +85,30 @@ object ScreenPreview {
  */
 object PhotoDisk {
     private var dir: File? = null
+    /** Photos of followed trips: a folder per follow, outside the cache that signing out and "Cache leegmaken" empty. */
+    private var followDir: File? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var trimQueued = false
+    @Volatile private var followTrimQueued = false
+    private const val FOLLOW_LIMIT = 300L * 1024 * 1024
 
     fun init(context: Context) {
         dir = File(context.noBackupFilesDir, "photos").apply { mkdirs() }
+        followDir = File(context.noBackupFilesDir, "follow-photos").apply { mkdirs() }
     }
+
+    /** A photo of a followed trip lives in that follow's own folder (its key is in the photo's id). */
+    private fun followFolder(key: String): File? {
+        val k = (if (key.startsWith(FollowIds.PREFIX)) FollowIds.parse(key.substringBefore('/'))?.first else null) ?: return null
+        return followDir?.let { File(it, k).apply { mkdirs() } }
+    }
+
+    /** A follow ends: its photos on the phone go with it. */
+    fun removeFollow(key: String) { followDir?.let { File(it, key).deleteRecursively() } }
 
     fun wanted(key: String): Boolean = !key.endsWith("/original") && !key.startsWith("device:")
 
-    private fun file(key: String): File? = dir?.let { File(it, sha1(key)) }
+    private fun file(key: String): File? = if (key.startsWith(FollowIds.PREFIX)) followFolder(key)?.let { File(it, sha1(key)) } else dir?.let { File(it, sha1(key)) }
 
     private fun sha1(s: String): String = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
@@ -113,7 +127,22 @@ object PhotoDisk {
             tmp.writeBytes(data)
             tmp.renameTo(f)
         }
-        trimSoon()
+        if (key.startsWith(FollowIds.PREFIX)) trimFollowSoon() else trimSoon()
+    }
+
+    /** The photos of followed trips stay under their own limit, the ones looked at longest ago going first. */
+    private fun trimFollowSoon() {
+        if (followTrimQueued) return
+        followTrimQueued = true
+        scope.launch {
+            kotlinx.coroutines.delay(3000)
+            followTrimQueued = false
+            runCatching {
+                val files = (followDir?.walkTopDown()?.filter { it.isFile }?.toList() ?: return@launch).map { Triple(it, it.lastModified(), it.length()) }.sortedBy { it.second }
+                var total = files.sumOf { it.third }
+                for ((f, _, size) in files) { if (total <= FOLLOW_LIMIT) break; total -= size; f.delete() }
+            }
+        }
     }
 
     fun remove(key: String) { file(key)?.delete() }
@@ -174,7 +203,8 @@ object Offline {
 
     /** The paths the web queues: the planner's writes on a trip's stops. */
     private val queueable = Regex("^/api/trips/[^/]+/stops(/.*)?$")
-    fun queues(method: String, path: String) = method != "GET" && queueable.matches(path.substringBefore('?'))
+    // Never a followed trip's request (a trip id like follow~k also fits [^/]+): that is not the user's server to wait for.
+    fun queues(method: String, path: String) = method != "GET" && FollowRoutes.mayQueue(path) && queueable.matches(path.substringBefore('?'))
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("mms.next.pending", Context.MODE_PRIVATE)
@@ -203,6 +233,7 @@ object Offline {
     }
 
     fun enqueue(method: String, path: String, body: String?) {
+        if (!FollowRoutes.mayQueue(path)) return
         synchronized(this) {
             val a = read()
             a.put(JSONObject().put("id", java.util.UUID.randomUUID().toString()).put("method", method).put("path", path)

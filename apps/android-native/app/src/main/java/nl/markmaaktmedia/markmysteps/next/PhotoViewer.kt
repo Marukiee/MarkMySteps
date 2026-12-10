@@ -191,7 +191,8 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
     LaunchedEffect(trip.remoteId) {
         if (trip.remoteId == null) return@LaunchedEffect
         launch { runCatching { ViewerApi.stops(trip) }.getOrNull()?.let { stops = it } }
-        launch { immich = runCatching { ViewerApi.immichUrl() }.getOrNull() }
+        // A followed trip has no Immich of yours behind it, and nothing of it is asked of your own server.
+        if (!FollowIds.isFollow(trip.id)) launch { immich = runCatching { ViewerApi.immichUrl() }.getOrNull() }
         runCatching { Remote.comments(trip) }.getOrNull()?.let { comments = it }
         runCatching { Remote.reactions(trip) }.getOrNull()?.let { reactions = it }
     }
@@ -580,9 +581,11 @@ private fun PlaceLine(current: Media, list: List<Media>, page: Int, stops: List<
         // The stop's name at once, while the exact name is looked up (that can take seconds on a slow line); it
         // only crossfades when the looked-up name is different. A name already shown for this town stays.
         if (place == null && fallback != null) place = fallback
-        place = runCatching { ViewerApi.placeName(lat, lon) }.fold({ it ?: fallback }, { e -> android.util.Log.w(TAG, "place lookup failed: $e"); fallback ?: place })
+        // A followed trip's places are asked directly, never through your own server.
+        val own = !FollowIds.isFollow(current.id)
+        place = runCatching { ViewerApi.placeName(lat, lon, own) }.fold({ it ?: fallback }, { e -> android.util.Log.w(TAG, "place lookup failed: $e"); fallback ?: place })
         // The neighbours' names ahead of time, so paging shows them straight away.
-        for (n in listOf(page + 1, page - 1)) list.getOrNull(n)?.let { m -> if (m.lat != null && m.lon != null) runCatching { ViewerApi.placeName(m.lat, m.lon) } }
+        for (n in listOf(page + 1, page - 1)) list.getOrNull(n)?.let { m -> if (m.lat != null && m.lon != null) runCatching { ViewerApi.placeName(m.lat, m.lon, own) } }
     }
     Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
         Crossfade(place, animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(), label = "place") { p ->
@@ -603,7 +606,7 @@ private fun ViewerMenu(trip: Trip, media: Media, stops: List<ViewerApi.StopRow>?
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val me = Data.me?.id
-    val owner = trip.ownerId != null && trip.ownerId == me
+    val owner = !FollowIds.isFollow(trip.id) && trip.ownerId != null && trip.ownerId == me
     val stop = remember(media.id, stops) { stops?.let { ViewerApi.stopFor(media, it) } }
     val what = if (media.video) stringResource(R.string.viewer_video) else stringResource(R.string.viewer_photo)
     fun cover(label: String, block: suspend () -> Unit) {

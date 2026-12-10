@@ -293,7 +293,8 @@ enum Notices {
 
     /// The next look, at the earliest in a quarter of an hour; iOS decides when exactly.
     static func schedule() {
-        guard enabled else { return }
+        // Also without an account or the notifications switch, as long as a trip is followed.
+        guard enabled || FollowStore.shared.hasActive else { return }
         let request = BGAppRefreshTaskRequest(identifier: task)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         do { try BGTaskScheduler.shared.submit(request) } catch { Api.log.error("notices schedule failed \(error.localizedDescription, privacy: .public)") }
@@ -302,7 +303,13 @@ enum Notices {
     static func cancel() { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: task) }
 
     /// Asks the server what is new and shows what was not shown before, as Android's NotifyJob.
-    static func check() async {
+    /// `foreground`: the app is open, so new photos of followed trips show as the badge on their card instead.
+    static func check(foreground: Bool = false) async {
+        await checkAccount()
+        if !foreground { await FollowWatch.check(notify: true) }
+    }
+
+    private static func checkAccount() async {
         guard enabled, Api.shared.signedIn, await permitted(), let list = try? await Remote.notices() else { return }
         var seen = Set(d.stringArray(forKey: "notify.seen") ?? [])
         let fresh = list.filter { !$0.read && !seen.contains($0.id) }
@@ -440,6 +447,8 @@ struct TrackingSettings: View {
                         notify = false
                         Notices.enabled = false
                         Notices.cancel()
+                        // Followed trips keep their own quiet check.
+                        Notices.schedule()
                     }
                 })) {
                     VStack(alignment: .leading, spacing: 2) {

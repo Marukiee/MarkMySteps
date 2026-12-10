@@ -170,8 +170,9 @@ iOS gebruikt Nederlandse teksten direct in de code, zoals de rest van de iOS-app
 
 ## 8. Testen
 
-- Nep-server: `PORT=3000 node share-mock.mjs` (staat in de scratchpad van de hoofdsessie); geeft voor
-  elke slug een reis met 90 foto's, stops, route, notities en reacties. Schrijven (likes, reacties) alleen
+- Nep-server: `PORT=3000 PHOTOS=<map met jpg's> node tools/share-mock.mjs`; geeft voor elke slug een
+  reis met stops, route, notities en reacties en een foto per jpg. `EXTRA=3` voegt drie nieuwere foto's
+  toe, om de melding en de badge te testen. Reacties en likes worden gelogd en onthouden. Schrijven (likes, reacties) alleen
   tegen deze mock, nooit tegen een echte deellink op Marks server.
 - Android-emulator bereikt de Mac op `http://10.0.2.2:3000`, de iOS-simulator op `http://localhost:3000`.
   Cleartext alleen voor `10.0.2.2` en `localhost` toestaan (Android network security config, iOS

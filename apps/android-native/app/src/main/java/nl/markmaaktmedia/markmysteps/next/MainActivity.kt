@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
         // downloads and installs nothing), "fail" the failure card, "clear" puts it away.
         intent?.getStringExtra("update")?.let { Updates.preview(it) }
         Api.init(applicationContext)
+        // The trips this device follows (after Api, whose stored answers their cards are read with).
+        FollowStore.init(applicationContext)
         // Updating from the old app: its sign-in comes along once (store build only), then the trips load.
         if (BuildConfig.STORE) OldApp.adopt(this) { kotlinx.coroutines.MainScope().launch { Data.load() } }
         DeepLink.linkHost = getString(R.string.link_host)
@@ -67,6 +69,8 @@ class MainActivity : ComponentActivity() {
         PhotoDisk.init(applicationContext)
         DeviceMedia.init(applicationContext)
         Offline.init(applicationContext)
+        // Followed trips are checked for new photos about hourly, also without an account.
+        if (FollowStore.items.isNotEmpty()) FollowJob.schedule(applicationContext)
         Tracker.init(applicationContext)
         MapPhotosPref.init(applicationContext)
         // A trip that ended while the phone was in a pocket stops recording now, as on the web.
