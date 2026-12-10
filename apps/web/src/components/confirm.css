@@ -39,7 +39,8 @@
   gap: 0.5rem;
   /* Material's dialog: 28px corners, its own tone, no shadow. */
   border-radius: 28px;
-  background: var(--surface-high);
+  /* The light card surface, as on Android, so the second button stands off it. */
+  background: var(--surface-low);
   animation: confirmPop 0.26s var(--ease-emph-decel);
 }
 
@@ -85,9 +86,18 @@
   padding-inline: 1.3rem;
 }
 
+/* The second button looks like the unselected Routeplanner tab: a calm beige a step deeper than the dialog,
+   grey-blue text (Mark). The pale peach melted into the beige. */
 .confirm-actions .btn-ghost {
-  background: var(--button);
-  border-color: var(--button);
+  background: var(--surface-highest);
+  border-color: var(--surface-highest);
+  color: var(--ink-soft);
+}
+
+.confirm-actions .btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
+  border-color: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
+  color: var(--ink);
 }
 
 .confirm-actions .btn-danger {
