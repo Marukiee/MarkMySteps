@@ -6,26 +6,22 @@
   gap: 0.5rem;
 }
 
-/* The day's story: a soft tonal card in the cover's own warmth, no line round it and no shadow, round as the
-   other cards; the text in the brand face, a size you read rather than skim (Mark: it still looked plain). */
+/* The day's story: the card of the app (StoryCard), its calm low surface, size and corners (Mark preferred those
+   colours and its slightly smaller size): no line round it, no shadow, the text in the brand face. */
 .day-note-body {
   position: relative;
   margin: 0;
-  padding: 1rem 1.15rem 1.05rem;
+  padding: 14px 16px;
   border: 0;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--cover-tint, var(--paper-sunken)) 72%, var(--paper));
+  border-radius: 20px;
+  background: var(--surface-low, var(--paper-sunken));
   box-shadow: none;
   color: var(--ink);
   font-family: var(--font-brand);
-  font-size: 1.05rem;
+  font-size: 16px;
   font-weight: 450;
-  line-height: 1.6;
+  line-height: 24px;
   white-space: pre-wrap;
-}
-
-:root[data-theme='dark'] .day-note-body {
-  background: var(--cover-tint, var(--paper-raised));
 }
 
 .day-note-add {

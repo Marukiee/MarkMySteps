@@ -193,7 +193,7 @@ function ReactionNames({ names, total }: { names: { name: string; guest?: boolea
               {/* A name a visitor gave, through the browser, not an account's (Mark). */}
               {n.guest && (
                 <span className="reaction-names-guest" title={t('social.reactions.guest')} aria-label={t('social.reactions.guest')}>
-                  <Icon name="globe" size={12} />
+                  <Icon name="world" size={13} />
                 </span>
               )}
             </span>

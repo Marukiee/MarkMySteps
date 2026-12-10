@@ -783,7 +783,7 @@ private fun WhoLiked(names: List<Remote.ReactionName>, total: Int) {
                     Row(Modifier.padding(vertical = 4.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         LineIcon(Glyphs.heart, LikeRed, size = 13.dp, filled = true)
                         Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = text, modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false))
-                        if (n.guest) LineIcon(Glyphs.globe, Color.White.copy(alpha = 0.6f), size = 13.dp, stroke = 2f, modifier = Modifier.padding(start = 6.dp))
+                        if (n.guest) LineIcon(Glyphs.world, Color.White.copy(alpha = 0.6f), size = 14.dp, stroke = 1.7f, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
                 if (unnamed > 0 && names.isNotEmpty()) Row(Modifier.padding(vertical = 4.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {

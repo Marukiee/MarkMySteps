@@ -32,6 +32,7 @@ export type IconName =
   | 'compass'
   | 'distance'
   | 'globe'
+  | 'world'
   | 'check'
   | 'dots'
   | 'pin'
@@ -190,6 +191,15 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18" />
       <path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18Z" />
+    </>
+  ),
+  // The world: two latitudes and a curved meridian, for a name a visitor gave in the browser (Mark: the plain
+  // globe was not nice).
+  world: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3.6 9h16.8M3.6 15h16.8" />
+      <path d="M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18" />
     </>
   ),
   check: <path d="M20 6 9 17l-5-5" />,
