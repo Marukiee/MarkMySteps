@@ -264,7 +264,7 @@ export function ReactionBar({
               className={mine === r.kind ? 'on' : ''}
               onClick={() => pick(r.kind)}
             >
-              {r.emoji}
+              <span className="reaction-emoji">{r.emoji}</span>
             </button>
           ))}
           {names.length > 0 && <ReactionNames names={names.map((n) => n.name)} total={total} />}

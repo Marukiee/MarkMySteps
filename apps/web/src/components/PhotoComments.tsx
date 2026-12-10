@@ -272,61 +272,125 @@ export function DayComments({
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  // The thread is mounted first and opened a frame later, so its height can grow from nothing; closing folds it
-  // away before it is unmounted. The button folds the other way at the same time, so what is under them slides
-  // along instead of jumping (Mark: opening and closing were not nice).
-  const [mounted, setMounted] = useState(startOpen);
-  const [expanded, setExpanded] = useState(startOpen);
+  // The pill grows into the thread and the thread folds back into the pill (Mark: two separate movements did not
+  // look right): one container, its shape, colour and height moving from the one to the other, its content fading
+  // over. `thread` is whether the thread is in the page; it stays during the fold back.
+  const [thread, setThread] = useState(startOpen);
   const ref = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLButtonElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
+  /** The pill as it stood, and the height of the closed block, for the thread to grow from and fold back to. */
+  const from = useRef<{ x: number; y: number; w: number; h: number; bg: string; height: number } | null>(null);
+  const running = useRef<Animation[]>([]);
   const comments = adapter.list({ day });
   const last = comments[comments.length - 1];
 
-  useEffect(() => {
-    if (open) {
-      setMounted(true);
+  const stop = () => {
+    for (const a of running.current) a.cancel();
+    running.current = [];
+  };
+
+  const openThread = () => {
+    const box = ref.current?.getBoundingClientRect();
+    const pill = pillRef.current?.getBoundingClientRect();
+    if (box && pill && pillRef.current) {
+      from.current = {
+        x: pill.left - box.left,
+        y: pill.top - box.top,
+        w: pill.width,
+        h: pill.height,
+        bg: getComputedStyle(pillRef.current).backgroundColor,
+        height: box.height,
+      };
+    }
+    setOpen(true);
+    setThread(true);
+  };
+
+  // Grown out of the pill, once the thread is in the page and can be measured.
+  useLayoutEffect(() => {
+    if (!open || !thread) return;
+    const box = ref.current;
+    const wrap = threadRef.current;
+    const panel = wrap?.querySelector<HTMLElement>('.photo-comments');
+    const f = from.current;
+    if (!box || !wrap || !panel || !f || reduceMotion()) return;
+    from.current = { ...f };
+    stop();
+    const W = wrap.offsetWidth;
+    const H = wrap.offsetHeight;
+    const ease = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
+    const pillClip = `inset(${f.y}px ${Math.max(0, W - f.x - f.w)}px ${Math.max(0, H - f.y - f.h)}px ${f.x}px round ${f.h / 2}px)`;
+    running.current = [
+      wrap.animate([{ clipPath: pillClip }, { clipPath: 'inset(0px 0px 0px 0px round 16px)' }], { duration: 420, easing: ease }),
+      box.animate([{ height: `${f.height}px` }, { height: `${box.offsetHeight}px` }], { duration: 420, easing: ease }),
+      panel.animate([{ backgroundColor: f.bg }, { backgroundColor: getComputedStyle(panel).backgroundColor }], { duration: 320, easing: ease }),
+      ...[...panel.children].map((child) =>
+        (child as HTMLElement).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 140, easing: 'linear', fill: 'backwards' }),
+      ),
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, thread]);
+
+  const closeThread = () => {
+    const box = ref.current;
+    const wrap = threadRef.current;
+    const panel = wrap?.querySelector<HTMLElement>('.photo-comments');
+    const f = from.current;
+    setOpen(false);
+    if (!box || !wrap || !panel || !f || reduceMotion()) {
+      setThread(false);
       return;
     }
-    setExpanded(false);
-    const timer = window.setTimeout(() => setMounted(false), 380);
-    return () => window.clearTimeout(timer);
-  }, [open]);
-
-  // Mounted folded: the browser is made to take that in (reading a size), and only then it opens, so the fold has
-  // a start to grow from without waiting for a frame.
-  useLayoutEffect(() => {
-    if (!open || !mounted || expanded) return;
-    void ref.current?.offsetHeight;
-    setExpanded(true);
-  }, [open, mounted, expanded]);
+    stop();
+    const W = wrap.offsetWidth;
+    const H = wrap.offsetHeight;
+    const ease = 'cubic-bezier(0.3, 0, 0.8, 0.15)';
+    const pillClip = `inset(${f.y}px ${Math.max(0, W - f.x - f.w)}px ${Math.max(0, H - f.y - f.h)}px ${f.x}px round ${f.h / 2}px)`;
+    const fold = wrap.animate([{ clipPath: 'inset(0px 0px 0px 0px round 16px)' }, { clipPath: pillClip }], { duration: 300, easing: ease, fill: 'forwards' });
+    running.current = [
+      fold,
+      box.animate([{ height: `${box.offsetHeight}px` }, { height: `${f.height}px` }], { duration: 300, easing: ease, fill: 'forwards' }),
+      panel.animate([{ backgroundColor: getComputedStyle(panel).backgroundColor }, { backgroundColor: f.bg }], { duration: 300, easing: ease, fill: 'forwards' }),
+      ...[...panel.children].map((child) =>
+        (child as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'linear', fill: 'forwards' }),
+      ),
+    ];
+    fold.onfinish = () => {
+      stop();
+      setThread(false);
+    };
+  };
 
   // Opened from a link to this day (?dag=): bring it into view.
   useEffect(() => {
     if (startOpen) ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [startOpen]);
 
+  useEffect(() => stop, []);
+
   return (
     <div className="day-comments" ref={ref}>
-      <div className={`day-fold ${expanded ? '' : 'on'}`} aria-hidden={expanded}>
-        <div>
+      {thread ? (
+        <div className="day-thread" ref={threadRef}>
+          <PhotoCommentsPanel target={{ day }} adapter={adapter} variant="inline" onClose={closeThread} />
+        </div>
+      ) : (
+        <div className="day-closed">
           {last && (
             <p className="day-comment-preview">
               <strong>{last.authorName}</strong>: {last.body.length > 90 ? `${last.body.slice(0, 90)}…` : last.body}
             </p>
           )}
-          <button type="button" className="btn btn-ghost day-comment-btn" tabIndex={expanded ? -1 : 0} onClick={() => setOpen(true)}>
+          <button type="button" className="btn btn-ghost day-comment-btn" ref={pillRef} onClick={openThread}>
             <Icon name="comment" size={14} />
             {t('social.comments.reply')}
             {comments.length > 0 && <span className="day-comment-count">{comments.length}</span>}
           </button>
         </div>
-      </div>
-      <div className={`day-fold ${expanded ? 'on' : ''}`}>
-        <div>
-          {mounted && (
-            <PhotoCommentsPanel target={{ day }} adapter={adapter} variant="inline" onClose={() => setOpen(false)} />
-          )}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
+
+const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -133,6 +133,14 @@
   transition: transform 0.12s ease;
 }
 
+/* In the middle as the eye sees it: an emoji sits a little high in its line, and a heart's round top pulls the
+   eye up further (Mark: the heart did not look centred). */
+.reaction-emoji {
+  display: block;
+  line-height: 1;
+  transform: translateY(0.07em);
+}
+
 .reaction-picker button:hover,
 .reaction-picker button:focus-visible {
   /* A light grey on the dark picker, not a beige (Mark). */
