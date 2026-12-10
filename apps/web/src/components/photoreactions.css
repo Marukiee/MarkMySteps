@@ -143,22 +143,36 @@
   background: rgb(255 255 255 / 0.18);
 }
 
-/* Who liked it: one red heart, the names, "en 4 anderen" to open the rest. */
+/* Who liked it: one red heart, the first names, a chevron that opens the whole list. Its own width does not count
+   for the picker's: the line stays under the choices instead of making the picker as wide as both (Mark). */
 .reaction-names {
-  flex-basis: 100%;
+  flex: 0 0 auto;
+  width: 0;
+  min-width: 100%;
+  margin: 0.15rem 0 0.1rem;
+}
+
+.reaction-picker .reaction-names-head {
   display: flex;
-  align-items: flex-start;
-  gap: 0.4rem;
-  margin: 0.2rem 0.5rem 0.3rem;
-  max-width: 17rem;
-  color: rgb(255 255 255 / 0.75);
-  font-size: 0.8rem;
-  line-height: 1.45;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  height: auto;
+  padding: 0.45rem 0.55rem;
+  border-radius: 14px;
+  background: none;
+  color: rgb(255 255 255 / 0.78);
+  font: 500 0.8rem/1.35 var(--font-body);
+  text-align: left;
+  transition: background-color 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.reaction-picker .reaction-names-head:hover {
+  background: rgb(255 255 255 / 0.08);
 }
 
 .reaction-names svg {
   flex: none;
-  margin-top: 0.15rem;
   color: #ff5a5f;
 }
 
@@ -166,28 +180,68 @@
   fill: currentColor;
 }
 
-/* Opened: every name, scrolling when there are very many. */
-.reaction-names.all {
-  max-height: 9rem;
+.reaction-names-sum {
+  flex: 1;
+  min-width: 0;
+}
+
+.reaction-names .reaction-names-chev {
+  display: grid;
+  flex: none;
+  transition: transform 0.28s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.reaction-names .reaction-names-chev svg {
+  color: rgb(255 255 255 / 0.6);
+}
+
+.reaction-names .reaction-names-chev svg path {
+  fill: none;
+}
+
+.reaction-names.open .reaction-names-chev {
+  transform: rotate(90deg);
+}
+
+/* The whole list, opening downwards in place: its height grows from nothing, the names fade in a beat later. */
+.reaction-names-list {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.32s cubic-bezier(0.2, 0, 0, 1),
+    opacity 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.reaction-names.open .reaction-names-list {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.36s cubic-bezier(0.05, 0.7, 0.1, 1),
+    opacity 0.24s cubic-bezier(0.2, 0, 0, 1) 0.06s;
+}
+
+.reaction-names-list > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.reaction-names.open .reaction-names-list > div {
+  max-height: 12rem;
   overflow-y: auto;
 }
 
-.reaction-picker .reaction-names-more {
-  display: inline;
-  width: auto;
-  height: auto;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  color: #fff;
-  font: inherit;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.reaction-names-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.55rem;
+  color: rgb(255 255 255 / 0.88);
+  font: 500 0.82rem/1.3 var(--font-body);
 }
 
-.reaction-picker .reaction-names-more:hover {
-  background: none;
+.reaction-names-row.muted {
+  color: rgb(255 255 255 / 0.55);
 }
 
 .reaction-picker:has(.reaction-names) {

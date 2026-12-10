@@ -159,37 +159,44 @@ export function ReactionBadge({ summary, onOpen }: { summary: { kind: string; co
   );
 }
 
-/** How many names show before "en 4 anderen". */
-const NAMES_SHOWN = 3;
+/** How many names the summary line shows before "en 4 anderen". */
+const NAMES_SHOWN = 2;
 
 /**
- * Who liked a photo, under the picker: one red heart and the names (Mark: not an emoji before every name). A long
- * list shows the first three and "en 4 anderen", which opens the rest; likes from visitors without a name only
- * count.
+ * Who liked a photo, under the picker: one red heart, the first names and "en 4 anderen", and a chevron (Mark). A tap
+ * opens the whole list underneath, one person a line, with the visitors who left no name as a number at the end.
  */
 function ReactionNames({ names, total }: { names: string[]; total: number }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? names : names.slice(0, NAMES_SHOWN);
-  const rest = Math.max(0, total - shown.length);
-  const hiddenNamed = names.length - shown.length;
+  const [open, setOpen] = useState(false);
+  const shown = names.slice(0, NAMES_SHOWN);
+  const more = Math.max(0, total - shown.length);
+  const visitors = Math.max(0, total - names.length);
   return (
-    <p className={`reaction-names ${all ? 'all' : ''}`}>
-      <Icon name="heart" size={13} />
-      <span>
-        {shown.join(', ')}
-        {rest > 0 &&
-          (hiddenNamed > 0 ? (
-            <>
-              {' '}
-              <button type="button" className="reaction-names-more" onClick={() => setAll(true)}>
-                {t('social.reactions.others', { count: rest })}
-              </button>
-            </>
-          ) : (
-            <> {t('social.reactions.others', { count: rest })}</>
+    <div className={`reaction-names ${open ? 'open' : ''}`}>
+      <button type="button" className="reaction-names-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Icon name="heart" size={13} />
+        <span className="reaction-names-sum">
+          {shown.join(', ')}
+          {more > 0 && ` ${t('social.reactions.others', { count: more })}`}
+        </span>
+        <span className="reaction-names-chev" aria-hidden="true">
+          <Icon name="chevron-right" size={15} />
+        </span>
+      </button>
+      <div className="reaction-names-list" aria-hidden={!open}>
+        <div>
+          {names.map((name, i) => (
+            <span key={`${name}-${i}`} className="reaction-names-row">
+              <Icon name="heart" size={12} />
+              {name}
+            </span>
           ))}
-      </span>
-    </p>
+          {visitors > 0 && (
+            <span className="reaction-names-row muted">{t('social.reactions.visitors', { count: visitors })}</span>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 

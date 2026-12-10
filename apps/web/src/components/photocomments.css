@@ -350,3 +350,39 @@
 .day-comments .day-comment-preview {
   margin-top: 0;
 }
+
+/* The button and the thread under a day's story fold into each other: one closes its height as the other opens
+   it, so what is under them slides along (Mark). Their own pop and fade give way to the fold. */
+.day-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.34s cubic-bezier(0.2, 0, 0, 1),
+    opacity 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.day-fold.on {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.38s cubic-bezier(0.05, 0.7, 0.1, 1),
+    opacity 0.26s cubic-bezier(0.2, 0, 0, 1) 0.08s;
+}
+
+.day-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.day-fold .photo-comments.inline,
+.day-fold .day-comment-btn {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-fold,
+  .day-fold.on {
+    transition: none;
+  }
+}

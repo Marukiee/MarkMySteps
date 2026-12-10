@@ -142,8 +142,6 @@ function WebLightbox({
   const [chrome, setChrome] = useState(true);
   /** How far a finger has dragged the photo sideways, for the strip to follow. */
   const [swipeDx, setSwipeDx] = useState(0);
-  /** How far the strip stands higher while the reaction choices are open. */
-  const [stripLift, setStripLift] = useState(0);
   /**
    * After a swipe has paged: the next photo comes in from the side it was
    * swiped from, a short way, rather than the dragged frame sliding back.
@@ -394,19 +392,8 @@ function WebLightbox({
     return () => window.removeEventListener('keydown', onKey);
   }, [index, items.length, onClose, onNavigate, commentsOpen, reactionsOpen]);
 
-  // The strip moves up with the reaction choices as they open, and back down
-  // as they close, so the two never overlap.
-  useEffect(() => {
-    if (!reactionsOpen) {
-      setStripLift(0);
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      const picker = document.querySelector<HTMLElement>('.lightbox .reaction-picker');
-      setStripLift(picker ? picker.offsetHeight + 8 : 0);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [reactionsOpen, item?.id]);
+  // The strip stays where it is when the reaction choices open: they lie over it. Lifting it out of their way
+  // pushed it over the photo, and when the measuring missed it did not move at all (Mark).
 
   if (!item) return null;
   const onDevice = isDeviceMediaId(item.id);
@@ -841,18 +828,15 @@ function WebLightbox({
         </figcaption>
       </figure>
 
-      {/* Every photo in this viewer as a strip of tiles, full width. */}
-      {(
-        <ViewerStrip
-          hidden={commentsShown}
-          items={items}
-          position={index - swipeDx / Math.max(1, window.innerWidth)}
-          following={swipeDx !== 0}
-          onNavigate={onNavigate}
-          srcFor={srcFor}
-          lift={stripLift}
-        />
-      )}
+      {/* Every photo in this viewer as a strip of tiles, full width. It stays while the comments are open: the
+          sheet lies over it (Mark: it vanished for no reason). */}
+      <ViewerStrip
+        items={items}
+        position={index - swipeDx / Math.max(1, window.innerWidth)}
+        following={swipeDx !== 0}
+        onNavigate={onNavigate}
+        srcFor={srcFor}
+      />
       {comments && !onDevice && !commentsShown && (
         <button
           type="button"

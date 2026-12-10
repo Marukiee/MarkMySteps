@@ -28,7 +28,6 @@ export function FastScroll({
   side,
   topOffset,
   armed,
-  touchOnly = false,
 }: {
   /** The page itself, which scrolls on a phone. */
   page?: React.RefObject<HTMLElement | null>;
@@ -56,11 +55,6 @@ export function FastScroll({
    * component that re-rendered for it would undo the point of the grip.
    */
   armed?: () => boolean;
-  /**
-   * Only where scrolling is done with a finger (a share link): with a mouse the window has its own scroll bar, and
-   * the grip only stood over the photos beside it (Mark).
-   */
-  touchOnly?: boolean;
 }) {
   const [awake, setAwake] = useState(false);
   const [visible, closing] = useExit(awake, 220);
@@ -126,10 +120,13 @@ export function FastScroll({
     if (covered > top) top = covered;
     top += 12;
     const bottom = Math.min(rect.bottom, window.innerHeight) - 96;
+    // Right against the scroll bar where there is one (a mouse), instead of a gutter's width over the photos
+    // beside it (Mark); 8 px from the edge where the bar only shows while scrolling (a phone).
+    const bar = isRoot(el) ? window.innerWidth - document.documentElement.clientWidth : el.offsetWidth - el.clientWidth;
     trackRef.current = {
       top,
       height: Math.max(80, bottom - top),
-      right: window.innerWidth - rect.right + 8,
+      right: window.innerWidth - rect.right + (bar > 0 ? bar + 2 : 8),
     };
   }, []);
 
@@ -325,7 +322,6 @@ export function FastScroll({
   );
 
   if (!visible) return null;
-  if (touchOnly && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) return null;
 
   return (
     <div ref={gripRef} className="fast-scroll">

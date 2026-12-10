@@ -901,7 +901,7 @@ function SharedTripView({
 
       {/* The same grip the app has: a trip of three months is a very long page
           to flick through, and this one scrolls the document itself. */}
-      <FastScroll touchOnly />
+      <FastScroll />
 
       {/* Once, on a phone: the app in one tap (Mark). */}
       <AppInvite slug={slug} owner={trip?.members.find((m) => m.role === 'OWNER')?.user.displayName || null} open={invite} onOpenChange={setInvite} />

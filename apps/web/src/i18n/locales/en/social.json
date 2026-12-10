@@ -86,6 +86,8 @@
   "social.reactions.likes_other": "{count} likes",
   "social.reactions.others_one": "and 1 other",
   "social.reactions.others_other": "and {count} others",
+  "social.reactions.visitors_one": "{count} visitor",
+  "social.reactions.visitors_other": "{count} visitors",
   "social.reactions.change": "Change your like",
   "social.reactions.like": "Like",
   "social.reactions.unlike": "Remove like",

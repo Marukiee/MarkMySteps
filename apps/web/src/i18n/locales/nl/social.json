@@ -86,6 +86,8 @@
   "social.reactions.likes_other": "{count} likes",
   "social.reactions.others_one": "en 1 ander",
   "social.reactions.others_other": "en {count} anderen",
+  "social.reactions.visitors_one": "{count} bezoeker",
+  "social.reactions.visitors_other": "{count} bezoekers",
   "social.reactions.change": "Je like wijzigen",
   "social.reactions.like": "Like",
   "social.reactions.unlike": "Like weghalen",

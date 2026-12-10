@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useExit } from '../lib/useExit';
 import type { PhotoComment } from '../api/types';
 import { Icon } from './Icon';
@@ -272,11 +272,32 @@ export function DayComments({
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  // Folds back up before the button returns, instead of swapping in one frame.
-  const [shown, closing] = useExit(open, 200);
+  // The thread is mounted first and opened a frame later, so its height can grow from nothing; closing folds it
+  // away before it is unmounted. The button folds the other way at the same time, so what is under them slides
+  // along instead of jumping (Mark: opening and closing were not nice).
+  const [mounted, setMounted] = useState(startOpen);
+  const [expanded, setExpanded] = useState(startOpen);
   const ref = useRef<HTMLDivElement>(null);
   const comments = adapter.list({ day });
   const last = comments[comments.length - 1];
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    setExpanded(false);
+    const timer = window.setTimeout(() => setMounted(false), 380);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  // Mounted folded: the browser is made to take that in (reading a size), and only then it opens, so the fold has
+  // a start to grow from without waiting for a frame.
+  useLayoutEffect(() => {
+    if (!open || !mounted || expanded) return;
+    void ref.current?.offsetHeight;
+    setExpanded(true);
+  }, [open, mounted, expanded]);
 
   // Opened from a link to this day (?dag=): bring it into view.
   useEffect(() => {
@@ -285,28 +306,27 @@ export function DayComments({
 
   return (
     <div className="day-comments" ref={ref}>
-      {shown ? (
-        <PhotoCommentsPanel
-          target={{ day }}
-          adapter={adapter}
-          variant="inline"
-          closing={closing}
-          onClose={() => setOpen(false)}
-        />
-      ) : (
-        <>
+      <div className={`day-fold ${expanded ? '' : 'on'}`} aria-hidden={expanded}>
+        <div>
           {last && (
             <p className="day-comment-preview">
               <strong>{last.authorName}</strong>: {last.body.length > 90 ? `${last.body.slice(0, 90)}…` : last.body}
             </p>
           )}
-          <button type="button" className="btn btn-ghost day-comment-btn" onClick={() => setOpen(true)}>
+          <button type="button" className="btn btn-ghost day-comment-btn" tabIndex={expanded ? -1 : 0} onClick={() => setOpen(true)}>
             <Icon name="comment" size={14} />
             {t('social.comments.reply')}
             {comments.length > 0 && <span className="day-comment-count">{comments.length}</span>}
           </button>
-        </>
-      )}
+        </div>
+      </div>
+      <div className={`day-fold ${expanded ? 'on' : ''}`}>
+        <div>
+          {mounted && (
+            <PhotoCommentsPanel target={{ day }} adapter={adapter} variant="inline" onClose={() => setOpen(false)} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
