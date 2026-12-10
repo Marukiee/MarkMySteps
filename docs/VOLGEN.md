@@ -237,3 +237,16 @@ iOS gebruikt Nederlandse teksten direct in de code, zoals de rest van de iOS-app
      lichtgrijs. Het sterretje linksboven wordt het kompas van de app: een drawable
      `markupdate_ic_sparkle` in de app zelf overschrijft die van de module (zelfde naam), met het
      kompasicoon van de app.
+6. **Waar Gevolgd staat (Mark, 10 dec):**
+   - **Zonder account (gast)** ziet het beginscherm alleen **Gevolgd**: de titel met de knop "Reis volgen",
+     de gevolgde reizen of de lege staat (10.2), en daaronder een kaart **"Zelf reizen bijhouden?"** met
+     "Maak een account om je eigen reizen te tracken." en de knop **"Account maken"** (opent het
+     inlogscherm met Account maken gekozen). Geen eigen-reizen-blok, geen Afgelopen/Gedeeld, geen
+     Reizigers-tab. Gast is daarmee op beide platforms alleen volgen.
+     Android: "Als gast" start dus niet meer de lokale modus maar deze gastmodus zonder account. De lokale
+     modus blijft bestaan voor wie hem al gebruikt, en blijft te kiezen via een kleine tekstknop op de
+     gastkaart van het inlogscherm: "Liever je eigen reizen zonder server? Zonder server beginnen" (de
+     bestaande uitleg en welkomstreeks).
+   - **Met account** staat Gevolgd niet meer als eigen rij op de reizenpagina, maar bovenaan het tabblad
+     **Gedeeld** (naast Afgelopen reizen): een kopje "Gevolgd" met de knop "Reis volgen", de gevolgde
+     reizen, en daaronder de gedeelde reizen zoals nu. Het getal op het tabblad telt de gevolgde mee.
