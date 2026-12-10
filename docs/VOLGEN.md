@@ -188,3 +188,52 @@ iOS gebruikt Nederlandse teksten direct in de code, zoals de rest van de iOS-app
   `MMS_LINK_HOST` gezet is (anders geen entitlement, zodat ondertekenen niet faalt). Mark zet Associated
   Domains aan voor de App ID in het Apple-portaal en geeft de Team ID voor `apple-app-site-association`
   (env `APPLE_APP_ID` op de server, vorm `TEAMID.nl.markmaaktmedia.markmysteps.next`).
+
+## 10. Ronde 2 (Mark, 10 dec, na de eerste screenshots)
+
+1. **Inlogscherm: de keuze bovenin.** Direct onder het logo en de zin een verbonden knoppengroep met drie
+   keuzes, zoals de tabs Tijdlijn/Routeplanner op de reispagina: **Inloggen**, **Account maken**, **Als
+   gast**. De gekozen keuze heeft de kleur (primary met onPrimary, zoals de actieve tab), de andere het
+   rustige vlak. Eronder wisselt de inhoud mee, met een soepele overgang (inhoud blijft staan, alleen het
+   nieuwe komt in beeld):
+   - Inloggen: het bestaande inlogvak.
+   - Account maken: het registratieformulier op dezelfde plek (de bestaande velden en knop), niet als
+     losse pagina die eroverheen schuift.
+   - Als gast: een kaart met een icoon, de titel "Als gast", de zin "Volg reizen die met je gedeeld zijn via
+     een link, zonder account." (Android voegt toe: "Je eigen reizen blijven op je telefoon.") en een
+     hoofdknop **"Verder als gast"**. Android mag de bestaande lijst (werkt gewoon / heeft een server
+     nodig) eronder tonen.
+   De oude pillen onder het inlogvak verdwijnen.
+2. **Paneel "Link plakken" mooier**: hetzelfde opbouw als de lege staat "Nog geen reizen" van de app:
+   een icoon (link) in een tonaal rondje, een vette titel **"Volg een reis"**, de zin "Kreeg je een link van
+   een reis? Plak hem hier en volg de reis, zonder account." en de hoofdknop "Link plakken" met
+   link-icoon. Zelfde vlak, hoeken en marges als de buren.
+3. **Gekopieerde link meteen herkennen.** Komt de app naar voren en staat er een nieuwe deellink op het
+   klembord (die nog niet gevolgd is en waar je nog geen "Niet nu" op zei), dan vraagt de app meteen of je
+   de reis wilt volgen:
+   - Android: alleen lezen als het klembord veranderd is sinds de vorige keer (ClipDescription-tijdstempel),
+     zodat de systeemmelding "geplakt uit klembord" niet bij elke keer openen komt. Dan `info` ophalen en een
+     dialoog: titel **"Reis volgen?"**, de naam van de reis, "Je hebt een link gekopieerd. Wil je deze reis
+     volgen?", knoppen **"Niet nu"** en **"Volgen"** (dan de volgstroom).
+   - iOS: niet zelf het klembord lezen (dat geeft de systeemvraag "Plakken toestaan?"). Wel kijken of er
+     een link op staat zonder te lezen (`UIPasteboard.general.hasURLs` of `detectPatterns`, en
+     `changeCount` om dezelfde niet twee keer te melden) en dan een kaartje of sheet tonen: "Link
+     gekopieerd? Volg de reis" met de systeem-`PasteButton` ("Plakken en volgen"); daarna de volgstroom, of
+     "Dit is geen link van een reis".
+4. **Reiskaarten met een bijna grijze omslag** (Mark: "te donker"): de rijen kleuren met een tint van de
+   omslag, en een grijze omslag gaf een grauw, donkerder vlak. Overal waar een reiskaart de omslagtint
+   gebruikt: een bijna grijze omslag (verzadiging onder 0,12) valt terug op de reiskleur (zoals
+   `Vibe.toneOf`), en de tint krijgt een vaste lichtheid voordat hij gemengd wordt, zodat een donkere
+   omslag het vlak nooit donkerder maakt. Kleur, niet donkerder.
+5. **Alleen Android:**
+   - **Welkomstreeks** (lokale modus, `onb_*`): een nieuwe pagina direct na het welkom: titel **"Volg een
+     reis van een ander"**, tekst "Kreeg je een link van een reis? Open hem, of plak hem in de app, en volg
+     de reis zonder account." (EN: "Follow someone else's trip" / "Got a link to a trip? Open it, or paste
+     it in the app, and follow the trip without an account."), met een passend icoon zoals de andere
+     pagina's.
+   - **Updatekaart** (markupdate blijft ongewijzigd, alles in de app): in `MmsUpdateCard` een
+     MaterialTheme eromheen met de lettertypen van de app (titels Outfit, tekst Inter, labels Outfit) en
+     kleuren zodat Later het tonale knoppenpaar van de app is (`cs.button` met `cs.onButton`), niet grijs op
+     lichtgrijs. Het sterretje linksboven wordt het kompas van de app: een drawable
+     `markupdate_ic_sparkle` in de app zelf overschrijft die van de module (zelfde naam), met het
+     kompasicoon van de app.
