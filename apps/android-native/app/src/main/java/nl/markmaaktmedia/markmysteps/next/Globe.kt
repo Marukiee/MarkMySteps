@@ -113,11 +113,12 @@ private class LandRing(val pts: DoubleArray, val vx: Double, val vy: Double, val
 
 private val landCache = HashMap<String, List<LandRing>>()
 
-private fun land(context: Context, file: String): List<LandRing> = landCache.getOrPut(file) {
+// Read from a background thread too (the fine coast of a close look), so one at a time.
+private fun land(context: Context, file: String): List<LandRing> = synchronized(landCache) { landCache.getOrPut(file) {
     val text = context.assets.open(file).bufferedReader().use { it.readText() }
     val rings = JSONArray(text)
     List(rings.length()) { i -> landRing(rings.getJSONArray(i)) }
-}
+} }
 
 /**
  * Every country as its own rings (countries110.json), for a map that shows the
