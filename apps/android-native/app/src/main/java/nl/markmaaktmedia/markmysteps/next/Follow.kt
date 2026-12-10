@@ -250,6 +250,28 @@ object FollowNow {
         if (today.isBefore(start) || today.isAfter(end)) null
         else (java.time.temporal.ChronoUnit.DAYS.between(start, today) + 1).toInt() to (java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1).toInt()
 
+    /** One of the newest photos of a followed trip as kept with it; where it was taken, if known. */
+    data class Photo(val id: String, val lon: Double?, val lat: Double?, val takenAt: String)
+
+    /**
+     * Up to [max] photos for the globe, newest first, each a fair way from the ones already picked, so they stand at
+     * different places of the trip instead of on top of each other. The way is a quarter of the trip's size (at
+     * least 0.4 degrees): on a globe framing the whole trip, photos closer than that cover each other. Photos without
+     * a place are left out.
+     */
+    fun spread(photos: List<Photo>, max: Int = 3, apart: Double? = null): List<Photo> {
+        val placed = photos.filter { it.lon != null && it.lat != null }
+        if (placed.isEmpty()) return emptyList()
+        val span = kotlin.math.max(placed.maxOf { it.lon!! } - placed.minOf { it.lon!! }, placed.maxOf { it.lat!! } - placed.minOf { it.lat!! })
+        val gap = apart ?: kotlin.math.max(0.4, span / 4)
+        val picked = mutableListOf<Photo>()
+        for (p in placed.sortedByDescending { it.takenAt }) {
+            if (picked.all { q -> kotlin.math.hypot(q.lon!! - p.lon!!, q.lat!! - p.lat!!) >= gap }) picked += p
+            if (picked.size == max) break
+        }
+        return picked
+    }
+
     /** At most [max] points of a line, evenly picked with both ends kept: plenty for the globe, small to keep. */
     fun thin(points: List<LonLat>, max: Int): List<LonLat> {
         if (points.size <= max || max < 2) return points

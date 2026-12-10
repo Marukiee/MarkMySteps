@@ -121,7 +121,7 @@ struct HomeView: View {
     private var profileFace: some View {
         let name = store.me?.name.isEmpty == false ? store.me!.name : (Guest.on ? "Gast" : "Mark")
         return Avatar(userId: store.me?.id, hasAvatar: store.me?.hasAvatar ?? false, initial: String(name.prefix(1)),
-                      color: Brand.raised, ink: Brand.accent, size: 42)
+                      color: Brand.raised, ink: Brand.accent, size: 42, person: Guest.on && !store.live)
     }
 
     @ViewBuilder private var content: some View {

@@ -769,4 +769,8 @@
     <string name="login_tab_account">With an account</string>
     <string name="login_no_account">No account yet?</string>
     <string name="login_have_account">Already have an account?</string>
+    <plurals name="follow_now_photo_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
 </resources>

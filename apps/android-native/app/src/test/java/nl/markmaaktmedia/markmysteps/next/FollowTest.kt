@@ -260,4 +260,19 @@ class FollowTest {
         assertEquals(line.last(), thin.last())
         assertEquals(line.take(10), FollowNow.thin(line.take(10), 50))
     }
+
+    @Test
+    fun spreadPicksNewestPhotosAtDifferentPlaces() {
+        val photos = listOf(
+            FollowNow.Photo("a", -3.60, 37.18, "2026-12-10T10:00"),
+            FollowNow.Photo("b", -3.61, 37.19, "2026-12-10T09:00"), // next to a: skipped
+            FollowNow.Photo("c", null, null, "2026-12-10T08:00"), // no place: skipped
+            FollowNow.Photo("d", -5.00, 34.03, "2026-12-08T10:00"),
+            FollowNow.Photo("e", -7.99, 31.63, "2026-12-04T10:00"),
+            FollowNow.Photo("f", -6.84, 34.02, "2026-12-02T10:00"),
+        )
+        assertEquals(listOf("a", "d", "e"), FollowNow.spread(photos).map { it.id })
+        assertEquals(listOf("a"), FollowNow.spread(photos, max = 1).map { it.id })
+        assertEquals(emptyList<String>(), FollowNow.spread(emptyList()).map { it.id })
+    }
 }

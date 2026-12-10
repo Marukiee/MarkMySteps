@@ -29,7 +29,22 @@ data class FollowRecord(
     val stops: String = "[]",
     /** When [route] and [stops] were last read: they are read again only after some hours, not on every look. */
     val shapeAt: Long = 0L,
+    /** The newest photos (FollowNow.Photo as JSON, newest first): the strip in Nu onderweg and the photos on the globe. */
+    val recent: String = "[]",
+    /** Photos for the globe, picked from the whole trip: the newest at each of a few different places. */
+    val spots: String = "[]",
 ) {
+    fun recentPhotos(): List<FollowNow.Photo> = photos(recent)
+    fun spotPhotos(): List<FollowNow.Photo> = photos(spots)
+
+    private fun photos(json: String): List<FollowNow.Photo> = runCatching {
+        val a = JSONArray(json)
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            FollowNow.Photo(o.getString("id"), o.optDouble("lon").takeIf { !it.isNaN() }, o.optDouble("lat").takeIf { !it.isNaN() }, o.optString("t"))
+        }
+    }.getOrDefault(emptyList())
+
     /** The stops as kept, for the globe and Nu onderweg. */
     fun places(): List<FollowNow.Place> = runCatching {
         val a = JSONArray(stops)
@@ -44,7 +59,7 @@ data class FollowRecord(
         .put("hasPassword", hasPassword).put("title", title).put("coverId", coverId ?: JSONObject.NULL).put("startDate", startDate).put("endDate", endDate)
         .put("color", color ?: JSONObject.NULL).put("addedAt", addedAt).put("seenCount", seenCount).put("seenTakenAt", seenTakenAt ?: JSONObject.NULL)
         .put("notifiedCount", notifiedCount).put("gone", gone).put("lastCount", lastCount).put("needsPassword", needsPassword)
-        .put("ownerId", ownerId).put("members", members).put("km", km).put("route", route).put("stops", stops).put("shapeAt", shapeAt)
+        .put("ownerId", ownerId).put("members", members).put("km", km).put("route", route).put("stops", stops).put("shapeAt", shapeAt).put("recent", recent).put("spots", spots)
 
     companion object {
         private fun JSONObject.str(k: String): String? = if (isNull(k) || !has(k)) null else optString(k).takeIf { it.isNotBlank() && it != "null" }
@@ -54,7 +69,7 @@ data class FollowRecord(
             o.optString("title"), o.str("coverId"), o.optString("startDate"), o.optString("endDate"), o.str("color"),
             o.optLong("addedAt"), o.optInt("seenCount"), o.str("seenTakenAt"), o.optInt("notifiedCount"), o.optBoolean("gone"),
             o.optInt("lastCount"), o.optBoolean("needsPassword"), o.optString("ownerId"), o.optString("members", "[]"), o.optDouble("km", 0.0),
-            o.optString("route", "[]"), o.optString("stops", "[]"), o.optLong("shapeAt"),
+            o.optString("route", "[]"), o.optString("stops", "[]"), o.optLong("shapeAt"), o.optString("recent", "[]"), o.optString("spots", "[]"),
         )
     }
 }

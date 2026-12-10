@@ -239,11 +239,15 @@ object FollowBackend {
 
     /** A followed trip read again (title, cover, photo count), when the home page shows it; failures change nothing. */
     suspend fun refresh(key: String) = withContext(Dispatchers.IO) {
+        val before = FollowStore.find(key)?.lastCount
         runCatching { handle("GET", "/api/trips/${FollowIds.tripId(key)}", null) }
         runCatching { latestCount(key) }.getOrNull()?.let { c -> FollowStore.update(key) { it.copy(lastCount = c) } }
         // The line and the stops for the globe and Nu onderweg: when missing, or every few hours while the trip goes on.
         val r = FollowStore.find(key)
-        if (r != null && System.currentTimeMillis() - r.shapeAt > ShapeEvery) runCatching { shape(key) }
+        // Also straight away when photos came in (the strip shows the new ones) or are missing (a follow from before
+        // they were kept).
+        val grew = before != null && r != null && r.lastCount != before
+        if (r != null && (grew || System.currentTimeMillis() - r.shapeAt > ShapeEvery || ((r.recent == "[]" || r.spots == "[]") && r.lastCount > 0))) runCatching { shape(key) }
     }
 
     private const val ShapeEvery = 4 * 60 * 60 * 1000L
@@ -281,7 +285,19 @@ object FollowBackend {
                     .put("child", !s.isNull("parentStopId") && s.optString("parentStopId").isNotBlank()),
             )
         }
-        FollowStore.update(key) { it.copy(route = route.toString(), stops = stops.toString(), shapeAt = System.currentTimeMillis()) }
+        // The twelve newest photos, with where they were taken.
+        val media = JSONArray(call(key, "/media"))
+        val all = (0 until media.length()).map { media.getJSONObject(it) }.sortedByDescending { it.optString("takenAt") }
+        fun photo(m: JSONObject) = FollowNow.Photo(
+            m.getString("id"), m.optDouble("longitude").takeIf { !m.isNull("longitude") && !it.isNaN() }, m.optDouble("latitude").takeIf { !m.isNull("latitude") && !it.isNaN() }, m.optString("takenAt"),
+        )
+        fun json(list: List<FollowNow.Photo>) = JSONArray().also { a ->
+            list.forEach { p -> a.put(JSONObject().put("id", p.id).put("t", p.takenAt).put("lon", p.lon ?: JSONObject.NULL).put("lat", p.lat ?: JSONObject.NULL)) }
+        }
+        val recent = json(all.take(12).map(::photo))
+        // For the globe the whole trip, not only today's photos (all taken at one place): the newest at four places.
+        val spots = json(FollowNow.spread(all.filter { it.optString("assetType", "IMAGE") == "IMAGE" }.map(::photo), max = 4))
+        FollowStore.update(key) { it.copy(route = route.toString(), stops = stops.toString(), recent = recent.toString(), spots = spots.toString(), shapeAt = System.currentTimeMillis()) }
     }
 
     /** How many photos the trip has now: /latest, or on an older server (404) the list counted. Blocking. */

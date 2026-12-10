@@ -134,7 +134,7 @@ struct TravellersView: View {
     private var profile: some View {
         HStack(spacing: 14) {
             Avatar(userId: store.me?.id, hasAvatar: store.me?.hasAvatar ?? false, initial: String(name.prefix(1)),
-                   color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 52)
+                   color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 52, person: Guest.on && !store.live)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.outfit(20, 650)).foregroundStyle(Brand.ink)
                 Text("Jouw statistieken").font(.inter(13, 500)).foregroundStyle(Brand.inkSoft)

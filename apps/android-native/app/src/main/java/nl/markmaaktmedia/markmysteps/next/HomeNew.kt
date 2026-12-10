@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1366,6 +1367,10 @@ private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -
                     onScale = { globeScale = it },
                     centerLon = 14.0,
                     trips = FollowStore.trips.filter { it.route.isNotEmpty() },
+                    // A few of the newest photos on every followed trip, where they were taken (Mark: the globe was empty).
+                    pins = FollowStore.items.associate { r ->
+                        FollowIds.tripId(r.key) to r.spotPhotos().filter { it.lon != null && it.lat != null }.map { p -> GlobePin(FollowIds.mediaId(r.key, p.id), p.lon!! to p.lat!!) }
+                    },
                     style = GlobeStyle(
                         sphere = if (dark) Color(0xFF101418) else Color(0xFFEADFCE),
                         land = if (dark) Color(0xFF29313A) else Color(0xFFD8C9AD),
@@ -1407,7 +1412,7 @@ private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modif
         val start = runCatching { java.time.LocalDate.parse(r.startDate.take(10)) }.getOrNull() ?: return@mapNotNull null
         val end = runCatching { java.time.LocalDate.parse(r.endDate.take(10)) }.getOrNull() ?: return@mapNotNull null
         val day = FollowNow.day(start, end, today) ?: return@mapNotNull null
-        Triple(t, FollowNow.place(r.places(), today), day)
+        NowLine(t, r, FollowNow.place(r.places(), today), day)
     }
     AnimatedVisibility(on.isNotEmpty(), modifier, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         Column(Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(vertical = 8.dp)) {
@@ -1418,8 +1423,9 @@ private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modif
                     style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 13.5.sp, color = cs.primary),
                 )
             }
-            on.forEach { (trip, place, day) ->
+            on.forEach { (trip, r, place, day) ->
                 val who = trip.members.firstOrNull { it.role == "OWNER" }?.name?.takeIf { it.isNotBlank() }
+                val fresh = (r.lastCount - r.seenCount).coerceAtLeast(0)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).dip { onOpenTrip(trip) }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1444,10 +1450,37 @@ private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modif
                     }
                     LineIcon(Glyphs.chevronRight, cs.onSurfaceVariant, size = 20.dp, stroke = 2f)
                 }
+                // The newest photos, the new ones ringed in orange; under them how many there are and how many are new.
+                val photos = r.recentPhotos().take(5)
+                if (photos.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    photos.forEachIndexed { i, p ->
+                        // Newest first: the first ones are the new ones.
+                        val isNew = i < fresh
+                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(cs.surfaceContainerHighest).dip { onOpenTrip(trip) }) {
+                            RemotePhoto(FollowIds.mediaId(r.key, p.id), Modifier.fillMaxSize(), eager = true)
+                            if (isNew) Box(Modifier.matchParentSize().border(3.dp, cs.primary, RoundedCornerShape(16.dp)))
+                        }
+                    }
+                    repeat(5 - photos.size) { Spacer(Modifier.weight(1f)) }
+                }
+                if (r.lastCount > 0) Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        pluralStringResource(R.plurals.follow_now_photo_count, r.lastCount, r.lastCount),
+                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.5.sp, color = cs.onSurfaceVariant),
+                    )
+                    // New since the trip was last opened: the orange badge, as on the trip's card.
+                    if (fresh > 0) Text(
+                        stringResource(R.string.follow_badge, fresh), modifier = Modifier.padding(start = 8.dp).clip(CircleShape).background(cs.primary).padding(horizontal = 10.dp, vertical = 3.dp),
+                        style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 12.5.sp, color = cs.onPrimary),
+                    )
+                }
             }
         }
     }
 }
+
+/** One trip under way in Nu onderweg: the trip, what is kept of it, where they are today and which day it is. */
+private data class NowLine(val trip: Trip, val record: FollowRecord, val place: FollowNow.Place?, val day: Pair<Int, Int>)
 
 /** Signed in without a single trip yet: say so, and where to begin. */
 @Composable

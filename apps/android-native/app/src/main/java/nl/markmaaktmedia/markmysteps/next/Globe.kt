@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -519,6 +520,8 @@ fun Globe(
     shiftX: Float = 0f,
     /** The same, up or down, as a share of the height. */
     shiftY: Float = 0f,
+    /** Photos to show on the trip the tour frames, by trip id (the guest's home): round, where they were taken. */
+    pins: Map<String, List<GlobePin>> = emptyMap(),
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -528,7 +531,7 @@ fun Globe(
     val proj = remember { Ortho() }
 
     if (tour) {
-        TouringGlobe(trips, scene, rings, pens, proj, style, modifier, centerLon, showStops, onTripTap, onScale)
+        TouringGlobe(trips, scene, rings, pens, proj, style, modifier, centerLon, showStops, onTripTap, onScale, pins)
         return
     }
 
@@ -569,6 +572,7 @@ private fun TouringGlobe(
     showStops: Boolean,
     onTripTap: ((Trip) -> Unit)?,
     onScale: ((Float) -> Unit)?,
+    pins: Map<String, List<GlobePin>> = emptyMap(),
 ) {
     val density = LocalDensity.current.density
     val motion = remember { GlobeMotion(centerLon) }
@@ -694,7 +698,60 @@ private fun TouringGlobe(
                 drawJourney(motion, proj, style, pens)
             }
         }
-        cardTrip?.let { trip -> NameCard(trip, motion, tick, box) { currentOnTap?.invoke(trip) } }
+        cardTrip?.let { trip ->
+            pins[trip.id]?.forEachIndexed { i, pin ->
+                androidx.compose.runtime.key(trip.id, pin.photoId) {
+                    PhotoPin(pin, i, trip.color, motion, tick, box, { w, h -> aim(w, h) }, proj) { currentOnTap?.invoke(trip) }
+                }
+            }
+            NameCard(trip, motion, tick, box) { currentOnTap?.invoke(trip) }
+        }
+    }
+}
+
+/** A photo of a trip on the globe: where it was taken, and the trip's own app id for it. */
+data class GlobePin(val photoId: String, val at: LonLat)
+
+/**
+ * One photo on the trip the tour shows: a round photo in a ring of the trip's colour, standing on the spot where it
+ * was taken. It comes and goes with the name card, one after the other, and turns with the globe.
+ */
+@Composable
+private fun PhotoPin(pin: GlobePin, index: Int, color: Color, motion: GlobeMotion, tick: MutableLongState, box: FloatArray, aim: (Float, Float) -> Unit, proj: Ortho, onTap: () -> Unit) {
+    val density = LocalDensity.current.density
+    val size = 46f
+    val ring = legibleColor(color, false)
+    val seen = remember { booleanArrayOf(false) }
+    Box(
+        Modifier
+            .layout { measurable, _ ->
+                val px = (size * density).toInt()
+                val p = measurable.measure(Constraints.fixed(px, px))
+                layout(px, px) {
+                    tick.longValue
+                    if (box[0] <= 0f) return@layout
+                    aim(box[0], box[1])
+                    seen[0] = proj.project(pin.at.first, pin.at.second)
+                    // Standing on its spot: the bottom of the photo a little above the point.
+                    p.place((proj.px - px / 2f).toInt(), (proj.py - px - 6f * density).toInt())
+                }
+            }
+            .graphicsLayer {
+                tick.longValue
+                // After the card, one by one; on the far side of the globe, gone.
+                val o = ((motion.cardOpacity - 0.25f - index * 0.15f) / 0.45f).coerceIn(0f, 1f)
+                alpha = if (seen[0]) o else 0f
+                val grow = 0.6f + 0.4f * o
+                scaleX = grow; scaleY = grow
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+            }
+            .clip(CircleShape)
+            .background(ring)
+            .padding(2.5.dp)
+            .clip(CircleShape)
+            .clickable(remember { MutableInteractionSource() }, indication = null) { if (motion.cardOpacity > 0.6f) onTap() },
+    ) {
+        RemotePhoto(pin.photoId, Modifier.fillMaxSize(), eager = true)
     }
 }
 

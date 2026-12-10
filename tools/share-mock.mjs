@@ -97,6 +97,8 @@ function other(title, color, owner, from, to, places) {
     trip: { title, description: null, color, startDate: from, endDate: to, members: [{ userId: 'o1', role: 'OWNER', user: { displayName: owner } }],
       resolvedCoverId: 'm030', stats: { distanceKm: 920, countries: [st[0].countryCode], days: 10, photoCount: media.length, stops: st.length } },
     stops: st,
+    // The same pictures, taken at this trip's own places.
+    media: media.map((m, i) => ({ ...m, latitude: st[Math.floor((i / media.length) * st.length)].latitude, longitude: st[Math.floor((i / media.length) * st.length)].longitude })),
     route: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { userId: 'o1', displayName: owner }, geometry: { type: 'LineString', coordinates: ln } }] },
   };
 }
@@ -129,7 +131,7 @@ http.createServer((req, res) => {
       case 'session': return json(res, { token: 'tok' });
       case 'trip': return json(res, o?.trip ?? trip);
       case 'stops': return json(res, o?.stops ?? stops);
-      case 'media': return json(res, media);
+      case 'media': return json(res, o?.media ?? media);
       case 'notes': return json(res, notes);
       case 'comments': return json(res, comments);
       case 'route': return json(res, o?.route ?? route);

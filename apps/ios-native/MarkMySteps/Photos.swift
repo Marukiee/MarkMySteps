@@ -281,11 +281,18 @@ struct Avatar: View {
     let color: Color
     var ink: Color = .white
     var size: CGFloat
+    /// No account (a guest): the outline of a person, a curve and a circle, not a letter. A "G" read as Google (Mark).
+    var person = false
     @State private var image: UIImage?
 
     var body: some View {
-        Text(initial)
-            .font(.outfit(size * 0.4, 700))
+        Group {
+            if person {
+                Image(systemName: "person").font(.system(size: size * 0.42, weight: .medium))
+            } else {
+                Text(initial).font(.outfit(size * 0.4, 700))
+            }
+        }
             .foregroundStyle(ink)
             .frame(width: size, height: size)
             .background(color, in: .circle)

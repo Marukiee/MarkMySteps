@@ -768,4 +768,8 @@
     <string name="login_tab_account">Met account</string>
     <string name="login_no_account">Nog geen account?</string>
     <string name="login_have_account">Heb je al een account?</string>
+    <plurals name="follow_now_photo_count">
+        <item quantity="one">%d foto</item>
+        <item quantity="other">%d foto\'s</item>
+    </plurals>
 </resources>
