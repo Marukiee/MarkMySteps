@@ -196,10 +196,7 @@ fun DayStory(
 private fun StoryCard(body: String, own: Boolean) {
     val cs = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (own) cs.secondaryContainer.copy(alpha = 0.55f) else cs.surfaceContainerLow).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) {
-        // The little opening quote in the accent, as the web has on its story.
-        // Drawn without taking room, so the card is as tall as its words.
-        Text("“", style = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight(600), fontSize = 30.sp, color = cs.primary.copy(alpha = 0.5f)),
-            modifier = Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, minHeight = 0)); layout(0, 0) { p.place(-8.dp.roundToPx(), -14.dp.roundToPx()) } })
+        // No loose quote mark in the corner (Mark: it stood oddly on the web too); the words alone.
         Text(body, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(450), fontSize = 16.sp, lineHeight = 24.sp, color = cs.onSurface))
     }
 }

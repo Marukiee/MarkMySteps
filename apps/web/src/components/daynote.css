@@ -9,9 +9,10 @@
 .day-note-body {
   position: relative;
   margin: 0;
-  font-family: var(--font-display);
+  /* The page's own reading face, not the serif of the day names (Mark). */
+  font-family: var(--font-body);
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink);
   padding: 0.8rem 1rem;
   background: var(--paper-raised);
@@ -43,9 +44,9 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   background: var(--paper-raised);
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.55;
   resize: vertical;
   box-shadow: var(--shadow-s);
 }
@@ -63,8 +64,8 @@
   margin-top: 0.55rem;
 }
 
-/* The app's own buttons, a size down to sit inside the card. The card's text is
-   set in the display face; the buttons keep the body face like everywhere else. */
+/* The app's own buttons, a size down to sit inside the card, in the body face
+   like everywhere else. */
 .day-note-actions .btn {
   padding: 0.38rem 0.85rem;
   font-family: var(--font-body);

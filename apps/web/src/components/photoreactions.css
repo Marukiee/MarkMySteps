@@ -135,21 +135,59 @@
 
 .reaction-picker button:hover,
 .reaction-picker button:focus-visible {
-  background: color-mix(in srgb, var(--surface-high) 88%, var(--hover-ink));
+  /* A light grey on the dark picker, not a beige (Mark). */
+  background: rgb(255 255 255 / 0.12);
 }
 
 .reaction-picker button.on {
   background: rgb(255 255 255 / 0.18);
 }
 
-/* Who gave what, for the people on the trip. */
+/* Who liked it: one red heart, the names, "en 4 anderen" to open the rest. */
 .reaction-names {
   flex-basis: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
   margin: 0.2rem 0.5rem 0.3rem;
   max-width: 17rem;
-  color: rgb(255 255 255 / 0.7);
-  font-size: 0.78rem;
-  line-height: 1.4;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.reaction-names svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: #ff5a5f;
+}
+
+.reaction-names svg path {
+  fill: currentColor;
+}
+
+/* Opened: every name, scrolling when there are very many. */
+.reaction-names.all {
+  max-height: 9rem;
+  overflow-y: auto;
+}
+
+.reaction-picker .reaction-names-more {
+  display: inline;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reaction-picker .reaction-names-more:hover {
+  background: none;
 }
 
 .reaction-picker:has(.reaction-names) {

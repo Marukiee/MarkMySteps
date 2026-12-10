@@ -147,13 +147,13 @@
   height: clamp(236px, 30vw, 380px);
 }
 
-/* Really wide (Mark: the cover was a long strip): the cover with its name on the right, and the figures beside it
-   on the left, two by two and large. One group as Material You joins them: big round corners on its outside, small
-   ones where the parts meet, thin seams between them, as the cover and its tiles on a phone. Only with a photo; a
-   trip without one keeps its coloured card. */
+/* Really wide (Mark: the cover was a long strip, and then the figures were big empty boxes beside it): the cover
+   large with its name, and the figures as a narrow column of four beside it, number and word on one line. One group
+   as Material You joins them: big round corners on its outside, small ones where the parts meet, thin seams. Only
+   with a photo; a trip without one keeps its coloured card. */
 @media (min-width: 900px) {
   .share-view .td-cover-block:has(.td-cover.has-photo) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-columns: minmax(220px, 0.36fr) minmax(0, 1fr);
     grid-template-areas: 'facts photo';
     gap: 4px;
   }
@@ -161,7 +161,7 @@
   .share-view .td-cover.has-photo {
     grid-area: photo;
     height: auto;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 16 / 10;
     border-radius: 6px 32px 32px 6px;
   }
 
@@ -173,33 +173,37 @@
   .share-view .td-cover-block:has(.td-cover.has-photo) .td-facts {
     grid-area: facts;
     grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
     gap: 4px;
   }
 
   .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact {
-    align-content: end;
-    padding: 22px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: baseline;
+    column-gap: 10px;
+    padding: 0 26px;
     border-radius: 6px;
   }
 
-  /* Only the group's outer corners round: top left and bottom left here, the cover has the right ones. */
-  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact:nth-child(1) {
+  /* Only the group's outer corners round: the top and bottom left here, the cover has the right ones. */
+  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact:first-child {
     border-top-left-radius: 32px;
   }
 
-  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact:nth-child(3) {
+  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact:last-child {
     border-bottom-left-radius: 32px;
   }
 
   .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact-value {
-    font-size: clamp(34px, 3.6vw, 48px);
+    font-size: clamp(30px, 2.8vw, 40px);
     line-height: 1.1;
   }
 
   .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact-label {
-    font-size: 16px;
+    font-size: 17px;
   }
 }
 
@@ -281,8 +285,8 @@
 }
 
 /* The newest photos: the places row's own tiles, with how many are new beside the title. */
-/* Under the map: to the newest photos, the three newest as small round photos at its start. The look of a
-   second button (the Routeplanner tab): a beige one step darker than the page, grey-blue ink. */
+/* Under the map: to the newest photos, the three newest as small round photos at its start. In the cover's own
+   colour as Nu onderweg beside it, a fuller tone of it so the two read apart (Mark: the grey beige did not belong). */
 .share-newest-button {
   display: flex;
   align-items: center;
@@ -291,16 +295,29 @@
   padding: 10px 16px 10px 10px;
   border: 0;
   border-radius: 999px;
-  background: var(--surface-highest);
-  color: var(--ink-soft);
+  background: var(--button);
+  color: var(--on-button);
   font: 650 15px/20px var(--font-brand);
   text-align: left;
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), background 0.15s;
 }
 
+.cover-toned .share-newest-button {
+  background: hsl(var(--cover-h) var(--cover-sat) 81%);
+  color: var(--cover-ink);
+}
+
+:root[data-theme='dark'] .cover-toned .share-newest-button {
+  background: hsl(var(--cover-h) calc(var(--cover-sat) * 0.6) 30%);
+}
+
 .share-newest-button:hover {
-  background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
+  background: color-mix(in srgb, var(--button) 90%, var(--on-button));
+}
+
+.cover-toned .share-newest-button:hover {
+  background: hsl(var(--cover-h) var(--cover-sat) 77%);
 }
 
 .share-newest-button:active {
@@ -317,7 +334,7 @@
   height: 34px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--surface-highest);
+  border: 2px solid hsl(var(--cover-h, 30) var(--cover-sat, 40%) 92%);
 }
 
 .share-newest-faces img + img {

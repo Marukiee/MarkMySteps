@@ -81,7 +81,8 @@ object Glyphs {
     val camera = listOf(P("M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"), C(12f, 13f, 3.2f))
     val arrowRight = listOf(P("M5 12h14"), P("m13 6 6 6-6 6"))
     val cloud = listOf(P("M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"))
-    val heart = listOf(P("M12 20.2s-7.6-4.6-7.6-10.4A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.6 2.7c0 5.8-7.6 10.4-7.6 10.4Z"))
+    // A heart that reads as one at a glance: two round tops and a point (Mark: the old one was a blob), as on the web.
+    val heart = listOf(P("M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"))
     val comment = listOf(P("M20.5 11.6a8.1 8.1 0 0 1-11.7 7.3L3.8 20l1.2-4.7a8.1 8.1 0 1 1 15.5-3.7Z"))
     val send = listOf(P("M4.5 12h11"), P("M3.6 4.4 20.4 12 3.6 19.6l2.6-7.6Z"))
     val rain = listOf(P("M7 15h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 7 15Z"), P("M9 18l-1 2M13 18l-1 2M17 18l-1 2"))

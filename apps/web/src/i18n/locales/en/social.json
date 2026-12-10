@@ -84,6 +84,8 @@
   "social.reactions.clap": "Applause",
   "social.reactions.likes_one": "{count} like",
   "social.reactions.likes_other": "{count} likes",
+  "social.reactions.others_one": "and 1 other",
+  "social.reactions.others_other": "and {count} others",
   "social.reactions.change": "Change your like",
   "social.reactions.like": "Like",
   "social.reactions.unlike": "Remove like",

@@ -159,6 +159,40 @@ export function ReactionBadge({ summary, onOpen }: { summary: { kind: string; co
   );
 }
 
+/** How many names show before "en 4 anderen". */
+const NAMES_SHOWN = 3;
+
+/**
+ * Who liked a photo, under the picker: one red heart and the names (Mark: not an emoji before every name). A long
+ * list shows the first three and "en 4 anderen", which opens the rest; likes from visitors without a name only
+ * count.
+ */
+function ReactionNames({ names, total }: { names: string[]; total: number }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? names : names.slice(0, NAMES_SHOWN);
+  const rest = Math.max(0, total - shown.length);
+  const hiddenNamed = names.length - shown.length;
+  return (
+    <p className={`reaction-names ${all ? 'all' : ''}`}>
+      <Icon name="heart" size={13} />
+      <span>
+        {shown.join(', ')}
+        {rest > 0 &&
+          (hiddenNamed > 0 ? (
+            <>
+              {' '}
+              <button type="button" className="reaction-names-more" onClick={() => setAll(true)}>
+                {t('social.reactions.others', { count: rest })}
+              </button>
+            </>
+          ) : (
+            <> {t('social.reactions.others', { count: rest })}</>
+          ))}
+      </span>
+    </p>
+  );
+}
+
 /**
  * In the viewer, bottom left: a like button. A tap opens the five to choose
  * from; the button then shows your own pick, and the total beside it. Tapping
@@ -226,11 +260,7 @@ export function ReactionBar({
               {r.emoji}
             </button>
           ))}
-          {names.length > 0 && (
-            <p className="reaction-names">
-              {names.map((n) => `${EMOJI[n.kind] ?? ''} ${n.name}`).join(' · ')}
-            </p>
-          )}
+          {names.length > 0 && <ReactionNames names={names.map((n) => n.name)} total={total} />}
         </div>
       )}
       <button
