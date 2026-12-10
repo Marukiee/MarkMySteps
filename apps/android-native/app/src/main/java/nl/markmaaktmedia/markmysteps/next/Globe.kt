@@ -109,7 +109,7 @@ import kotlin.math.sqrt
  */
 
 /** A land ring with the cap around it, so rings on the far side are skipped unprojected. */
-private class LandRing(val pts: DoubleArray, val vx: Double, val vy: Double, val vz: Double, val minDot: Double)
+private class LandRing(val pts: DoubleArray, val vx: Double, val vy: Double, val vz: Double, val minDot: Double, val reach: Double, val xyz: FloatArray)
 
 private val landCache = HashMap<String, List<LandRing>>()
 
@@ -164,7 +164,16 @@ private fun landRing(ring: JSONArray): LandRing {
         reach = max(reach, acos(d.coerceIn(-1.0, 1.0)))
     }
     // Visible when some of it is within 90 degrees of the centre, two spare.
-    return LandRing(flat, x, y, z, -sin(reach + 0.035))
+    // Every point as a unit vector, so a frame projects it with a few multiplications instead of sines.
+    val xyz = FloatArray(ring.length() * 3)
+    for (j in 0 until ring.length()) {
+        val la = flat[j * 2 + 1] * RAD
+        val lo = flat[j * 2] * RAD
+        xyz[j * 3] = (cos(la) * cos(lo)).toFloat()
+        xyz[j * 3 + 1] = (cos(la) * sin(lo)).toFloat()
+        xyz[j * 3 + 2] = sin(la).toFloat()
+    }
+    return LandRing(flat, x, y, z, -sin(reach + 0.035), reach, xyz)
 }
 
 private const val RAD = PI / 180.0
@@ -188,6 +197,8 @@ internal class Ortho {
         private set
     private var sinLat0 = 0.0
     private var cosLat0 = 1.0
+    private var sinLon0 = 0.0
+    private var cosLon0 = 1.0
     var px = 0f
         private set
     var py = 0f
@@ -201,6 +212,24 @@ internal class Ortho {
         this.r = r
         sinLat0 = sin(lat0 * RAD)
         cosLat0 = cos(lat0 * RAD)
+        sinLon0 = sin(lon0 * RAD)
+        cosLon0 = cos(lon0 * RAD)
+    }
+
+    /** [project] for a point given as a unit vector: the same result, without trigonometry. */
+    fun projectUnit(ux: Float, uy: Float, uz: Float): Boolean {
+        val x = uy * cosLon0 - ux * sinLon0
+        val c = ux * cosLon0 + uy * sinLon0
+        val y = cosLat0 * uz - sinLat0 * c
+        if (sinLat0 * uz + cosLat0 * c >= 0) {
+            px = cx + (x * r).toFloat()
+            py = cy - (y * r).toFloat()
+            return true
+        }
+        val len = max(1e-9, hypot(x, y))
+        px = cx + (x / len * r).toFloat()
+        py = cy - (y / len * r).toFloat()
+        return false
     }
 
     /** True on the near side; a far point is put on the rim, which closes land shapes there. */
@@ -473,6 +502,7 @@ private class Pens(d: Float, routeWidth: Float) {
     val land = Path().apply { fillType = PathFillType.EvenOdd }
     val path = Path()
     var scratch = FloatArray(4096)
+    var zones = IntArray(4096)
     val route = Stroke(width = routeWidth * d, cap = StrokeCap.Round, join = StrokeJoin.Round)
     val upcoming = Stroke(
         width = 1.8f * d, cap = StrokeCap.Round, join = StrokeJoin.Round,
@@ -522,6 +552,8 @@ fun Globe(
     shiftY: Float = 0f,
     /** Photos to show on the trip the tour frames, by trip id (the guest's home): round, where they were taken. */
     pins: Map<String, List<GlobePin>> = emptyMap(),
+    /** The tour zooms in until a trip fills about half the globe, with the fine coast (the guest's home). */
+    closeUp: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -531,7 +563,7 @@ fun Globe(
     val proj = remember { Ortho() }
 
     if (tour) {
-        TouringGlobe(trips, scene, rings, pens, proj, style, modifier, centerLon, showStops, onTripTap, onScale, pins)
+        TouringGlobe(trips, scene, rings, pens, proj, style, modifier, centerLon, showStops, onTripTap, onScale, pins, closeUp)
         return
     }
 
@@ -573,9 +605,18 @@ private fun TouringGlobe(
     onTripTap: ((Trip) -> Unit)?,
     onScale: ((Float) -> Unit)?,
     pins: Map<String, List<GlobePin>> = emptyMap(),
+    closeUp: Boolean = false,
 ) {
     val density = LocalDensity.current.density
+    val context = LocalContext.current
     val motion = remember { GlobeMotion(centerLon) }
+    motion.closeUp = closeUp
+    // The fine coast for a close look, read off the main thread; the coarse one until then and when zoomed out.
+    var fine by remember { mutableStateOf<List<LandRing>?>(null) }
+    if (closeUp) LaunchedEffect(Unit) { fine = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { land(context, "land50.json") } }
+    val currentPins by rememberUpdatedState(pins)
+    val pinFrame = remember { PinFrame() }
+    val cardRect = remember { FloatArray(4) }
     // Trips the tour can frame: anything with a place on the map, biggest first.
     val tourTrips = remember(trips) { trips.filter { it.route.isNotEmpty() || it.stops.isNotEmpty() }.map(::TourTrip).sortedByDescending { it.size } }
     val currentTrips by rememberUpdatedState(tourTrips)
@@ -623,14 +664,21 @@ private fun TouringGlobe(
                 motion.cardX = proj.px
                 motion.cardY = proj.py
             }
-            val shown = id?.let { i -> currentTrips.firstOrNull { it.id == i }?.trip }
+            val shownTour = id?.let { i -> currentTrips.firstOrNull { it.id == i } }
+            val shown = shownTour?.trip
             if (cardTrip != shown) cardTrip = shown
+            if (box[0] > 0f) {
+                aim(box[0], box[1])
+                pinFrame.lay(shown?.let { currentPins[it.id] }.orEmpty(), proj, box[0], box[1], density, if (motion.cardOpacity > 0.05f) cardRect else null, dt, shownTour)
+            }
             tick.longValue++
         }
     }
 
     Box(
         modifier
+            // Its own layer: a new frame of the globe redraws only the globe, not the page around it.
+            .graphicsLayer()
             .onSizeChanged {
                 box[0] = it.width.toFloat()
                 box[1] = it.height.toFloat()
@@ -693,18 +741,19 @@ private fun TouringGlobe(
             aim(size.width, size.height)
             clipRect {
                 drawCircle(style.sphere, proj.r, Offset(proj.cx, proj.cy))
-                drawLand(rings, proj, style.land, pens)
+                drawLand(fine?.takeIf { motion.scale > 2.2 } ?: rings, proj, style.land, pens)
                 drawScene(scene, proj, style, pens, showStops, motion)
                 drawJourney(motion, proj, style, pens)
             }
+            cardTrip?.let { drawPinStems(pinFrame, motion, legibleColor(it.color, false), style.sphere) }
         }
         cardTrip?.let { trip ->
-            pins[trip.id]?.forEachIndexed { i, pin ->
+            pins[trip.id]?.take(PinFrame.MAX)?.forEachIndexed { i, pin ->
                 androidx.compose.runtime.key(trip.id, pin.photoId) {
-                    PhotoPin(pin, i, trip.color, motion, tick, box, { w, h -> aim(w, h) }, proj) { currentOnTap?.invoke(trip) }
+                    PhotoPin(pin, i, trip.color, motion, tick, pinFrame) { currentOnTap?.invoke(trip) }
                 }
             }
-            NameCard(trip, motion, tick, box) { currentOnTap?.invoke(trip) }
+            NameCard(trip, motion, tick, box, cardRect) { currentOnTap?.invoke(trip) }
         }
     }
 }
@@ -712,42 +761,164 @@ private fun TouringGlobe(
 /** A photo of a trip on the globe: where it was taken, and the trip's own app id for it. */
 data class GlobePin(val photoId: String, val at: LonLat)
 
+/** Size of a photo on the globe, its ring and the stem down to its spot, in dp. */
+private const val PIN_DP = 64f
+private const val PIN_STEM_DP = 16f
+
 /**
- * One photo on the trip the tour shows: a round photo in a ring of the trip's colour, standing on the spot where it
- * was taken. It comes and goes with the name card, one after the other, and turns with the globe.
+ * Where the photos of the trip on show stand this frame: above their spot on a short stem, pushed apart so they never
+ * cover each other or the name card (Mark: they overlapped and were hard to see), and eased so they glide, not jump.
+ */
+private class PinFrame {
+    var n = 0
+    val ax = FloatArray(MAX)
+    val ay = FloatArray(MAX)
+    val x = FloatArray(MAX)
+    val y = FloatArray(MAX)
+    val seen = BooleanArray(MAX)
+    private val tx = FloatArray(MAX)
+    private val ty = FloatArray(MAX)
+    private var placed = ""
+
+    fun lay(pins: List<GlobePin>, proj: Ortho, w: Float, h: Float, density: Float, card: FloatArray?, dt: Double, trip: TourTrip?) {
+        n = min(MAX, pins.size)
+        val size = PIN_DP * density
+        val lift = size / 2 + PIN_STEM_DP * density
+        // Around the trip, not on it (Mark: see the trip itself): each photo outward from the trip's middle, just
+        // beyond its route, on a stem to its spot.
+        var ox = Float.NaN
+        var oy = 0f
+        var ring = 0f
+        if (trip != null && proj.project(trip.groundCentre.first, trip.groundCentre.second)) {
+            ox = proj.px
+            oy = proj.py
+            ring = (proj.r * sin(min(PI / 2, trip.groundSpread * PI / 180))).toFloat() + 6f * density + size / 2
+        }
+        for (i in 0 until n) {
+            seen[i] = proj.project(pins[i].at.first, pins[i].at.second)
+            ax[i] = proj.px
+            ay[i] = proj.py
+            val dx = ax[i] - ox
+            val dy = ay[i] - oy
+            val d = hypot(dx, dy)
+            if (ox.isNaN() || d < 1f) {
+                tx[i] = ax[i]
+                ty[i] = ay[i] - lift
+            } else {
+                val out = max(ring, d + lift)
+                tx[i] = ox + dx / d * out
+                ty[i] = oy + dy / d * out
+            }
+        }
+        val gap = size + 8f * density
+        val edge = size / 2 + 6f * density
+        repeat(14) {
+            for (i in 0 until n) for (j in i + 1 until n) {
+                if (!seen[i] || !seen[j]) continue
+                var dx = tx[j] - tx[i]
+                var dy = ty[j] - ty[i]
+                var d = hypot(dx, dy)
+                if (d >= gap) continue
+                // On the same spot: side by side, the newest on the left.
+                if (d < 0.5f) { dx = 1f; dy = 0f; d = 1f }
+                val push = (gap - d) / 2
+                tx[i] -= dx / d * push; ty[i] -= dy / d * push
+                tx[j] += dx / d * push; ty[j] += dy / d * push
+            }
+            if (card != null && card[2] > 0f) for (i in 0 until n) {
+                // Off the name card, the shortest way out.
+                val cx = tx[i].coerceIn(card[0], card[0] + card[2])
+                val cy = ty[i].coerceIn(card[1], card[1] + card[3])
+                val dx = tx[i] - cx
+                val dy = ty[i] - cy
+                val d = hypot(dx, dy)
+                val need = size / 2 + 6f * density
+                if (d >= need) continue
+                if (d < 0.5f) ty[i] = card[1] - need else { tx[i] = cx + dx / d * need; ty[i] = cy + dy / d * need }
+            }
+            // Clear of the row with the logo at the top and of the cards over the foot of the globe.
+            val top = max(edge, h * 0.2f + size / 2)
+            val bottom = max(top, h * 0.8f - size / 2)
+            for (i in 0 until n) {
+                tx[i] = tx[i].coerceIn(edge, max(edge, w - edge))
+                ty[i] = ty[i].coerceIn(top, bottom)
+            }
+        }
+        // A new set starts where it belongs; after that the photos glide to where they are pushed.
+        val key = pins.take(n).joinToString { it.photoId }
+        val k = if (key != placed) 1f else (1 - 0.0005.pow(dt)).toFloat()
+        placed = key
+        for (i in 0 until n) {
+            x[i] += (tx[i] - x[i]) * k
+            y[i] += (ty[i] - y[i]) * k
+        }
+    }
+
+    companion object {
+        const val MAX = 4
+    }
+}
+
+/** How far photo [index] has come out: one after the other, after the name card. */
+private fun pinShown(motion: GlobeMotion, index: Int) = ((motion.cardOpacity - 0.22f - index * 0.13f) / 0.42f).coerceIn(0f, 1f)
+
+/** A spring's end: a little past full size and back, for a photo popping out of its spot. */
+private fun popOut(t: Float): Float {
+    val c = 1.2f
+    val u = t - 1f
+    return 1f + (c + 1f) * u * u * u + c * u * u
+}
+
+/** The stems and the dots on the photo spots, under the photos. */
+private fun DrawScope.drawPinStems(frame: PinFrame, motion: GlobeMotion, color: Color, rim: Color) {
+    for (i in 0 until frame.n) {
+        if (!frame.seen[i]) continue
+        val o = pinShown(motion, i)
+        if (o <= 0f) continue
+        val t = 1f - (1f - o) * (1f - o)
+        val px = frame.ax[i] + (frame.x[i] - frame.ax[i]) * t
+        val py = frame.ay[i] + (frame.y[i] - frame.ay[i]) * t
+        val a = min(1f, o * 2f)
+        drawLine(color.copy(alpha = a), Offset(frame.ax[i], frame.ay[i]), Offset(px, py), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(rim.copy(alpha = a), 5.dp.toPx(), Offset(frame.ax[i], frame.ay[i]))
+        drawCircle(color.copy(alpha = a), 3.5.dp.toPx(), Offset(frame.ax[i], frame.ay[i]))
+    }
+}
+
+/**
+ * One photo on the trip the tour shows: a round photo in a ring of the trip's colour on a stem from the spot where it
+ * was taken. It pops out of that spot after the name card, one after the other, and goes back into it the same way.
  */
 @Composable
-private fun PhotoPin(pin: GlobePin, index: Int, color: Color, motion: GlobeMotion, tick: MutableLongState, box: FloatArray, aim: (Float, Float) -> Unit, proj: Ortho, onTap: () -> Unit) {
+private fun PhotoPin(pin: GlobePin, index: Int, color: Color, motion: GlobeMotion, tick: MutableLongState, frame: PinFrame, onTap: () -> Unit) {
     val density = LocalDensity.current.density
-    val size = 46f
     val ring = legibleColor(color, false)
-    val seen = remember { booleanArrayOf(false) }
     Box(
         Modifier
             .layout { measurable, _ ->
-                val px = (size * density).toInt()
+                val px = (PIN_DP * density).toInt()
                 val p = measurable.measure(Constraints.fixed(px, px))
                 layout(px, px) {
                     tick.longValue
-                    if (box[0] <= 0f) return@layout
-                    aim(box[0], box[1])
-                    seen[0] = proj.project(pin.at.first, pin.at.second)
-                    // Standing on its spot: the bottom of the photo a little above the point.
-                    p.place((proj.px - px / 2f).toInt(), (proj.py - px - 6f * density).toInt())
+                    if (index >= frame.n) return@layout
+                    // Out of its spot along the stem as it comes.
+                    val t = pinShown(motion, index).let { 1f - (1f - it) * (1f - it) }
+                    val cx = frame.ax[index] + (frame.x[index] - frame.ax[index]) * t
+                    val cy = frame.ay[index] + (frame.y[index] - frame.ay[index]) * t
+                    p.place((cx - px / 2f).roundToInt(), (cy - px / 2f).roundToInt())
                 }
             }
             .graphicsLayer {
                 tick.longValue
-                // After the card, one by one; on the far side of the globe, gone.
-                val o = ((motion.cardOpacity - 0.25f - index * 0.15f) / 0.45f).coerceIn(0f, 1f)
-                alpha = if (seen[0]) o else 0f
-                val grow = 0.6f + 0.4f * o
+                val o = pinShown(motion, index)
+                // On the far side of the globe, gone.
+                alpha = if (index < frame.n && frame.seen[index]) min(1f, o * 2.5f) else 0f
+                val grow = popOut(o).coerceAtLeast(0f)
                 scaleX = grow; scaleY = grow
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
             }
             .clip(CircleShape)
             .background(ring)
-            .padding(2.5.dp)
+            .padding(3.dp)
             .clip(CircleShape)
             .clickable(remember { MutableInteractionSource() }, indication = null) { if (motion.cardOpacity > 0.6f) onTap() },
     ) {
@@ -781,7 +952,7 @@ private fun nameCardPath(size: androidx.compose.ui.geometry.Size, side: Int, rad
 
 /** The name card of the trip on show: it unfolds from the trip's dot and opens the trip. */
 @Composable
-private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, box: FloatArray, onTap: () -> Unit) {
+private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, box: FloatArray, rect: FloatArray, onTap: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
     val density = LocalDensity.current.density
@@ -826,6 +997,8 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                     val y = (cardY - p.height / 2f).coerceIn(margin, max(margin, h - p.height - margin))
                     origin[0] = (cardX - x) / p.width
                     origin[1] = (cardY - y) / p.height
+                    // Where it stands, so the photos keep clear of it.
+                    rect[0] = x; rect[1] = y; rect[2] = p.width.toFloat(); rect[3] = p.height.toFloat()
                     p.place(x.roundToInt(), y.roundToInt())
                 }
             }
@@ -861,25 +1034,52 @@ private fun DrawScope.drawLand(rings: List<LandRing>, proj: Ortho, color: Color,
     val path = pens.land
     path.rewind()
     path.fillType = PathFillType.EvenOdd
+    // How far from the centre of the view the screen reaches, as an angle on the globe: zoomed in, only the land
+    // near that part is worked out (the fine coast has many points).
+    val corner = max(hypot(proj.cx, proj.cy), hypot(size.width - proj.cx, size.height - proj.cy))
+        .let { max(it, max(hypot(proj.cx, size.height - proj.cy), hypot(size.width - proj.cx, proj.cy))) }
+    val view = if (corner >= proj.r) PI / 2 else asin((corner / proj.r).toDouble())
+    // A band around the screen: points beyond it are pulled onto its edge and a run of them on one side becomes its two
+    // ends, so a zoomed-in coast draws only what is near the screen. Inside the screen the shape stays exactly the same.
+    val minX = -size.width * 0.5f
+    val maxX = size.width * 1.5f
+    val minY = -size.height * 0.5f
+    val maxY = size.height * 1.5f
     for (ring in rings) {
-        if (proj.facing(ring.vx, ring.vy, ring.vz) <= ring.minDot) continue
+        val facing = proj.facing(ring.vx, ring.vy, ring.vz)
+        if (facing <= ring.minDot) continue
+        if (view < PI / 2 && facing <= cos(min(PI, view + ring.reach + 0.035))) continue
         val n = ring.pts.size / 2
         if (pens.scratch.size < n * 2) pens.scratch = FloatArray(n * 2)
+        if (pens.zones.size < n) pens.zones = IntArray(n)
         val pts = pens.scratch
+        val zones = pens.zones
+        val xyz = ring.xyz
         var anyNear = false
-        var anyOnScreen = false
+        var common = 15
         for (i in 0 until n) {
-            if (proj.project(ring.pts[i * 2], ring.pts[i * 2 + 1])) anyNear = true
+            if (proj.projectUnit(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2])) anyNear = true
             val x = proj.px
             val y = proj.py
-            if (x > -size.width && x < size.width * 2 && y > -size.height && y < size.height * 2) anyOnScreen = true
-            pts[i * 2] = x
-            pts[i * 2 + 1] = y
+            val zone = (if (x < minX) 1 else if (x > maxX) 2 else 0) or (if (y < minY) 4 else if (y > maxY) 8 else 0)
+            zones[i] = zone
+            common = common and zone
+            pts[i * 2] = x.coerceIn(minX, maxX)
+            pts[i * 2 + 1] = y.coerceIn(minY, maxY)
         }
-        if (!anyNear || !anyOnScreen) continue
-        path.moveTo(pts[0], pts[1])
-        for (i in 1 until n) path.lineTo(pts[i * 2], pts[i * 2 + 1])
-        path.close()
+        // Nothing on the near side, or all of it beyond one edge of the band.
+        if (!anyNear || common != 0) continue
+        var started = false
+        for (i in 0 until n) {
+            val z = zones[i]
+            val keep = z == 0 || z != zones[(i + n - 1) % n] || z != zones[(i + 1) % n]
+            if (!keep) continue
+            if (!started) {
+                path.moveTo(pts[i * 2], pts[i * 2 + 1])
+                started = true
+            } else path.lineTo(pts[i * 2], pts[i * 2 + 1])
+        }
+        if (started) path.close()
     }
     drawPath(path, color)
 }

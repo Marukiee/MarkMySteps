@@ -72,7 +72,15 @@ struct FollowSheet: View {
             .onAppear { focused = flow.step != .working }
             .onChange(of: flow.step) { _, step in focused = step != .working }
         }
-        .presentationDetents([.height(300)])
+        // Just tall enough for what it asks (Mark: with the keyboard up the sheet stood far too high, mostly empty).
+        .presentationDetents([.height(sheetHeight)])
+    }
+
+    private var sheetHeight: CGFloat {
+        switch flow.step {
+        case .password: 250
+        default: 190
+        }
     }
 }
 

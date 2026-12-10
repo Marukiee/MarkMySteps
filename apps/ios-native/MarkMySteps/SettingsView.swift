@@ -87,7 +87,6 @@ struct SettingsIcon: View {
 
 struct SettingsView: View {
     let onSignIn: () -> Void
-    var onRegister: () -> Void = {}
     /// Bumped when another tab is chosen: next time Instellingen opens on its main list.
     var resetToken = 0
     var request: SettingsRequest?
@@ -95,7 +94,9 @@ struct SettingsView: View {
     @State private var path: [SettingsSection] = Launch.section.flatMap { s in SettingsSection.allCases.first { $0.rawValue == s } }.map { [$0] } ?? []
 
     private var sections: [SettingsSection] {
-        SettingsSection.allCases.filter { $0 != .account && ($0 != .accounts || (store.live && (store.me?.admin ?? SettingsRemote.cachedAdmin))) }
+        // A guest keeps what works without an account (look, preferences, about), as on Android.
+        if Guest.on && !store.live { return [.weergave, .voorkeuren, .over] }
+        return SettingsSection.allCases.filter { $0 != .account && ($0 != .accounts || (store.live && (store.me?.admin ?? SettingsRemote.cachedAdmin))) }
     }
 
     var body: some View {
@@ -104,23 +105,24 @@ struct SettingsView: View {
                 if Guest.on && !store.live {
                     // A guest only follows trips; signing in is one tap away, and the follows stay.
                     Section {
-                        // What being a guest means and the way in: a wide Inloggen and the Account maken link under it,
-                        // as on the login page. Tracking your own trips is offered here, not on the guest home (Mark).
+                        // What being a guest means and one normal button that says both ways in (Mark): the login page
+                        // has Account maken too. Tracking your own trips is offered here, not on the guest home.
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Je gebruikt de app als gast").font(.outfit(20, 650)).foregroundStyle(Brand.ink)
-                            Text("Log in of maak een account om je eigen reizen bij te houden.").font(.inter(14.5, 450)).foregroundStyle(Brand.inkSoft)
-                            Button(action: onSignIn) { Text("Inloggen").font(.outfit(17, 650)).frame(maxWidth: .infinity).frame(height: 54) }
+                            Text("Met een account houd je ook je eigen reizen bij.").font(.inter(14.5, 450)).foregroundStyle(Brand.inkSoft)
+                            Button(action: onSignIn) { Text("Inloggen of account maken").font(.outfit(16, 650)).frame(maxWidth: .infinity).frame(height: 46) }
                                 .buttonStyle(.borderedProminent)
                                 .buttonBorderShape(.capsule)
                                 .tint(Brand.accent)
-                                .padding(.top, 12)
-                            SwitchLine(question: "Nog geen account?", action: "Account maken", onTap: onRegister)
+                                .padding(.top, 10)
                         }
-                        .padding(.top, 8)
+                        .padding(.vertical, 8)
                     }
                     .listRowBackground(Brand.raised)
                 }
-                Section {
+                // A guest has no account to show: the card above says so, and a second row with a person said it again
+                // in another look than the rows under it (Mark). As on Android.
+                if !(Guest.on && !store.live) { Section {
                     NavigationLink(value: SettingsSection.account) {
                         HStack(spacing: 14) {
                             Avatar(userId: store.me?.id, hasAvatar: store.me?.hasAvatar ?? false, initial: String(name.prefix(1)),
@@ -136,7 +138,7 @@ struct SettingsView: View {
                         .padding(.vertical, 4)
                     }
                 }
-                .listRowBackground(Brand.raised)
+                .listRowBackground(Brand.raised) }
                 Section {
                     ForEach(sections) { section in
                         NavigationLink(value: section) {
@@ -154,6 +156,8 @@ struct SettingsView: View {
                 .listRowBackground(Brand.raised)
             }
             .listStyle(.insetGrouped)
+            // Room between the big title and the first card (Mark: it sat right under it).
+            .contentMargins(.top, 12, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(Brand.paper)
             .navigationTitle("Instellingen")

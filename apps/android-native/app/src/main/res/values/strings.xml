@@ -753,7 +753,8 @@
     <string name="guest_local_hint">Prefer your own trips without a server?</string>
     <string name="guest_local_go">Start without a server</string>
     <string name="guest_settings_title">You are using the app as a guest</string>
-    <string name="guest_settings_body">Sign in or create an account to keep your own trips.</string>
+    <string name="guest_settings_body">With an account you keep your own trips too.</string>
+    <string name="guest_settings_button">Sign in or create an account</string>
     <string name="follow_now_label">On the road</string>
     <string name="follow_now_at">%1$s is in %2$s now</string>
     <string name="follow_now_at_noname">Now in %1$s</string>

@@ -132,25 +132,32 @@ internal class TourTrip(val trip: Trip) {
     /** The middle of everything the trip touches, as unit vectors (safe across the date line). */
     val centre: LonLat
     val spread: Double
+    /** The same for the trip on the ground only, without the flights there and back (a close look). */
+    val groundCentre: LonLat
+    val groundSpread: Double
 
     init {
-        val points = segments.flatten() + flights.flatten()
-        if (points.isEmpty()) {
-            centre = anchor
-            spread = 0.0
-        } else {
-            val rad = PI / 180
-            var x = 0.0
-            var y = 0.0
-            var z = 0.0
-            for ((lng, lat) in points) {
-                x += cos(lat * rad) * cos(lng * rad)
-                y += cos(lat * rad) * sin(lng * rad)
-                z += sin(lat * rad)
-            }
-            centre = atan2(y, x) / rad to atan2(z, hypot(x, y)) / rad
-            spread = points.maxOf { angle(centre, it) }
+        val all = middle(segments.flatten() + flights.flatten())
+        centre = all.first
+        spread = all.second
+        val ground = segments.flatten().takeIf { it.size >= 2 }?.let(::middle) ?: all
+        groundCentre = ground.first
+        groundSpread = ground.second
+    }
+
+    private fun middle(points: List<LonLat>): Pair<LonLat, Double> {
+        if (points.isEmpty()) return anchor to 0.0
+        val rad = PI / 180
+        var x = 0.0
+        var y = 0.0
+        var z = 0.0
+        for ((lng, lat) in points) {
+            x += cos(lat * rad) * cos(lng * rad)
+            y += cos(lat * rad) * sin(lng * rad)
+            z += sin(lat * rad)
         }
+        val c = atan2(y, x) / rad to atan2(z, hypot(x, y)) / rad
+        return c to points.maxOf { angle(c, it) }
     }
 
     /** Path and flights chained by matching ends; the first leg is the one nothing ends at. */
@@ -264,6 +271,8 @@ internal class GlobeMotion(startLon: Double) {
     var rotation = -startLon
     var tilt = 0.0
     var scale = 1.0
+    /** Frames a trip so it fills the globe instead of a fixed range (the guest's home, Mark: zoom in to see the trip). */
+    var closeUp = false
     private var targetScale = 1.0
     private var scaleV = 0.0
     private var tiltV = 0.0
@@ -442,13 +451,19 @@ internal class GlobeMotion(startLon: Double) {
             } else {
                 // Focus: the middle of the whole trip, a zoom from how far it reaches.
                 val trip = trips[min(tourIdx, trips.size - 1)]
-                val zoom = max(1.5, min(3.4, 46 / (trip.spread + 9)))
+                // Close up: the trip on the ground, not the flight from home, about half the screen across.
+                val mid = if (closeUp) trip.groundCentre else trip.centre
+                val zoom = if (closeUp) {
+                    max(1.5, min(9.0, 0.62 / sin((trip.groundSpread + 0.8) * PI / 180)))
+                } else max(1.5, min(3.4, 46 / (trip.spread + 9)))
                 // The finger is in charge while it is down.
                 if (!dragging) {
-                    val shortest = ((-trip.centre.first - rotation + 540) % 360 + 360) % 360 - 180
+                    val shortest = ((-mid.first - rotation + 540) % 360 + 360) % 360 - 180
                     rotation = ease(rotation, rotV, rotation + shortest, 2.4, dt).also { rotV = easeV }
-                    // A touch above centre: the fade eats the lower third.
-                    tilt = ease(tilt, tiltV, trip.centre.second - CENTER_LAT - 3, 5.2, dt).also { tiltV = easeV }
+                    // A touch above centre: the fade eats the lower third. Close up the trip stands in the middle of
+                    // what shows between the top row and the cards, its photos around it.
+                    val lift = if (closeUp) 3 / zoom else -3.0
+                    tilt = ease(tilt, tiltV, mid.second - CENTER_LAT + lift, 5.2, dt).also { tiltV = easeV }
                 }
                 targetScale = zoom
                 scale = ease(scale, scaleV, targetScale, 5.2, dt).also { scaleV = easeV }

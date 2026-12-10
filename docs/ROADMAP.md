@@ -93,6 +93,11 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       alleen volgen. Mark: release-vingerafdruk in ANDROID_CERT_SHA256, en
       voor de iPhone Associated Domains aanzetten, MMS_LINK_HOST zetten en
       APPLE_APP_ID geven.
+- [ ] Startpagina van een gast (10 dec): wereldbol met de gevolgde reizen, ingezoomd
+      op de reis over land, foto's in een kring eromheen op een steeltje naar hun
+      plek; kaart Nu onderweg met wie waar is, dag, strook nieuwste foto's en
+      aantal nieuw. Android klaar, iPhone volgt na Marks akkoord. Instellingen van
+      een gast: een knop Inloggen of account maken, geen Gast-rij (beide apps).
 
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
       de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en

@@ -375,7 +375,6 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                                 // switching tabs here showed the normal home for a moment on the way out (Mark). Guest
                                 // mode ends when signing in or up succeeds (enter); Reizen is the first tab again anyway.
                                 onSignIn = { if (!GuestMode.on) Data.signOut(); loginStart = 0; gate = "login" },
-                                onCreateAccount = { loginStart = 1; gate = "login" },
                             )
                             GuestMode.on -> GuestHome(dark, onLogoTap, onOpenTrip = { open = it }, onFollow = { link -> outside = "follow:${link.url}" })
                             key == "page1" -> TravellersPage(onOpenTrip = { id -> openTripId(id) }, onOpenRequests = { Data.openSettings = "accounts"; page = 2 })
@@ -1366,33 +1365,39 @@ private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -
                     onTripTap = onOpenTrip,
                     onScale = { globeScale = it },
                     centerLon = 14.0,
-                    trips = FollowStore.trips.filter { it.route.isNotEmpty() },
+                    trips = remember(FollowStore.trips) { FollowStore.trips.filter { it.route.isNotEmpty() } },
                     // A few of the newest photos on every followed trip, where they were taken (Mark: the globe was empty).
-                    pins = FollowStore.items.associate { r ->
-                        FollowIds.tripId(r.key) to r.spotPhotos().filter { it.lon != null && it.lat != null }.map { p -> GlobePin(FollowIds.mediaId(r.key, p.id), p.lon!! to p.lat!!) }
+                    pins = remember(FollowStore.items) {
+                        FollowStore.items.associate { r ->
+                            FollowIds.tripId(r.key) to r.spotPhotos().filter { it.lon != null && it.lat != null }.map { p -> GlobePin(FollowIds.mediaId(r.key, p.id), p.lon!! to p.lat!!) }
+                        }
                     },
                     style = GlobeStyle(
                         sphere = if (dark) Color(0xFF101418) else Color(0xFFEADFCE),
                         land = if (dark) Color(0xFF29313A) else Color(0xFFD8C9AD),
                         dark = dark,
                     ),
+                    // In close enough to see the trip itself (Mark).
+                    closeUp = true,
                     modifier = Modifier.fillMaxSize(),
                 )
+                // A short fade only: the cards below come up over the globe's foot (Mark: less fade on show).
                 Box(
-                    Modifier.fillMaxWidth().height(heroH * 0.38f).align(Alignment.BottomCenter)
-                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.8f to cs.background)),
+                    Modifier.fillMaxWidth().height(heroH * 0.24f).align(Alignment.BottomCenter)
+                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.75f to cs.background)),
                 )
                 Column(Modifier.padding(horizontal = Pad)) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     TopRow(onLogoTap, needle = { (globeScale - 1f) * 660f }, showProfile = false)
                 }
             }
-            Column(Modifier.padding(horizontal = Pad).offset(y = (-24).dp)) {
+            Column(Modifier.padding(horizontal = Pad).offset(y = (-64).dp)) {
                 MmsUpdateCard(Modifier.padding(bottom = 6.dp))
                 FollowNowCard(onOpenTrip, Modifier.padding(top = 6.dp))
                 FollowedSection(dark, onOpenTrip, onFollow, guest = true)
             }
-            Spacer(Modifier.height(120.dp))
+            // 64 less: the cards stand that much up into the globe.
+            Spacer(Modifier.height(56.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }

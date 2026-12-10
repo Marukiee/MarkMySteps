@@ -219,7 +219,7 @@ struct MainTabs: View {
             }
             .hidden(Guest.on)
             Tab("Instellingen", systemImage: "gearshape", value: AppTab.settings) {
-                SettingsView(onSignIn: onSignIn, onRegister: onRegister, resetToken: settingsReset, request: settingsRequest)
+                SettingsView(onSignIn: onSignIn, resetToken: settingsReset, request: settingsRequest)
             }
         }
         // The bar always stays whole, also while scrolling: never shrunk into a circle.
