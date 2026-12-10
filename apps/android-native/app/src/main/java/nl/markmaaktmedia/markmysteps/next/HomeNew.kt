@@ -1403,12 +1403,13 @@ private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -
 }
 
 /**
- * Nu onderweg: for every followed trip that is on today, who is where and which day it is (Mark), with the place
- * chosen as on the share page (FollowNow). One line per trip, so two trips under way are two lines; none on, no card.
+ * Nu onderweg: every followed trip that is on today as a big card, like your own trip under way on the home page
+ * with an account (Mark: the photo rows were too much). The cover edge to edge, which day it is as the big number,
+ * who is where now (the place chosen as on the share page, FollowNow), the trip's name, how many photos, and the
+ * three newest as small photos in the corner. None on, no cards.
  */
 @Composable
 private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modifier) {
-    val cs = MaterialTheme.colorScheme
     val today = java.time.LocalDate.now()
     val on = FollowStore.trips.mapNotNull { t ->
         val r = FollowIds.parse(t.id)?.first?.let { FollowStore.find(it) } ?: return@mapNotNull null
@@ -1419,56 +1420,72 @@ private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modif
         NowLine(t, r, FollowNow.place(r.places(), today), day)
     }
     AnimatedVisibility(on.isNotEmpty(), modifier, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(vertical = 8.dp)) {
-            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(cs.primary))
-                Text(
-                    stringResource(R.string.follow_now_label), modifier = Modifier.padding(start = 8.dp),
-                    style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 13.5.sp, color = cs.primary),
-                )
+        Column(Modifier.fillMaxWidth()) {
+            SectionTitle(stringResource(R.string.follow_now_label), Modifier.padding(top = 6.dp, bottom = 12.dp))
+            on.forEachIndexed { i, line ->
+                androidx.compose.runtime.key(line.trip.id) {
+                    FollowNowTrip(line, onOpenTrip, Modifier.padding(top = if (i == 0) 0.dp else 10.dp))
+                }
             }
-            on.forEach { (trip, r, place, day) ->
-                val who = trip.members.firstOrNull { it.role == "OWNER" }?.name?.takeIf { it.isNotBlank() }
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).dip { onOpenTrip(trip) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Cover(trip, Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)))
-                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                        Text(
-                            when {
-                                place == null -> trip.title
-                                who != null -> stringResource(R.string.follow_now_at, who, place.name)
-                                else -> stringResource(R.string.follow_now_at_noname, place.name)
-                            },
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp, lineHeight = 21.sp, color = cs.onSurface),
-                        )
-                        Text(
-                            if (place == null) stringResource(R.string.follow_now_day_only, day.first, day.second) else stringResource(R.string.follow_now_day, trip.title, day.first, day.second),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.5.sp, color = cs.onSurfaceVariant),
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                    LineIcon(Glyphs.chevronRight, cs.onSurfaceVariant, size = 20.dp, stroke = 2f)
+        }
+    }
+}
+
+/** One followed trip under way, as the big card of your own trip under way. */
+@Composable
+private fun FollowNowTrip(line: NowLine, onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modifier) {
+    val (trip, r, place, day) = line
+    val who = trip.members.firstOrNull { it.role == "OWNER" }?.name?.takeIf { it.isNotBlank() }
+    val deep = Color(0xFF1B2440).copy(alpha = 0.55f).compositeOver(trip.color)
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(deep).bouncyClickable(onClick = { onOpenTrip(trip) })) {
+        Cover(trip, Modifier.matchParentSize(), size = "preview", placeholder = "thumbnail")
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.5f to Color.Black.copy(alpha = 0.2f), 1f to Color.Black.copy(alpha = 0.62f))))
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            // Which day it is, big, as the countdown on your own card: "5" with "dag" and "van 11" beside it.
+            Row(Modifier.offset(y = (-NumberLift).dp)) {
+                Text("${day.first}", modifier = Modifier.alignByBaseline(), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, color = Color.White))
+                Column(Modifier.padding(start = 10.dp).alignBy(androidx.compose.ui.layout.LastBaseline)) {
+                    Text(stringResource(R.string.home_day_nth), modifier = Modifier.offset(y = 3.dp), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 18.sp, color = Color.White))
+                    Text(stringResource(R.string.home_of_days, day.second), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = 0.8f)))
                 }
-                // The newest photos and how many there are. No count of new ones: a day brings many (Mark).
-                val photos = r.recentPhotos().take(5)
-                if (photos.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    photos.forEach { p ->
-                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(cs.surfaceContainerHighest).dip { onOpenTrip(trip) }) {
-                            RemotePhoto(FollowIds.mediaId(r.key, p.id), Modifier.fillMaxSize(), eager = true)
-                        }
-                    }
-                    repeat(5 - photos.size) { Spacer(Modifier.weight(1f)) }
-                }
-                if (r.lastCount > 0) Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        pluralStringResource(R.plurals.follow_now_photo_count, r.lastCount, r.lastCount),
-                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.5.sp, color = cs.onSurfaceVariant),
-                    )
-                }
+            }
+            Row(Modifier.padding(top = (26 - NumberLift).dp.coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when {
+                        place == null -> trip.title
+                        who != null -> stringResource(R.string.follow_now_at, who, place.name)
+                        else -> stringResource(R.string.follow_now_at_noname, place.name)
+                    },
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 25.sp, letterSpacing = (-0.015).em, color = Color.White),
+                )
+                OngoingDot(Modifier.padding(start = 10.dp))
+            }
+            if (place != null) Text(
+                trip.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f)),
+            )
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip("${shortMonthName(trip.month)} ${trip.year}")
+                if (r.lastCount > 0) Chip(pluralStringResource(R.plurals.follow_now_photo_count, r.lastCount, r.lastCount))
+                Spacer(Modifier.weight(1f))
+                PhotoStack(r.recentPhotos().take(3).map { FollowIds.mediaId(r.key, it.id) }, ring = deep)
+            }
+        }
+    }
+}
+
+/** The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces. */
+@Composable
+private fun PhotoStack(ids: List<String>, ring: Color) {
+    if (ids.isEmpty()) return
+    val size = 34.dp
+    val step = 22.dp
+    Box(Modifier.width(size + step * (ids.size - 1)).height(size)) {
+        // The newest on top, at the end.
+        ids.reversed().forEachIndexed { i, id ->
+            Box(Modifier.offset(x = step * i).size(size).background(ring, CircleShape).padding(2.dp).clip(CircleShape)) {
+                RemotePhoto(id, Modifier.matchParentSize(), eager = true)
             }
         }
     }

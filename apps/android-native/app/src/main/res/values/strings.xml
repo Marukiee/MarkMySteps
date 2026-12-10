@@ -758,8 +758,6 @@
     <string name="follow_now_label">On the road</string>
     <string name="follow_now_at">%1$s is in %2$s now</string>
     <string name="follow_now_at_noname">Now in %1$s</string>
-    <string name="follow_now_day">%1$s · day %2$d of %3$d</string>
-    <string name="follow_now_day_only">Day %1$d of %2$d</string>
     <string name="follow_empty_title">Follow a trip</string>
     <string name="follow_empty_body">Got a link to a trip? Paste it here and follow the trip, without an account.</string>
     <string name="follow_clip_title">Follow this trip?</string>
