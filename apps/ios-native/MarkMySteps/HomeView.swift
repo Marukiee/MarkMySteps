@@ -455,34 +455,6 @@ struct SectionTitle: View {
     }
 }
 
-/// A trip under way: "onderweg" in green with a dot whose ring grows and fades every 1.8 s.
-struct OngoingPill: View {
-    var text = "onderweg"
-    @State private var pulse = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(Color(hex: 0x0A7D55))
-                .frame(width: 7, height: 7)
-                .background {
-                    Circle()
-                        .stroke(Color(hex: 0x0A7D55).opacity(pulse ? 0 : 0.5), lineWidth: pulse ? 1 : 3)
-                        .frame(width: pulse ? 19 : 7, height: pulse ? 19 : 7)
-                }
-            Text(text).font(.inter(12.5, 650)).foregroundStyle(Color(hex: 0x0A7D55))
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(.white.opacity(0.94), in: .capsule)
-        .onAppear {
-            guard !Launch.shot, !reduceMotion else { return }
-            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
-        }
-    }
-}
-
 /// White text on a soft white capsule, for cards with colour or a photo behind them.
 struct CardChip: View {
     let text: String
@@ -556,16 +528,18 @@ struct NextTripCard: View {
                 // Before the trip the days left; during it, which day of how many: "3e dag van 8".
                 let left = trip.startsInDays
                 let today = min(max((trip.start ?? trip.firstDay).map { (Format.calendar.dateComponents([.day], from: $0, to: Date()).day ?? 0) + 1 } ?? 1, 1), trip.days)
+                // During it "3 / van de 5 dagen / onderweg" (Mark: "3e dag" never stood well), as on Android. Before it
+                // the days left.
                 HStack(alignment: .lastTextBaseline, spacing: 10) {
                     // Big, its digits' top on the top of the ⋯ button (the font's room above them pulled away), as on Android.
-                    Text(left.map { "\($0)" } ?? "\(today)e")
+                    Text(left.map { "\($0)" } ?? "\(today)")
                         .font(.outfit(76, 800))
                         .tracking(-1.8)
                         .foregroundStyle(.white)
                     // Close together, and "tot vertrek" on the number's baseline (lastTextBaseline), as on Android.
                     VStack(alignment: .leading, spacing: -5) {
-                        Text(left == 1 || left == nil ? "dag" : "dagen").font(.outfit(17, 600)).foregroundStyle(.white)
-                        Text(left == nil ? "van \(trip.days)" : "tot vertrek").font(.inter(13, 500)).foregroundStyle(.white.opacity(0.8))
+                        Text(left == nil ? (trip.days == 1 ? "van 1 dag" : "van de \(trip.days) dagen") : left == 1 ? "dag" : "dagen").font(.outfit(17, 600)).foregroundStyle(.white)
+                        Text(left == nil ? "onderweg" : "tot vertrek").font(.inter(13, 500)).foregroundStyle(.white.opacity(0.8))
                     }
                 }
                 .padding(.top, -14)
@@ -576,11 +550,10 @@ struct NextTripCard: View {
                     .lineLimit(2)
                     .padding(.top, 22)
                 HStack(spacing: 6) {
-                    if trip.startsInDays == nil { OngoingPill() }
                     CardChip(text: "\(Format.shortMonth(trip.month)) \(trip.year)")
                     CardChip(text: "\(trip.days) dagen")
                     Spacer(minLength: 8)
-                    FaceStack(people: trip.people, extra: trip.extraPeople, ring: trip.coverId != nil ? .black.opacity(0.35) : deep)
+                    FaceStack(people: trip.people, extra: trip.extraPeople, ring: lightRing(trip.color))
                 }
                 .padding(.top, 10)
             }
@@ -612,7 +585,7 @@ struct BigTripCard: View {
                         if let km = trip.km { CardChip(text: Format.km(km)) }
                         Spacer(minLength: 8)
                         FollowBadge(trip: trip)
-                        FaceStack(people: trip.people, extra: trip.extraPeople, ring: Color(hex: 0x2A2F36))
+                        FaceStack(people: trip.people, extra: trip.extraPeople, ring: lightRing(trip.color))
                     }
                 }
                 .padding(20)
@@ -707,4 +680,12 @@ struct TripGroup<M: View>: View {
             }
         }
     }
+}
+
+/// The ring round faces on a card: a light tint of the trip's colour, as the photo under them is already shaded
+/// (Mark: the dark ring sank into it), as on Android.
+func lightRing(_ c: Color) -> Color {
+    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
+    return Color(red: r + (1 - r) * 0.72, green: g + (1 - g) * 0.72, blue: b + (1 - b) * 0.72)
 }

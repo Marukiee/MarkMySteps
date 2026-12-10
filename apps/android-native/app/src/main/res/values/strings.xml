@@ -277,8 +277,11 @@
     <string name="home_no_shared">Nobody has shared a trip with you yet</string>
     <string name="home_past">Past trips</string>
     <string name="home_shared">Shared</string>
-    <string name="home_day_nth">th day</string>
-    <string name="home_of_days">of %1$d, under way</string>
+    <plurals name="home_of_days">
+        <item quantity="one">of %d day</item>
+        <item quantity="other">of %d days</item>
+    </plurals>
+    <string name="home_under_way">under way</string>
     <string name="home_day">day</string>
     <string name="home_days">days</string>
     <string name="home_to_go">to go</string>

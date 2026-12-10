@@ -178,26 +178,6 @@
   color: color-mix(in srgb, currentColor 78%, transparent);
 }
 
-/* A small dot that breathes: this is happening now. */
-.share-now-pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
-  animation: shareNowPulse 2.2s ease-out infinite;
-}
-
-@keyframes shareNowPulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent);
-  }
-}
-
 .share-now-place {
   display: inline-flex;
   align-items: center;
@@ -232,6 +212,8 @@
   width: 100%;
   /* As close under what is above it as Nu onderweg is under the map: the three read as one group. */
   margin-top: -0.6rem;
+  /* And a little less room under it than between other parts: Plaatsen belongs with what comes after (Mark). */
+  margin-bottom: -0.75rem;
   padding: 10px 16px 10px 10px;
   border: 0;
   border-radius: 999px;

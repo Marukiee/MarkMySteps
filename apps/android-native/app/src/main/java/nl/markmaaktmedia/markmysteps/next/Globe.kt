@@ -618,6 +618,9 @@ private fun TouringGlobe(
     val currentPins by rememberUpdatedState(pins)
     val pinFrame = remember { PinFrame() }
     val cardRect = remember { FloatArray(4) }
+    // How wide the name card may be beside its dot, in steps of 8 dp: set by the frame loop only when it changes, so
+    // the card is measured again as the camera moves its dot, not every frame.
+    val cardRoom = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     // Trips the tour can frame: anything with a place on the map, biggest first.
     val tourTrips = remember(trips) { trips.filter { it.route.isNotEmpty() || it.stops.isNotEmpty() }.map(::TourTrip).sortedByDescending { it.size } }
     val currentTrips by rememberUpdatedState(tourTrips)
@@ -664,6 +667,9 @@ private fun TouringGlobe(
                 motion.cardVisible = at != null && proj.project(at.first, at.second)
                 motion.cardX = proj.px
                 motion.cardY = proj.py
+                val step = 8f * density
+                val room = floor((max(proj.px, box[0] - proj.px) - (9f + NAME_CARD_POINT + 6f) * density) / step) * step
+                if (room != cardRoom.floatValue) cardRoom.floatValue = room
             }
             val shownTour = id?.let { i -> currentTrips.firstOrNull { it.id == i } }
             val shown = shownTour?.trip
@@ -746,7 +752,6 @@ private fun TouringGlobe(
                 drawScene(scene, proj, style, pens, showStops, motion)
                 drawJourney(motion, proj, style, pens)
             }
-            cardTrip?.let { drawPinStems(pinFrame, motion, legibleColor(it.color, false), style.sphere) }
         }
         cardTrip?.let { trip ->
             pins[trip.id]?.take(PinFrame.MAX)?.forEachIndexed { i, pin ->
@@ -754,7 +759,7 @@ private fun TouringGlobe(
                     PhotoPin(pin, i, trip.color, motion, tick, pinFrame) { currentOnTap?.invoke(trip) }
                 }
             }
-            NameCard(trip, motion, tick, box, cardRect) { currentOnTap?.invoke(trip) }
+            NameCard(trip, motion, tick, box, cardRect, cardRoom) { currentOnTap?.invoke(trip) }
         }
     }
 }
@@ -768,7 +773,7 @@ internal val Trip.notStarted: Boolean get() = upcoming && (startsInDays ?: 0) > 
 /** A photo of a trip on the globe: where it was taken, and the trip's own app id for it. */
 data class GlobePin(val photoId: String, val at: LonLat)
 
-/** Size of a photo on the globe, its ring and the stem down to its spot, in dp. */
+/** Size of a photo on the globe with its ring, and the room between it and its spot, in dp. */
 private const val PIN_DP = 64f
 private const val PIN_STEM_DP = 16f
 
@@ -893,25 +898,10 @@ private fun popOut(t: Float): Float {
     return 1f + (c + 1f) * u * u * u + c * u * u
 }
 
-/** The stems and the dots on the photo spots, under the photos. */
-private fun DrawScope.drawPinStems(frame: PinFrame, motion: GlobeMotion, color: Color, rim: Color) {
-    for (i in 0 until frame.n) {
-        if (!frame.seen[i]) continue
-        val o = pinShown(motion, i)
-        if (o <= 0f) continue
-        val t = 1f - (1f - o) * (1f - o)
-        val px = frame.ax[i] + (frame.x[i] - frame.ax[i]) * t
-        val py = frame.ay[i] + (frame.y[i] - frame.ay[i]) * t
-        val a = min(1f, o * 2f)
-        drawLine(color.copy(alpha = a), Offset(frame.ax[i], frame.ay[i]), Offset(px, py), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(rim.copy(alpha = a), 5.dp.toPx(), Offset(frame.ax[i], frame.ay[i]))
-        drawCircle(color.copy(alpha = a), 3.5.dp.toPx(), Offset(frame.ax[i], frame.ay[i]))
-    }
-}
-
 /**
- * One photo on the trip the tour shows: a round photo in a ring of the trip's colour on a stem from the spot where it
- * was taken. It pops out of that spot after the name card, one after the other, and goes back into it the same way.
+ * One photo on the trip the tour shows: a round photo in a ring of the trip's colour, around the trip. It flies out of
+ * the spot where it was taken to its place after the name card, one after the other, and back into it the same way;
+ * no line stays between them (Mark: the lines were not nice).
  */
 @Composable
 private fun PhotoPin(pin: GlobePin, index: Int, color: Color, motion: GlobeMotion, tick: MutableLongState, frame: PinFrame, onTap: () -> Unit) {
@@ -976,7 +966,7 @@ private fun nameCardPath(size: androidx.compose.ui.geometry.Size, side: Int, rad
 
 /** The name card of the trip on show: it unfolds from the trip's dot and opens the trip. */
 @Composable
-private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, box: FloatArray, rect: FloatArray, onTap: () -> Unit) {
+private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, box: FloatArray, rect: FloatArray, room: androidx.compose.runtime.MutableFloatState, onTap: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
     val density = LocalDensity.current.density
@@ -998,12 +988,9 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                 // than the roomier side of its dot, so it always fits beside it instead of over it (Mark).
                 val off = (9f + NAME_CARD_POINT) * density
                 val margin = 6f * density
-                // Measured again as the dot moves (the camera zooms in after the card appeared), in steps of 8 dp so
-                // the text is not laid out anew every frame.
-                tick.longValue
-                val step = 8f * density
-                val room = floor((max(motion.cardX, box[0] - motion.cardX) - off - margin) / step) * step
-                val p = measurable.measure(Constraints(maxWidth = min(constraints.maxWidth * 0.7f, room).coerceAtLeast(90f * density).toInt()))
+                // Measured again as the dot moves (the camera zooms in after the card appeared): [room] changes in
+                // steps of 8 dp, set by the frame loop.
+                val p = measurable.measure(Constraints(maxWidth = min(constraints.maxWidth * 0.7f, room.floatValue).coerceAtLeast(90f * density).toInt()))
                 layout(p.width, p.height) {
                     tick.longValue
                     // On the chosen side of the dot, kept inside the screen.

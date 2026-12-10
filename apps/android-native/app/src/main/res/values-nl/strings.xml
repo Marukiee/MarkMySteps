@@ -276,8 +276,11 @@
     <string name="home_no_shared">Nog niemand deelde een reis met je</string>
     <string name="home_past">Afgelopen reizen</string>
     <string name="home_shared">Gedeeld</string>
-    <string name="home_day_nth">e dag</string>
-    <string name="home_of_days">van %1$d, onderweg</string>
+    <plurals name="home_of_days">
+        <item quantity="one">van %d dag</item>
+        <item quantity="other">van de %d dagen</item>
+    </plurals>
+    <string name="home_under_way">onderweg</string>
     <string name="home_day">dag</string>
     <string name="home_days">dagen</string>
     <string name="home_to_go">tot vertrek</string>

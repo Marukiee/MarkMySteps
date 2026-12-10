@@ -704,12 +704,12 @@ private fun NextTripContent(trip: Trip, onOpen: () -> Unit, onPeopleTrip: (Trip)
     val deep = Color(0xFF1B2440).copy(alpha = 0.55f).compositeOver(base)
     // Under way it counts the days of the trip, before it the days to go; one day is "dag", not "dagen".
     val (big, top, bottom) = when {
-        trip.ongoingDay != null -> Triple("${trip.ongoingDay}", stringResource(R.string.home_day_nth), stringResource(R.string.home_of_days, trip.days))
+        trip.ongoingDay != null -> Triple("${trip.ongoingDay}", pluralStringResource(R.plurals.home_of_days, trip.days, trip.days), stringResource(R.string.home_under_way))
         else -> (trip.startsInDays ?: 0).let { n -> Triple("$n", if (n == 1) stringResource(R.string.home_day) else stringResource(R.string.home_days), stringResource(R.string.home_to_go)) }
     }
     Box(Modifier.fillMaxWidth()) {
         if (trip.coverId != null) {
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.5f to Color.Black.copy(alpha = 0.2f), 1f to Color.Black.copy(alpha = 0.62f))))
+            Box(Modifier.matchParentSize().background(CardShade))
         } else {
             Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(base, deep))))
             LineIcon(
@@ -723,28 +723,19 @@ private fun NextTripContent(trip: Trip, onOpen: () -> Unit, onPeopleTrip: (Trip)
             // bottom of the g), and "days" close above it (Mark).
             // The number big, lifted into the font's own room above the digits so it starts just under the top of the
             // ⋯ button beside it; a hero figure may be above Material's Display Large (Mark).
-            Row(Modifier.offset(y = (-NumberLift).dp)) {
-                Text(big, modifier = Modifier.alignByBaseline(), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, color = Color.White))
-                Column(Modifier.padding(start = 10.dp).alignBy(androidx.compose.ui.layout.LastBaseline)) {
-                    // Drawn 3 dp lower than its line: the two lines read as one label instead of two with a gap.
-                    Text(top, modifier = Modifier.offset(y = 3.dp), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 18.sp, color = Color.White))
-                    Text(bottom, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = 0.8f)))
-                }
-            }
+            DayNumber(big, top, bottom)
             Row(Modifier.padding(top = (26 - NumberLift).dp.coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
                 // At most two lines, then an ellipsis, on every card and row (as on the iPhone).
                 Text(
                     trip.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 25.sp, letterSpacing = (-0.015).em, color = Color.White),
                 )
-                // Under way: a green dot that pulses every 1.8 s, as on the web.
-                if (trip.ongoingDay != null) OngoingDot(Modifier.padding(start = 10.dp))
             }
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("${shortMonthName(trip.month)} ${trip.year}")
                 Chip(androidx.compose.ui.res.pluralStringResource(R.plurals.home_days_chip, trip.days, trip.days))
                 Spacer(Modifier.weight(1f))
-                FaceStack(trip.people, trip.extraPeople, ring = deep)
+                FaceStack(trip.people, trip.extraPeople, ring = lightRing(trip.color))
             }
         }
     }
@@ -752,6 +743,32 @@ private fun NextTripContent(trip: Trip, onOpen: () -> Unit, onPeopleTrip: (Trip)
 
 /** How far the countdown's number is lifted: its digits just under the top of the ⋯ button (Mark's pick of three). */
 private const val NumberLift = 14
+
+/**
+ * The shade over a trip card's photo, so the white on it reads (Mark: hard to read on a light photo): darker at the
+ * top for the number and at the foot for the name, lighter in between.
+ */
+private val CardShade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.46f), 0.45f to Color.Black.copy(alpha = 0.24f), 1f to Color.Black.copy(alpha = 0.72f))
+
+/**
+ * The big number on a trip card, lifted into the font's room above the digits so it starts just under the top of
+ * the ⋯ button, with the two lines of what it counts beside it: the days to go ("12 / dagen / tot vertrek"), or
+ * during the trip which day it is, "3 / van de 5 dagen / onderweg" (Mark: "3e dag" never stood well).
+ */
+@Composable
+private fun DayNumber(big: String, top: String, bottom: String) {
+    Row(Modifier.offset(y = (-NumberLift).dp)) {
+        Text(
+            big, modifier = Modifier.alignByBaseline(),
+            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, color = Color.White),
+        )
+        Column(Modifier.padding(start = 10.dp).alignBy(androidx.compose.ui.layout.LastBaseline)) {
+            // Drawn 3 dp lower than its line: the two lines read as one label instead of two with a gap.
+            Text(top, modifier = Modifier.offset(y = 3.dp), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 18.sp, color = Color.White))
+            Text(bottom, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = 0.8f)))
+        }
+    }
+}
 
 @Composable
 private fun Chip(text: String) {
@@ -1042,7 +1059,7 @@ private fun BigTripContent(trip: Trip, onOpen: () -> Unit, onPeopleTrip: (Trip) 
                 trip.km?.takeIf { it > 0 }?.let { Chip("%,d km".format(Lang.locale, it)) }
                 FollowBadge(trip.id)
                 Spacer(Modifier.weight(1f))
-                FaceStack(trip.people, trip.extraPeople, ring = Color(0xFF2A2F36))
+                FaceStack(trip.people, trip.extraPeople, ring = lightRing(trip.color))
             }
         }
     }
@@ -1439,16 +1456,10 @@ private fun FollowNowTrip(line: NowLine, onOpenTrip: (Trip) -> Unit, modifier: M
     val deep = Color(0xFF1B2440).copy(alpha = 0.55f).compositeOver(trip.color)
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(deep).bouncyClickable(onClick = { onOpenTrip(trip) })) {
         Cover(trip, Modifier.matchParentSize(), size = "preview", placeholder = "thumbnail")
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.5f to Color.Black.copy(alpha = 0.2f), 1f to Color.Black.copy(alpha = 0.62f))))
+        Box(Modifier.matchParentSize().background(CardShade))
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             // Which day it is, big, as the countdown on your own card: "5" with "dag" and "van 11" beside it.
-            Row(Modifier.offset(y = (-NumberLift).dp)) {
-                Text("${day.first}", modifier = Modifier.alignByBaseline(), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, color = Color.White))
-                Column(Modifier.padding(start = 10.dp).alignBy(androidx.compose.ui.layout.LastBaseline)) {
-                    Text(stringResource(R.string.home_day_nth), modifier = Modifier.offset(y = 3.dp), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 18.sp, color = Color.White))
-                    Text(stringResource(R.string.home_of_days, day.second), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = 0.8f)))
-                }
-            }
+            DayNumber("${day.first}", pluralStringResource(R.plurals.home_of_days, day.second, day.second), stringResource(R.string.home_under_way))
             Row(Modifier.padding(top = (26 - NumberLift).dp.coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
@@ -1459,7 +1470,6 @@ private fun FollowNowTrip(line: NowLine, onOpenTrip: (Trip) -> Unit, modifier: M
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 25.sp, letterSpacing = (-0.015).em, color = Color.White),
                 )
-                OngoingDot(Modifier.padding(start = 10.dp))
             }
             if (place != null) Text(
                 trip.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
@@ -1469,11 +1479,15 @@ private fun FollowNowTrip(line: NowLine, onOpenTrip: (Trip) -> Unit, modifier: M
                 Chip("${shortMonthName(trip.month)} ${trip.year}")
                 if (r.lastCount > 0) Chip(pluralStringResource(R.plurals.follow_now_photo_count, r.lastCount, r.lastCount))
                 Spacer(Modifier.weight(1f))
-                PhotoStack(r.recentPhotos().take(3).map { FollowIds.mediaId(r.key, it.id) }, ring = deep)
+                PhotoStack(r.recentPhotos().take(3).map { FollowIds.mediaId(r.key, it.id) }, ring = lightRing(trip.color))
             }
         }
     }
 }
+
+/** The ring round faces and small photos on a card: a light tint of the trip's colour, as the photo under them is
+ * already shaded (Mark: the dark ring sank into it). */
+private fun lightRing(c: Color): Color = androidx.compose.ui.graphics.lerp(c, Color.White, 0.72f)
 
 /** The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces. */
 @Composable
@@ -1507,18 +1521,6 @@ private fun EmptyTrips() {
 
 
 /** The web's "onderweg" dot: green, its halo breathing out every 1.8 s. */
-@Composable
-fun OngoingDot(modifier: Modifier = Modifier) {
-    val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "ongoing").animateFloat(
-        0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween<Float>(1800)), label = "pulse",
-    )
-    Box(modifier.size(18.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(18.dp).graphicsLayer { scaleX = 0.5f + t; scaleY = 0.5f + t; alpha = 1f - t }.clip(CircleShape).background(Color(0xFF3DDC84)))
-        Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF3DDC84)))
-    }
-}
-
-
 /** Behind the clock and the battery once a page scrolls under them: the page colour, fading out below. */
 @Composable
 fun StatusScrim(scroll: androidx.compose.foundation.ScrollState) {

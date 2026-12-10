@@ -72,10 +72,8 @@ export function ShareNow({
   const clock = weather ? new Date(Date.now() + weather.utcOffsetSeconds * 1000).toISOString().slice(11, 16) : null;
   return (
     <button type="button" className="share-now" onClick={onOpen} disabled={!onOpen}>
-      <span className="share-now-live">
-        <span className="share-now-pulse" aria-hidden="true" />
-        {t('share.now.label')}
-      </span>
+      {/* No breathing dot before it (Mark: too much like an AI design); the words say it. */}
+      <span className="share-now-live">{t('share.now.label')}</span>
       <span className="share-now-place">
         <Flag code={place.flag} size={22} />
         <span className="share-now-name">{place.name}</span>
