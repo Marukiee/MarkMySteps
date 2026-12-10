@@ -68,6 +68,45 @@ export function TripCover({
   );
 }
 
+/**
+ * The same top for a share link: the cover card with the name and dates and the figures joined under it in the
+ * cover's tone, so the page somebody was sent reads like the trip page in the app. A share link only knows its
+ * pictures by address (its token rides along), and a visitor has no faces to open.
+ */
+export function SharedCover({
+  shareKey,
+  title,
+  dates,
+  coverSrc,
+  tone,
+  facts,
+}: {
+  /** Names this share's remembered figures, as a trip id does in the app. */
+  shareKey: string;
+  title: string;
+  dates: string | null;
+  coverSrc: string | null;
+  /** The cover's tone (worked out by the page, which wears it too), or null for a calm tone of its own. */
+  tone: string | null;
+  facts: Fact[] | null;
+}) {
+  return (
+    <div className="td-cover-block">
+      <div className={`td-cover ${coverSrc ? 'has-photo' : 'no-photo'}`}>
+        {coverSrc && (
+          <img src={coverSrc} alt="" className="td-cover-img" decoding="async" fetchPriority="high" />
+        )}
+        <span className="td-cover-shade" aria-hidden="true" />
+        <div className="td-cover-text">
+          <h1>{title}</h1>
+          {dates && <p>{dates}</p>}
+        </div>
+      </div>
+      <FactTiles tripId={`share.${shareKey}`} facts={facts} tone={tone ?? fallbackTone(shareKey)} />
+    </div>
+  );
+}
+
 /** Two faces and then "+n"; three people show all three. */
 function Faces({ people, onClick }: { people: TripMember[]; onClick?: () => void }) {
   const faces = people.slice(0, people.length <= 3 ? 3 : 2);

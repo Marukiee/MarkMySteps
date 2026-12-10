@@ -38,5 +38,12 @@
   "share.page.recenter": "Back to the whole trip",
   "share.page.sharedWith": "Shared with <brand></brand>",
   "share.page.fresh_one": "There is {count} new photo since your last visit",
-  "share.page.fresh_other": "There are {count} new photos since your last visit"
+  "share.page.fresh_other": "There are {count} new photos since your last visit",
+  "share.now.label": "On the road now",
+  "share.now.day": "Day {day} of {total}",
+  "share.now.clock": "{time} there",
+  "share.newest.title": "Latest photos",
+  "share.newest.fresh_one": "{count} new",
+  "share.newest.fresh_other": "{count} new",
+  "share.newest.new": "New"
 }

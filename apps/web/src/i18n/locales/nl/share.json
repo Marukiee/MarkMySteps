@@ -38,5 +38,12 @@
   "share.page.recenter": "Terug naar de hele reis",
   "share.page.sharedWith": "Gedeeld met <brand></brand>",
   "share.page.fresh_one": "Er staat {count} nieuwe foto sinds je laatste bezoek",
-  "share.page.fresh_other": "Er staan {count} nieuwe foto's sinds je laatste bezoek"
+  "share.page.fresh_other": "Er staan {count} nieuwe foto's sinds je laatste bezoek",
+  "share.now.label": "Nu onderweg",
+  "share.now.day": "Dag {day} van {total}",
+  "share.now.clock": "{time} daar",
+  "share.newest.title": "Nieuwste foto's",
+  "share.newest.fresh_one": "{count} nieuw",
+  "share.newest.fresh_other": "{count} nieuw",
+  "share.newest.new": "Nieuw"
 }

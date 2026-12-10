@@ -5,8 +5,11 @@ import type { MediaItem, PhotoComment, RouteCollection } from '../api/types';
 import type { PlannedStop } from '../lib/arc';
 import { ArcOverlay, createArcOverlay, drawPlannedStops, groundRuns } from '../lib/mapRoute';
 import { PhotoLayer } from '../lib/photoGroups';
-import { colorForUser, formatDay, formatPhotoDay } from '../lib/colors';
-import { getMapStyle } from '../lib/prefs';
+import { colorForUser, formatDate, formatPhotoDay } from '../lib/colors';
+import { getMapStyle, getMapStyleId, resolvedTheme } from '../lib/prefs';
+import { tintGround } from '../lib/mapTint';
+import { useCoverTone } from '../lib/coverTone';
+import { coverVars, toneOf } from '../lib/vibe';
 import { FastScroll } from '../components/FastScroll';
 import { useExit } from '../lib/useExit';
 import { Icon } from '../components/Icon';
@@ -23,7 +26,8 @@ import { LogoMark } from '../components/Logo';
 import { PhotoGrid } from '../components/PhotoGrid';
 import { GRID_ZOOM_PREVIEW, useGridZoom } from '../lib/gridZoom';
 import { jumpToDay, StopJump } from '../components/StopJump';
-import { TripFacts } from '../components/TripFacts';
+import { SharedCover } from '../components/TripCover';
+import { NewestPhotos, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
 import { WeatherBadge } from '../components/WeatherBadge';
 import { countTravellers, resolveFacts } from '../lib/tripFacts';
 import '../components/timeline.css'; // the shared timeline IS the app's timeline
@@ -44,6 +48,8 @@ interface SharedTrip {
   /** `role` is missing from servers before guests were left out of the count. */
   members: { userId: string; role?: string; user: { displayName: string } }[];
   resolvedCoverId: string | null;
+  /** The trip's own colour, for a nearly grey cover; missing from servers before 2026-12. */
+  color?: string | null;
   stats: {
     distanceKm: number;
     countries: string[];
@@ -204,6 +210,8 @@ function SharedTripView({
   const homeBoundsRef = useRef<LngLatBounds | null>(null);
   const [atTop, setAtTop] = useState(true);
   const [fresh, setFresh] = useState<{ count: number; day: string } | null>(null);
+  /** The newest photo seen on the visit before this one, for the dots on what is new; null on a first visit. */
+  const [since, setSince] = useState<string | null>(null);
   const [freshOpen, setFreshOpen] = useState(false);
   const [freshShown, freshClosing] = useExit(freshOpen, 220);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -537,6 +545,7 @@ function SharedTripView({
         /* nothing to do: the banner shows again next time */
       }
     };
+    setSince(seen);
     if (!seen) {
       // First visit: everything is new, which is not news.
       remember();
@@ -583,13 +592,12 @@ function SharedTripView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, thumb]);
 
+  // Once the map has loaded. Waiting for its 'load' event when isStyleLoaded() said no never put a photo on the
+  // map at all: that answer is also no while tiles are still coming in, long after 'load' has gone by.
   useEffect(() => {
-    const map = mapRef.current;
     const layer = photoLayerRef.current;
-    if (!map || !layer) return;
-    const apply = () => layer.setPhotos(orderedMedia as MediaItem[], false);
-    if (map.isStyleLoaded()) apply();
-    else map.once('load', apply);
+    if (!mapReady || !layer) return;
+    layer.setPhotos(orderedMedia as MediaItem[], false);
   }, [orderedMedia, mapReady, thumb]);
 
   // One section per day, exactly like the app's timeline: the date, the places
@@ -645,8 +653,35 @@ function SharedTripView({
     return map;
   }, [entries]);
 
+  // The page wears its cover, as the trip page in the app: the figures, the map's ground and its button.
+  const coverId = trip?.resolvedCoverId ?? null;
+  const coverTone = useCoverTone(coverId, coverId ? thumb(coverId) : undefined);
+  const toned = coverVars(coverTone, trip?.color);
+  const groundTone = toneOf(coverTone, trip?.color);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    tintGround(map, getMapStyleId() === 'satellite' ? null : groundTone, resolvedTheme() === 'dark');
+  }, [mapReady, groundTone]);
+
+  const isOn = trip ? tripIsOn(trip.startDate, trip.endDate) : false;
+  /** Where they are today: today's day trip, else the place they sleep, else the last place they reached. */
+  const nowPlace = useMemo<NowPlace | null>(() => {
+    if (!isOn) return null;
+    const d = new Date();
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const located = stops.filter((s) => !LEG_NAMES.has(s.name) && s.latitude !== null && s.longitude !== null);
+    const from = (s: SharedStop) => s.arrivalDate.slice(0, 10);
+    const dayTrip = located.find((s) => s.parentStopId && (s.dayTripDate ?? from(s)) === day);
+    const staying = located.find((s) => !s.parentStopId && from(s) <= day && day < s.departureDate.slice(0, 10));
+    const reached = located.filter((s) => !s.parentStopId && from(s) <= day).pop();
+    const at = dayTrip ?? staying ?? reached;
+    return at ? { name: at.name, flag: at.countryCode, lat: at.latitude, lon: at.longitude } : null;
+  }, [isOn, stops]);
+  const showNewest = isOn || (since !== null && orderedMedia.some((m) => m.takenAt > since));
+
   return (
-    <div className="share-view">
+    <div className={`share-view ${toned ? 'cover-toned' : ''}`} style={toned}>
       <header className="share-topbar">
         <span className="share-brand">
           <LogoMark size={26} />
@@ -654,45 +689,44 @@ function SharedTripView({
         </span>
       </header>
 
-      {/* Same header card as the app: cover, title, dates and the trip's facts. */}
-      <div className={`share-headcard ${trip?.resolvedCoverId ? 'has-cover' : ''}`}>
-        {trip?.resolvedCoverId && (
-          <img
-            // The cover fills the top of the page, so this one wants the big
-            // rendition — everything else on the page takes the small one.
-            src={thumb(trip.resolvedCoverId, 'preview')}
-            alt=""
-            className="share-headcard-img"
-            decoding="async"
-            fetchPriority="high"
-          />
-        )}
-        <div className="share-headcard-body">
-          <h1>{trip?.title ?? ' '}</h1>
-          {trip && (
-            <p className="share-headcard-dates">
-              {t('common.dateRange', { from: formatDay(trip.startDate), to: formatDay(trip.endDate) })}
-            </p>
-          )}
-          <TripFacts
-            facts={
-              !trip
-                ? []
-                : resolveFacts(
-                    {
-                      distanceKm: trip.stats.distanceKm,
-                      days: trip.stats.days,
-                      stops: trip.stats.stops,
-                      photoCount: trip.stats.photoCount,
-                      travellers: countTravellers(trip.members),
-                      countries: trip.stats.countries.length,
-                    },
-                    null,
-                  )
-            }
-          />
-        </div>
-      </div>
+      {/* The same top as the trip page in the app: the cover card, and the figures in its tone under it. */}
+      <SharedCover
+        shareKey={slug}
+        title={trip?.title ?? '\u00a0'}
+        dates={trip ? t('common.dateRange', { from: formatDate(trip.startDate), to: formatDate(trip.endDate) }) : null}
+        coverSrc={coverId ? thumb(coverId, 'preview') : null}
+        tone={toneOf(coverTone, trip?.color)}
+        facts={
+          !trip
+            ? null
+            : resolveFacts(
+                {
+                  distanceKm: trip.stats.distanceKm,
+                  days: trip.stats.days,
+                  stops: trip.stats.stops,
+                  photoCount: trip.stats.photoCount,
+                  travellers: countTravellers(trip.members),
+                  countries: trip.stats.countries.length,
+                },
+                null,
+              )
+        }
+      />
+
+      {trip && nowPlace && (
+        <ShareNow
+          startDate={trip.startDate}
+          endDate={trip.endDate}
+          place={nowPlace}
+          onOpen={entries.length > 0 ? () => jumpToDay(entries[entries.length - 1]!.date) : undefined}
+        />
+      )}
+
+      {showNewest && (
+        <section className="share-section share-newest-section">
+          <NewestPhotos photos={orderedMedia} since={since} thumb={thumb} onOpen={(id) => openPhoto(id)} />
+        </section>
+      )}
 
       {trip?.description && <p className="share-description">{trip.description}</p>}
 
@@ -714,14 +748,13 @@ function SharedTripView({
               }
             }}
           >
-            <Icon name="reload" size={19} />
+            <Icon name="frame" size={19} />
           </button>
         )}
       </div>
 
       {entries.length > 0 && (
         <section className="share-section">
-          <h2 className="share-section-title">{t('trip.tab.timeline')}</h2>
           {/* Same markup and classes as the app's timeline, so the shared page
               reads identically: one row per day with its places and weather. */}
           {/* Straight to a city, the same row of pills the app's timeline has. */}

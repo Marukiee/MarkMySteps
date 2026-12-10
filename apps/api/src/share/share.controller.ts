@@ -165,6 +165,8 @@ export class SharePublicController {
         startDate: true,
         endDate: true,
         coverMediaId: true,
+        // The trip's own colour: the page wears it when the cover is nearly grey, as the app does.
+        color: true,
         // The role, so the page counts companions and not the guests.
         // Somebody invited who has not said yes is not on the trip yet, not even as a face here.
         members: {

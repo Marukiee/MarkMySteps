@@ -201,17 +201,41 @@
   }
 }
 
+/* The fade's widths, registered so they can be animated: an unregistered custom property jumps, and the fade
+   at the start of the row snapped on in one go the moment the row moved (Mark). */
+@property --fade-l {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* The row ends in a soft fade at a side where more places are hidden, so it does not stop on a cut tile. */
 @media (min-width: 900px) {
+  /* On a wide window the row reaches a little into the page's own margin, and the fade at its start lives there,
+     over paper rather than over the first place (Mark). The first tile still lines up with the text above. */
+  .share-section .stop-jump {
+    --bleed: clamp(0px, calc((100vw - 1180px) / 2), 64px);
+    --stop-jump-inset: calc(var(--page-pad, 1.25rem) + var(--bleed));
+    --stop-jump-title-inset: var(--stop-jump-inset);
+    margin-left: calc(var(--stop-jump-inset) * -1);
+  }
+
   .share-section .stop-jump-rail {
-    --fade-l: 0px;
-    --fade-r: 0px;
     -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
     mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+    transition:
+      --fade-l 0.32s var(--ease),
+      --fade-r 0.32s var(--ease);
   }
 
   .share-section .stop-jump-rail[data-start='hidden'] {
-    --fade-l: 72px;
+    --fade-l: max(var(--stop-jump-inset), 32px);
   }
 
   .share-section .stop-jump-rail[data-end='hidden'] {

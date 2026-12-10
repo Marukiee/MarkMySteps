@@ -23,6 +23,7 @@ import { PlaceSuggestion, searchPlaces } from '../lib/geocode';
 import { getMapStyle } from '../lib/prefs';
 import { t, intlLocale } from '../i18n';
 import './plan.css';
+import '../components/tripmap.css'; // the stop and airport markers
 import { Flag, paintMarker } from '../components/Flag';
 import { legTitle } from '../lib/legs';
 

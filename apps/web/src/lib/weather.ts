@@ -193,3 +193,42 @@ export async function fetchWeather(
     return null;
   }
 }
+
+/** The weather where they are now, with the clock there: for "where they are now" on a share link. */
+export interface WeatherNow extends Weather {
+  /** Seconds the place is ahead of UTC (negative behind), for its local time. */
+  utcOffsetSeconds: number;
+}
+
+const nowCache = new Map<string, { at: number; w: WeatherNow }>();
+
+/** Current weather and the place's own offset from UTC, at most one ask per place per ten minutes. */
+export async function fetchNow(lat: number, lon: number): Promise<WeatherNow | null> {
+  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const hit = nowCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.w;
+  try {
+    const url = new URL('https://api.open-meteo.com/v1/forecast');
+    url.searchParams.set('latitude', String(lat));
+    url.searchParams.set('longitude', String(lon));
+    url.searchParams.set('current', 'temperature_2m,weather_code');
+    url.searchParams.set('timezone', 'auto');
+    const res = await fetchViaServer(url);
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      current?: { temperature_2m: number; weather_code: number };
+      utc_offset_seconds?: number;
+    };
+    if (!data.current) return null;
+    const w: WeatherNow = {
+      temperature: Math.round(data.current.temperature_2m),
+      code: data.current.weather_code,
+      emoji: codeToEmoji(data.current.weather_code),
+      utcOffsetSeconds: data.utc_offset_seconds ?? 0,
+    };
+    nowCache.set(key, { at: Date.now(), w });
+    return w;
+  } catch {
+    return null;
+  }
+}

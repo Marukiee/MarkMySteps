@@ -98,78 +98,116 @@
   color: var(--ink);
 }
 
-/* ---------- Header card (cover + title + facts) ---------- */
+/* ---------- The top: the trip page's own cover card and figures (TripCover) ---------- */
 
-.share-headcard {
-  position: relative;
-  min-height: 200px;
-  display: flex;
-  align-items: flex-end;
-  border-radius: var(--radius-l);
-  overflow: hidden;
-  background: var(--paper-raised);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-s);
-  animation: shareRise 0.55s var(--ease) both;
+.share-view .td-cover-block {
+  animation: shareRise 0.5s var(--ease) both;
 }
 
-.share-headcard.has-cover {
-  border: none;
-  min-height: clamp(220px, 34vw, 320px);
+/* The page is wide on a computer: a taller card there, so the cover is a picture and not a strip. */
+.share-view .td-cover {
+  height: clamp(236px, 30vw, 380px);
 }
 
-.share-headcard-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.share-headcard-body {
-  position: relative;
-  width: 100%;
+/* Where they are now: one wide tile in the same tone as the figures, while the trip is on. */
+.share-now {
   display: grid;
-  gap: 0.3rem;
-  justify-items: center;
-  text-align: center;
-  padding: 1.15rem 1.25rem;
+  gap: 2px;
+  justify-items: start;
+  padding: 14px 18px 16px;
+  margin-top: -0.6rem;
+  border: 0;
+  border-radius: 24px;
+  background: var(--cover-tint, var(--paper-sunken));
+  color: var(--cover-ink, var(--ink));
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  animation: shareRise 0.5s var(--ease) 0.04s both;
+  transition: background-color 0.5s var(--ease);
 }
 
-.share-headcard.has-cover .share-headcard-body {
-  padding-top: 5rem;
-  background: linear-gradient(to top, rgb(16 21 27 / 0.68), rgb(16 21 27 / 0.05) 72%, transparent);
+.share-now:disabled {
+  cursor: default;
+}
+
+.share-now-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 12.5px/1.2 var(--font-body);
+  letter-spacing: 0.01em;
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+
+/* A small dot that breathes: this is happening now. */
+.share-now-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: shareNowPulse 2.2s ease-out infinite;
+}
+
+@keyframes shareNowPulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
+.share-now-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 4px;
+  font: 700 24px/1.15 var(--font-brand);
+  letter-spacing: -0.02em;
+}
+
+.share-now-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-now-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-top: 2px;
+  font: 500 14px/1.4 var(--font-body);
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+/* The newest photos: the places row's own tiles, with how many are new beside the title. */
+.share-newest-count {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent);
   color: #fff;
+  font: 650 12.5px/18px var(--font-body);
+  vertical-align: 2px;
 }
 
-.share-headcard h1 {
-  font-size: clamp(1.5rem, 4.5vw, 2.1rem);
-}
-
-.share-headcard.has-cover h1 {
-  color: #fff;
-  text-shadow: 0 1px 14px rgb(0 0 0 / 0.35);
-}
-
-.share-headcard-dates {
-  font-size: 0.9rem;
-  color: var(--ink-faint);
-}
-
-.share-headcard.has-cover .share-headcard-dates {
-  color: rgb(255 255 255 / 0.85);
-}
-
-/* The fact chips come from the app's TripFacts; only the light-on-photo
-   variant needs restating here. */
-.share-headcard.has-cover .tstat {
-  background: rgb(255 255 255 / 0.16);
-  color: rgb(255 255 255 / 0.9);
-  backdrop-filter: blur(6px);
-}
-
-.share-headcard.has-cover .tstat strong {
-  color: #fff;
+/* New since your last visit: a dot in the corner, as far from the top as from the side (the same space you
+   see on both). */
+.share-newest-dot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .share-description {
@@ -184,9 +222,9 @@
   position: relative;
   height: clamp(300px, 48vh, 460px);
   border: none;
-  border-radius: var(--radius-l);
+  /* As the cover card: round, no shadow, it stands off the page by itself. */
+  border-radius: 28px;
   overflow: hidden;
-  box-shadow: var(--shadow-m);
   animation: shareRise 0.55s var(--ease) 0.06s both;
 }
 
@@ -205,29 +243,32 @@
   border-radius: inherit;
 }
 
-/* Back to the whole trip, in the map's own corner. The app's map wears the
-   same glass button in the same place. */
+/* Back to the whole trip, in the map's own corner: the trip page's map button, in the cover's tint with the
+   same warm, soft shadow (cream on a page without a cover). */
 .share-map-recenter {
   position: absolute;
-  right: 0.7rem;
-  bottom: 0.7rem;
+  right: 0.75rem;
+  bottom: 0.75rem;
   z-index: 3;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-content: center;
+  border: 0;
   border-radius: 50%;
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
-  color: var(--ink-soft);
-  box-shadow: var(--shadow-m);
+  background: var(--button, var(--paper));
+  color: var(--on-button, var(--ink));
+  box-shadow: 0 2px 4px rgb(70 45 20 / 0.12), 0 8px 22px rgb(70 45 20 / 0.18);
   cursor: pointer;
-  transition: color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+  transition: background-color 0.18s var(--ease);
+}
+
+:root[data-theme='dark'] .share-map-recenter {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 6px rgb(0 0 0 / 0.35);
 }
 
 .share-map-recenter:hover {
-  color: var(--ink);
-  box-shadow: var(--shadow-l);
+  background: color-mix(in srgb, var(--button, var(--paper)) 88%, var(--on-button, var(--ink)));
 }
 
 .share-map-recenter svg {
@@ -254,7 +295,7 @@
 
 /* The ⓘ steps aside for it, the way it does on the app's map. */
 .share-map-inner .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
-  margin-right: 46px;
+  margin-right: 54px;
 }
 
 /* ---------- Sections ---------- */
@@ -262,11 +303,6 @@
 .share-section {
   display: grid;
   gap: 0.85rem;
-}
-
-.share-section-title {
-  font-size: 1.25rem;
-  color: var(--ink-soft);
 }
 
 /* ---------- Timeline ---------- */

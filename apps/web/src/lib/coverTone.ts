@@ -102,7 +102,7 @@ function sample(url: string): Promise<string | null> {
  * The cover's tone, or null while it is not known (and for a trip without a
  * cover photo, where the caller uses the trip's own colour).
  */
-export function useCoverTone(coverId: string | null | undefined): string | null {
+export function useCoverTone(coverId: string | null | undefined, src?: string): string | null {
   const [tone, setTone] = useState<string | null>(() => (coverId ? remembered(coverId) : null));
   useEffect(() => {
     if (!coverId) {
@@ -113,7 +113,8 @@ export function useCoverTone(coverId: string | null | undefined): string | null 
     setTone(known);
     if (known) return;
     let cancelled = false;
-    loadImage(`/media/${coverId}/thumbnail?size=thumbnail`)
+    // A share link names its own picture (its token rides in the address), the app asks with its login.
+    (src ? Promise.resolve(src) : loadImage(`/media/${coverId}/thumbnail?size=thumbnail`))
       .then(sample)
       .then((found) => {
         if (cancelled || !found) return;
@@ -124,6 +125,6 @@ export function useCoverTone(coverId: string | null | undefined): string | null 
     return () => {
       cancelled = true;
     };
-  }, [coverId]);
+  }, [coverId, src]);
   return tone;
 }
