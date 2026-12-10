@@ -237,8 +237,14 @@ struct HomeView: View {
                     Spacer()
                     Button { FollowFlow.shared.present() } label: {
                         Label("Reis volgen", systemImage: "plus").font(.outfit(14, 600))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 40)
+                            .background(Brand.accent, in: .capsule)
+                            .contentShape(.capsule)
                     }
-                    .buttonStyle(TonalButtonStyle(fill: false))
+                    // The brand orange, not a second button: following is what this row is for (Mark).
+                    .buttonStyle(.plain)
                 }
                 .padding(.top, showsOwn ? 14 : 22)
                 .padding(.bottom, 12)

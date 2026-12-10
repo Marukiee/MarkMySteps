@@ -213,13 +213,13 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             "login" -> {
                 LoginPage(
                     dark, onDone = { enter() }, onDemo = { gate = "app" }, mfaPreview = previews.mfa,
-                    onApproved = { enter() }, onPending = { gate = "pending" },
+                    onApproved = { enter() }, onPending = { GuestMode.stop(); gate = "pending" },
                     onGuest = { GuestMode.start(); Onboarding.finish(); loginStart = 0; gate = "app" }, onLocal = { localSheet = true }, startMode = loginStart,
                 )
                 if (localSheet) LocalModeSheet(onDismiss = { localSheet = false }, onStart = { localSheet = false; LocalMode.start(); enter() })
                 return@AnimatedContent
             }
-            "register" -> { RegisterPage(preview = false, onBack = { gate = "login" }, onApproved = { enter() }, onPending = { gate = "pending" }); return@AnimatedContent }
+            "register" -> { RegisterPage(preview = false, onBack = { gate = "login" }, onApproved = { enter() }, onPending = { GuestMode.stop(); gate = "pending" }); return@AnimatedContent }
             "pending" -> { PendingPage(preview = false, onApproved = { enter() }, onSignOut = { Data.signOut(); gate = "login" }); return@AnimatedContent }
             "onboarding" -> { OnboardingPage(preview = false, local = LocalMode.on, onDone = { gate = "app"; scope.launch { Data.load() } }); return@AnimatedContent }
         }
@@ -366,7 +366,13 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                             key.startsWith("follow:") -> FollowLink.parse(key.removePrefix("follow:"))?.let { link ->
                                 FollowFlowPage(link, onBack = { outside = null }, onOpenTrip = { t -> outside = null; open = t })
                             }
-                            key == "page2" -> SettingsPage(onSignIn = { if (GuestMode.on) GuestMode.stop() else Data.signOut(); loginStart = 0; page = 0; gate = "login" }, onCreateAccount = { GuestMode.stop(); loginStart = 1; page = 0; gate = "login" })
+                            key == "page2" -> SettingsPage(
+                                // Only the gate changes: the page fading out stays as it is. Stopping guest mode or
+                                // switching tabs here showed the normal home for a moment on the way out (Mark). Guest
+                                // mode ends when signing in or up succeeds (enter); Reizen is the first tab again anyway.
+                                onSignIn = { if (!GuestMode.on) Data.signOut(); loginStart = 0; gate = "login" },
+                                onCreateAccount = { loginStart = 1; gate = "login" },
+                            )
                             GuestMode.on -> GuestHome(dark, onLogoTap, onOpenTrip = { open = it }, onFollow = { link -> outside = "follow:${link.url}" })
                             key == "page1" -> TravellersPage(onOpenTrip = { id -> openTripId(id) }, onOpenRequests = { Data.openSettings = "accounts"; page = 2 })
                             else -> AccountHost(onSignIn = { Data.signOut(); page = 0; gate = "login" }) { openAccount -> HomeNewContent(dark, onLogoTap, onOpenTrip = { open = it }, onProfile = openAccount, onPeople = { Data.peopleFor = it.id; open = it }, tempPassword = previews.tempPassword, onFollow = { link -> outside = "follow:${link.url}" }) }
@@ -1289,7 +1295,8 @@ private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow:
             androidx.compose.material3.FilledTonalButton(
                 onClick = { haptics(Haptic.Tap); paste = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(40.dp),
                 contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-                colors = tonalButtonColors(),
+                // The brand orange like Nieuwe reis, not a second button: following is what this row is for (Mark).
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
             ) {
                 LineIcon(Glyphs.plus, LocalContentColor.current, size = 16.dp, stroke = 2.4f)
                 Spacer(Modifier.width(6.dp))
