@@ -77,6 +77,21 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Deelpagina opgeknapt (10 dec): zelfde omslagkaart en tegels in de
+      omslagkleur als de reispagina, kaart met fotopins en stops (die
+      ontbraken: pins werden nooit gezet, stopstijlen stonden alleen bij de
+      planner), warme ondergrond en terugknop in de tint. Nieuw: Nieuwste
+      foto's bovenaan met een stip op wat nieuw is, en tijdens de reis een
+      tegel Nu onderweg met plek, dag, lokale tijd en weer. Fade bij Plaatsen
+      schuift soepel in en zit in de marge. Taal blijft die van de bezoeker.
+- [ ] Reizen volgen zonder account (10 dec, docs/VOLGEN.md): Als gast in de
+      apps, link openen of plakken, eigen rij Gevolgd, Niet meer volgen via
+      de drie puntjes, liken en reageren als gast, melding bij nieuwe foto's.
+      Server en web klaar (app links uit env, /latest, Open in de app).
+      Android en iOS in aanbouw. Mark: release-vingerafdruk in
+      ANDROID_CERT_SHA256, en voor de iPhone Associated Domains aanzetten en
+      APPLE_APP_ID geven.
+
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
       de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en
       labels blijven gelijk. Web, Android en iPhone (daar klein effect).

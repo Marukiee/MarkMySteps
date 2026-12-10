@@ -100,6 +100,11 @@ Gedrag en detailniveau zijn op beide gelijk.
   rand, en sneed zo de schaduw van de knoppen recht af.
 - Gestippelde lijnen op Apple Kaarten: als losse korte lijntjes op schermmaat
   (Geo.dashes), niet met een dash-patroon; MapKit tekent dat wazig en te dik.
+- De deelpagina draagt de omslag zoals de reispagina: dezelfde omslagkaart
+  (TripCover/SharedCover) met de cijfers als tegels in de omslagkleur, de
+  kaart met een getinte ondergrond, en nieuwe blokken (Nu onderweg, Nieuwste
+  foto's) in dezelfde tegels en tegelrijen als de buren. Een stip voor nieuw
+  zit in de hoek met evenveel ruimte boven als rechts.
 - De naamkaart op de wereldbol: klein, naam en datum, met een punt naar de stip
   in plaats van een eigen puntje. Altijd naast de stip, nooit erover: past hij
   aan de ene kant niet, dan de andere, en een lange naam wordt ingekort.
