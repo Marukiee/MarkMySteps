@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <!-- The app's compass mark, on the dark square it wears as an app icon: a
-       bare orange outline dissolved into a light browser tab. -->
-  <rect width="32" height="32" rx="7.5" fill="#171c24"/>
-  <g transform="translate(4 4)" stroke="#e8613c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="9.4"/>
-    <path d="m16.4 7.6-2.5 6.3-6.3 2.5 2.5-6.3Z"/>
+  <!-- The app's compass, light on its orange: the thin orange outline on the dark app-icon square all but vanished
+       at tab size, on a light tab bar and a dark one alike (Mark). Thicker lines and a filled needle read at 16 px. -->
+  <rect width="32" height="32" rx="7.5" fill="#e8613c"/>
+  <g transform="translate(3.5 3.5) scale(1.04)" stroke="#fff8f1" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9.2"/>
+    <path d="m16.4 7.6-2.5 6.3-6.3 2.5 2.5-6.3Z" fill="#fff8f1"/>
   </g>
 </svg>

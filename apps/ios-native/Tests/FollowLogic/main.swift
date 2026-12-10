@@ -115,5 +115,11 @@ check("badge", FollowLogic.newCount(count: 15, seen: 10), 5)
 check("badge never negative", FollowLogic.newCount(count: 3, seen: 10), 0)
 check("badge unknown count", FollowLogic.newCount(count: nil, seen: 10), 0)
 
+// Clipboard offer.
+check("new link on the clipboard", FollowLogic.offerClipboard(hasLink: true, changeCount: 5, lastHandled: 4), true)
+check("first ever", FollowLogic.offerClipboard(hasLink: true, changeCount: 5, lastHandled: nil), true)
+check("same clipboard again", FollowLogic.offerClipboard(hasLink: true, changeCount: 5, lastHandled: 5), false)
+check("no link", FollowLogic.offerClipboard(hasLink: false, changeCount: 6, lastHandled: 5), false)
+
 print("\(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

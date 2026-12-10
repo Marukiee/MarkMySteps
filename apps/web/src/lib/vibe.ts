@@ -49,3 +49,14 @@ export function coverVars(cover: string | null | undefined, fallback: string | n
   if (!hue) return undefined;
   return { '--cover-h': hue.h.toFixed(1), '--cover-s': `${(hue.s * 100).toFixed(1)}%` } as CSSProperties;
 }
+
+/**
+ * The tone a card leans to: the cover's hue at a fixed lightness, or [fallback]'s when the cover is nearly grey.
+ * A grey or dark cover gave a dull, darker card (Mark: colour, never darker); now the card only takes a hue.
+ */
+export function cardTone(cover: string | null | undefined, fallback: string | null | undefined): string | null {
+  const c = hueOf(cover);
+  const hue = c && c.s >= 0.12 ? c : hueOf(fallback);
+  if (!hue) return fallback ?? null;
+  return `hsl(${hue.h.toFixed(1)} ${Math.round(Math.max(hue.s, 0.35) * 100)}% 55%)`;
+}

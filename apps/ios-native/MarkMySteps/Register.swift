@@ -12,24 +12,6 @@ struct RegisterView: View {
     let onApproved: () -> Void
     let onPending: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var server = Api.shared.host
-    @State private var name = ""
-    @State private var username = ""
-    @State private var email = ""
-    @State private var password = ""
-    @State private var showPassword = false
-    @State private var busy = false
-    @State private var error: String?
-    @FocusState private var focus: Field?
-
-    private enum Field { case server, name, username, email, password }
-
-    private var usernameOk: Bool { username.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[a-zA-Z0-9._-]{3,30}/) != nil }
-    private var emailOk: Bool { email.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil }
-    private var ready: Bool {
-        !server.trimmingCharacters(in: .whitespaces).isEmpty && !name.trimmingCharacters(in: .whitespaces).isEmpty
-            && usernameOk && emailOk && password.count >= 10
-    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -55,16 +37,7 @@ struct RegisterView: View {
                         .padding(.top, 10)
                         .padding(.bottom, 20)
 
-                    card
-                        .onChange(of: focus) { _, field in
-                            guard let field else { return }
-                            // The field in use, and the button under the password, stay above the keyboard.
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                                withAnimation(.smooth) {
-                                    if field == .password { proxy.scrollTo("submit", anchor: .bottom) } else { proxy.scrollTo(field, anchor: .center) }
-                                }
-                            }
-                        }
+                    RegisterCard(onApproved: onApproved, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
 
                     Button("Ik heb al een account") { dismiss() }
                         .font(.outfit(15, 600))
@@ -80,6 +53,45 @@ struct RegisterView: View {
             .scrollIndicators(.hidden)
         }
         .background(Brand.paper)
+    }
+}
+
+/// The registration form on its own card: used as a page of its own (RegisterView) and inline on the sign-in page.
+struct RegisterCard: View {
+    let onApproved: () -> Void
+    let onPending: () -> Void
+    /// Brings a field (or "submit") into view above the keyboard.
+    var scroll: (AnyHashable, UnitPoint) -> Void = { _, _ in }
+    @State private var server = Api.shared.host
+    @State private var name = ""
+    @State private var username = ""
+    @State private var email = ""
+    @State private var password = ""
+    @State private var showPassword = false
+    @State private var busy = false
+    @State private var error: String?
+    @FocusState private var focus: Field?
+
+    private enum Field { case server, name, username, email, password }
+
+    private var usernameOk: Bool { username.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[a-zA-Z0-9._-]{3,30}/) != nil }
+    private var emailOk: Bool { email.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil }
+    private var ready: Bool {
+        !server.trimmingCharacters(in: .whitespaces).isEmpty && !name.trimmingCharacters(in: .whitespaces).isEmpty
+            && usernameOk && emailOk && password.count >= 10
+    }
+
+    var body: some View {
+        card
+            .onChange(of: focus) { _, field in
+                guard let field else { return }
+                // The field in use, and the button under the password, stay above the keyboard.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    withAnimation(.smooth) {
+                        if field == .password { scroll("submit", .bottom) } else { scroll(field, .center) }
+                    }
+                }
+            }
     }
 
     private var card: some View {

@@ -21,6 +21,7 @@ import { Icon } from '../components/Icon';
 import { AppMenu, MENU_CLOSE_MS, MENU_PICK_HOLD_MS, type MenuEntry } from '../components/AppMenu';
 import { coverGradient, formatDate, tripCoverBg } from '../lib/colors';
 import { useCoverTone } from '../lib/coverTone';
+import { cardTone } from '../lib/vibe';
 import {
   getShowSelfOnHome,
   getTripCardOverride,
@@ -617,7 +618,7 @@ function TripCard({
   const isOwner = trip.ownerId === user?.id;
   // The colour the row leans to, as the apps: its cover's tone, else the trip's own colour.
   const coverTone = useCoverTone(trip.resolvedCoverId);
-  const tone = coverTone ?? trip.color ?? toneFromId(trip.id);
+  const tone = cardTone(coverTone, trip.color ?? toneFromId(trip.id)) ?? toneFromId(trip.id);
 
   const closeMenu = () => setMenuOpen(false);
 

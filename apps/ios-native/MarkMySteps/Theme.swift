@@ -328,6 +328,13 @@ enum Vibe {
         return cover
     }
 
+    /// The cover's hue at one fixed lightness, for a card to be tinted with: a dark cover then never makes the card
+    /// darker, and a pale one never washes it out. Colour, not darker.
+    static func flat(_ base: Color) -> Color {
+        let (h, s, _) = hsl(base)
+        return Color(uiColor: color(h, min(max(s, 0.5), 0.9), 0.55))
+    }
+
     /// A light, saturated tint and a deep ink of the same hue, each its own colour in light and dark.
     static func pair(_ base: Color) -> ButtonPair {
         let (h, s0, _) = hsl(base)

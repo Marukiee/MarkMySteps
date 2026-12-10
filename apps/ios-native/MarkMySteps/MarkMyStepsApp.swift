@@ -72,6 +72,7 @@ struct RootView: View {
     @State private var signedOut: Bool
     /// A new account still waiting for the server's admin: the waiting page, never the trips.
     @State private var pending: Bool
+    @State private var loginRegister = false
     @State private var flow = FollowFlow.shared
     @State private var follows = FollowStore.shared
     @Environment(\.scenePhase) private var phase
@@ -87,6 +88,7 @@ struct RootView: View {
         ZStack {
             if signedOut {
                 LoginView(
+                    startsOnRegister: loginRegister,
                     notice: store.sessionExpired ? "Je sessie is verlopen. Log opnieuw in." : nil,
                     onDone: {
                         Guest.on = false
@@ -117,6 +119,12 @@ struct RootView: View {
             } else {
                 MainTabs(onSignIn: {
                     store.signOut()
+                    loginRegister = false
+                    withAnimation(.smooth(duration: 0.45)) { signedOut = true }
+                }, onRegister: {
+                    // Leaving guest mode for the login page on Account maken; the follows stay.
+                    store.signOut()
+                    loginRegister = true
                     withAnimation(.smooth(duration: 0.45)) { signedOut = true }
                 })
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -127,6 +135,7 @@ struct RootView: View {
         .tint(Brand.accent)
         // Following a trip: the paste sheet, the link that came in from outside, the question about notifications.
         .sheet(isPresented: $flow.presented) { FollowSheet(flow: flow) }
+        .sheet(isPresented: $flow.clipOffer, onDismiss: { flow.dismissClipboard() }) { FollowClipboardSheet(flow: flow) }
         .alert("Wil je een melding als er nieuwe foto's zijn?", isPresented: $flow.askNotify) {
             Button("Ja") { flow.answerNotify(true) }
             Button("Nu niet", role: .cancel) { flow.answerNotify(false) }
@@ -147,6 +156,7 @@ struct RootView: View {
             Tracker.shared.autoStart(store.trips, me: store.me?.id)
             Notices.schedule()
             await follows.refreshAll()
+            await flow.checkClipboard()
         }
         .onChange(of: phase) { _, now in
             // Back in the app: tracking picks up (or stops after the trip's last day), the notifications look again.
@@ -156,6 +166,7 @@ struct RootView: View {
                 await Notices.check(foreground: true)
                 await follows.refreshAll()
             }
+            Task { await flow.checkClipboard() }
         }
         // A session the server no longer accepts goes back to signing in, never on to the demo's trips.
         .onChange(of: store.sessionExpired) { _, expired in
@@ -180,6 +191,7 @@ extension RootView {
 
 struct MainTabs: View {
     let onSignIn: () -> Void
+    var onRegister: () -> Void = {}
     @State private var tab: AppTab = MainTabs.startTab
     @State private var homeReset = 0
     @State private var travellersReset = 0
@@ -199,7 +211,7 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Reizen", systemImage: "safari", value: AppTab.trips) {
-                HomeView(onAvatar: { open(.account) }, resetToken: homeReset)
+                HomeView(onAvatar: { open(.account) }, onRegister: onRegister, resetToken: homeReset)
             }
             // Reizigers is about your own account's people: not for a guest.
             Tab("Reizigers", systemImage: "person.2", value: AppTab.travellers) {

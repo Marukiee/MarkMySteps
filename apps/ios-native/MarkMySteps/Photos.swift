@@ -311,7 +311,8 @@ struct CoverTone<Content: View>: View {
     @State private var tone: Color?
 
     var body: some View {
-        content(tone ?? trip.color)
+        // A nearly grey cover has no hue to lend: the trip's own colour then.
+        content(Vibe.toneOf(tone, fallback: trip.color))
             .animation(.easeInOut(duration: 0.4), value: tone)
             .task(id: trip.coverId) {
                 guard let id = trip.coverId else { return }

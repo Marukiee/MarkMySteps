@@ -67,10 +67,41 @@ struct FollowSheet: View {
                     }
                 }
             }
+            // An error belongs to what was typed when it appeared: typing again clears it, so it never stays on a new value.
+            .onChange(of: flow.field) { flow.error = nil }
             .onAppear { focused = flow.step != .working }
             .onChange(of: flow.step) { _, step in focused = step != .working }
         }
         .presentationDetents([.height(300)])
+    }
+}
+
+/// "Link gekopieerd? Volg de reis": the system's paste button, so the clipboard is only read when it is tapped.
+struct FollowClipboardSheet: View {
+    let flow: FollowFlow
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "link")
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Brand.accent)
+                .frame(width: 64, height: 64)
+                .background(Brand.accent.opacity(0.14), in: .circle)
+            Text("Link gekopieerd? Volg de reis").font(.outfit(21, 650)).foregroundStyle(Brand.ink).multilineTextAlignment(.center)
+            PasteButton(supportedContentTypes: [.url, .plainText]) { providers in flow.pasted(providers) }
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .labelStyle(.titleAndIcon)
+                .tint(Brand.accent)
+                .padding(.top, 4)
+            Button("Niet nu") { flow.dismissClipboard() }
+                .font(.outfit(15, 600))
+                .buttonStyle(.borderless)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(20)
+        .background(Brand.paper)
+        .presentationDetents([.height(290)])
     }
 }
 
@@ -138,21 +169,51 @@ struct FollowPasswordSheet: View {
     }
 }
 
-/// The empty homepage of a guest, and of the "Gevolgd" row without trips: what this is for, and how to start.
-struct FollowEmpty: View {
+/// An empty state in the app's way: an icon in a tonal circle, a bold title, a sentence and one main button.
+struct EmptyPanel: View {
+    let symbol: String
+    let title: String
+    let text: String
+    let button: String
+    var buttonSymbol: String?
+    let action: () -> Void
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Volg reizen die met je gedeeld zijn, zonder account.")
-                .font(.inter(15, 500))
+        VStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Brand.accent)
+                .frame(width: 64, height: 64)
+                .background(Brand.accent.opacity(0.14), in: .circle)
+            Text(title).font(.outfit(21, 650)).tracking(-0.2).foregroundStyle(Brand.ink)
+            Text(text)
+                .font(.inter(15, 450))
                 .foregroundStyle(Brand.inkSoft)
-            Button { FollowFlow.shared.present() } label: {
-                Label("Link plakken", systemImage: "link").font(.outfit(15, 600))
+                .multilineTextAlignment(.center)
+            Button(action: action) {
+                Group {
+                    if let buttonSymbol { Label(button, systemImage: buttonSymbol) } else { Text(button) }
+                }
+                .font(.outfit(16, 650))
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
             }
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
             .controlSize(.large)
+            .padding(.top, 6)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(Brand.raised, in: .rect(cornerRadius: 22))
+        .frame(maxWidth: .infinity)
+        .padding(22)
+        .background(Brand.raised, in: .rect(cornerRadius: 26))
+    }
+}
+
+/// The empty "Gevolgd" row of a guest: what following is, and how to start.
+struct FollowEmpty: View {
+    var body: some View {
+        EmptyPanel(symbol: "link", title: "Volg een reis",
+                   text: "Kreeg je een link van een reis? Plak hem hier en volg de reis, zonder account.",
+                   button: "Link plakken", buttonSymbol: "link") { FollowFlow.shared.present() }
     }
 }

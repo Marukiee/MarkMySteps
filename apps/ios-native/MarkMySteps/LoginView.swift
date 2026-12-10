@@ -7,6 +7,8 @@ import SwiftUI
  * which opens the homepage without an account: there the trips someone shared can be followed.
  */
 struct LoginView: View {
+    /// Opens with Account maken chosen (from a guest's "Account maken").
+    var startsOnRegister = false
     /// Why signing in is asked again, e.g. an expired session.
     var notice: String? = nil
     let onDone: () -> Void
@@ -23,11 +25,12 @@ struct LoginView: View {
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focus: Field?
-    @State private var registering = Launch.page == "register"
+    @State private var mode: Mode = Launch.page == "register" ? .register : .login
     /// The server is set once and rarely changed: one line to tap, a field only then.
     @State private var editServer = Api.shared.host.isEmpty
 
     private enum Field { case server, name, password, code }
+    private enum Mode: Hashable { case login, register, guest }
 
     private var canSubmit: Bool {
         if busy { return false }
@@ -44,28 +47,32 @@ struct LoginView: View {
                     .padding(.bottom, 28)
 
                 VStack(alignment: .leading, spacing: 0) {
-                    card
-
-                    // The other ways in, as on Android: ask your server for an account, or (on Android) keep
-                    // everything on this phone. Two tonal pills joined as one group, under the card.
+                    // The three ways in, one choice above the other content, as the tabs of a trip page.
                     if mfaToken == nil {
-                        HStack(spacing: 3) {
-                            joinedPill("Account maken", leading: true) { Haptic.tap(); registering = true }
-                            joinedPill("Als gast", leading: false) { Haptic.tap(); onGuest() }
+                        Picker("Hoe wil je verder", selection: $mode.animation(.calm)) {
+                            Text("Inloggen").tag(Mode.login)
+                            Text("Account maken").tag(Mode.register)
+                            Text("Als gast").tag(Mode.guest)
                         }
-                        .padding(.top, 12)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                        Text("Volg reizen die met je gedeeld zijn, zonder account.")
-                            .font(.inter(13, 450))
-                            .foregroundStyle(Brand.inkSoft)
-                            .padding(.top, 10)
-                            .padding(.horizontal, 6)
+                        .pickerStyle(.segmented)
+                        .controlSize(.large)
+                        .padding(.bottom, 14)
+                        .sensoryFeedback(.selection, trigger: mode)
+                    }
+                    switch mfaToken == nil ? mode : .login {
+                    case .login:
+                        card.transition(.opacity)
+                    case .register:
+                        RegisterCard(onApproved: onDone, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
                             .transition(.opacity)
+                    case .guest:
+                        guestCard.transition(.opacity)
                     }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
                 .animation(.calm, value: mfaToken)
+                .animation(.calm, value: mode)
             }
         }
         // The focused field, and the button under it, scroll up above the keyboard.
@@ -83,9 +90,7 @@ struct LoginView: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .background(Brand.paper)
-        .fullScreenCover(isPresented: $registering) {
-            RegisterView(onApproved: { registering = false; onDone() }, onPending: { registering = false; onPending() })
-        }
+        .onAppear { if startsOnRegister { mode = .register } }
     }
 
     /// The brand on its own: the compass, still, in a soft cookie shape that turns slowly behind it.
@@ -112,23 +117,11 @@ struct LoginView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// One of the two joined pills: round on the outside, tight where they meet.
-    private func joinedPill(_ label: String, leading: Bool, action: @escaping () -> Void) -> some View {
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: leading ? 26 : 8, bottomLeadingRadius: leading ? 26 : 8,
-            bottomTrailingRadius: leading ? 8 : 26, topTrailingRadius: leading ? 8 : 26, style: .continuous
-        )
-        return Button(action: action) {
-            Text(label)
-                .font(.outfit(15, 600))
-                .foregroundStyle(Brand.ink)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background(Brand.raised, in: shape)
-                .contentShape(shape)
-        }
-        .buttonStyle(PressStyle(scale: 0.97))
+    /// Without an account: what it is for, and the way on.
+    private var guestCard: some View {
+        EmptyPanel(symbol: "person.crop.circle", title: "Als gast",
+                   text: "Volg reizen die met je gedeeld zijn via een link, zonder account.",
+                   button: "Verder als gast", buttonSymbol: nil) { Haptic.tap(); onGuest() }
     }
 
     private var card: some View {

@@ -191,6 +191,12 @@ enum FollowLogic {
 
     nonisolated static func notificationText(_ n: Int) -> String { n == 1 ? "1 nieuwe foto" : "\(n) nieuwe foto's" }
 
+    /// Whether the clipboard is worth asking about: it holds something link-like, and it is not the clipboard that was
+    /// already dealt with (followed, or "Niet nu"). Decided without reading it, so no paste notice comes up.
+    nonisolated static func offerClipboard(hasLink: Bool, changeCount: Int, lastHandled: Int?) -> Bool {
+        hasLink && changeCount != lastHandled
+    }
+
     /// The "<n> nieuw" on a card: photos beyond those seen when the trip was last opened.
     nonisolated static func newCount(count: Int?, seen: Int) -> Int { max(0, (count ?? 0) - seen) }
 }

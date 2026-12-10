@@ -601,6 +601,66 @@ final class FollowFlow {
         }
     }
 
+    // MARK: The clipboard
+
+    /// "Link gekopieerd? Volg de reis": offered when a new link is on the clipboard.
+    var clipOffer = false
+    private var clipCount: Int?
+    private static let clipKey = "follow.clipHandled"
+
+    /// Looks at the clipboard without reading it (no paste notice): has it a link, and is it a new one?
+    func checkClipboard() async {
+        let board = UIPasteboard.general
+        guard !presented, !clipOffer else { return }
+        let count = board.changeCount
+        let handled = UserDefaults.standard.object(forKey: Self.clipKey) as? Int
+        guard FollowLogic.offerClipboard(hasLink: true, changeCount: count, lastHandled: handled) else { return }
+        let found = (try? await board.detectedPatterns(for: [\.probableWebURL])) ?? []
+        guard board.hasURLs || found.contains(\.probableWebURL), !presented else { return }
+        clipCount = count
+        clipOffer = true
+    }
+
+    /// "Niet nu": this clipboard is not asked about again.
+    func dismissClipboard() {
+        UserDefaults.standard.set(clipCount ?? UIPasteboard.general.changeCount, forKey: Self.clipKey)
+        clipOffer = false
+    }
+
+    /// What the system's paste button handed over: followed like a pasted link, or "Dit is geen link van een reis".
+    func pasted(_ providers: [NSItemProvider]) {
+        Task {
+            var text: String?
+            for p in providers {
+                if p.canLoadObject(ofClass: URL.self), let url = await Self.loadURL(p) { text = url.absoluteString; break }
+                if p.canLoadObject(ofClass: String.self), let s = await Self.loadString(p) { text = s; break }
+            }
+            UserDefaults.standard.set(clipCount ?? UIPasteboard.general.changeCount, forKey: Self.clipKey)
+            clipOffer = false
+            // After the small sheet has gone, so the next one can come up.
+            try? await Task.sleep(for: .milliseconds(450))
+            step = .working
+            error = nil
+            password = ""
+            field = text ?? ""
+            pending = nil
+            presented = true
+            submitLink()
+        }
+    }
+
+    nonisolated private static func loadURL(_ p: NSItemProvider) async -> URL? {
+        await withCheckedContinuation { (c: CheckedContinuation<URL?, Never>) in
+            _ = p.loadObject(ofClass: URL.self) { object, _ in c.resume(returning: object) }
+        }
+    }
+
+    nonisolated private static func loadString(_ p: NSItemProvider) async -> String? {
+        await withCheckedContinuation { (c: CheckedContinuation<String?, Never>) in
+            _ = p.loadObject(ofClass: String.self) { object, _ in c.resume(returning: object) }
+        }
+    }
+
     /// A link that came in from outside (markmysteps://follow?link=..., a Universal Link): followed at once.
     func handleIncoming(_ url: URL) {
         step = .working

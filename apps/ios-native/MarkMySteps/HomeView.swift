@@ -3,6 +3,8 @@ import SwiftUI
 /// Reizen: the globe with every trip on it, the next trip, then the past ones by year.
 struct HomeView: View {
     var onAvatar: () -> Void
+    /// A guest chooses to make an account: the login page opens on Account maken.
+    var onRegister: () -> Void = {}
     /// Bumped when Reizen is chosen again from another tab: the page starts at the top.
     var resetToken = 0
     @Environment(Store.self) private var store
@@ -175,12 +177,16 @@ struct HomeView: View {
             }
         }
 
-        followedSection(after: coming.count)
+        // A guest only follows: that is the whole page, with the way to an account under it.
+        if !showsOwn {
+            followedSection(after: 0)
+            GuestAccountCard(action: onRegister).padding(.bottom, 24).arrive(3)
+        }
 
         if showsOwn {
         Picker("Welke reizen", selection: $tab.animation(.calm)) {
             Text("Afgelopen reizen  \(store.past.count)").tag(0)
-            Text("Gedeeld  \(store.shared)").tag(1)
+            Text("Gedeeld  \(store.shared + follows.trips.count)").tag(1)
         }
         .pickerStyle(.segmented)
         .controlSize(.large)
@@ -190,7 +196,13 @@ struct HomeView: View {
 
         Group {
             if tab == 0 { tripList(store.past, empty: "Nog geen afgelopen reizen.") }
-            else { tripList(store.sharedTrips, empty: "Nog niets met je gedeeld. Een reis die iemand met je deelt, staat hier vanzelf.") }
+            else {
+                // Followed trips first, then the ones shared with the account.
+                VStack(alignment: .leading, spacing: 0) {
+                    followedSection(after: 0)
+                    tripList(store.sharedTrips, empty: follows.trips.isEmpty ? "Nog niets met je gedeeld. Een reis die iemand met je deelt, staat hier vanzelf." : "")
+                }
+            }
         }
         // Slides sideways, in the direction of the tab that was chosen.
         .transition(.push(from: tab == 1 ? .trailing : .leading))
@@ -231,7 +243,7 @@ struct HomeView: View {
                     .buttonBorderShape(.capsule)
                     .controlSize(.small)
                 }
-                .padding(.top, 22)
+                .padding(.top, showsOwn ? 14 : 22)
                 .padding(.bottom, 12)
                 if list.isEmpty && !showsOwn {
                     FollowEmpty().transition(.opacity)
@@ -251,9 +263,8 @@ struct HomeView: View {
                 }
             }
             .animation(.calm, value: list.map(\.id))
-            .arrive(2 + count)
             .transition(.opacity)
-            .padding(.bottom, showsOwn ? 0 : 24)
+            .padding(.bottom, showsOwn ? 6 : 24)
         }
     }
 
@@ -264,7 +275,7 @@ struct HomeView: View {
         let first = list.first
         let isBig: (Trip) -> Bool = { sizes.big($0.id, autoBig: $0.id == first?.id) }
         VStack(alignment: .leading, spacing: 0) {
-            if list.isEmpty {
+            if list.isEmpty && !empty.isEmpty {
                 Text(empty)
                     .font(.inter(15, 500))
                     .foregroundStyle(Brand.inkSoft)
@@ -640,7 +651,7 @@ struct TripRow<M: View>: View {
                 .matchedTransitionSource(id: trip.id, in: zoom) { $0.clipShape(.rect(cornerRadius: 14)) }
                 menu.padding(.trailing, 6)
             }
-            .background { ZStack { Brand.raised; tone.opacity(0.16) } }
+            .background { ZStack { Brand.raised; Vibe.flat(tone).opacity(0.16) } }
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top))
         }
     }
@@ -651,6 +662,25 @@ struct TripRow<M: View>: View {
         var parts = ["\(trip.month) \(trip.year)", "\(trip.days) dagen"]
         if let km = trip.km { parts.append(Format.km(km)) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Under the guest's followed trips: own trips need an account.
+struct GuestAccountCard: View {
+    let action: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Zelf reizen bijhouden?").font(.outfit(19, 620)).foregroundStyle(Brand.ink)
+            Text("Maak een account om je eigen reizen te tracken.").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
+            Button(action: action) { Text("Account maken").font(.outfit(16, 650)).frame(maxWidth: .infinity).frame(height: 22) }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(Brand.raised, in: .rect(cornerRadius: 26))
     }
 }
 
