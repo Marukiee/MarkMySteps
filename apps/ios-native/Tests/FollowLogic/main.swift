@@ -121,5 +121,35 @@ check("first ever", FollowLogic.offerClipboard(hasLink: true, changeCount: 5, la
 check("same clipboard again", FollowLogic.offerClipboard(hasLink: true, changeCount: 5, lastHandled: 5), false)
 check("no link", FollowLogic.offerClipboard(hasLink: false, changeCount: 6, lastHandled: 5), false)
 
+// FollowNow: the place and the day, as FollowTest.kt placeIsTodaysDayTripThenTheBedThenTheLastReached and dayCountsOnlyWhileTheTripIsOn.
+let nowTrip = [
+    FollowNow.Place(name: "Heenvlucht", lon: 4.76, lat: 52.31, from: "2026-12-01", to: "2026-12-01", dayTrip: nil, child: false),
+    FollowNow.Place(name: "Rabat", lon: -6.84, lat: 34.02, from: "2026-12-01", to: "2026-12-03", dayTrip: nil, child: false),
+    FollowNow.Place(name: "Marrakesh", lon: -7.99, lat: 31.63, from: "2026-12-03", to: "2026-12-06", dayTrip: nil, child: false),
+    FollowNow.Place(name: "Imi n'Ifri", lon: -6.97, lat: 31.72, from: "2026-12-05", to: "2026-12-05", dayTrip: "2026-12-05", child: true),
+    FollowNow.Place(name: "Fes", lon: -5.0, lat: 34.03, from: "2026-12-07", to: "2026-12-09", dayTrip: nil, child: false),
+]
+func dd(_ d: Int) -> String { String(format: "2026-12-%02d", d) }
+check("place: today's day trip", FollowNow.place(nowTrip, today: dd(5))?.name ?? "-", "Imi n'Ifri")
+check("place: the bed", FollowNow.place(nowTrip, today: dd(4))?.name ?? "-", "Marrakesh")
+check("place: the day they move on", FollowNow.place(nowTrip, today: dd(3))?.name ?? "-", "Marrakesh")
+check("place: between two stops", FollowNow.place(nowTrip, today: dd(6))?.name ?? "-", "Marrakesh")
+check("place: after the last departure", FollowNow.place(nowTrip, today: dd(12))?.name ?? "-", "Fes")
+check("place: the flight out is a leg", FollowNow.place(nowTrip, today: dd(1))?.name ?? "-", "Rabat")
+check("place: before the trip", FollowNow.place(nowTrip, today: "2026-11-30")?.name ?? "-", "-")
+func dayText(_ s: Int, _ e: Int, _ t: Int) -> String { FollowNow.day(start: dd(s), end: dd(e), today: dd(t)).map { "\($0.day) of \($0.of)" } ?? "nil" }
+check("day: in the middle", dayText(1, 19, 10), "10 of 19")
+check("day: the first", dayText(1, 19, 1), "1 of 19")
+check("day: the last", dayText(1, 19, 19), "19 of 19")
+check("day: after", dayText(1, 19, 20), "nil")
+check("day: before", dayText(2, 19, 1), "nil")
+check("day: across a month end", FollowNow.day(start: "2026-11-29", end: "2026-12-02", today: "2026-12-01").map { "\($0.day) of \($0.of)" } ?? "nil", "3 of 4")
+check("day: nonsense", FollowNow.day(start: "", end: "x", today: dd(1)) == nil, true)
+check("legs", FollowNow.isLeg("Terugvlucht") && !FollowNow.isLeg("Rabat"), true)
+let longLine = (0..<1000).map { Double($0) }
+let thinned = FollowNow.thin(longLine, max: 50)
+check("thin keeps the count and both ends", "\(thinned.count) \(thinned.first!) \(thinned.last!)", "50 0.0 999.0")
+check("thin leaves a short line", FollowNow.thin(Array(longLine.prefix(10)), max: 50).count, 10)
+
 print("\(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

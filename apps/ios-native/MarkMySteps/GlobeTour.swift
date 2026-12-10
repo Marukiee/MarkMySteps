@@ -85,6 +85,9 @@ final class TourTrip {
     let hitPoints: [LonLat]
     let centre: LonLat
     let spread: Double
+    /// The same for the trip on the ground only, without the flights there and back (a close look).
+    let groundCentre: LonLat
+    let groundSpread: Double
     let legs: [JourneyLeg]
     let total: Double
     let arrivals: [(at: Double, seconds: Double)]
@@ -107,19 +110,23 @@ final class TourTrip {
         for f in flights { for p in [f[0], f[f.count - 1]] where !HomeAirports.contains(p) { hits.append(p) } }
         hitPoints = hits
 
-        let points = segments.flatMap { $0 } + flights.flatMap { $0 }
-        if points.isEmpty {
-            centre = anchor
-            spread = 0
-        } else {
+        let home = anchor
+        func middle(_ points: [LonLat]) -> (LonLat, Double) {
+            if points.isEmpty { return (home, 0) }
             var x = 0.0, y = 0.0, z = 0.0
             for p in points {
                 x += cos(p.lat * Geo.rad) * cos(p.lon * Geo.rad); y += cos(p.lat * Geo.rad) * sin(p.lon * Geo.rad); z += sin(p.lat * Geo.rad)
             }
             let c = LonLat(atan2(y, x) / Geo.rad, atan2(z, (x * x + y * y).squareRoot()) / Geo.rad)
-            centre = c
-            spread = points.map { Geo.angle(c, $0) }.max() ?? 0
+            return (c, points.map { Geo.angle(c, $0) }.max() ?? 0)
         }
+        let everything = middle(segments.flatMap { $0 } + flights.flatMap { $0 })
+        centre = everything.0
+        spread = everything.1
+        let groundPoints = segments.flatMap { $0 }
+        let ground = groundPoints.count >= 2 ? middle(groundPoints) : everything
+        groundCentre = ground.0
+        groundSpread = ground.1
 
         // Path and flights chained by matching ends; the first leg is the one nothing ends at.
         var all: [JourneyLeg] = []
@@ -233,7 +240,7 @@ final class GlobeScene {
     private var colors: [String: Color] = [:]
 
     static func key(_ trips: [Trip]) -> String {
-        trips.map { "\($0.id):\($0.segments.count):\($0.flights.count):\($0.stops.count):\($0.marker.map { "\($0.lon),\($0.lat)" } ?? "")" }.joined(separator: ",")
+        trips.map { "\($0.id):\($0.segments.count):\($0.route.count):\($0.flights.count):\($0.stops.count):\($0.marker.map { "\($0.lon),\($0.lat)" } ?? "")" }.joined(separator: ",")
     }
 
     init(trips: [Trip]) {
@@ -392,7 +399,14 @@ final class GlobeMotion {
     var cardWidth: CGFloat = 0
     var cardSideChecked = false
 
-    init(intro: Bool) { if intro { lon = -20 } }
+    /// Close up (the guest home, Mark): the trip on the ground, not the flight from home, with the camera in far
+    /// enough to see the trip itself. The account home keeps the wider look.
+    var closeUp = false
+
+    init(intro: Bool, centerLon: Double = 8) {
+        lon = centerLon
+        if intro { lon = centerLon - 28 }
+    }
 
     var seconds: Double { now }
 
@@ -496,14 +510,16 @@ final class GlobeMotion {
             } else {
                 // Focus: the middle of the whole trip, a zoom from how far it reaches.
                 let trip = trips[min(tourIdx, trips.count - 1)]
-                let z = max(1.5, min(3.4, 46 / (trip.spread + 9)))
+                let mid = closeUp ? trip.groundCentre : trip.centre
+                let z = closeUp ? max(1.5, min(9.0, 0.62 / sin((trip.groundSpread + 0.8) * .pi / 180))) : max(1.5, min(3.4, 46 / (trip.spread + 9)))
                 if !touching {
-                    var shortest = (trip.centre.lon - lon).truncatingRemainder(dividingBy: 360)
+                    var shortest = (mid.lon - lon).truncatingRemainder(dividingBy: 360)
                     if shortest > 180 { shortest -= 360 }
                     if shortest < -180 { shortest += 360 }
                     lon = ease(lon, lonV, lon + shortest, 2.4); lonV = easeV
-                    // A touch above centre: the fade eats the lower part.
-                    lat = ease(lat, latV, trip.centre.lat - 3, 5.2); latV = easeV
+                    // A touch above centre: the fade eats the lower part. Close up the trip stands in the middle of what
+                    // shows between the top row and the cards (the lift shrinks as the zoom grows).
+                    lat = ease(lat, latV, mid.lat + (closeUp ? 3 / z : -3), 5.2); latV = easeV
                 }
                 targetZoom = CGFloat(z)
                 zoom = CGFloat(ease(Double(zoom), zoomV, z, 5.2)); zoomV = easeV
@@ -887,14 +903,27 @@ struct GlobeHero<Overlay: View>: View {
     let trips: [Trip]
     var tour = true
     var onOpen: ((String) -> Void)? = nil
+    var closeUp = false
     @ViewBuilder var overlay: (CGFloat) -> Overlay
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var phase
-    @State private var motion = GlobeMotion(intro: !Launch.shot)
+    @State private var motion: GlobeMotion
     @State private var scene: GlobeScene?
     @State private var visible = true
     @State private var pinchStart: CGFloat?
     @State private var size: CGSize = .zero
+
+    init(trips: [Trip], tour: Bool = true, onOpen: ((String) -> Void)? = nil, closeUp: Bool = false, centerLon: Double = 8,
+         @ViewBuilder overlay: @escaping (CGFloat) -> Overlay) {
+        self.trips = trips
+        self.tour = tour
+        self.onOpen = onOpen
+        self.closeUp = closeUp
+        self.overlay = overlay
+        let m = GlobeMotion(intro: !Launch.shot, centerLon: centerLon)
+        m.closeUp = closeUp
+        _motion = State(initialValue: m)
+    }
 
     var body: some View {
         let scene = currentScene
@@ -914,6 +943,7 @@ struct GlobeHero<Overlay: View>: View {
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .onChange(of: closeUp, initial: true) { _, on in motion.closeUp = on }
         .onChange(of: GlobeScene.key(trips), initial: true) { _, key in
             if self.scene?.key != key { self.scene = GlobeScene(trips: trips) }
         }

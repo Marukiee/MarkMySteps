@@ -34,7 +34,9 @@ struct HomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         hero.id("top")
-                        content.padding(.horizontal, 16)
+                        // A guest's cards stand 64 pt up into the globe's foot (as on Android); the padding, not an offset,
+                        // so the page ends where the cards end.
+                        content.padding(.horizontal, 16).padding(.top, showsOwn ? 0 : -64)
                             // A failed reload slides in above the trips and away again, never popping.
                             .animation(.calm, value: store.error)
                     }
@@ -94,8 +96,10 @@ struct HomeView: View {
 
     /// The globe edge to edge, up under the status bar, with the logo and your face floating on it.
     private var hero: some View {
-        // Guest trips stay off the globe, as on the web.
-        GlobeHero(trips: store.live ? store.own : store.trips, onOpen: { path.append($0) }) { zoom in
+        // Guest trips stay off the globe, as on the web. A guest's globe tours the trips they follow, close up on the
+        // trip itself and centred on 14 degrees east, as on Android (Mark).
+        GlobeHero(trips: showsOwn ? (store.live ? store.own : store.trips) : follows.trips.filter { !$0.route.isEmpty },
+                  onOpen: { path.append($0) }, closeUp: !showsOwn, centerLon: showsOwn ? 8 : 14) { zoom in
             HStack(spacing: 8) {
                 // The compass needle turns with the globe's zoom, as on the web: (scale - 1) x 660 degrees.
                 CompassLogo(size: 34, needle: Double(zoom - 1) * 660)
@@ -111,8 +115,11 @@ struct HomeView: View {
         .frame(height: topInset + 360)
         .frame(maxWidth: .infinity)
         .overlay(alignment: .bottom) {
-            LinearGradient(stops: [.init(color: Brand.paper.opacity(0), location: 0), .init(color: Brand.paper, location: 0.85)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 120)
+            // A guest's globe fades only a little: the cards come up over its foot (Mark: less fade on show).
+            LinearGradient(stops: showsOwn ? [.init(color: Brand.paper.opacity(0), location: 0), .init(color: Brand.paper, location: 0.85)]
+                                           : [.init(color: Brand.paper.opacity(0), location: 0), .init(color: Brand.paper, location: 0.75)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: showsOwn ? 120 : (topInset + 360) * 0.24)
                 .allowsHitTesting(false)
         }
     }
@@ -141,22 +148,22 @@ struct HomeView: View {
             .padding(.bottom, 12)
             .transition(.opacity.combined(with: .move(edge: .top)))
         }
+        if showsOwn {
         HStack(alignment: .center) {
             Text("Reizen").font(.outfit(32, 650)).tracking(-0.6).foregroundStyle(Brand.ink)
             Spacer()
             // A guest has nothing of its own on this phone, so nothing to start.
-            if showsOwn {
-                Button { newTrip = true } label: {
-                    Label("Nieuwe reis", systemImage: "plus").font(.outfit(15, 600))
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            Button { newTrip = true } label: {
+                Label("Nieuwe reis", systemImage: "plus").font(.outfit(15, 600))
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
         }
         .padding(.top, 4)
         .arrive(0)
+        }
 
-        let coming = store.coming
+        let coming = showsOwn ? store.coming : []
         if !coming.isEmpty {
             SectionTitle(text: "Aankomend & onderweg").padding(.top, 22).padding(.bottom, 12).arrive(1)
             VStack(spacing: 0) {
@@ -179,6 +186,7 @@ struct HomeView: View {
 
         // A guest only follows: that is the whole page. The way to an account is in Instellingen.
         if !showsOwn {
+            nowSection
             followedSection(after: 0)
         }
 
@@ -219,6 +227,29 @@ struct HomeView: View {
         } message: { trip in
             Text("Je verlaat \u{201C}\(trip.title)\u{201D}. Je kunt er altijd opnieuw op gezet worden.")
         }
+        }
+    }
+
+    /// "Nu onderweg": every followed trip that is on today as a big card, like your own trip under way (Mark: the photo
+    /// rows were too much). None on, no section. The same rules as Android's FollowNowCard.
+    @ViewBuilder private var nowSection: some View {
+        let today = PlannerRemote.isoDay(Date())
+        let lines: [FollowNowLine] = follows.trips.compactMap { trip in
+            guard let key = trip.followKey, let r = follows.record(key), !r.gone, let start = r.startDate, let end = r.endDate,
+                  let day = FollowNow.day(start: start, end: end, today: today) else { return nil }
+            return FollowNowLine(trip: trip, record: r, place: FollowNow.place(r.stops ?? [], today: today), day: day)
+        }
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionTitle(text: "Nu onderweg").padding(.top, 6).padding(.bottom, 12)
+                ForEach(Array(lines.enumerated()), id: \.element.trip.id) { i, line in
+                    NavigationLink(value: line.trip.id) { FollowNowCard(line: line) }
+                        .buttonStyle(PressStyle())
+                        .padding(.top, i == 0 ? 0 : 10)
+                }
+            }
+            .padding(.top, 6)
+            .transition(.opacity)
         }
     }
 
@@ -695,4 +726,105 @@ func lightRing(_ c: Color) -> Color {
     var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
     UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
     return Color(red: r + (1 - r) * 0.62, green: g + (1 - g) * 0.62, blue: b + (1 - b) * 0.62)
+}
+
+/// One followed trip that is on today: the trip, what is kept of it, where they are and which day it is.
+struct FollowNowLine {
+    let trip: Trip
+    let record: FollowRecord
+    let place: FollowNow.Place?
+    let day: (day: Int, of: Int)
+}
+
+/// A followed trip under way, as the big card of your own trip under way (NextTripCard): the cover edge to edge
+/// under a shade, which day it is as the big number, who is where now (the place chosen as on the share page), the
+/// trip's name, the month and the photo count, and the three newest photos as small circles in the corner.
+struct FollowNowCard: View {
+    let line: FollowNowLine
+    @State private var tone: Color?
+
+    /// Darker at the top for the number and at the foot for the name, lighter between (as Android's CardShade).
+    private static let shade = LinearGradient(stops: [
+        .init(color: .black.opacity(0.46), location: 0), .init(color: .black.opacity(0.24), location: 0.45), .init(color: .black.opacity(0.72), location: 1),
+    ], startPoint: .top, endPoint: .bottom)
+
+    var body: some View {
+        let trip = line.trip, r = line.record, place = line.place
+        let who = trip.members.first { $0.role == "OWNER" }?.name ?? r.ownerName
+        let headline: String = {
+            guard let place else { return trip.title }
+            if let who, !who.isEmpty { return "\(who) is nu in \(place.name)" }
+            return "Nu in \(place.name)"
+        }()
+        let count = r.knownCount ?? 0
+        ZStack(alignment: .topLeading) {
+            CoverView(trip: trip, size: "preview")
+            Self.shade
+            VStack(alignment: .leading, spacing: 0) {
+                // Which day it is, big: "5" with "van de 11 dagen" and "onderweg" beside it, as the countdown on your own card.
+                HStack(alignment: .lastTextBaseline, spacing: 4) {
+                    Text("\(line.day.day)")
+                        .font(.outfit(76, 800))
+                        .tracking(-1.8)
+                        .foregroundStyle(.white)
+                    VStack(alignment: .leading, spacing: -5) {
+                        Text(line.day.of == 1 ? "van 1 dag" : "van de \(line.day.of) dagen").font(.outfit(17, 600)).foregroundStyle(.white)
+                        Text("onderweg").font(.inter(13, 500)).foregroundStyle(.white.opacity(0.8))
+                    }
+                }
+                .padding(.top, -14)
+                Text(headline)
+                    .font(.outfit(25, 600))
+                    .tracking(-0.4)
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .padding(.top, 22)
+                if place != nil {
+                    Text(trip.title)
+                        .font(.inter(14, 500))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(1)
+                        .padding(.top, 2)
+                }
+                HStack(spacing: 6) {
+                    CardChip(text: "\(Format.shortMonth(trip.month)) \(trip.year)")
+                    if count > 0 { CardChip(text: count == 1 ? "1 foto" : "\(count) foto's") }
+                    Spacer(minLength: 8)
+                    PhotoStack(ids: (r.recent ?? []).prefix(3).map { FollowLogic.mediaId(r.key, $0.id) }, ring: lightRing(tone ?? trip.color))
+                }
+                .padding(.top, 10)
+            }
+            .padding(20)
+        }
+        .clipShape(.rect(cornerRadius: 30))
+        .contentShape(.rect(cornerRadius: 30))
+        // The cover's own colour, for the light ring round the small photos.
+        .task(id: trip.coverId) { if let id = trip.coverId { tone = await ImageLoader.shared.tone(id) } }
+    }
+}
+
+/// The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces.
+struct PhotoStack: View {
+    let ids: [String]
+    var ring: Color
+    var size: CGFloat = 34
+    var step: CGFloat = 22
+
+    var body: some View {
+        if !ids.isEmpty {
+            ZStack(alignment: .leading) {
+                // The newest on top, at the end.
+                ForEach(Array(ids.reversed().enumerated()), id: \.offset) { i, id in
+                    RemotePhoto(id: id)
+                        .frame(width: size - 4, height: size - 4)
+                        .clipShape(.circle)
+                        .padding(2)
+                        .background(ring, in: .circle)
+                        .offset(x: step * CGFloat(i))
+                }
+            }
+            .frame(width: size + step * CGFloat(ids.count - 1), height: size, alignment: .leading)
+            .accessibilityHidden(true)
+        }
+    }
 }

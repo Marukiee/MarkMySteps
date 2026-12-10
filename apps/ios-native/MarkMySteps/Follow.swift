@@ -30,6 +30,16 @@ nonisolated struct FollowRecord: Codable, Sendable, Identifiable, Hashable {
     /// The last photo count seen from the server, so the "n nieuw" badge shows before the network answers.
     var knownCount: Int?
     var gone: Bool
+    /// The owner's name on the link, for "<Owner> is nu in <Place>" on the guest home.
+    var ownerName: String? = nil
+    /// The owner's line, thinned to about 600 points in all (FollowNow.thin): what the guest home's globe draws. Android: route.
+    var route: [[[Double]]]? = nil
+    /// The located stops, small: the dots on the globe and where they are today. Android: stops.
+    var stops: [FollowNow.Place]? = nil
+    /// The 12 newest photos, newest first: the strip of "Nu onderweg". Android: recent.
+    var recent: [FollowNow.Photo]? = nil
+    /// When route, stops and photos were last read: again only after some hours, not on every look.
+    var shapeAt: Date? = nil
 
     var id: String { FollowLogic.tripId(key) }
 }
@@ -94,6 +104,9 @@ final class FollowStore {
             "color": r.color ?? Self.palette[(Int(r.key.prefix(2), radix: 16) ?? 0) % Self.palette.count],
         ]
         if let c = r.coverId, !c.isEmpty { o["resolvedCoverId"] = FollowLogic.mediaId(r.key, c) }
+        // The line and the stop dots, as the trip list gives them for your own trips: the guest's globe draws them.
+        if let route = r.route, !route.isEmpty { o["routePath"] = route }
+        o["stopPoints"] = (r.stops ?? []).filter { !$0.child && !FollowNow.isLeg($0.name) }.map { [$0.lon, $0.lat] }
         return Self.build(o, record: r)
     }
 
@@ -108,6 +121,7 @@ final class FollowStore {
         if let r {
             t.followNew = r.gone ? 0 : FollowLogic.newCount(count: r.knownCount, seen: r.seenCount)
             t.followGone = r.gone
+            t.photos = r.knownCount ?? 0
         }
         return t
     }
@@ -221,6 +235,7 @@ final class FollowStore {
     /// (404) is marked `gone`; no connection changes nothing.
     func refresh(_ key: String) async {
         guard record(key) != nil else { return }
+        let before = record(key)?.knownCount
         do {
             let t = try await FollowBackend.tripMeta(key)
             update(key) { r in
@@ -229,6 +244,8 @@ final class FollowStore {
                 r.startDate = (t["startDate"] as? String).map { String($0.prefix(10)) } ?? r.startDate
                 r.endDate = (t["endDate"] as? String).map { String($0.prefix(10)) } ?? r.endDate
                 r.color = (t["color"] as? String) ?? r.color
+                let owner = (t["members"] as? [[String: Any]])?.first { $0["role"] as? String == "OWNER" }
+                if let name = (owner?["user"] as? [String: Any])?["displayName"] as? String, !name.isEmpty { r.ownerName = name }
                 r.gone = false
             }
         } catch let failure as Api.Failure where failure.status == 404 {
@@ -238,6 +255,16 @@ final class FollowStore {
             return
         }
         if let latest = try? await FollowBackend.latest(key) { update(key) { $0.knownCount = latest.count } }
+        // The line, stops and newest photos for the guest home: straight away when photos came in or are missing,
+        // else every few hours while the trip goes on. A failure changes nothing.
+        guard let r = record(key) else { return }
+        let grew = before != nil && r.knownCount != before
+        let old = r.shapeAt.map { Date().timeIntervalSince($0) > 4 * 3600 } ?? true
+        if grew || old || ((r.recent ?? []).isEmpty && (r.knownCount ?? 0) > 0) {
+            if let shape = try? await FollowBackend.shape(key) {
+                update(key) { $0.route = shape.route; $0.stops = shape.stops; $0.recent = shape.recent; $0.shapeAt = Date() }
+            }
+        }
     }
 
     func refreshAll() async {
@@ -439,6 +466,48 @@ enum FollowBackend {
             o["routePath"] = lines
         }
         return o
+    }
+
+    /// What the guest home keeps of a followed trip: the owner's line thinned to about 600 points in all, the located
+    /// stops and the 12 newest photos, read from /route, /stops and /media of the share link (as Android's shape).
+    static func shape(_ key: String) async throws -> (route: [[[Double]]], stops: [FollowNow.Place], recent: [FollowNow.Photo]) {
+        var lines: [[[Double]]] = []
+        let route = try object(try await call(key, "GET", "route").0)
+        for f in route["features"] as? [[String: Any]] ?? [] {
+            guard let g = f["geometry"] as? [String: Any] else { continue }
+            let pieces: [[[Double]]]
+            switch g["type"] as? String {
+            case "LineString": pieces = [g["coordinates"] as? [[Double]] ?? []]
+            case "MultiLineString": pieces = g["coordinates"] as? [[[Double]]] ?? []
+            default: pieces = []
+            }
+            for piece in pieces {
+                let pts = piece.filter { $0.count >= 2 }
+                if pts.count >= 2 { lines.append(pts) }
+            }
+        }
+        // About six hundred points in all, however many pieces the line has.
+        let each = max(12, 600 / max(1, lines.count))
+        let thinned = lines.map { line in
+            FollowNow.thin(line, max: each).map { [($0[0] * 1e5).rounded() / 1e5, ($0[1] * 1e5).rounded() / 1e5] }
+        }
+        var stops: [FollowNow.Place] = []
+        for s in try array(try await call(key, "GET", "stops").0) {
+            guard let lat = (s["latitude"] as? NSNumber)?.doubleValue, let lon = (s["longitude"] as? NSNumber)?.doubleValue else { continue }
+            let parent = s["parentStopId"] as? String ?? ""
+            stops.append(FollowNow.Place(
+                name: s["name"] as? String ?? "", lon: lon, lat: lat,
+                from: String((s["arrivalDate"] as? String ?? "").prefix(10)), to: String((s["departureDate"] as? String ?? "").prefix(10)),
+                dayTrip: (s["dayTripDate"] as? String).map { String($0.prefix(10)) }.flatMap { $0.count == 10 ? $0 : nil },
+                child: !parent.isEmpty
+            ))
+        }
+        let media = try array(try await call(key, "GET", "media").0).sorted { ($0["takenAt"] as? String ?? "") > ($1["takenAt"] as? String ?? "") }
+        let recent = media.prefix(12).compactMap { m -> FollowNow.Photo? in
+            guard let id = m["id"] as? String else { return nil }
+            return FollowNow.Photo(id: id, takenAt: m["takenAt"] as? String ?? "", lon: (m["longitude"] as? NSNumber)?.doubleValue, lat: (m["latitude"] as? NSNumber)?.doubleValue)
+        }
+        return (thinned, stops, recent)
     }
 
     private static func mediaList(_ key: String) async throws -> [[String: Any]] {

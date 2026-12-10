@@ -200,3 +200,65 @@ enum FollowLogic {
     /// The "<n> nieuw" on a card: photos beyond those seen when the trip was last opened.
     nonisolated static func newCount(count: Int?, seen: Int) -> Int { max(0, (count ?? 0) - seen) }
 }
+
+/// Where a followed trip is today and how its line is kept small, ported from Android's FollowNow. The place is
+/// chosen exactly as the share page does (SharePage.tsx nowPlace), so the app and the web never name a different
+/// town on the same day. Dates are yyyy-mm-dd strings, so they compare as text.
+enum FollowNow {
+    /// One located stop as kept with a followed trip; `child` marks a day trip from a stop.
+    struct Place: Codable, Hashable, Sendable {
+        var name: String
+        var lon: Double
+        var lat: Double
+        var from: String
+        var to: String
+        var dayTrip: String?
+        var child: Bool
+    }
+
+    /// One of the newest photos of a followed trip as kept with it; where it was taken, if known.
+    struct Photo: Codable, Hashable, Sendable {
+        var id: String
+        var takenAt: String
+        var lon: Double?
+        var lat: Double?
+    }
+
+    /// The travel legs of a trip, not places (the app's own leg names).
+    nonisolated private static let legs: Set<String> = ["Heenreis", "Terugreis", "Heenvlucht", "Terugvlucht"]
+
+    nonisolated static func isLeg(_ name: String) -> Bool { legs.contains(name) }
+
+    /// Today's day trip, else the place they sleep tonight, else the last place they reached.
+    nonisolated static func place(_ stops: [Place], today: String) -> Place? {
+        let located = stops.filter { !legs.contains($0.name) }
+        return located.first { $0.child && ($0.dayTrip.flatMap { $0.isEmpty ? nil : $0 } ?? $0.from) == today }
+            ?? located.first { !$0.child && $0.from <= today && today < $0.to }
+            ?? located.last { !$0.child && $0.from <= today }
+    }
+
+    /// Which day of the trip today is and how many it has, only while it is on.
+    nonisolated static func day(start: String, end: String, today: String) -> (day: Int, of: Int)? {
+        guard let s = ordinal(start), let e = ordinal(end), let t = ordinal(today), t >= s, t <= e else { return nil }
+        return (t - s + 1, e - s + 1)
+    }
+
+    /// Days since a fixed point for "yyyy-mm-dd" (a civil date, no time zone in it), or nil for anything else.
+    nonisolated private static func ordinal(_ s: String) -> Int? {
+        let parts = s.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, s.count >= 10 else { return nil }
+        var c = DateComponents()
+        c.year = parts[0]; c.month = parts[1]; c.day = parts[2]
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        guard let d = cal.date(from: c) else { return nil }
+        return Int((d.timeIntervalSinceReferenceDate / 86400).rounded())
+    }
+
+    /// At most `max` points of a line, evenly picked with both ends kept: plenty for the globe, small to keep.
+    nonisolated static func thin<T>(_ points: [T], max: Int) -> [T] {
+        if points.count <= max || max < 2 { return points }
+        let step = Double(points.count - 1) / Double(max - 1)
+        return (0..<max).map { points[Swift.min(Int((Double($0) * step).rounded()), points.count - 1)] }
+    }
+}
