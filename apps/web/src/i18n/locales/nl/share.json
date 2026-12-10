@@ -45,5 +45,7 @@
   "share.newest.title": "Nieuwste foto's",
   "share.newest.fresh_one": "{count} nieuw",
   "share.newest.fresh_other": "{count} nieuw",
-  "share.newest.new": "Nieuw"
+  "share.newest.new": "Nieuw",
+  "share.app.open": "Open in de app",
+  "share.app.missing": "Zet eerst de MarkMySteps-app op je telefoon"
 }

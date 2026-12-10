@@ -87,6 +87,44 @@
   padding: 1.1rem 0 0.2rem;
 }
 
+/* "Open in de app", on a phone: a pill in the page's tint at the end of the top bar. */
+.share-open-app {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--button, var(--paper-sunken));
+  color: var(--on-button, var(--ink));
+  font: 600 14px/1.2 var(--font-brand);
+  text-decoration: none;
+  transition: background-color 0.18s var(--ease);
+}
+
+.share-open-app:active {
+  background: color-mix(in srgb, var(--button, var(--paper-sunken)) 86%, var(--on-button, var(--ink)));
+}
+
+.share-app-missing {
+  position: fixed;
+  left: 50%;
+  top: max(14px, env(safe-area-inset-top));
+  z-index: 40;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 14px/1.3 var(--font-body);
+  animation: shareRise 0.3s var(--ease) both;
+}
+
+.share-app-missing.closing {
+  animation: shareFreshOut 0.22s var(--ease) forwards;
+}
+
 .share-brand {
   display: inline-flex;
   align-items: center;

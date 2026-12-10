@@ -27,7 +27,7 @@ import { PhotoGrid } from '../components/PhotoGrid';
 import { GRID_ZOOM_PREVIEW, useGridZoom } from '../lib/gridZoom';
 import { jumpToDay, StopJump } from '../components/StopJump';
 import { SharedCover } from '../components/TripCover';
-import { NewestPhotos, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
+import { NewestPhotos, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
 import { WeatherBadge } from '../components/WeatherBadge';
 import { countTravellers, resolveFacts } from '../lib/tripFacts';
 import '../components/timeline.css'; // the shared timeline IS the app's timeline
@@ -687,6 +687,7 @@ function SharedTripView({
           <LogoMark size={26} />
           MarkMySteps
         </span>
+        <OpenInApp slug={slug} />
       </header>
 
       {/* The same top as the trip page in the app: the cover card, and the figures in its tone under it. */}

@@ -257,6 +257,24 @@ export class SharePublicController {
     }));
   }
 
+  /**
+   * How many photos there are and when the newest was taken: what an app that follows this trip asks in the
+   * background to know whether there is anything new, without fetching the whole list every time.
+   */
+  @Get(':slug/latest')
+  async latest(@Param('slug') slug: string, @Headers('x-share-token') token: string) {
+    const session = await this.requireSession(slug, token);
+    const [count, newest] = await Promise.all([
+      this.prisma.mediaRef.count({ where: { tripId: session.tripId } }),
+      this.prisma.mediaRef.findFirst({
+        where: { tripId: session.tripId },
+        orderBy: { takenAt: 'desc' },
+        select: { takenAt: true },
+      }),
+    ]);
+    return { count, latestTakenAt: newest?.takenAt ?? null };
+  }
+
   @Get(':slug/media')
   async media(@Param('slug') slug: string, @Headers('x-share-token') token: string) {
     const session = await this.requireSession(slug, token);

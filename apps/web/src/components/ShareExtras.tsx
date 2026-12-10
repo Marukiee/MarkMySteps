@@ -3,7 +3,10 @@ import type { CSSProperties } from 'react';
 import { intlLocale, t } from '../i18n';
 import { photoDay } from '../lib/photoDay';
 import { fetchNow, type WeatherNow } from '../lib/weather';
+import { androidIntent, followLink, phoneOf, shareUrlOf } from '../lib/openInApp';
 import { Flag } from './Flag';
+import { Icon } from './Icon';
+import { useExit } from '../lib/useExit';
 
 /** Today in the visitor's own calendar, yyyy-mm-dd. */
 function today(): string {
@@ -177,5 +180,62 @@ export function NewestPhotos({
         ))}
       </div>
     </nav>
+  );
+}
+
+/**
+ * "Open in de app" in the top bar of a share link, on a phone only: the app follows the trip without an account.
+ * On an iPhone without the app nothing opens, so after a moment a line says to install it first.
+ */
+export function OpenInApp({ slug }: { slug: string }) {
+  const phone = typeof navigator === 'undefined' ? null : phoneOf(navigator.userAgent, navigator.maxTouchPoints);
+  const [apk, setApk] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [missingShown, missingClosing] = useExit(missing, 220);
+  useEffect(() => {
+    if (phone !== 'android') return;
+    let gone = false;
+    // The APK this server advertises, for a phone that does not have the app yet.
+    fetch('/api/app/latest')
+      .then((res) => (res.ok ? (res.json() as Promise<{ url: string | null }>) : null))
+      .then((info) => {
+        if (!gone && info?.url) setApk(info.url);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [phone]);
+  useEffect(() => {
+    if (!missing) return;
+    const timer = window.setTimeout(() => setMissing(false), 4200);
+    return () => window.clearTimeout(timer);
+  }, [missing]);
+  if (!phone) return null;
+  const share = shareUrlOf(window.location.origin, slug);
+  const href = phone === 'android' ? androidIntent(share, apk ?? window.location.href) : followLink(share);
+  const onClick = () => {
+    if (phone !== 'ios') return;
+    // Still here after a moment: the app did not take over, so it is not installed.
+    const started = Date.now();
+    const check = () => {
+      document.removeEventListener('visibilitychange', check);
+      if (document.visibilityState === 'visible' && Date.now() - started < 2500) setMissing(true);
+    };
+    window.setTimeout(check, 1400);
+    document.addEventListener('visibilitychange', () => document.removeEventListener('visibilitychange', check), { once: true });
+  };
+  return (
+    <>
+      <a className="share-open-app" href={href} onClick={onClick}>
+        {t('share.app.open')}
+        <Icon name="external" size={15} />
+      </a>
+      {missingShown && (
+        <div className={`share-app-missing ${missingClosing ? 'closing' : ''}`} role="status">
+          {t('share.app.missing')}
+        </div>
+      )}
+    </>
   );
 }
