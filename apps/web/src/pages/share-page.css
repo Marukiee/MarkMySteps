@@ -223,30 +223,54 @@
 }
 
 /* The newest photos: the places row's own tiles, with how many are new beside the title. */
-/* The end of the newest photos: to the timeline, where all of them are. A tonal tile like the others, with the
-   accent only on its round arrow. */
-.share-newest-more {
+/* Under the map: to the newest photos, the three newest as small round photos at its start. The look of a
+   second button (the Routeplanner tab): a beige one step darker than the page, grey-blue ink. */
+.share-newest-button {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 12px 11px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  /* As close under what is above it as Nu onderweg is under the map: the three read as one group. */
+  margin-top: -0.6rem;
+  padding: 10px 16px 10px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-highest);
+  color: var(--ink-soft);
+  font: 650 15px/20px var(--font-brand);
   text-align: left;
-  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), background 0.15s;
 }
 
-.share-newest-more-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
+.share-newest-button:hover {
+  background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
+}
+
+.share-newest-button:active {
+  transform: scale(0.98);
+}
+
+.share-newest-faces {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.share-newest-faces img {
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
+  object-fit: cover;
+  border: 2px solid var(--surface-highest);
 }
 
-.share-newest-more-label {
-  font: 650 14px/16px var(--font-brand);
+.share-newest-faces img + img {
+  margin-left: -12px;
+}
+
+.share-newest-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .share-description {

@@ -28,7 +28,7 @@ import { PhotoGrid } from '../components/PhotoGrid';
 import { GRID_ZOOM_PREVIEW, useGridZoom } from '../lib/gridZoom';
 import { jumpToDay, StopJump } from '../components/StopJump';
 import { SharedCover } from '../components/TripCover';
-import { NewestPhotos, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
+import { NewestButton, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
 import { WeatherBadge } from '../components/WeatherBadge';
 import { countTravellers, resolveFacts } from '../lib/tripFacts';
 import '../components/timeline.css'; // the shared timeline IS the app's timeline
@@ -734,20 +734,6 @@ function SharedTripView({
         }
       />
 
-      {trip && nowPlace && (
-        <ShareNow
-          startDate={trip.startDate}
-          endDate={trip.endDate}
-          place={nowPlace}
-          onOpen={entries.length > 0 ? () => jumpToDay(entries[entries.length - 1]!.date) : undefined}
-        />
-      )}
-
-      {showNewest && (
-        <section className="share-section share-newest-section">
-          <NewestPhotos photos={orderedMedia} thumb={thumb} onOpen={(id) => openPhoto(id)} onMore={entries.length > 0 ? (day) => jumpToDay(day) : undefined} />
-        </section>
-      )}
 
       {trip?.description && <p className="share-description">{trip.description}</p>}
 
@@ -773,6 +759,20 @@ function SharedTripView({
           </button>
         )}
       </div>
+
+      {/* Where they are now and straight to the newest photos, both under the map (Mark). */}
+      {trip && nowPlace && (
+        <ShareNow
+          startDate={trip.startDate}
+          endDate={trip.endDate}
+          place={nowPlace}
+          onOpen={entries.length > 0 ? () => jumpToDay(entries[entries.length - 1]!.date) : undefined}
+        />
+      )}
+
+      {showNewest && entries.length > 0 && (
+        <NewestButton photos={orderedMedia} thumb={thumb} onGo={(day) => jumpToDay(day)} />
+      )}
 
       {entries.length > 0 && (
         <section className="share-section">

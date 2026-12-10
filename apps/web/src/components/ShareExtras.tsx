@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { intlLocale, t } from '../i18n';
 import { photoDay } from '../lib/photoDay';
 import { fetchNow, type WeatherNow } from '../lib/weather';
@@ -100,105 +99,33 @@ interface RailPhoto {
   takenAtLocal?: string | null;
 }
 
-/** "Vandaag", "Gisteren", or the day itself. */
-function dayLabel(day: string): string {
-  const now = today();
-  if (day === now) return t('common.today');
-  if (dayNumber(day, now) === 2) return t('common.yesterday');
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString(intlLocale(), {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  });
-}
-
-/** How many of the newest photos the row shows: a glance, not a second timeline to scroll through (Mark). */
-const NEWEST_MAX = 8;
-
 /**
- * The newest photos at the top of a share link (Mark): the last ones taken, newest first, as tiles like the
- * places row. Only the first photo of a day says which day it is, and the row ends in a tile that goes to the
- * newest photos in the timeline. No count of new ones: a day of travelling brings many. A tap opens the photo.
+ * Under the map of a trip that is on (Mark): one button to the newest photos in the timeline, with the three
+ * newest as small round photos at its start, instead of a second row of photos above the map.
  */
-export function NewestPhotos({
+export function NewestButton({
   photos,
   thumb,
-  onOpen,
-  onMore,
+  onGo,
 }: {
   /** Oldest first, as the timeline has them. */
   photos: RailPhoto[];
   thumb: (id: string) => string;
-  onOpen: (id: string) => void;
   /** To the newest photos in the timeline, with the day they were taken. */
-  onMore?: (day: string) => void;
+  onGo: (day: string) => void;
 }) {
-  const railRef = useRef<HTMLDivElement>(null);
-  const list = photos.slice(-NEWEST_MAX).reverse();
-
-  // Which ends still hide a tile, for the soft fade at the sides, as the places row.
-  useLayoutEffect(() => {
-    const rail = railRef.current;
-    if (!rail) return;
-    const ends = () => {
-      rail.dataset.start = rail.scrollLeft > 4 ? 'hidden' : 'shown';
-      rail.dataset.end = rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 4 ? 'hidden' : 'shown';
-    };
-    ends();
-    rail.addEventListener('scroll', ends, { passive: true });
-    const ro = new ResizeObserver(ends);
-    ro.observe(rail);
-    return () => {
-      rail.removeEventListener('scroll', ends);
-      ro.disconnect();
-    };
-  }, [list.length]);
-
-  if (list.length === 0) return null;
-  const newestDay = photoDay(list[0]!);
+  const newest = photos.slice(-3).reverse();
+  if (newest.length === 0) return null;
   return (
-    <nav className="stop-jump share-newest" aria-label={t('share.newest.title')}>
-      <h3 className="stop-jump-title">{t('share.newest.title')}</h3>
-      <div className="stop-jump-rail" ref={railRef}>
-        {list.map((p, i) => {
-          const day = photoDay(p);
-          // The day once, on its first photo; the photos after it on the same day need no label.
-          const first = i === 0 || photoDay(list[i - 1]!) !== day;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              className={first ? 'stop-jump-tile has-photo' : 'stop-jump-tile has-photo is-quiet'}
-              style={{ '--i': i } as CSSProperties}
-              onClick={() => onOpen(p.id)}
-            >
-              <span className="stop-jump-photo">
-                <img src={thumb(p.id)} alt="" loading="lazy" decoding="async" />
-              </span>
-              {first && (
-                <span className="stop-jump-label">
-                  <span className="stop-jump-name">{dayLabel(day)}</span>
-                </span>
-              )}
-            </button>
-          );
-        })}
-        {onMore && (
-          <button
-            type="button"
-            className="stop-jump-tile share-newest-more"
-            style={{ '--i': list.length } as CSSProperties}
-            onClick={() => onMore(newestDay)}
-          >
-            <span className="share-newest-more-icon" aria-hidden="true">
-              <Icon name="chevron-right" size={20} />
-            </span>
-            <span className="share-newest-more-label">{t('share.newest.more')}</span>
-          </button>
-        )}
-      </div>
-    </nav>
+    <button type="button" className="share-newest-button" onClick={() => onGo(photoDay(newest[0]!))}>
+      <span className="share-newest-faces" aria-hidden="true">
+        {newest.map((p) => (
+          <img key={p.id} src={thumb(p.id)} alt="" loading="lazy" decoding="async" />
+        ))}
+      </span>
+      <span className="share-newest-text">{t('share.newest.more')}</span>
+      <Icon name="chevron-right" size={18} />
+    </button>
   );
 }
 

@@ -989,7 +989,8 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
         val start = trip.stops.firstOrNull()?.at ?: pts.firstOrNull()
         start != null && pts.isNotEmpty() && pts.map { it.first }.average() > start.first
     }
-    val side = remember(trip.id) { intArrayOf(0) } // 0 = not chosen yet, 1 = right, -1 = left
+    // 0 = not chosen yet, 1 = right, -1 = left. State, so the point is drawn again on the other side when it moves.
+    val side = remember(trip.id) { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(
         Modifier
             .layout { measurable, constraints ->
@@ -997,7 +998,11 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                 // than the roomier side of its dot, so it always fits beside it instead of over it (Mark).
                 val off = (9f + NAME_CARD_POINT) * density
                 val margin = 6f * density
-                val room = max(motion.cardX, box[0] - motion.cardX) - off - margin
+                // Measured again as the dot moves (the camera zooms in after the card appeared), in steps of 8 dp so
+                // the text is not laid out anew every frame.
+                tick.longValue
+                val step = 8f * density
+                val room = floor((max(motion.cardX, box[0] - motion.cardX) - off - margin) / step) * step
                 val p = measurable.measure(Constraints(maxWidth = min(constraints.maxWidth * 0.7f, room).coerceAtLeast(90f * density).toInt()))
                 layout(p.width, p.height) {
                     tick.longValue
@@ -1006,17 +1011,22 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                     val h = box[1]
                     val cardX = motion.cardX
                     val cardY = motion.cardY
-                    if (side[0] == 0) {
-                        val fitsLeft = cardX - off - p.width >= margin
-                        val fitsRight = cardX + off + p.width <= w - margin
-                        side[0] = when {
+                    val fitsLeft = cardX - off - p.width >= margin
+                    val fitsRight = cardX + off + p.width <= w - margin
+                    if (side.intValue == 0) {
+                        side.intValue = when {
                             awayLeft && fitsLeft -> -1
                             !awayLeft && fitsRight -> 1
                             fitsRight -> 1
                             else -> -1
                         }
                     }
-                    var x = if (side[0] > 0) cardX + off else cardX - off - p.width
+                    // The camera can move the dot after the side was chosen (it zooms in on the trip): when the card no
+                    // longer fits there it would slide over its own dot and point at nothing (Mark), so it goes to the
+                    // other side, where it does fit.
+                    if (side.intValue > 0 && !fitsRight && fitsLeft) side.intValue = -1
+                    else if (side.intValue < 0 && !fitsLeft && fitsRight) side.intValue = 1
+                    var x = if (side.intValue > 0) cardX + off else cardX - off - p.width
                     x = x.coerceIn(margin, max(margin, w - p.width - margin))
                     val y = (cardY - p.height / 2f).coerceIn(margin, max(margin, h - p.height - margin))
                     origin[0] = (cardX - x) / p.width
@@ -1039,7 +1049,7 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             }
             // A small card with a point towards its dot, as on iOS and the web.
-            .drawBehind { drawPath(nameCardPath(size, side[0], 12.dp.toPx(), NAME_CARD_POINT * density, density), cs.surface.copy(alpha = 0.96f)) }
+            .drawBehind { drawPath(nameCardPath(size, side.intValue, 12.dp.toPx(), NAME_CARD_POINT * density, density), cs.surface.copy(alpha = 0.96f)) }
             .clickable(remember { MutableInteractionSource() }, indication = null) { if (motion.cardOpacity > 0.6f) { haptics(Haptic.Tap); onTap() } }
             .padding(horizontal = 11.dp, vertical = 7.dp),
     ) {
