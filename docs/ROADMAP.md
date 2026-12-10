@@ -84,12 +84,14 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       foto's bovenaan met een stip op wat nieuw is, en tijdens de reis een
       tegel Nu onderweg met plek, dag, lokale tijd en weer. Fade bij Plaatsen
       schuift soepel in en zit in de marge. Taal blijft die van de bezoeker.
-- [ ] Reizen volgen zonder account (10 dec, docs/VOLGEN.md): Als gast in de
-      apps, link openen of plakken, eigen rij Gevolgd, Niet meer volgen via
-      de drie puntjes, liken en reageren als gast, melding bij nieuwe foto's.
-      Server en web klaar (app links uit env, /latest, Open in de app).
-      Android en iOS in aanbouw. Mark: release-vingerafdruk in
-      ANDROID_CERT_SHA256, en voor de iPhone Associated Domains aanzetten en
+- [x] Reizen volgen zonder account (10 dec, docs/VOLGEN.md): Als gast in de
+      apps, link openen of plakken, eigen rij Gevolgd met badge, Niet meer
+      volgen via de drie puntjes, liken en reageren als gast, melding bij
+      nieuwe foto's. Android en iPhone gebouwd en getest tegen een nep-server
+      (de melding alleen op Android; op de iPhone niet op het toestel
+      getest). Op Android is gast de lokale modus plus volgen, op de iPhone
+      alleen volgen. Mark: release-vingerafdruk in ANDROID_CERT_SHA256, en
+      voor de iPhone Associated Domains aanzetten, MMS_LINK_HOST zetten en
       APPLE_APP_ID geven.
 
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
