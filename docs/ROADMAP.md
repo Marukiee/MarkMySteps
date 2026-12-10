@@ -94,18 +94,23 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       voor de iPhone Associated Domains aanzetten, MMS_LINK_HOST zetten en
       APPLE_APP_ID geven.
 - [ ] Startpagina van een gast (10 dec): wereldbol met de gevolgde reizen, ingezoomd
-      op de reis over land, foto's in een kring eromheen op een steeltje naar hun
-      plek (een reis naar een plek: een waaier boven die plek); kaart Nu onderweg
-      met wie waar is, dag, strook nieuwste foto's en het aantal foto's (geen
-      teller voor nieuw: een dag brengt er veel). Android klaar, iPhone volgt na
-      Marks akkoord. Instellingen van een gast: een knop Inloggen of account
-      maken, geen Gast-rij (beide apps). Wereldbol: een reis die bezig is is niet
-      meer gestippeld, alleen een reis die nog moet beginnen (zoals het web).
-- [x] Deelsite (10 dec): kaart in de kleur van de reis voor de organisator (zoals
-      de apps, was paars), plaatsnamen in de taal van de bezoeker; Nieuwste foto's
-      hooguit 8, de dag alleen bij de eerste foto van die dag, aan het eind een
-      tegel Naar de nieuwste foto's. De kaart in de webapp zelf kleurt nog per
-      persoon.
+      op de reis over land (zonder foto's op de bol); Nu onderweg als grote
+      reiskaarten zoals je eigen reis op de startpagina ("3 / van de 5 dagen /
+      onderweg", wie waar is, aantal foto's, drie nieuwste als rondjes in een
+      rand in de omslagkleur). Android uit in de release van 10 dec, iPhone volgt.
+      Instellingen van een gast: een knop Inloggen of account maken, geen
+      Gast-rij. Kaarten zonder knipperbolletje (ook je eigen kaart). Wereldbol:
+      alleen een reis die nog moet beginnen is gestippeld.
+- [x] Likes en dagboek (10 dec): wie het leuk vond als "Sanne, Mark en 1 ander"
+      met een pijltje naar de hele lijst; een naam van een bezoeker met een
+      wereldbolletje; bezoekers sturen de naam van hun reactie mee. Geen
+      reacties meer op de dagboektekst (deelsite en apps).
+- [x] Deelsite (10 dec): kaart in de kleur van de reis, plaatsnamen in de taal van
+      de bezoeker; Nu onderweg en een knop naar de nieuwste foto's onder de kaart;
+      breed scherm: grote omslag met de cijfers als kolom, datum bij de
+      scrollbalk; venster met de app in een tik (APK of TestFlight, QR op een
+      computer), ook achter Open in de app. Mark: APP_TESTFLIGHT_URL op de server
+      zetten zodra de openbare TestFlight-link er is.
 
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
       de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en
