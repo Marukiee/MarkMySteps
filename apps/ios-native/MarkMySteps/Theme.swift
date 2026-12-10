@@ -397,17 +397,18 @@ struct ButtonPair: Equatable {
 }
 
 /// A secondary button next to a primary one: the lively tonal pair (tint with its deep ink), a capsule.
+/// A second button next to a main one (Niet nu, Reis volgen), in the look of the unselected Routeplanner tab: a calm
+/// beige a step deeper than what it sits on, with grey-blue text (Mark). The pale peach melted into the beige.
 struct TonalButtonStyle: ButtonStyle {
     var fill = true
-    @Environment(\.buttonPair) private var pair
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(pair.ink)
+            .foregroundStyle(Brand.inkSoft)
             .frame(maxWidth: fill ? .infinity : nil)
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
-            .background(pair.tint, in: .capsule)
+            .background(Brand.sunken, in: .capsule)
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.smooth(duration: 0.18), value: configuration.isPressed)

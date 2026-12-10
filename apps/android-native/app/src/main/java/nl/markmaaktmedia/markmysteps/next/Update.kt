@@ -117,9 +117,9 @@ fun MmsUpdateCard(modifier: Modifier = Modifier) {
     val small = TextStyle(fontFamily = Inter, fontWeight = androidx.compose.ui.text.font.FontWeight(500), fontSize = 13.sp, lineHeight = 18.sp)
     val label = TextStyle(fontFamily = Outfit, fontWeight = androidx.compose.ui.text.font.FontWeight(650), fontSize = 15.sp)
     androidx.compose.material3.MaterialTheme(
-        // Later is the module's tonal button: the app's pair (a light tint with its deep ink). The card sits on the
-        // same light surface as the trip cards under it, so the tint stands off it instead of melting into a beige.
-        colorScheme = cs.copy(secondaryContainer = cs.button, onSecondaryContainer = cs.onButton, surfaceContainer = cs.surfaceContainerLow),
+        // Later is the module's tonal button, in the look of the app's other second buttons (the Routeplanner tab): a
+        // calm beige a step darker than the card with grey-blue text. The pale peach did not stand off the card (Mark).
+        colorScheme = cs.copy(secondaryContainer = secondaryButtonContainer(), onSecondaryContainer = secondaryButtonInk(), surfaceContainer = cs.surfaceContainerLow),
         typography = type.copy(titleMedium = title, bodyMedium = text, bodySmall = small, labelLarge = label),
         shapes = androidx.compose.material3.MaterialTheme.shapes,
         motionScheme = androidx.compose.material3.MaterialTheme.motionScheme,

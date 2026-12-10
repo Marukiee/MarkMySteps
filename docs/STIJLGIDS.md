@@ -30,7 +30,7 @@ Gedrag en detailniveau zijn op beide gelijk.
   een zwevende navigatiebalk en de knoppen op een kaart (zie onder) hebben een
   zachte schaduw.
 - Kleur, niet donkerder: wil je iets laten opvallen of beter leesbaar maken
-  (cijfertegels, ronde icoonknoppen, chips, tweede knoppen), geef het dan een
+  (cijfertegels, ronde icoonknoppen, chips), geef het dan een
   lichte, levendige tint met tekst en icoon in een diepe inkt van dezelfde
   tint. Nooit een donkerder beige onder donkere tekst of iconen. Eén paar voor
   de hele app (Android primaryContainer met onPrimaryContainer, web --button
@@ -53,8 +53,14 @@ Gedrag en detailniveau zijn op beide gelijk.
   lichte tonale knop op een lichtblauwe, lichtgrijze of beige dialoog: twee
   pasteltinten naast elkaar lezen als een vlek, niet als een knop. De
   hoofdactie (ook verwijderen) is een gevulde pil in de volle kleur met witte
-  tekst; annuleren is een tonale pil die zelf ook duidelijk afsteekt. Meet het
-  na met een kleurmeter of contrastberekening, niet op het oog.
+  tekst. Meet het na met een kleurmeter of contrastberekening, niet op het oog.
+- Tweede knoppen (Niet nu, Later, Annuleren, Reis volgen) zien eruit als de
+  niet gekozen Routeplanner-tab: een rustig beige een stap donkerder dan het
+  vlak eronder, met grijsblauwe tekst (Mark koos dat op 10 dec 2026, na grijs
+  op lichtgrijs, oranje op lichtoranje en een bleke perziktint). Android
+  tonalButtonColors() (surfaceContainerHighest met onSurfaceVariant), iOS
+  TonalButtonStyle (Brand.sunken met Brand.inkSoft). Een dialoog krijgt het
+  lichte kaartvlak (surfaceContainerLow), zodat de knop er tegen afsteekt.
 - Donker is gewoon donker (bijvoorbeeld #14181D), geen OLED-zwart.
 - Concentrische hoeken: een vorm binnen een vorm heeft als straal de buitenste
   straal min de ruimte ertussen. Voorbeeld: menu 28 dp, regels 4 dp ingesprongen,

@@ -76,7 +76,7 @@ import org.json.JSONObject
 private class Section(val id: String, val icon: List<Shape24>, val title: String, val summary: String)
 
 @Composable
-fun SettingsPage(onSignIn: () -> Unit = {}) {
+fun SettingsPage(onSignIn: () -> Unit = {}, onCreateAccount: () -> Unit = {}) {
     // Straight to a page when asked (Aanvragen bekijken opens Accounts); that page opens even while "admin" is still being read.
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(Data.openSettings.also { Data.openSettings = null }) }
     // Also when Settings was opened before: its remembered page would win over the request otherwise, and
@@ -98,7 +98,7 @@ fun SettingsPage(onSignIn: () -> Unit = {}) {
         if (AppPrefs.developer) Section("developer", GlyphCode, stringResource(R.string.dev_title), stringResource(R.string.dev_summary)) else null,
     )
     val sections = if (guest) allSections.filter { it.id in setOf("display", "prefs", "about", "developer") } else allSections
-    SlideHost(open, onClose = { open = null }, base = { SettingsMain(sections, onOpen = { open = it }, guest = guest, onSignIn = onSignIn) }) { id ->
+    SlideHost(open, onClose = { open = null }, base = { SettingsMain(sections, onOpen = { open = it }, guest = guest, onSignIn = onSignIn, onCreateAccount = onCreateAccount) }) { id ->
         val back = { open = null }
         when (id) {
             "account" -> AccountPage(back, onSignIn)
@@ -126,7 +126,7 @@ fun AccountHost(onSignIn: () -> Unit, content: @Composable (openAccount: () -> U
 }
 
 @Composable
-private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit, guest: Boolean = false, onSignIn: () -> Unit = {}) {
+private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit, guest: Boolean = false, onSignIn: () -> Unit = {}, onCreateAccount: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val pageScroll = rememberScrollState()
     Box(Modifier.fillMaxSize().background(cs.background)) {
@@ -138,10 +138,13 @@ private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit, gues
                 modifier = Modifier.padding(top = 20.dp, bottom = 18.dp),
             )
             // A guest: what that means, and the way in.
-            if (guest) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(20.dp)) {
+            if (guest) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp)) {
                 Text(stringResource(R.string.guest_settings_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))
                 Text(stringResource(R.string.guest_settings_body), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp))
-                MainButton(stringResource(R.string.login_sign_in), onSignIn, Modifier.padding(top = 16.dp))
+                // The way in, as wide as the card and a size up (Mark), with Account maken as the link under it like on
+                // the login page. This is also where tracking your own trips is offered, not on the guest home.
+                MainButton(stringResource(R.string.login_sign_in), onSignIn, Modifier.padding(top = 18.dp).fillMaxWidth().height(56.dp))
+                SwitchLine(stringResource(R.string.login_no_account), stringResource(R.string.auth_create_account), onCreateAccount)
             } else Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).dip { onOpen("account") }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,

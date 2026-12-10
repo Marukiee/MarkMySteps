@@ -74,7 +74,7 @@ fun TonalButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val cs = MaterialTheme.colorScheme
     androidx.compose.material3.FilledTonalButton(
         onClick = onClick, shapes = androidx.compose.material3.ButtonDefaults.shapes(), modifier = modifier.height(height),
-        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = cs.button, contentColor = cs.onButton),
+        colors = tonalButtonColors(),
     ) { Text(label, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)) }
 }
 
@@ -136,7 +136,7 @@ fun FollowPlan(trip: Trip) {
 fun GuestNameHost() {
     val ask = GuestName.request ?: return
     var name by remember(ask) { mutableStateOf(FollowStore.guestName) }
-    androidx.compose.material3.AlertDialog(
+    androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
         onDismissRequest = { GuestName.answer(null) },
         title = { Text(stringResource(R.string.follow_name_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
         text = { FormField(stringResource(R.string.follow_name_field), name, { name = it.take(60) }, capitalize = true, done = { if (name.isNotBlank()) GuestName.answer(name) }) },
@@ -319,7 +319,7 @@ fun FollowFlowPage(link: FollowLink, onBack: () -> Unit, onOpenTrip: (Trip) -> U
         Spacer(Modifier.height(48.dp))
     }
     askNotify?.let {
-        androidx.compose.material3.AlertDialog(
+        androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
             onDismissRequest = { askNotify?.let { t -> askNotify = null; onOpenTrip(t) } },
             text = { Text(stringResource(R.string.follow_ask_notify), style = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 22.sp)) },
             confirmButton = {

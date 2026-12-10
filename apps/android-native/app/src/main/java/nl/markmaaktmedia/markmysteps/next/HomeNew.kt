@@ -257,7 +257,7 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         }
         clipAsk?.let { (link, title) ->
             val dismiss = { FollowStore.dismiss(link.key); clipAsk = null }
-            androidx.compose.material3.AlertDialog(
+            androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
                 onDismissRequest = dismiss,
                 title = { Text(stringResource(R.string.follow_clip_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
                 text = {
@@ -366,8 +366,8 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                             key.startsWith("follow:") -> FollowLink.parse(key.removePrefix("follow:"))?.let { link ->
                                 FollowFlowPage(link, onBack = { outside = null }, onOpenTrip = { t -> outside = null; open = t })
                             }
-                            key == "page2" -> SettingsPage(onSignIn = { if (GuestMode.on) GuestMode.stop() else Data.signOut(); loginStart = 0; page = 0; gate = "login" })
-                            GuestMode.on -> GuestHome(dark, onLogoTap, onOpenTrip = { open = it }, onFollow = { link -> outside = "follow:${link.url}" }, onAccount = { GuestMode.stop(); loginStart = 1; page = 0; gate = "login" })
+                            key == "page2" -> SettingsPage(onSignIn = { if (GuestMode.on) GuestMode.stop() else Data.signOut(); loginStart = 0; page = 0; gate = "login" }, onCreateAccount = { GuestMode.stop(); loginStart = 1; page = 0; gate = "login" })
+                            GuestMode.on -> GuestHome(dark, onLogoTap, onOpenTrip = { open = it }, onFollow = { link -> outside = "follow:${link.url}" })
                             key == "page1" -> TravellersPage(onOpenTrip = { id -> openTripId(id) }, onOpenRequests = { Data.openSettings = "accounts"; page = 2 })
                             else -> AccountHost(onSignIn = { Data.signOut(); page = 0; gate = "login" }) { openAccount -> HomeNewContent(dark, onLogoTap, onOpenTrip = { open = it }, onProfile = openAccount, onPeople = { Data.peopleFor = it.id; open = it }, tempPassword = previews.tempPassword, onFollow = { link -> outside = "follow:${link.url}" }) }
                         }
@@ -929,7 +929,7 @@ private fun MenuDots(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
     if (renaming) {
         var title by remember { mutableStateOf(trip.title) }
         var busy by remember { mutableStateOf(false) }
-        androidx.compose.material3.AlertDialog(
+        androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
             onDismissRequest = { if (!busy) renaming = false },
             title = { Text(stringResource(R.string.home_rename), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
             text = { TripField(title, { title = it.take(120) }) },
@@ -945,7 +945,7 @@ private fun MenuDots(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
         // As on the web: the trip's name typed out first, because it cannot be undone.
         var typed by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
-        androidx.compose.material3.AlertDialog(
+        androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
             onDismissRequest = { if (!busy) deleting = false },
             title = { Text(stringResource(R.string.home_delete_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
             text = {
@@ -965,7 +965,7 @@ private fun MenuDots(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
     }
     if (leaving) {
         var busy by remember { mutableStateOf(false) }
-        androidx.compose.material3.AlertDialog(
+        androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
             onDismissRequest = { if (!busy) leaving = false },
             title = { Text(stringResource(R.string.home_leave_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
             text = { Text(stringResource(R.string.home_leave_body, trip.title), style = TextStyle(fontFamily = Inter, fontSize = 15.sp)) },
@@ -1289,7 +1289,7 @@ private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow:
             androidx.compose.material3.FilledTonalButton(
                 onClick = { haptics(Haptic.Tap); paste = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(40.dp),
                 contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = cs.button, contentColor = cs.onButton),
+                colors = tonalButtonColors(),
             ) {
                 LineIcon(Glyphs.plus, LocalContentColor.current, size = 16.dp, stroke = 2.4f)
                 Spacer(Modifier.width(6.dp))
@@ -1342,7 +1342,7 @@ private fun FollowEmpty(onPaste: () -> Unit) {
  * keeping your own trips. No own trips, no Afgelopen or Gedeeld, no Reizigers.
  */
 @Composable
-private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -> Unit, onFollow: (FollowLink) -> Unit, onAccount: () -> Unit) {
+private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -> Unit, onFollow: (FollowLink) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(cs.background)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Pad)) {
@@ -1351,13 +1351,6 @@ private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -
             MmsUpdateCard(Modifier.padding(top = 12.dp))
             Spacer(Modifier.height(18.dp))
             FollowedSection(dark, onOpenTrip, onFollow, guest = true)
-            // Plain text on the page, not a second panel, lined up with the left edge of the panel above.
-            Column(Modifier.padding(top = 28.dp).fillMaxWidth().padding(horizontal = 22.dp)) {
-                Text(stringResource(R.string.guest_own_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))
-                Text(stringResource(R.string.guest_own_body), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp))
-                // A secondary choice here: the tonal pair, so "Link plakken" stays the one primary action.
-                TonalButton(stringResource(R.string.auth_create_account), onAccount, Modifier.padding(top = 16.dp))
-            }
             Spacer(Modifier.height(120.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }

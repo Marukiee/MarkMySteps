@@ -26,6 +26,7 @@ struct LoginView: View {
     @State private var error: String?
     @FocusState private var focus: Field?
     @State private var mode: Mode = Launch.page == "register" ? .register : .login
+    @State private var fromGuest = false
     /// The server is set once and rarely changed: one line to tap, a field only then.
     @State private var editServer = Api.shared.host.isEmpty
 
@@ -52,7 +53,7 @@ struct LoginView: View {
                         // Signing in and making an account are one choice: the card below switches between them.
                         Picker("Hoe wil je verder", selection: Binding(
                             get: { mode == .guest ? Mode.guest : Mode.login },
-                            set: { way in withAnimation(.calm) { mode = way == .guest ? .guest : (mode == .register ? .register : .login) } }
+                            set: { way in go(way == .guest ? .guest : (mode == .register ? .register : .login)) }
                         )) {
                             Text("Met account").tag(Mode.login)
                             Text("Als gast").tag(Mode.guest)
@@ -67,20 +68,21 @@ struct LoginView: View {
                         VStack(spacing: 0) {
                             card
                             if mfaToken == nil {
-                                SwitchLine(question: "Nog geen account?", action: "Account maken") { mode = .register }
+                                SwitchLine(question: "Nog geen account?", action: "Account maken") { go(.register) }
                                     .padding(.top, 4)
                             }
                         }
-                        .transition(.opacity)
+                        .transition(accountEntry)
                     case .register:
                         VStack(spacing: 0) {
                             RegisterCard(onApproved: onDone, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
-                            SwitchLine(question: "Heb je al een account?", action: "Inloggen") { mode = .login }
+                            SwitchLine(question: "Heb je al een account?", action: "Inloggen") { go(.login) }
                                 .padding(.top, 4)
                         }
-                        .transition(.opacity)
+                        .transition(accountEntry)
                     case .guest:
-                        guestCard.transition(.opacity)
+                        // As on Android: the new content comes in from the side of the chosen half, every time.
+                        guestCard.transition(.asymmetric(insertion: .offset(x: 72).combined(with: .opacity), removal: .opacity))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -132,6 +134,18 @@ struct LoginView: View {
     }
 
     /// Without an account: what it is for, and the way on.
+    /// Sign in and create account share the card: only its content changes. Back from the guest half it comes in
+    /// from the left, so the choice always moves the same way (Mark saw it slide only some of the time).
+    private var accountEntry: AnyTransition {
+        fromGuest ? .asymmetric(insertion: .offset(x: -72).combined(with: .opacity), removal: .opacity) : .opacity
+    }
+
+    private func go(_ next: Mode) {
+        fromGuest = mode == .guest
+        // A fixed time, as on Android: the new half glides in the same way every tap.
+        withAnimation(.timingCurve(0.05, 0.7, 0.1, 1, duration: 0.38)) { mode = next }
+    }
+
     private var guestCard: some View {
         EmptyPanel(symbol: "person.crop.circle", title: "Als gast",
                    text: "Volg reizen die met je gedeeld zijn via een link, zonder account.",
@@ -373,7 +387,7 @@ private struct SpinningCookie: View {
 
 /// "Nog geen account? Account maken": the question and the action as one line, the action an underlined link in the
 /// accent colour right after it. The tap target is at least 44 pt high without showing it.
-private struct SwitchLine: View {
+struct SwitchLine: View {
     let question: String
     let action: String
     let onTap: () -> Void

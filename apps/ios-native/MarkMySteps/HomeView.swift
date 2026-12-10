@@ -177,10 +177,9 @@ struct HomeView: View {
             }
         }
 
-        // A guest only follows: that is the whole page, with the way to an account under it.
+        // A guest only follows: that is the whole page. The way to an account is in Instellingen.
         if !showsOwn {
             followedSection(after: 0)
-            GuestAccountCard(action: onRegister).padding(.bottom, 24).arrive(3)
         }
 
         if showsOwn {
@@ -660,24 +659,6 @@ struct TripRow<M: View>: View {
         var parts = ["\(trip.month) \(trip.year)", "\(trip.days) dagen"]
         if let km = trip.km { parts.append(Format.km(km)) }
         return parts.joined(separator: " · ")
-    }
-}
-
-/// Under the guest's followed trips, as plain text: own trips need an account.
-struct GuestAccountCard: View {
-    let action: () -> Void
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Zelf reizen bijhouden?").font(.outfit(19, 620)).foregroundStyle(Brand.ink)
-            Text("Maak een account om je eigen reizen te tracken.").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
-            // Secondary here: pasting a link is the main thing on this page.
-            Button(action: action) { Text("Account maken").font(.outfit(16, 650)).frame(maxWidth: .infinity).frame(height: 22) }
-                .buttonStyle(TonalButtonStyle())
-                .padding(.top, 6)
-        }
-        // Plain text on the page, level with the panel above, not a second card.
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 22)
     }
 }
 

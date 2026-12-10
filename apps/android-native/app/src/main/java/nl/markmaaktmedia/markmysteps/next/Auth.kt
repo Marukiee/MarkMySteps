@@ -204,20 +204,26 @@ fun RegisterForm(preview: Boolean, onApproved: () -> Unit, onPending: () -> Unit
 fun SwitchLine(text: String, action: String, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     // A link in the sentence, underlined as links are, one space after the question (Mark): a TextButton put its own
-    // twelve dp of padding in between. The tap area stays tall enough to hit.
-    val haptics = rememberHaptics()
+    // twelve dp of padding in between.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant))
-        Text(
-            action,
-            style = TextStyle(
-                fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 14.5.sp, color = cs.primary,
-                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
-            ),
-            modifier = Modifier.padding(start = 2.dp).clip(RoundedCornerShape(8.dp))
-                .clickable { haptics(Haptic.Tap); onClick() }.padding(horizontal = 4.dp, vertical = 12.dp),
-        )
+        LinkText(action, onClick, Modifier.padding(start = 2.dp))
     }
+}
+
+/** A text link: the primary colour, underlined, with a tap area tall enough to hit. Every link on the auth pages. */
+@Composable
+fun LinkText(action: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    Text(
+        action,
+        style = TextStyle(
+            fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 14.5.sp, color = cs.primary,
+            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+        ),
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).clickable { haptics(Haptic.Tap); onClick() }.padding(horizontal = 4.dp, vertical = 12.dp),
+    )
 }
 
 @Composable
@@ -547,8 +553,7 @@ fun GuestCard(onGuest: () -> Unit, onLocal: () -> Unit) {
         )
         MainButton(stringResource(R.string.local_start), onGuest, Modifier.fillMaxWidth())
         Text(stringResource(R.string.guest_local_hint), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 16.dp))
-        androidx.compose.material3.TextButton(onClick = onLocal) {
-            Text(stringResource(R.string.guest_local_go), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp))
-        }
+        // Underlined like Account maken and Inloggen (Mark).
+        LinkText(stringResource(R.string.guest_local_go), onLocal, Modifier.padding(top = 2.dp))
     }
 }

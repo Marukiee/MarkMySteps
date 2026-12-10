@@ -752,10 +752,8 @@
     <string name="guest_intro">Follow trips shared with you through a link, without an account.</string>
     <string name="guest_local_hint">Prefer your own trips without a server?</string>
     <string name="guest_local_go">Start without a server</string>
-    <string name="guest_own_title">Keep your own trips?</string>
-    <string name="guest_own_body">Create an account to track your own trips.</string>
     <string name="guest_settings_title">You are using the app as a guest</string>
-    <string name="guest_settings_body">Sign in to keep your own trips.</string>
+    <string name="guest_settings_body">Sign in or create an account to keep your own trips.</string>
     <string name="follow_empty_title">Follow a trip</string>
     <string name="follow_empty_body">Got a link to a trip? Paste it here and follow the trip, without an account.</string>
     <string name="follow_clip_title">Follow this trip?</string>

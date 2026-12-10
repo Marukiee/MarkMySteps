@@ -61,11 +61,16 @@ val androidx.compose.material3.ColorScheme.button: Color get() = primaryContaine
 val androidx.compose.material3.ColorScheme.onButton: Color get() = onPrimaryContainer
 
 /**
- * A filled tonal button in the app's own tonal pair (Niet nu, Annuleren, Later, a second action on a card): a lively
- * tint with its deep ink, never Material's pale secondary container (Mark).
+ * A second button next to a main one (Niet nu, Annuleren, Later, a second action on a card), in the look of the
+ * unselected Routeplanner tab: a calm beige a step darker than what it sits on, with grey-blue text (Mark). Pale peach
+ * or orange on light orange melted into the beige around it.
  */
 @androidx.compose.runtime.Composable
-fun tonalButtonColors(): androidx.compose.material3.ButtonColors {
-    val cs = androidx.compose.material3.MaterialTheme.colorScheme
-    return androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = cs.button, contentColor = cs.onButton)
-}
+fun secondaryButtonContainer(): androidx.compose.ui.graphics.Color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest
+
+@androidx.compose.runtime.Composable
+fun secondaryButtonInk(): androidx.compose.ui.graphics.Color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+
+@androidx.compose.runtime.Composable
+fun tonalButtonColors(): androidx.compose.material3.ButtonColors =
+    androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = secondaryButtonContainer(), contentColor = secondaryButtonInk())

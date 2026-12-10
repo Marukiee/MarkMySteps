@@ -182,15 +182,17 @@ fun LoginPage(
                     }
                 }
             }
-            val modeMotion = MaterialTheme.motionScheme
             AnimatedContent(
                 if (mfaToken != null) 0 else mode,
                 transitionSpec = {
                     // Sign in and create account share the card: only its content and size change, no slide.
                     val inCard = initialState != 2 && targetState != 2
                     val dir = if (targetState > initialState) 1 else -1
-                    // What was there stays until the new content is in; only the new one comes into view.
-                    (fadeIn(modeMotion.defaultEffectsSpec()) + slideInHorizontally(modeMotion.defaultSpatialSpec()) { w -> if (inCard) 0 else dir * w / 8 }) togetherWith
+                    // What was there goes at once; the new content comes in from the side of the chosen half. A fixed
+                    // time and a longer way, the same every tap: the quick spring over an eighth of the width was over
+                    // before the eye caught it, so it seemed to slide only some of the time (Mark). iOS does the same.
+                    val glide = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(380, easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
+                    (fadeIn(androidx.compose.animation.core.tween(220)) + slideInHorizontally(glide) { w -> if (inCard) 0 else dir * w / 5 }) togetherWith
                         fadeOut(androidx.compose.animation.core.tween(90)) using androidx.compose.animation.SizeTransform(clip = false)
                 },
                 label = "loginMode",

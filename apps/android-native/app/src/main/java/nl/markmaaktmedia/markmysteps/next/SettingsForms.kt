@@ -411,7 +411,7 @@ fun Placeholder(modifier: Modifier) {
 @Composable
 fun Confirm(title: String, text: String, confirm: String, danger: Boolean = true, onConfirm: () -> Unit, onDismiss: () -> Unit, extra: (@Composable () -> Unit)? = null, confirmEnabled: Boolean = true) {
     val cs = MaterialTheme.colorScheme
-    androidx.compose.material3.AlertDialog(
+    androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
         onDismissRequest = onDismiss,
         title = { Text(title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
         text = {

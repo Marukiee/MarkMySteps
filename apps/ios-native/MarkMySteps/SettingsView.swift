@@ -87,6 +87,7 @@ struct SettingsIcon: View {
 
 struct SettingsView: View {
     let onSignIn: () -> Void
+    var onRegister: () -> Void = {}
     /// Bumped when another tab is chosen: next time Instellingen opens on its main list.
     var resetToken = 0
     var request: SettingsRequest?
@@ -103,7 +104,19 @@ struct SettingsView: View {
                 if Guest.on && !store.live {
                     // A guest only follows trips; signing in is one tap away, and the follows stay.
                     Section {
-                        Button("Inloggen", systemImage: "person.badge.key", action: onSignIn)
+                        // What being a guest means and the way in: a wide Inloggen and the Account maken link under it,
+                        // as on the login page. Tracking your own trips is offered here, not on the guest home (Mark).
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Je gebruikt de app als gast").font(.outfit(20, 650)).foregroundStyle(Brand.ink)
+                            Text("Log in of maak een account om je eigen reizen bij te houden.").font(.inter(14.5, 450)).foregroundStyle(Brand.inkSoft)
+                            Button(action: onSignIn) { Text("Inloggen").font(.outfit(17, 650)).frame(maxWidth: .infinity).frame(height: 54) }
+                                .buttonStyle(.borderedProminent)
+                                .buttonBorderShape(.capsule)
+                                .tint(Brand.accent)
+                                .padding(.top, 12)
+                            SwitchLine(question: "Nog geen account?", action: "Account maken", onTap: onRegister)
+                        }
+                        .padding(.top, 8)
                     }
                     .listRowBackground(Brand.raised)
                 }

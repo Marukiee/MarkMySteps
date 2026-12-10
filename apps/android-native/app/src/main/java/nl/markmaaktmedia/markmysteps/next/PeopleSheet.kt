@@ -140,7 +140,7 @@ fun PeopleSheet(trip: Trip, onDismiss: () -> Unit, onChanged: () -> Unit, onMake
     }
 
     removing?.let { m ->
-        AlertDialog(
+        AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
             onDismissRequest = { removing = null },
             title = { Text(if (m.role == "GUEST") stringResource(R.string.people_remove_guest) else stringResource(R.string.people_remove_companion), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
             text = { Text(stringResource(R.string.people_remove_body, m.name), style = TextStyle(fontFamily = Inter, fontSize = 15.sp)) },
