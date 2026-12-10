@@ -28,7 +28,7 @@
 .reaction-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.1rem;
+  gap: 0.25rem;
   padding: 0.15rem 0.45rem 0.15rem 0.35rem;
   border-radius: 999px;
   background: rgb(0 0 0 / 0.55);
@@ -42,6 +42,25 @@
 
 .reaction-badge-count {
   margin-left: 0.15rem;
+}
+
+/* The heart in red and filled (Mark), the count white beside it. */
+.reaction-badge svg {
+  color: #ff5a5f;
+}
+
+.reaction-badge svg path {
+  fill: currentColor;
+}
+
+/* A badge you can tap (a share link): to the photo with who liked it. */
+.reaction-badge.is-button {
+  border: 0;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 /* In the viewer: bottom left, opposite the comments button. */

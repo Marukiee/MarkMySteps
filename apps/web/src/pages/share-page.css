@@ -147,13 +147,91 @@
   height: clamp(236px, 30vw, 380px);
 }
 
+/* Really wide (Mark: the cover was a long strip): the cover with its name on the right, and the figures beside it
+   on the left, two by two and large. One group as Material You joins them: big round corners on its outside, small
+   ones where the parts meet, thin seams between them, as the cover and its tiles on a phone. Only with a photo; a
+   trip without one keeps its coloured card. */
+@media (min-width: 900px) {
+  .share-view .td-cover-block:has(.td-cover.has-photo) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-areas: 'facts photo';
+    gap: 4px;
+  }
+
+  .share-view .td-cover.has-photo {
+    grid-area: photo;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: 6px 32px 32px 6px;
+  }
+
+  .share-view .td-cover.has-photo .td-cover-text h1 {
+    font-size: clamp(32px, 3.4vw, 46px);
+    line-height: 1.08;
+  }
+
+  .share-view .td-cover-block:has(.td-cover.has-photo) .td-facts {
+    grid-area: facts;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact {
+    align-content: end;
+    padding: 22px 24px;
+    border-radius: 6px;
+  }
+
+  /* Only the group's outer corners round: top left and bottom left here, the cover has the right ones. */
+  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact:nth-child(1) {
+    border-top-left-radius: 32px;
+  }
+
+  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact:nth-child(3) {
+    border-bottom-left-radius: 32px;
+  }
+
+  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact-value {
+    font-size: clamp(34px, 3.6vw, 48px);
+    line-height: 1.1;
+  }
+
+  .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact-label {
+    font-size: 16px;
+  }
+}
+
+/* Nu onderweg and the button to the newest photos: one group close under the map (14 px), with a little less room
+   under it than between other parts, as Plaatsen belongs with what comes after (Mark). Side by side when wide. */
+.share-now-row {
+  display: grid;
+  gap: 14px;
+  margin-top: -0.6rem;
+  margin-bottom: -0.75rem;
+}
+
+@media (min-width: 900px) {
+  .share-now-row {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .share-now-row .share-newest-button {
+    height: 100%;
+    padding-left: 18px;
+    border-radius: 24px;
+  }
+}
+
 /* Where they are now: one wide tile in the same tone as the figures, while the trip is on. */
 .share-now {
   display: grid;
   gap: 2px;
   justify-items: start;
   padding: 14px 18px 16px;
-  margin-top: -0.6rem;
   border: 0;
   border-radius: 24px;
   background: var(--cover-tint, var(--paper-sunken));
@@ -210,10 +288,6 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  /* As close under what is above it as Nu onderweg is under the map: the three read as one group. */
-  margin-top: -0.6rem;
-  /* And a little less room under it than between other parts: Plaatsen belongs with what comes after (Mark). */
-  margin-bottom: -0.75rem;
   padding: 10px 16px 10px 10px;
   border: 0;
   border-radius: 999px;

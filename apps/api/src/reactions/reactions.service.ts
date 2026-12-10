@@ -32,7 +32,9 @@ export class ReactionsService {
 
   /** Visitors on the share page, by their browser key. */
   listPublic(tripId: string, reactorKey: string | undefined): Promise<ReactionsView> {
-    return this.view(tripId, reactorKey, false);
+    // Who of the travellers liked it, as their names are on the shared page already (Mark: a tap on the likes showed
+    // nothing). Visitors stay unnamed: they only count.
+    return this.view(tripId, reactorKey, 'travellers');
   }
 
   async setPublic(
@@ -113,8 +115,9 @@ export class ReactionsService {
   private async view(
     tripId: string,
     reactorKey: string | undefined,
-    withNames: boolean,
+    withNames: boolean | 'travellers',
   ): Promise<ReactionsView> {
+    const named = withNames === 'travellers' ? { name: { not: null }, reactorKey: { startsWith: 'user:' } } : { name: { not: null } };
     const [photoCounts, commentCounts, photoMine, commentMine, photoNamed, commentNamed] =
       await Promise.all([
         this.prisma.photoReaction.groupBy({
@@ -141,14 +144,14 @@ export class ReactionsService {
           : Promise.resolve([]),
         withNames
           ? this.prisma.photoReaction.findMany({
-              where: { tripId, name: { not: null } },
+              where: { tripId, ...named },
               orderBy: { createdAt: 'asc' },
               select: { mediaId: true, kind: true, name: true },
             })
           : Promise.resolve([]),
         withNames
           ? this.prisma.commentReaction.findMany({
-              where: { tripId, name: { not: null } },
+              where: { tripId, ...named },
               orderBy: { createdAt: 'asc' },
               select: { commentId: true, kind: true, name: true },
             })

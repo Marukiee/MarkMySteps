@@ -735,7 +735,7 @@ private fun NextTripContent(trip: Trip, onOpen: () -> Unit, onPeopleTrip: (Trip)
                 Chip("${shortMonthName(trip.month)} ${trip.year}")
                 Chip(androidx.compose.ui.res.pluralStringResource(R.plurals.home_days_chip, trip.days, trip.days))
                 Spacer(Modifier.weight(1f))
-                FaceStack(trip.people, trip.extraPeople, ring = lightRing(trip.color))
+                FaceStack(trip.people, trip.extraPeople, ring = lightRing(coverTone(trip) ?: trip.color))
             }
         }
     }
@@ -762,7 +762,8 @@ private fun DayNumber(big: String, top: String, bottom: String) {
             big, modifier = Modifier.alignByBaseline(),
             style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, color = Color.White),
         )
-        Column(Modifier.padding(start = 10.dp).alignBy(androidx.compose.ui.layout.LastBaseline)) {
+        // Close to the number: its digits already keep some room on their right (Mark: less space between them).
+        Column(Modifier.padding(start = 4.dp).alignBy(androidx.compose.ui.layout.LastBaseline)) {
             // Drawn 3 dp lower than its line: the two lines read as one label instead of two with a gap.
             Text(top, modifier = Modifier.offset(y = 3.dp), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 18.sp, color = Color.White))
             Text(bottom, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = 0.8f)))
@@ -1059,7 +1060,7 @@ private fun BigTripContent(trip: Trip, onOpen: () -> Unit, onPeopleTrip: (Trip) 
                 trip.km?.takeIf { it > 0 }?.let { Chip("%,d km".format(Lang.locale, it)) }
                 FollowBadge(trip.id)
                 Spacer(Modifier.weight(1f))
-                FaceStack(trip.people, trip.extraPeople, ring = lightRing(trip.color))
+                FaceStack(trip.people, trip.extraPeople, ring = lightRing(coverTone(trip) ?: trip.color))
             }
         }
     }
@@ -1382,12 +1383,7 @@ private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -
                     onScale = { globeScale = it },
                     centerLon = 14.0,
                     trips = remember(FollowStore.trips) { FollowStore.trips.filter { it.route.isNotEmpty() } },
-                    // A few of the newest photos on every followed trip, where they were taken (Mark: the globe was empty).
-                    pins = remember(FollowStore.items) {
-                        FollowStore.items.associate { r ->
-                            FollowIds.tripId(r.key) to r.spotPhotos().filter { it.lon != null && it.lat != null }.map { p -> GlobePin(FollowIds.mediaId(r.key, p.id), p.lon!! to p.lat!!) }
-                        }
-                    },
+                    // No photos on the globe (Mark, after trying them around the trip): the trip and its name only.
                     style = GlobeStyle(
                         sphere = if (dark) Color(0xFF101418) else Color(0xFFEADFCE),
                         land = if (dark) Color(0xFF29313A) else Color(0xFFD8C9AD),
@@ -1479,15 +1475,15 @@ private fun FollowNowTrip(line: NowLine, onOpenTrip: (Trip) -> Unit, modifier: M
                 Chip("${shortMonthName(trip.month)} ${trip.year}")
                 if (r.lastCount > 0) Chip(pluralStringResource(R.plurals.follow_now_photo_count, r.lastCount, r.lastCount))
                 Spacer(Modifier.weight(1f))
-                PhotoStack(r.recentPhotos().take(3).map { FollowIds.mediaId(r.key, it.id) }, ring = lightRing(trip.color))
+                PhotoStack(r.recentPhotos().take(3).map { FollowIds.mediaId(r.key, it.id) }, ring = lightRing(coverTone(trip) ?: trip.color))
             }
         }
     }
 }
 
-/** The ring round faces and small photos on a card: a light tint of the trip's colour, as the photo under them is
- * already shaded (Mark: the dark ring sank into it). */
-private fun lightRing(c: Color): Color = androidx.compose.ui.graphics.lerp(c, Color.White, 0.72f)
+/** The ring round faces and small photos on a card: a light tint of the cover's own colour, as the photo under them
+ * is already shaded (Mark: the dark ring sank into it, and the light one has to belong to the cover). */
+private fun lightRing(c: Color): Color = androidx.compose.ui.graphics.lerp(c, Color.White, 0.62f)
 
 /** The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces. */
 @Composable

@@ -125,16 +125,37 @@ function applyPick(v: ReactionsView, target: string, kind: string | null): React
 }
 
 /** On a grid photo: the most-given emoji and how many in all. */
-export function ReactionBadge({ summary }: { summary: { kind: string; count: number }[] }) {
+export function ReactionBadge({ summary, onOpen }: { summary: { kind: string; count: number }[]; onOpen?: () => void }) {
   if (summary.length === 0) return null;
   const total = summary.reduce((sum, r) => sum + r.count, 0);
-  return (
-    <span className="reaction-badge" aria-label={t('social.reactions.likes', { count: total })}>
-      {summary.slice(0, 2).map((r) => (
-        <span key={r.kind}>{EMOJI[r.kind]}</span>
-      ))}
+  const label = t('social.reactions.likes', { count: total });
+  // A heart drawn like the comment mark beside it, not an emoji (Mark), and the total of every kind.
+  const inside = (
+    <>
+      <Icon name="heart" size={13} />
       <span className="reaction-badge-count">{total}</span>
-    </span>
+    </>
+  );
+  if (!onOpen) {
+    return (
+      <span className="reaction-badge" aria-label={label}>
+        {inside}
+      </span>
+    );
+  }
+  // A tap opens the photo with who liked it in view (Mark: a tap on the likes showed nothing).
+  return (
+    <button
+      type="button"
+      className="reaction-badge is-button"
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+    >
+      {inside}
+    </button>
   );
 }
 
@@ -164,8 +185,14 @@ export function ReactionBar({
   const names = adapter.names(mediaId);
   const total = summary.reduce((sum, r) => sum + r.count, 0);
 
-  // Another photo: the picker closes rather than hovering over the wrong one.
-  useEffect(() => onOpenChange(false), [mediaId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Another photo: the picker closes rather than hovering over the wrong one. Not for the photo it opened on: the
+  // viewer may open with it shown (a tap on a photo's likes, to see who liked it).
+  const shownFor = useRef(mediaId);
+  useEffect(() => {
+    if (shownFor.current === mediaId) return;
+    shownFor.current = mediaId;
+    onOpenChange(false);
+  }, [mediaId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A tap anywhere else closes it, as a popover does.
   useEffect(() => {

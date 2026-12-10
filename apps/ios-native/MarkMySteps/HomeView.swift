@@ -508,6 +508,7 @@ struct FaceStack: View {
 /// The next trip: its colour edge to edge, the days left as a big number.
 struct NextTripCard: View {
     let trip: Trip
+    @State private var tone: Color?
 
     var body: some View {
         let deep = trip.color.mix(with: Color(hex: 0x1B2440), by: 0.55)
@@ -530,7 +531,8 @@ struct NextTripCard: View {
                 let today = min(max((trip.start ?? trip.firstDay).map { (Format.calendar.dateComponents([.day], from: $0, to: Date()).day ?? 0) + 1 } ?? 1, 1), trip.days)
                 // During it "3 / van de 5 dagen / onderweg" (Mark: "3e dag" never stood well), as on Android. Before it
                 // the days left.
-                HStack(alignment: .lastTextBaseline, spacing: 10) {
+                // Close to the number: its digits keep some room on their right already (Mark).
+                HStack(alignment: .lastTextBaseline, spacing: 4) {
                     // Big, its digits' top on the top of the ⋯ button (the font's room above them pulled away), as on Android.
                     Text(left.map { "\($0)" } ?? "\(today)")
                         .font(.outfit(76, 800))
@@ -553,7 +555,7 @@ struct NextTripCard: View {
                     CardChip(text: "\(Format.shortMonth(trip.month)) \(trip.year)")
                     CardChip(text: "\(trip.days) dagen")
                     Spacer(minLength: 8)
-                    FaceStack(people: trip.people, extra: trip.extraPeople, ring: lightRing(trip.color))
+                    FaceStack(people: trip.people, extra: trip.extraPeople, ring: lightRing(tone ?? trip.color))
                 }
                 .padding(.top, 10)
             }
@@ -561,12 +563,15 @@ struct NextTripCard: View {
         }
         .clipShape(.rect(cornerRadius: 30))
         .contentShape(.rect(cornerRadius: 30))
+            // The cover's own colour, for the light ring round the faces.
+            .task(id: trip.coverId) { if let id = trip.coverId { tone = await ImageLoader.shared.tone(id) } }
     }
 }
 
 /// A trip shown big: its photo edge to edge, the name and facts on it.
 struct BigTripCard: View {
     let trip: Trip
+    @State private var tone: Color?
 
     var body: some View {
         Color.clear
@@ -585,13 +590,15 @@ struct BigTripCard: View {
                         if let km = trip.km { CardChip(text: Format.km(km)) }
                         Spacer(minLength: 8)
                         FollowBadge(trip: trip)
-                        FaceStack(people: trip.people, extra: trip.extraPeople, ring: lightRing(trip.color))
+                        FaceStack(people: trip.people, extra: trip.extraPeople, ring: lightRing(tone ?? trip.color))
                     }
                 }
                 .padding(20)
             }
             .clipShape(.rect(cornerRadius: 30))
             .contentShape(.rect(cornerRadius: 30))
+            // The cover's own colour, for the light ring round the faces.
+            .task(id: trip.coverId) { if let id = trip.coverId { tone = await ImageLoader.shared.tone(id) } }
     }
 }
 
@@ -682,10 +689,10 @@ struct TripGroup<M: View>: View {
     }
 }
 
-/// The ring round faces on a card: a light tint of the trip's colour, as the photo under them is already shaded
-/// (Mark: the dark ring sank into it), as on Android.
+/// The ring round faces on a card: a light tint of the cover's own colour, as the photo under them is already shaded
+/// (Mark: the dark ring sank into it, and the light one has to belong to the cover), as on Android.
 func lightRing(_ c: Color) -> Color {
     var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
     UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
-    return Color(red: r + (1 - r) * 0.72, green: g + (1 - g) * 0.72, blue: b + (1 - b) * 0.72)
+    return Color(red: r + (1 - r) * 0.62, green: g + (1 - g) * 0.62, blue: b + (1 - b) * 0.62)
 }

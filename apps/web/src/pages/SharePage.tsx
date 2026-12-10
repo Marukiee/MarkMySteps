@@ -218,6 +218,7 @@ function SharedTripView({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   /** Opened from a photo's comment flag: straight onto the conversation. */
   const [lightboxComments, setLightboxComments] = useState(false);
+  const [lightboxReactions, setLightboxReactions] = useState(false);
   const [comments, setComments] = useState<PhotoComment[]>([]);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -308,8 +309,9 @@ function SharedTripView({
     [grouped, slug, token, reactions],
   );
 
-  const openPhoto = (id: string, withComments = false) => {
+  const openPhoto = (id: string, withComments = false, withReactions = false) => {
     setLightboxComments(withComments);
+    setLightboxReactions(withReactions);
     setLightboxIndex(indexOf.get(id) ?? 0);
   };
 
@@ -579,6 +581,7 @@ function SharedTripView({
   const openPhotoRef = useRef<(id: string) => void>(() => undefined);
   openPhotoRef.current = (id: string) => {
     setLightboxComments(false);
+    setLightboxReactions(false);
     setLightboxIndex(indexOf.get(id) ?? 0);
   };
   useEffect(() => {
@@ -760,18 +763,22 @@ function SharedTripView({
         )}
       </div>
 
-      {/* Where they are now and straight to the newest photos, both under the map (Mark). */}
-      {trip && nowPlace && (
-        <ShareNow
-          startDate={trip.startDate}
-          endDate={trip.endDate}
-          place={nowPlace}
-          onOpen={entries.length > 0 ? () => jumpToDay(entries[entries.length - 1]!.date) : undefined}
-        />
-      )}
-
-      {showNewest && entries.length > 0 && (
-        <NewestButton photos={orderedMedia} thumb={thumb} onGo={(day) => jumpToDay(day)} />
+      {/* Where they are now and straight to the newest photos, both under the map (Mark); side by side when the
+          page is wide. */}
+      {((trip && nowPlace) || (showNewest && entries.length > 0)) && (
+        <div className="share-now-row">
+          {trip && nowPlace && (
+            <ShareNow
+              startDate={trip.startDate}
+              endDate={trip.endDate}
+              place={nowPlace}
+              onOpen={entries.length > 0 ? () => jumpToDay(entries[entries.length - 1]!.date) : undefined}
+            />
+          )}
+          {showNewest && entries.length > 0 && (
+            <NewestButton photos={orderedMedia} thumb={thumb} onGo={(day) => jumpToDay(day)} />
+          )}
+        </div>
       )}
 
       {entries.length > 0 && (
@@ -865,7 +872,7 @@ function SharedTripView({
                       )}
                       {/* Top right, side by side: liked, and talked about. */}
                       <span className="photo-flags">
-                        <ReactionBadge summary={reactions.summary(item.id)} />
+                        <ReactionBadge summary={reactions.summary(item.id)} onOpen={() => openPhoto(item.id, false, true)} />
                         <CommentFlag
                           count={grouped.byMedia.get(item.id)?.length ?? 0}
                           onOpen={() => openPhoto(item.id, true)}
@@ -892,7 +899,7 @@ function SharedTripView({
 
       {/* The same grip the app has: a trip of three months is a very long page
           to flick through, and this one scrolls the document itself. */}
-      <FastScroll />
+      <FastScroll touchOnly />
 
       {/* Straight back to the top. Nothing is pinned across the top of this
           page, so unlike the app's it can sit at the very top of the screen. */}
@@ -947,6 +954,7 @@ function SharedTripView({
           onClose={() => setLightboxIndex(null)}
           comments={commentsAdapter}
           startWithComments={lightboxComments}
+          startWithReactions={lightboxReactions}
           reactions={reactions}
           // The day's own places, for a photo whose coordinate the map cannot
           // put a name to.

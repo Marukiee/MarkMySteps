@@ -83,6 +83,8 @@ export interface LightboxProps {
   comments?: PhotoCommentsAdapter;
   /** Open on the comments rather than on the bare photo (the grid's flag). */
   startWithComments?: boolean;
+  /** Open with the likes in view, who liked it: a tap on the likes of a photo. */
+  startWithReactions?: boolean;
   /** Emoji on each photo, when this viewer shows them. */
   reactions?: ReactionsAdapter;
 }
@@ -118,6 +120,7 @@ function WebLightbox({
   videoSrcFor,
   comments,
   startWithComments = false,
+  startWithReactions = false,
   reactions,
 }: LightboxProps) {
   const { user } = useAuth();
@@ -134,7 +137,7 @@ function WebLightbox({
   const [commentsOpen, setCommentsOpen] = useState(startWithComments);
   // The comments slide back down before they unmount, as they came up.
   const [commentsShown, commentsClosing] = useExit(commentsOpen, 220);
-  const [reactionsOpen, setReactionsOpen] = useState(false);
+  const [reactionsOpen, setReactionsOpen] = useState(startWithReactions);
   /** The buttons over the photo: a tap on the photo shows or hides them at once. */
   const [chrome, setChrome] = useState(true);
   /** How far a finger has dragged the photo sideways, for the strip to follow. */

@@ -28,6 +28,7 @@ export function FastScroll({
   side,
   topOffset,
   armed,
+  touchOnly = false,
 }: {
   /** The page itself, which scrolls on a phone. */
   page?: React.RefObject<HTMLElement | null>;
@@ -55,6 +56,11 @@ export function FastScroll({
    * component that re-rendered for it would undo the point of the grip.
    */
   armed?: () => boolean;
+  /**
+   * Only where scrolling is done with a finger (a share link): with a mouse the window has its own scroll bar, and
+   * the grip only stood over the photos beside it (Mark).
+   */
+  touchOnly?: boolean;
 }) {
   const [awake, setAwake] = useState(false);
   const [visible, closing] = useExit(awake, 220);
@@ -74,6 +80,8 @@ export function FastScroll({
   const idleTimer = useRef(0);
   const frameRef = useRef(0);
   const pendingY = useRef<number | null>(null);
+  /** Where on the grip the finger took hold, so the grip moves with it instead of jumping to put its top there. */
+  const grabRef = useRef(0);
   const marksRef = useRef<Mark[]>([]);
   const labelRef = useRef<string>('');
   const measuredAt = useRef(0);
@@ -301,7 +309,7 @@ export function FastScroll({
         const el = scrollerRef.current;
         if (y === null || !el) return;
         const track = trackRef.current;
-        const f = Math.min(1, Math.max(0, (y - track.top) / (track.height - SIZE)));
+        const f = Math.min(1, Math.max(0, (y - grabRef.current - track.top) / (track.height - SIZE)));
         el.scrollTop = f * (el.scrollHeight - el.clientHeight);
         fractionRef.current = f;
         paint();
@@ -317,6 +325,7 @@ export function FastScroll({
   );
 
   if (!visible) return null;
+  if (touchOnly && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) return null;
 
   return (
     <div ref={gripRef} className="fast-scroll">
@@ -346,7 +355,10 @@ export function FastScroll({
             measureTrack(el);
             measureDays(el);
           }
-          moveTo(e.clientY);
+          // Hold it where the finger is: a tap leaves the list where it was (Mark: every tap jumped it down a bit),
+          // and a drag moves it by as much as the finger moves.
+          const track = trackRef.current;
+          grabRef.current = e.clientY - (track.top + fractionRef.current * (track.height - SIZE));
         }}
         onPointerMove={(e) => {
           if (!draggingRef.current) return;
