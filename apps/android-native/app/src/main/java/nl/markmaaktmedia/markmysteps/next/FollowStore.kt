@@ -23,12 +23,28 @@ data class FollowRecord(
     /** The saved password does not open the link any more: the trip asks for it again when it is opened. */
     val needsPassword: Boolean = false,
     val ownerId: String = "", val members: String = "[]", val km: Double = 0.0,
+    /** The owner's line, thinned (FollowNow.thin), as the trip list's routePath: what the globe draws. */
+    val route: String = "[]",
+    /** The located stops, small (FollowNow.Place as JSON): the dots on the globe and where they are today. */
+    val stops: String = "[]",
+    /** When [route] and [stops] were last read: they are read again only after some hours, not on every look. */
+    val shapeAt: Long = 0L,
 ) {
+    /** The stops as kept, for the globe and Nu onderweg. */
+    fun places(): List<FollowNow.Place> = runCatching {
+        val a = JSONArray(stops)
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            FollowNow.Place(o.getString("name"), o.getDouble("lon"), o.getDouble("lat"), o.optString("from"), o.optString("to"),
+                o.optString("dayTrip").takeIf { it.length == 10 }, o.optBoolean("child"))
+        }
+    }.getOrDefault(emptyList())
+
     fun toJson(): JSONObject = JSONObject().put("key", key).put("base", base).put("slug", slug).put("url", url).put("token", token).put("tokenAt", tokenAt)
         .put("hasPassword", hasPassword).put("title", title).put("coverId", coverId ?: JSONObject.NULL).put("startDate", startDate).put("endDate", endDate)
         .put("color", color ?: JSONObject.NULL).put("addedAt", addedAt).put("seenCount", seenCount).put("seenTakenAt", seenTakenAt ?: JSONObject.NULL)
         .put("notifiedCount", notifiedCount).put("gone", gone).put("lastCount", lastCount).put("needsPassword", needsPassword)
-        .put("ownerId", ownerId).put("members", members).put("km", km)
+        .put("ownerId", ownerId).put("members", members).put("km", km).put("route", route).put("stops", stops).put("shapeAt", shapeAt)
 
     companion object {
         private fun JSONObject.str(k: String): String? = if (isNull(k) || !has(k)) null else optString(k).takeIf { it.isNotBlank() && it != "null" }
@@ -38,6 +54,7 @@ data class FollowRecord(
             o.optString("title"), o.str("coverId"), o.optString("startDate"), o.optString("endDate"), o.str("color"),
             o.optLong("addedAt"), o.optInt("seenCount"), o.str("seenTakenAt"), o.optInt("notifiedCount"), o.optBoolean("gone"),
             o.optInt("lastCount"), o.optBoolean("needsPassword"), o.optString("ownerId"), o.optString("members", "[]"), o.optDouble("km", 0.0),
+            o.optString("route", "[]"), o.optString("stops", "[]"), o.optLong("shapeAt"),
         )
     }
 }
@@ -167,6 +184,9 @@ object FollowStore {
         val o = JSONObject().put("id", FollowIds.tripId(r.key)).put("title", r.title).put("startDate", r.startDate).put("endDate", r.endDate)
             .put("color", color).put("resolvedCoverId", r.coverId?.let { FollowIds.mediaId(r.key, it) } ?: JSONObject.NULL)
             .put("ownerId", r.ownerId).put("members", runCatching { JSONArray(r.members) }.getOrDefault(JSONArray())).put("distanceKm", r.km)
+            // The line and the stop dots, as the trip list gives them for your own trips: the guest's globe draws them.
+            .put("routePath", runCatching { JSONArray(r.route) }.getOrDefault(JSONArray()))
+            .put("stopPoints", JSONArray().also { a -> r.places().filter { !it.child && !FollowNow.isLeg(it.name) }.forEach { a.put(JSONArray().put(it.lon).put(it.lat)) } })
         return Remote.parseTrips(JSONArray().put(o).toString()).first().copy(photos = r.lastCount, shared = false)
     }
 }

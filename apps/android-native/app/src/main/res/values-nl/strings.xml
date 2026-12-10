@@ -753,6 +753,11 @@
     <string name="guest_local_go">Zonder server beginnen</string>
     <string name="guest_settings_title">Je gebruikt de app als gast</string>
     <string name="guest_settings_body">Log in of maak een account om je eigen reizen bij te houden.</string>
+    <string name="follow_now_label">Nu onderweg</string>
+    <string name="follow_now_at">%1$s is nu in %2$s</string>
+    <string name="follow_now_at_noname">Nu in %1$s</string>
+    <string name="follow_now_day">%1$s · dag %2$d van %3$d</string>
+    <string name="follow_now_day_only">Dag %1$d van %2$d</string>
     <string name="follow_empty_title">Volg een reis</string>
     <string name="follow_empty_body">Kreeg je een link van een reis? Plak hem hier en volg de reis, zonder account.</string>
     <string name="follow_clip_title">Reis volgen?</string>

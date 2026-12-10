@@ -397,7 +397,7 @@ struct ButtonPair: Equatable {
 }
 
 /// A secondary button next to a primary one: the lively tonal pair (tint with its deep ink), a capsule.
-/// A second button next to a main one (Niet nu, Reis volgen), in the look of the unselected Routeplanner tab: a calm
+/// A second button next to a main one (Niet nu, Later), in the look of the unselected Routeplanner tab: a calm
 /// beige a step deeper than what it sits on, with grey-blue text (Mark). The pale peach melted into the beige.
 struct TonalButtonStyle: ButtonStyle {
     var fill = true

@@ -54,13 +54,15 @@ Gedrag en detailniveau zijn op beide gelijk.
   pasteltinten naast elkaar lezen als een vlek, niet als een knop. De
   hoofdactie (ook verwijderen) is een gevulde pil in de volle kleur met witte
   tekst. Meet het na met een kleurmeter of contrastberekening, niet op het oog.
-- Tweede knoppen (Niet nu, Later, Annuleren, Reis volgen) zien eruit als de
+- Tweede knoppen (Niet nu, Later, Annuleren) zien eruit als de
   niet gekozen Routeplanner-tab: een rustig beige een stap donkerder dan het
   vlak eronder, met grijsblauwe tekst (Mark koos dat op 10 dec 2026, na grijs
   op lichtgrijs, oranje op lichtoranje en een bleke perziktint). Android
   tonalButtonColors() (surfaceContainerHighest met onSurfaceVariant), iOS
   TonalButtonStyle (Brand.sunken met Brand.inkSoft). Een dialoog krijgt het
   lichte kaartvlak (surfaceContainerLow), zodat de knop er tegen afsteekt.
+  De hoofdactie van een rij (Reis volgen naast Gevolgd, Nieuwe reis) is geen
+  tweede knop: die is oranje.
 - Donker is gewoon donker (bijvoorbeeld #14181D), geen OLED-zwart.
 - Concentrische hoeken: een vorm binnen een vorm heeft als straal de buitenste
   straal min de ruimte ertussen. Voorbeeld: menu 28 dp, regels 4 dp ingesprongen,

@@ -241,6 +241,47 @@ object FollowBackend {
     suspend fun refresh(key: String) = withContext(Dispatchers.IO) {
         runCatching { handle("GET", "/api/trips/${FollowIds.tripId(key)}", null) }
         runCatching { latestCount(key) }.getOrNull()?.let { c -> FollowStore.update(key) { it.copy(lastCount = c) } }
+        // The line and the stops for the globe and Nu onderweg: when missing, or every few hours while the trip goes on.
+        val r = FollowStore.find(key)
+        if (r != null && System.currentTimeMillis() - r.shapeAt > ShapeEvery) runCatching { shape(key) }
+    }
+
+    private const val ShapeEvery = 4 * 60 * 60 * 1000L
+
+    /** Reads the owner's line (thinned) and the located stops of a followed trip and keeps them with it. Blocking. */
+    private fun shape(key: String) {
+        val lines = mutableListOf<List<LonLat>>()
+        val features = JSONObject(call(key, "/route")).optJSONArray("features") ?: JSONArray()
+        for (i in 0 until features.length()) {
+            val g = features.getJSONObject(i).optJSONObject("geometry") ?: continue
+            val c = g.optJSONArray("coordinates") ?: continue
+            val parts = when (g.optString("type")) {
+                "LineString" -> listOf(c)
+                "MultiLineString" -> (0 until c.length()).map { c.getJSONArray(it) }
+                else -> emptyList()
+            }
+            for (line in parts) {
+                val pts = (0 until line.length()).map { line.getJSONArray(it).let { p -> p.getDouble(0) to p.getDouble(1) } }
+                if (pts.size >= 2) lines += pts
+            }
+        }
+        // About six hundred points in all, however many pieces the line has.
+        val each = (600 / lines.size.coerceAtLeast(1)).coerceAtLeast(12)
+        val route = JSONArray()
+        for (pts in lines) route.put(JSONArray().also { a -> FollowNow.thin(pts, each).forEach { (x, y) -> a.put(JSONArray().put(Math.round(x * 1e5) / 1e5).put(Math.round(y * 1e5) / 1e5)) } })
+        val raw = JSONArray(call(key, "/stops"))
+        val stops = JSONArray()
+        for (i in 0 until raw.length()) {
+            val s = raw.getJSONObject(i)
+            if (s.isNull("latitude") || s.isNull("longitude")) continue
+            stops.put(
+                JSONObject().put("name", s.optString("name")).put("lon", s.getDouble("longitude")).put("lat", s.getDouble("latitude"))
+                    .put("from", s.optString("arrivalDate").take(10)).put("to", s.optString("departureDate").take(10))
+                    .put("dayTrip", if (s.isNull("dayTripDate")) "" else s.optString("dayTripDate").take(10))
+                    .put("child", !s.isNull("parentStopId") && s.optString("parentStopId").isNotBlank()),
+            )
+        }
+        FollowStore.update(key) { it.copy(route = route.toString(), stops = stops.toString(), shapeAt = System.currentTimeMillis()) }
     }
 
     /** How many photos the trip has now: /latest, or on an older server (404) the list counted. Blocking. */

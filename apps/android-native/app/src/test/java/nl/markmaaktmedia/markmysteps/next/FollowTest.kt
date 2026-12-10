@@ -215,4 +215,49 @@ class FollowTest {
         // Another link is still asked about.
         assertNotNull(FollowClip.candidate(text, setOf("000000000000"), setOf("111111111111")))
     }
+
+    // ---- FollowNow: the same place and day as the share page -------------------------------------------------
+
+    private val trip = listOf(
+        FollowNow.Place("Heenvlucht", 4.76, 52.31, "2026-12-01", "2026-12-01"),
+        FollowNow.Place("Rabat", -6.84, 34.02, "2026-12-01", "2026-12-03"),
+        FollowNow.Place("Marrakesh", -7.99, 31.63, "2026-12-03", "2026-12-06"),
+        FollowNow.Place("Imi n'Ifri", -6.97, 31.72, "2026-12-05", "2026-12-05", dayTrip = "2026-12-05", child = true),
+        FollowNow.Place("Fes", -5.0, 34.03, "2026-12-07", "2026-12-09"),
+    )
+    private fun d(day: Int) = java.time.LocalDate.of(2026, 12, day)
+
+    @Test
+    fun placeIsTodaysDayTripThenTheBedThenTheLastReached() {
+        assertEquals("Imi n'Ifri", FollowNow.place(trip, d(5))?.name)
+        assertEquals("Marrakesh", FollowNow.place(trip, d(4))?.name)
+        // The day they move on: the new place, not the one they leave.
+        assertEquals("Marrakesh", FollowNow.place(trip, d(3))?.name)
+        // A day between two stops (6 Dec, Marrakesh left, Fes not yet): the last place reached.
+        assertEquals("Marrakesh", FollowNow.place(trip, d(6))?.name)
+        // After the last departure: still the last place reached.
+        assertEquals("Fes", FollowNow.place(trip, d(12))?.name)
+        // The flight out is a leg, not a place.
+        assertEquals("Rabat", FollowNow.place(trip, d(1))?.name)
+        assertEquals(null, FollowNow.place(trip, java.time.LocalDate.of(2026, 11, 30)))
+    }
+
+    @Test
+    fun dayCountsOnlyWhileTheTripIsOn() {
+        assertEquals(10 to 19, FollowNow.day(d(1), d(19), d(10)))
+        assertEquals(1 to 19, FollowNow.day(d(1), d(19), d(1)))
+        assertEquals(19 to 19, FollowNow.day(d(1), d(19), d(19)))
+        assertEquals(null, FollowNow.day(d(1), d(19), d(20)))
+        assertEquals(null, FollowNow.day(d(2), d(19), d(1)))
+    }
+
+    @Test
+    fun thinKeepsBothEndsAndTheCount() {
+        val line = (0 until 1000).map { it.toDouble() to -it.toDouble() }
+        val thin = FollowNow.thin(line, 50)
+        assertEquals(50, thin.size)
+        assertEquals(line.first(), thin.first())
+        assertEquals(line.last(), thin.last())
+        assertEquals(line.take(10), FollowNow.thin(line.take(10), 50))
+    }
 }

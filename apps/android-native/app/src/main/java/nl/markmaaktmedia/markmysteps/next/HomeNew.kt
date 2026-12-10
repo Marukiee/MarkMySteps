@@ -199,10 +199,13 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         }
         LaunchedEffect(Unit) { Data.load() }
         // The old app's sign-in came along (OldApp.kt): straight into the app, no sign-in page, no tour.
-        LaunchedEffect(OldApp.adopted) { if (OldApp.adopted && gate == "login") { Onboarding.finish(); gate = "app"; Data.begin() } }
+        LaunchedEffect(OldApp.adopted) { if (OldApp.adopted && gate == "login") { GuestMode.stop(); Onboarding.finish(); gate = "app"; Data.begin() } }
         // Every time the app comes to the front (also back from the background, not only a cold start), at most
         // every two minutes (Update.kt). Once per cold start every six hours missed a release Mark had just made.
         androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { scope.launch { Updates.checkIfDue() } }
+        // Guest mode lasts through the login page (Inloggen from the guest's Settings), not past it: whatever way leads
+        // on from there (signed in, the demo, local mode, the old app's sign-in), the guest home is gone.
+        LaunchedEffect(gate) { if (gate !in setOf("login", "register", "app") && GuestMode.on) GuestMode.stop() }
         val gateMotion = MaterialTheme.motionScheme
         AnimatedContent(
             gate,
@@ -212,7 +215,7 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         when (which) {
             "login" -> {
                 LoginPage(
-                    dark, onDone = { enter() }, onDemo = { gate = "app" }, mfaPreview = previews.mfa,
+                    dark, onDone = { enter() }, onDemo = { GuestMode.stop(); gate = "app" }, mfaPreview = previews.mfa,
                     onApproved = { enter() }, onPending = { GuestMode.stop(); gate = "pending" },
                     onGuest = { GuestMode.start(); Onboarding.finish(); loginStart = 0; gate = "app" }, onLocal = { localSheet = true }, startMode = loginStart,
                 )
@@ -1351,15 +1354,97 @@ private fun FollowEmpty(onPaste: () -> Unit) {
 @Composable
 private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -> Unit, onFollow: (FollowLink) -> Unit) {
     val cs = MaterialTheme.colorScheme
+    val heroH = (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(320f, 560f).dp
+    var globeScale by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     Box(Modifier.fillMaxSize().background(cs.background)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Pad)) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            TopRow(onLogoTap, showProfile = false)
-            MmsUpdateCard(Modifier.padding(top = 12.dp))
-            Spacer(Modifier.height(18.dp))
-            FollowedSection(dark, onOpenTrip, onFollow, guest = true)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            // The same globe as the home page with an account, touring the followed trips with their names (Mark).
+            Box(Modifier.fillMaxWidth().height(heroH)) {
+                Globe(
+                    tour = true,
+                    onTripTap = onOpenTrip,
+                    onScale = { globeScale = it },
+                    centerLon = 14.0,
+                    trips = FollowStore.trips.filter { it.route.isNotEmpty() },
+                    style = GlobeStyle(
+                        sphere = if (dark) Color(0xFF101418) else Color(0xFFEADFCE),
+                        land = if (dark) Color(0xFF29313A) else Color(0xFFD8C9AD),
+                        dark = dark,
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    Modifier.fillMaxWidth().height(heroH * 0.38f).align(Alignment.BottomCenter)
+                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.8f to cs.background)),
+                )
+                Column(Modifier.padding(horizontal = Pad)) {
+                    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                    TopRow(onLogoTap, needle = { (globeScale - 1f) * 660f }, showProfile = false)
+                }
+            }
+            Column(Modifier.padding(horizontal = Pad).offset(y = (-24).dp)) {
+                MmsUpdateCard(Modifier.padding(bottom = 6.dp))
+                FollowNowCard(onOpenTrip, Modifier.padding(top = 6.dp))
+                FollowedSection(dark, onOpenTrip, onFollow, guest = true)
+            }
             Spacer(Modifier.height(120.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+    }
+}
+
+/**
+ * Nu onderweg: for every followed trip that is on today, who is where and which day it is (Mark), with the place
+ * chosen as on the share page (FollowNow). One line per trip, so two trips under way are two lines; none on, no card.
+ */
+@Composable
+private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val today = java.time.LocalDate.now()
+    val on = FollowStore.trips.mapNotNull { t ->
+        val r = FollowIds.parse(t.id)?.first?.let { FollowStore.find(it) } ?: return@mapNotNull null
+        if (r.gone) return@mapNotNull null
+        val start = runCatching { java.time.LocalDate.parse(r.startDate.take(10)) }.getOrNull() ?: return@mapNotNull null
+        val end = runCatching { java.time.LocalDate.parse(r.endDate.take(10)) }.getOrNull() ?: return@mapNotNull null
+        val day = FollowNow.day(start, end, today) ?: return@mapNotNull null
+        Triple(t, FollowNow.place(r.places(), today), day)
+    }
+    AnimatedVisibility(on.isNotEmpty(), modifier, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(vertical = 8.dp)) {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(cs.primary))
+                Text(
+                    stringResource(R.string.follow_now_label), modifier = Modifier.padding(start = 8.dp),
+                    style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 13.5.sp, color = cs.primary),
+                )
+            }
+            on.forEach { (trip, place, day) ->
+                val who = trip.members.firstOrNull { it.role == "OWNER" }?.name?.takeIf { it.isNotBlank() }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).dip { onOpenTrip(trip) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(trip, Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)))
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(
+                            when {
+                                place == null -> trip.title
+                                who != null -> stringResource(R.string.follow_now_at, who, place.name)
+                                else -> stringResource(R.string.follow_now_at_noname, place.name)
+                            },
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp, lineHeight = 21.sp, color = cs.onSurface),
+                        )
+                        Text(
+                            if (place == null) stringResource(R.string.follow_now_day_only, day.first, day.second) else stringResource(R.string.follow_now_day, trip.title, day.first, day.second),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.5.sp, color = cs.onSurfaceVariant),
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    LineIcon(Glyphs.chevronRight, cs.onSurfaceVariant, size = 20.dp, stroke = 2f)
+                }
+            }
         }
     }
 }

@@ -82,6 +82,34 @@ const comments = [
 ];
 const reactions = { counts: [{ target: 'm030', kind: 'heart', count: 3 }, { target: 'm045', kind: 'heart', count: 1 }], mine: {} };
 
+// Other trips by slug, to see more than one followed trip (Nu onderweg, the globe): /s/noorwegen is on as well,
+// /s/ijsland was last month. Every other slug is Marokko en Spanje.
+function other(title, color, owner, from, to, places) {
+  const st = places.map(([name, lat, lon, cc, a, b], i) => ({
+    ...stop(`o${i}`, name, lat, lon, cc, i, 1, 1), arrivalDate: `${a}T00:00:00.000Z`, departureDate: `${b}T00:00:00.000Z`,
+  }));
+  const ln = [];
+  for (let i = 0; i < st.length - 1; i++) {
+    const a = st[i], b = st[i + 1];
+    for (let k = 0; k <= 16; k++) { const t = k / 16; ln.push([a.longitude + (b.longitude - a.longitude) * t + Math.sin(t * 8) * 0.08, a.latitude + (b.latitude - a.latitude) * t]); }
+  }
+  return {
+    trip: { title, description: null, color, startDate: from, endDate: to, members: [{ userId: 'o1', role: 'OWNER', user: { displayName: owner } }],
+      resolvedCoverId: 'm030', stats: { distanceKm: 920, countries: [st[0].countryCode], days: 10, photoCount: media.length, stops: st.length } },
+    stops: st,
+    route: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { userId: 'o1', displayName: owner }, geometry: { type: 'LineString', coordinates: ln } }] },
+  };
+}
+const others = {
+  noorwegen: other('Noorwegen met de trein', '#3d7ea6', 'Lisa', day(6), day(16), [
+    ['Oslo', 59.91, 10.75, 'no', day(6), day(8)], ['Lillehammer', 61.11, 10.47, 'no', day(8), day(10)],
+    ['Ålesund', 62.47, 6.15, 'no', day(10), day(13)], ['Bergen', 60.39, 5.32, 'no', day(13), day(16)],
+  ]),
+  ijsland: other('IJsland rondje', '#5b8c5a', 'Joost', '2026-11-02', '2026-11-11', [
+    ['Reykjavik', 64.15, -21.94, 'is', '2026-11-02', '2026-11-05'], ['Vik', 63.42, -19.0, 'is', '2026-11-05', '2026-11-08'], ['Akureyri', 65.68, -18.1, 'is', '2026-11-08', '2026-11-11'],
+  ]),
+};
+
 const json = (res, body, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -93,17 +121,18 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' });
     return res.end(fs.readFileSync(path.join(PHOTOS, f)));
   }
-  const m = p.match(/^\/api\/share\/[^/]+\/(\w+)$/);
+  const m = p.match(/^\/api\/share\/([^/]+)\/(\w+)$/);
   if (m) {
-    switch (m[1]) {
-      case 'info': return json(res, { title: trip.title, hasPassword: false });
+    const o = others[m[1]];
+    switch (m[2]) {
+      case 'info': return json(res, { title: (o?.trip ?? trip).title, hasPassword: false });
       case 'session': return json(res, { token: 'tok' });
-      case 'trip': return json(res, trip);
-      case 'stops': return json(res, stops);
+      case 'trip': return json(res, o?.trip ?? trip);
+      case 'stops': return json(res, o?.stops ?? stops);
       case 'media': return json(res, media);
       case 'notes': return json(res, notes);
       case 'comments': return json(res, comments);
-      case 'route': return json(res, route);
+      case 'route': return json(res, o?.route ?? route);
       case 'reactions': return json(res, reactions);
       case 'latest': return json(res, { count: media.length, latestTakenAt: media.at(-1).takenAt });
     }

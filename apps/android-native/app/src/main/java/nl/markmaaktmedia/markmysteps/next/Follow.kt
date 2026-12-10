@@ -222,3 +222,38 @@ object FollowRules {
     /** The "<n> nieuw" badge of a card: photos beyond what was there when the trip was last opened. */
     fun badge(count: Int, seenCount: Int) = maxOf(0, count - seenCount)
 }
+
+/**
+ * Where a followed trip is today and how its line is kept small. The place is chosen exactly as the share page
+ * does (SharePage.tsx nowPlace), so the app and the web never name a different town on the same day.
+ */
+object FollowNow {
+    /** One located stop as kept with a followed trip: dates as yyyy-mm-dd, [child] for a day trip from a stop. */
+    data class Place(val name: String, val lon: Double, val lat: Double, val from: String, val to: String, val dayTrip: String? = null, val child: Boolean = false)
+
+    /** The travel legs of a trip, not places (Api.kt LegNames). */
+    private val legs = setOf("Heenreis", "Terugreis", "Heenvlucht", "Terugvlucht")
+
+    fun isLeg(name: String) = name in legs
+
+    /** Today's day trip, else the place they sleep tonight, else the last place they reached. */
+    fun place(stops: List<Place>, today: java.time.LocalDate): Place? {
+        val day = today.toString()
+        val located = stops.filter { it.name !in legs }
+        return located.firstOrNull { it.child && (it.dayTrip ?: it.from) == day }
+            ?: located.firstOrNull { !it.child && it.from <= day && day < it.to }
+            ?: located.lastOrNull { !it.child && it.from <= day }
+    }
+
+    /** Which day of the trip today is and how many it has, only while it is on. */
+    fun day(start: java.time.LocalDate, end: java.time.LocalDate, today: java.time.LocalDate): Pair<Int, Int>? =
+        if (today.isBefore(start) || today.isAfter(end)) null
+        else (java.time.temporal.ChronoUnit.DAYS.between(start, today) + 1).toInt() to (java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1).toInt()
+
+    /** At most [max] points of a line, evenly picked with both ends kept: plenty for the globe, small to keep. */
+    fun thin(points: List<LonLat>, max: Int): List<LonLat> {
+        if (points.size <= max || max < 2) return points
+        val step = (points.size - 1).toDouble() / (max - 1)
+        return (0 until max).map { points[kotlin.math.round(it * step).toInt().coerceAtMost(points.lastIndex)] }
+    }
+}
