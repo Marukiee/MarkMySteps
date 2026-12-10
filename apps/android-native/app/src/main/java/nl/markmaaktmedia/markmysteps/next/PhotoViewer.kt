@@ -775,8 +775,16 @@ private fun WhoLiked(names: List<Remote.ReactionName>, total: Int) {
         }
         AnimatedVisibility(
             open,
-            enter = androidx.compose.animation.expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-            exit = androidx.compose.animation.shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            // Room and text move together, on one curve and one duration, with no mask cutting the text off as it
+            // grows (Mark: the text faded in a beat after the room opened).
+            enter = androidx.compose.animation.expandVertically(
+                androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)),
+                expandFrom = Alignment.Top, clip = false,
+            ) + fadeIn(androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))),
+            exit = androidx.compose.animation.shrinkVertically(
+                androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)),
+                shrinkTowards = Alignment.Top, clip = false,
+            ) + fadeOut(androidx.compose.animation.core.tween(160)),
         ) {
             Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(top = 2.dp)) {
                 names.forEach { n ->
