@@ -22,6 +22,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -202,9 +203,20 @@ fun RegisterForm(preview: Boolean, onApproved: () -> Unit, onPending: () -> Unit
 @Composable
 fun SwitchLine(text: String, action: String, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
+    // A link in the sentence, underlined as links are, one space after the question (Mark): a TextButton put its own
+    // twelve dp of padding in between. The tap area stays tall enough to hit.
+    val haptics = rememberHaptics()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant))
-        androidx.compose.material3.TextButton(onClick = onClick) { Text(action, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 14.5.sp)) }
+        Text(
+            action,
+            style = TextStyle(
+                fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 14.5.sp, color = cs.primary,
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            ),
+            modifier = Modifier.padding(start = 2.dp).clip(RoundedCornerShape(8.dp))
+                .clickable { haptics(Haptic.Tap); onClick() }.padding(horizontal = 4.dp, vertical = 12.dp),
+        )
     }
 }
 

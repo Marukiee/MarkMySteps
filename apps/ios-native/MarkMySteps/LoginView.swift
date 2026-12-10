@@ -49,9 +49,12 @@ struct LoginView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // The three ways in, one choice above the other content, as the tabs of a trip page.
                     if mfaToken == nil {
-                        Picker("Hoe wil je verder", selection: $mode.animation(.calm)) {
-                            Text("Inloggen").tag(Mode.login)
-                            Text("Account maken").tag(Mode.register)
+                        // Signing in and making an account are one choice: the card below switches between them.
+                        Picker("Hoe wil je verder", selection: Binding(
+                            get: { mode == .guest ? Mode.guest : Mode.login },
+                            set: { way in withAnimation(.calm) { mode = way == .guest ? .guest : (mode == .register ? .register : .login) } }
+                        )) {
+                            Text("Met account").tag(Mode.login)
                             Text("Als gast").tag(Mode.guest)
                         }
                         .pickerStyle(.segmented)
@@ -61,10 +64,21 @@ struct LoginView: View {
                     }
                     switch mfaToken == nil ? mode : .login {
                     case .login:
-                        card.transition(.opacity)
+                        VStack(spacing: 0) {
+                            card
+                            if mfaToken == nil {
+                                SwitchLine(question: "Nog geen account?", action: "Account maken") { mode = .register }
+                                    .padding(.top, 4)
+                            }
+                        }
+                        .transition(.opacity)
                     case .register:
-                        RegisterCard(onApproved: onDone, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
-                            .transition(.opacity)
+                        VStack(spacing: 0) {
+                            RegisterCard(onApproved: onDone, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
+                            SwitchLine(question: "Heb je al een account?", action: "Inloggen") { mode = .login }
+                                .padding(.top, 4)
+                        }
+                        .transition(.opacity)
                     case .guest:
                         guestCard.transition(.opacity)
                     }
@@ -354,5 +368,29 @@ private struct SpinningCookie: View {
                 CookieShape().rotationEffect(.degrees(t * 360))
             }
         }
+    }
+}
+
+/// "Nog geen account? Account maken": the question and the action as one line, the action an underlined link in the
+/// accent colour right after it. The tap target is at least 44 pt high without showing it.
+private struct SwitchLine: View {
+    let question: String
+    let action: String
+    let onTap: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(question + " ").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
+            Button {
+                Haptic.tap()
+                withAnimation(.calm) { onTap() }
+            } label: {
+                Text(action).font(.inter(15, 600)).underline().foregroundStyle(Brand.accent)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
     }
 }

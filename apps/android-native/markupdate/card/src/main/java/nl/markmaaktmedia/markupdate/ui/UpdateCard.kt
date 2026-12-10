@@ -357,12 +357,14 @@ private fun Actions(
             val fraction = laterFraction.coerceIn(0.001f, LaterFraction)
             Box(
                 Modifier.weight(fraction).fillMaxHeight().graphicsLayer { alpha = laterAlpha }
-                    .clip(pill).background(colors.surfaceContainerHighest).pressable(phase == Phase.Rest, style, colors.primary, onLater),
+                    .clip(pill).background(colors.secondaryContainer).pressable(phase == Phase.Rest, style, colors.onSecondaryContainer, onLater),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     stringResource(R.string.markupdate_later), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = colors.primary, maxLines = 1, softWrap = false,
+                    // A filled tonal button, as Material has it: the app's tonal pair, not the accent on a grey that sat
+                    // too close to the card's own colour (Mark).
+                    color = colors.onSecondaryContainer, maxLines = 1, softWrap = false,
                 )
             }
             Spacer(Modifier.width(8.dp * (fraction / LaterFraction)))

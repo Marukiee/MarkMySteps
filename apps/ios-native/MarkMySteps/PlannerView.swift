@@ -200,6 +200,9 @@ struct PlannerRows: View {
     /// The stop whose day trip panel is open.
     @State private var dayTripFor: Int?
     @State private var loadedMedia: [Media]?
+    /// The photos of each place by name, chosen as the Plaatsen row does (a cover first, then taken nearest the
+    /// place), computed once per trip and not per row.
+    @State private var placePhotos: [String: [String]] = [:]
 
     private var photos: [Media]? { media ?? loadedMedia }
 
@@ -287,6 +290,12 @@ struct PlannerRows: View {
         }
         .plainRow(bottom: plan.error == nil ? 12 : 4)
         .id("planner")
+        .onChange(of: PlaceKey(count: photos?.count, names: trip.mapStops.flatMap { [$0.stop.name] + $0.stop.dayTrips.map(\.name) }), initial: true) {
+            guard let photos else { placePhotos = [:]; return }
+            var byName: [String: [String]] = [:]
+            for tile in TripPlaces.stops(trip, photos) where byName[tile.name] == nil { byName[tile.name] = tile.photos }
+            placePhotos = byName
+        }
         .task(id: trip.remoteId) {
             // The photos for the stop thumbnails, once, when the page did not hand them over.
             guard media == nil, loadedMedia == nil, trip.remoteId != nil else { return }
@@ -323,7 +332,8 @@ struct PlannerRows: View {
                 km: index > 0 ? distance(plan.stops[index - 1], stop) : nil,
                 showConnector: index > 0 || plan.outbound != nil,
                 lineBelow: index == plan.stops.count - 1 && plan.back != nil,
-                photo: photoCandidates(index),
+                photo: placePhotos[stop.name].flatMap { $0.isEmpty ? nil : $0 } ?? photoCandidates(index),
+                dayTripPhotos: placePhotos,
                 color: color,
                 editable: trip.remoteId == nil || saves,
                 dayTripOpen: dayTripFor == stop.id,
@@ -668,6 +678,8 @@ private struct StopRow<Panel: View>: View {
     var lineBelow = false
     /// The stay's photos, best first; the thumbnail shows the first that loads.
     var photo: [String] = []
+    /// The photos of every place by name, for the day trips under the stop.
+    var dayTripPhotos: [String: [String]] = [:]
     let color: Color
     let editable: Bool
     let dayTripOpen: Bool
@@ -741,7 +753,7 @@ private struct StopRow<Panel: View>: View {
                 }
                 .animation(.calm, value: editMode?.wrappedValue.isEditing == true)
                 ForEach(stop.dayTrips) { dt in
-                    DayTripRow(dt: dt, editable: editable) { onRemoveDayTrip(dt) }
+                    DayTripRow(dt: dt, photo: dayTripPhotos[dt.trip.name] ?? [], editable: editable) { onRemoveDayTrip(dt) }
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if dayTripOpen {
@@ -782,10 +794,18 @@ private struct StopRow<Panel: View>: View {
 /// A stop's photo: the first of its stay that loads, else its flag on the trip's colour. A photo already in memory
 /// stands at once, without a fade, and one that is still a candidate after the nights change stays put, so the
 /// tile never flickers or goes empty.
+private struct PlaceKey: Equatable {
+    let count: Int?
+    let names: [String]
+}
+
 private struct StopThumb: View {
     let candidates: [String]
     let flag: String
     let color: Color
+    var size: CGFloat = 56
+    var flagHeight: CGFloat = 18
+    var radius: CGFloat = 16
     @Environment(\.colorScheme) private var scheme
     @State private var shown: Shown?
 
@@ -794,10 +814,13 @@ private struct StopThumb: View {
         let image: UIImage
     }
 
-    init(candidates: [String], flag: String, color: Color) {
+    init(candidates: [String], flag: String, color: Color, size: CGFloat = 56, flagHeight: CGFloat = 18, radius: CGFloat = 16) {
         self.candidates = candidates
         self.flag = flag
         self.color = color
+        self.size = size
+        self.flagHeight = flagHeight
+        self.radius = radius
         _shown = State(initialValue: Self.cachedFirst(candidates))
     }
 
@@ -819,15 +842,15 @@ private struct StopThumb: View {
     var body: some View {
         ZStack {
             Rectangle().fill(color.opacity(scheme == .dark ? 0.32 : 0.2))
-            FlagView(flag: flag, height: 18)
+            FlagView(flag: flag, height: flagHeight)
             if let shown {
                 Image(uiImage: shown.image).resizable().scaledToFill()
                     .transition(.opacity)
                     .id(shown.id)
             }
         }
-        .frame(width: 56, height: 56)
-        .clipShape(.rect(cornerRadius: 16))
+        .frame(width: size, height: size)
+        .clipShape(.rect(cornerRadius: radius))
         .accessibilityHidden(true)
         .task(id: candidates) {
             if let shown, candidates.contains(shown.id) { return }
@@ -921,14 +944,21 @@ private struct StepSide: ButtonStyle {
 /// A day trip under its stop: the place, "Dagtrip · 5 aug", and a cross to take it off.
 private struct DayTripRow: View {
     let dt: PlanDayTrip
+    /// The photos taken at the day trip's place, as the Plaatsen row shows; none keeps the flag.
+    var photo: [String] = []
     let editable: Bool
     let onRemove: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 10) {
-            FlagView(flag: dt.trip.flag, height: 13)
-                .frame(width: 40, height: 40)
-                .background(Brand.raised, in: .rect(cornerRadius: 12))
+            if photo.isEmpty {
+                FlagView(flag: dt.trip.flag, height: 13)
+                    .frame(width: 40, height: 40)
+                    .background(Brand.raised, in: .rect(cornerRadius: 12))
+            } else {
+                StopThumb(candidates: photo, flag: dt.trip.flag, color: Brand.inkSoft, size: 40, flagHeight: 13, radius: 12)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(dt.trip.name).font(.outfit(15, 600)).foregroundStyle(Brand.ink).lineLimit(1)
                 Text("Dagtrip" + (dt.trip.day.map { " · \(Format.shortDay($0))" } ?? "")).font(.inter(12.5, 500)).foregroundStyle(Brand.inkSoft)

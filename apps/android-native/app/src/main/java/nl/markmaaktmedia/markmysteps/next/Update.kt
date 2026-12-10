@@ -109,8 +109,7 @@ fun MmsUpdateCard(modifier: Modifier = Modifier) {
     // The card's title and "what's new" lines take the surrounding content colour, which this page never sets, so
     // they came out black on the dark card in the dark scheme (Mark). The scheme's onSurface is the right ink.
     // The shared card takes its fonts and colours from MaterialTheme (markupdate stays as Keeper has it): here it gets
-    // the app's own type (Outfit for titles and labels, Inter for text) and Later on the app's tonal pair instead of
-    // grey on light grey (Mark).
+    // the app's own type (Outfit for titles and labels, Inter for text) and its colours (Mark).
     val cs = androidx.compose.material3.MaterialTheme.colorScheme
     val type = androidx.compose.material3.MaterialTheme.typography
     val title = TextStyle(fontFamily = Outfit, fontWeight = androidx.compose.ui.text.font.FontWeight(650), fontSize = 17.sp, lineHeight = 22.sp)
@@ -118,7 +117,9 @@ fun MmsUpdateCard(modifier: Modifier = Modifier) {
     val small = TextStyle(fontFamily = Inter, fontWeight = androidx.compose.ui.text.font.FontWeight(500), fontSize = 13.sp, lineHeight = 18.sp)
     val label = TextStyle(fontFamily = Outfit, fontWeight = androidx.compose.ui.text.font.FontWeight(650), fontSize = 15.sp)
     androidx.compose.material3.MaterialTheme(
-        colorScheme = cs.copy(surfaceContainerHighest = cs.button),
+        // Later is the module's tonal button: the app's pair (a light tint with its deep ink). The card sits on the
+        // same light surface as the trip cards under it, so the tint stands off it instead of melting into a beige.
+        colorScheme = cs.copy(secondaryContainer = cs.button, onSecondaryContainer = cs.onButton, surfaceContainer = cs.surfaceContainerLow),
         typography = type.copy(titleMedium = title, bodyMedium = text, bodySmall = small, labelLarge = label),
         shapes = androidx.compose.material3.MaterialTheme.shapes,
         motionScheme = androidx.compose.material3.MaterialTheme.motionScheme,

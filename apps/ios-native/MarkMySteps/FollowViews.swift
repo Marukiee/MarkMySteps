@@ -94,9 +94,8 @@ struct FollowClipboardSheet: View {
                 .labelStyle(.titleAndIcon)
                 .tint(Brand.accent)
                 .padding(.top, 4)
-            Button("Niet nu") { flow.dismissClipboard() }
-                .font(.outfit(15, 600))
-                .buttonStyle(.borderless)
+            Button { flow.dismissClipboard() } label: { Text("Niet nu").font(.outfit(16, 650)) }
+                .buttonStyle(TonalButtonStyle())
         }
         .frame(maxWidth: .infinity)
         .padding(20)
@@ -171,7 +170,7 @@ struct FollowPasswordSheet: View {
 
 /// An empty state in the app's way: an icon in a tonal circle, a bold title, a sentence and one main button.
 struct EmptyPanel: View {
-    let symbol: String
+    var symbol: String?
     let title: String
     let text: String
     let button: String
@@ -180,11 +179,13 @@ struct EmptyPanel: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Brand.accent)
-                .frame(width: 64, height: 64)
-                .background(Brand.accent.opacity(0.14), in: .circle)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Brand.accent)
+                    .frame(width: 64, height: 64)
+                    .background(Brand.accent.opacity(0.14), in: .circle)
+            }
             Text(title).font(.outfit(21, 650)).tracking(-0.2).foregroundStyle(Brand.ink)
             Text(text)
                 .font(.inter(15, 450))
@@ -212,7 +213,7 @@ struct EmptyPanel: View {
 /// The empty "Gevolgd" row of a guest: what following is, and how to start.
 struct FollowEmpty: View {
     var body: some View {
-        EmptyPanel(symbol: "link", title: "Volg een reis",
+        EmptyPanel(title: "Volg een reis",
                    text: "Kreeg je een link van een reis? Plak hem hier en volg de reis, zonder account.",
                    button: "Link plakken", buttonSymbol: "link") { FollowFlow.shared.present() }
     }

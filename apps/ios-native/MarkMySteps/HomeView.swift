@@ -239,9 +239,7 @@ struct HomeView: View {
                     Button { FollowFlow.shared.present() } label: {
                         Label("Reis volgen", systemImage: "plus").font(.outfit(14, 600))
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
+                    .buttonStyle(TonalButtonStyle(fill: false))
                 }
                 .padding(.top, showsOwn ? 14 : 22)
                 .padding(.bottom, 12)
@@ -665,22 +663,21 @@ struct TripRow<M: View>: View {
     }
 }
 
-/// Under the guest's followed trips: own trips need an account.
+/// Under the guest's followed trips, as plain text: own trips need an account.
 struct GuestAccountCard: View {
     let action: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Zelf reizen bijhouden?").font(.outfit(19, 620)).foregroundStyle(Brand.ink)
             Text("Maak een account om je eigen reizen te tracken.").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
+            // Secondary here: pasting a link is the main thing on this page.
             Button(action: action) { Text("Account maken").font(.outfit(16, 650)).frame(maxWidth: .infinity).frame(height: 22) }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
+                .buttonStyle(TonalButtonStyle())
                 .padding(.top, 6)
         }
+        // Plain text on the page, level with the panel above, not a second card.
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(Brand.raised, in: .rect(cornerRadius: 26))
+        .padding(.top, 22)
     }
 }
 

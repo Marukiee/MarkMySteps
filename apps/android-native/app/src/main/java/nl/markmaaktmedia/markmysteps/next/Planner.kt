@@ -272,6 +272,17 @@ fun Planner(
     var nextKey by remember { mutableIntStateOf(trip.stops.size) }
     fun newKey() = nextKey.also { nextKey += 1 }
     var dayTripKey by remember { mutableIntStateOf(0) }
+    // The same photos as the places row above the timeline (Places.kt): chosen by where each photo was taken, with a
+    // cover picked for the place first. By date, two day trips on one day wore the same photo, and a stop showed a
+    // random one instead of its best (Mark). The date stays as the fallback for a place no photo was taken at.
+    val placePhotos = remember(trip, media) {
+        if (media == null) emptyMap() else {
+            fun stopOn(date: LocalDate): Stop? = trip.stops.lastOrNull { s -> s.start != null && !s.start.isAfter(date) } ?: trip.stops.firstOrNull()
+            TripPlaces.stops(trip, media, ::stopOn).associate { tile -> tile.name to tile.photos.map { it.id } }
+        }
+    }
+    fun photosOf(name: String, from: LocalDate?, nights: Int): List<String> =
+        placePhotos[name]?.takeIf { it.isNotEmpty() } ?: photoFor(media, from, nights)
     val stops = remember(trip.id) {
         mutableStateListOf<PlanStop>().apply {
             trip.stops.forEachIndexed { i, s ->
@@ -572,7 +583,8 @@ fun Planner(
                     SwipeSurface(swipe, enabled = { dragKey == null }) {
                         StopCard(
                             trip = trip, stop = stop, index = index, from = from, to = to, color = color, dark = dark, lifted = lift,
-                            photo = photoFor(media, from, stop.nights), media = media,
+                            photo = photosOf(stop.name, from, stop.nights), media = media,
+                            dayTripPhotos = { dt -> photosOf(dt.name, dt.day, 0) },
                             onFly = onFlyTo?.let { fly -> { fly(stop.at) } },
                             onNights = {
                                 stop.nights = (stop.nights + it).coerceIn(NightsRange.first, NightsRange.last)
@@ -1051,6 +1063,8 @@ private fun Connector(
 private fun StopCard(
     trip: Trip, stop: PlanStop, index: Int, from: LocalDate, to: LocalDate, color: Color, dark: Boolean, lifted: Float,
     photo: List<String>, media: List<Media>?,
+    /** The photos of a day trip: the same as its tile in the places row. */
+    dayTripPhotos: (PlanDayTrip) -> List<String> = { photoFor(media, it.day, 0) },
     onFly: (() -> Unit)? = null,
     onNights: (Int) -> Unit, onAddDayTrip: (Remote.Place, LocalDate) -> Unit, onRemoveDayTrip: (PlanDayTrip) -> Unit,
 ) {
@@ -1098,7 +1112,7 @@ private fun StopCard(
             key(dt.key) {
                 val shown = remember { MutableTransitionState(false).apply { targetState = true } }
                 AnimatedVisibility(shown, enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()), exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
-                    DayTripRow(dt, photoFor(media, dt.day, 0), color, dark, onRemove = { shown.targetState = false })
+                    DayTripRow(dt, dayTripPhotos(dt), color, dark, onRemove = { shown.targetState = false })
                 }
                 if (shown.isIdle && !shown.currentState) LaunchedEffect(Unit) { onRemoveDayTrip(dt) }
             }

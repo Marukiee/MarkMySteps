@@ -396,6 +396,24 @@ struct ButtonPair: Equatable {
     static let app = ButtonPair(tint: Color(light: 0xFFDBCF, dark: 0x5A2717), ink: Color(light: 0x7A2610, dark: 0xFFDBCE))
 }
 
+/// A secondary button next to a primary one: the lively tonal pair (tint with its deep ink), a capsule.
+struct TonalButtonStyle: ButtonStyle {
+    var fill = true
+    @Environment(\.buttonPair) private var pair
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(pair.ink)
+            .frame(maxWidth: fill ? .infinity : nil)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 44)
+            .background(pair.tint, in: .capsule)
+            .contentShape(.capsule)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.smooth(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
 extension EnvironmentValues {
     /// Round buttons and chips take this pair: the app's, or on a trip's page the tint of its cover.
     @Entry var buttonPair: ButtonPair = .app

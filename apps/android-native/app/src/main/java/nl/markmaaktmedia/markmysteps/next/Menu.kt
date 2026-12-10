@@ -157,6 +157,8 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
                 // Choices of one kind side by side, then the plain lines, all in the same group.
                 val inlines = entries.filter { it.inline }
                 val lines = entries.filterNot { it.inline }
+                // The choice tapped, shown at once while the real change waits until the menu has folded away.
+                var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
                 // Measured on screen: the group's own edge above and below its items was 9 px against 11 px at the
                 // sides. A little more top and bottom makes all four the same.
                 if (inlines.isEmpty()) Spacer(Modifier.height(0.25.dp))
@@ -170,11 +172,24 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween),
                     ) {
                         inlines.forEachIndexed { i, e ->
-                            val on = e.selected == true
+                            val on = if (picked != null) picked == i else e.selected == true
                             androidx.compose.material3.ToggleButton(
                                 checked = on,
-                                // The choice shows first (the pill moves over), then the menu folds away.
-                                onCheckedChange = { if (!on) haptics(Haptic.Tick); e.onClick(); menuScope.launch { kotlinx.coroutines.delay(if (on) 0 else 420); onDismiss() } },
+                                // The choice shows first (the pill moves over), the menu folds away, and only then does
+                                // the choice happen. Done the other way round, a card that changed size took its own ⋯
+                                // with it, and the menu vanished at once instead of folding away (Mark).
+                                onCheckedChange = {
+                                    if (picked == null) {
+                                        if (!on) haptics(Haptic.Tick)
+                                        picked = i
+                                        menuScope.launch {
+                                            if (!on) kotlinx.coroutines.delay(260)
+                                            onDismiss()
+                                            kotlinx.coroutines.delay(240)
+                                            if (!on) e.onClick()
+                                        }
+                                    }
+                                },
                                 modifier = Modifier.weight(1f).height(52.dp),
                                 // Squarer where they meet, and the chosen one morphs into a full pill.
                                 shapes = run {
