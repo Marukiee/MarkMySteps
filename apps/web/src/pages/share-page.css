@@ -204,6 +204,9 @@
 
   .share-view .td-cover-block:has(.td-cover.has-photo) .td-fact-label {
     font-size: 17px;
+    /* Its own line height for the larger size, or the g of "dagen" and the p of "stops" were cut off (Mark). */
+    line-height: 24px;
+    overflow: visible;
   }
 }
 

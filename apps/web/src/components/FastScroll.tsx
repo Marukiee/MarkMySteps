@@ -4,6 +4,9 @@ import { useExit } from '../lib/useExit';
 import { Icon } from './Icon';
 import './fastscroll.css';
 
+/** A window wide enough, used with a mouse, for the date itself to be the grip by the scroll bar. */
+const WIDE = '(min-width: 900px) and (pointer: fine)';
+
 /** Below this the list is short enough to scroll by hand. */
 const MIN_RATIO = 2.5;
 /** How long the grip stays visible after the last movement. */
@@ -60,6 +63,11 @@ export function FastScroll({
   const [visible, closing] = useExit(awake, 220);
   const [dragging, setDragging] = useState(false);
   const [label, setLabel] = useState<Mark | null>(null);
+  // A wide window with a mouse: no round grip, the date itself stands by the scroll bar and is what you drag (Mark).
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(WIDE).matches);
+  const wideRef = useRef(wide);
+  wideRef.current = wide;
+  const daysAt = useRef(0);
 
   const gripRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLElement | null>(null);
@@ -201,6 +209,7 @@ export function FastScroll({
         }
         fractionRef.current = fractionOf(scroller);
         paint();
+        if (wideRef.current) showDayAt(scroller);
         wake();
 
         // And once more when the scrolling stops. The map above the list grows
@@ -264,6 +273,13 @@ export function FastScroll({
     if (visible) paint();
   }, [visible, paint]);
 
+  useEffect(() => {
+    const query = window.matchMedia(WIDE);
+    const change = () => setWide(query.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+
   /**
    * Where each day of the list begins, measured once when a drag starts.
    *
@@ -295,6 +311,24 @@ export function FastScroll({
     return current;
   }, []);
 
+  /** Wide: the day at the top of the screen in the date by the scroll bar, its sections read again now and then. */
+  const showDayAt = useCallback(
+    (el: HTMLElement) => {
+      const now = performance.now();
+      if (marksRef.current.length === 0 || now - daysAt.current > 2000) {
+        daysAt.current = now;
+        measureDays(el);
+      }
+      const mark = dayAt(el.scrollTop);
+      const key = mark ? `${mark.day}|${mark.place ?? ''}` : '';
+      if (key !== labelRef.current) {
+        labelRef.current = key;
+        setLabel(mark);
+      }
+    },
+    [dayAt, measureDays],
+  );
+
   /** Follows the finger: one scroll write and one style write per frame. */
   const moveTo = useCallback(
     (clientY: number) => {
@@ -323,6 +357,67 @@ export function FastScroll({
 
   if (!visible) return null;
 
+  const hold = {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      draggingRef.current = true;
+      setDragging(true);
+      setAwake(true);
+      window.clearTimeout(idleTimer.current);
+      const el = scrollerRef.current ?? pick();
+      if (el) {
+        scrollerRef.current = el;
+        measuredAt.current = performance.now();
+        measureTrack(el);
+        measureDays(el);
+        daysAt.current = performance.now();
+      }
+      // Hold it where the finger is: a tap leaves the list where it was (Mark: every tap jumped it down a bit),
+      // and a drag moves it by as much as the finger moves.
+      const track = trackRef.current;
+      grabRef.current = e.clientY - (track.top + fractionRef.current * (track.height - SIZE));
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      if (!draggingRef.current) return;
+      e.preventDefault();
+      moveTo(e.clientY);
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+      draggingRef.current = false;
+      setDragging(false);
+      if (!wideRef.current) {
+        setLabel(null);
+        labelRef.current = '';
+      }
+      wake();
+    },
+    onPointerCancel: () => {
+      draggingRef.current = false;
+      setDragging(false);
+      if (!wideRef.current) {
+        setLabel(null);
+        labelRef.current = '';
+      }
+      wake();
+    },
+  };
+
+  if (wide) {
+    // The date itself, small, by the scroll bar: where you are in the trip at a glance, and what you drag.
+    const day = label ? formatDay(label.day) : null;
+    return (
+      <div ref={gripRef} className="fast-scroll wide">
+        <div className={`fast-scroll-body ${dragging ? 'dragging' : ''} ${closing ? 'closing' : ''}`}>
+          <button type="button" className="fast-scroll-chip" aria-label={t('trip.fastScroll.label')} {...hold}>
+            <span className="fast-scroll-date">{day ?? '\u00a0'}</span>
+            {label?.place && <span className="fast-scroll-place">{label.place}</span>}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div ref={gripRef} className="fast-scroll">
       <div className={`fast-scroll-body ${dragging ? 'dragging' : ''} ${closing ? 'closing' : ''}`}>
@@ -334,49 +429,7 @@ export function FastScroll({
           {label.place && <span className="fast-scroll-place">{label.place}</span>}
         </span>
       )}
-      <button
-        type="button"
-        className="fast-scroll-grip"
-        aria-label={t('trip.fastScroll.label')}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          draggingRef.current = true;
-          setDragging(true);
-          setAwake(true);
-          window.clearTimeout(idleTimer.current);
-          const el = scrollerRef.current ?? pick();
-          if (el) {
-            scrollerRef.current = el;
-            measuredAt.current = performance.now();
-            measureTrack(el);
-            measureDays(el);
-          }
-          // Hold it where the finger is: a tap leaves the list where it was (Mark: every tap jumped it down a bit),
-          // and a drag moves it by as much as the finger moves.
-          const track = trackRef.current;
-          grabRef.current = e.clientY - (track.top + fractionRef.current * (track.height - SIZE));
-        }}
-        onPointerMove={(e) => {
-          if (!draggingRef.current) return;
-          e.preventDefault();
-          moveTo(e.clientY);
-        }}
-        onPointerUp={(e) => {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-          draggingRef.current = false;
-          setDragging(false);
-          setLabel(null);
-          labelRef.current = '';
-          wake();
-        }}
-        onPointerCancel={() => {
-          draggingRef.current = false;
-          setDragging(false);
-          setLabel(null);
-          labelRef.current = '';
-          wake();
-        }}
-      >
+      <button type="button" className="fast-scroll-grip" aria-label={t('trip.fastScroll.label')} {...hold}>
         <Icon name="chevron-up" size={15} />
         <Icon name="chevron-down" size={15} />
       </button>

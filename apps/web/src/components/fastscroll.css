@@ -122,3 +122,34 @@
     transform: translateX(8px);
   }
 }
+
+/* Wide, with a mouse: the date itself by the scroll bar, small, instead of the round grip (Mark). It is the grip:
+   dragging it moves the list. Ink on paper as the bubble on a phone, the place under the date. */
+.fast-scroll.wide .fast-scroll-chip {
+  display: grid;
+  justify-items: end;
+  gap: 0.05rem;
+  min-height: 46px;
+  align-content: center;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 0.78rem/1.25 var(--font-body);
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.fast-scroll.wide .fast-scroll-body.dragging .fast-scroll-chip {
+  cursor: grabbing;
+  transform: scale(1.04);
+}
+
+:root[data-theme='dark'] .fast-scroll.wide .fast-scroll-chip {
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
