@@ -759,6 +759,12 @@ private fun TouringGlobe(
     }
 }
 
+/**
+ * Dotted on the globe only before it starts, as on the web: a trip under way draws its route solid, like a finished one
+ * (Mark: a followed trip was dotted). [Trip.upcoming] also holds a trip that is on, for the lists.
+ */
+internal val Trip.notStarted: Boolean get() = upcoming && (startsInDays ?: 0) > 0
+
 /** A photo of a trip on the globe: where it was taken, and the trip's own app id for it. */
 data class GlobePin(val photoId: String, val at: LonLat)
 
@@ -799,6 +805,23 @@ private class PinFrame {
             seen[i] = proj.project(pins[i].at.first, pins[i].at.second)
             ax[i] = proj.px
             ay[i] = proj.py
+        }
+        // All taken at about one place (a trip to one city): a fan over that place, evenly, from left to right.
+        var reach = 0f
+        for (i in 0 until n) for (j in i + 1 until n) reach = max(reach, hypot(ax[j] - ax[i], ay[j] - ay[i]))
+        if (n > 1 && reach < size * 0.6f) {
+            var mx = 0f
+            var my = 0f
+            for (i in 0 until n) { mx += ax[i] / n; my += ay[i] / n }
+            val step = (150.0 / (n - 1)).coerceAtMost(55.0) * PI / 180
+            val gapPx = size + 10f * density
+            val out = max(lift + size * 0.25f, (gapPx / (2 * sin(step / 2))).toFloat())
+            for (i in 0 until n) {
+                val a = -PI / 2 + (i - (n - 1) / 2.0) * step
+                tx[i] = mx + (cos(a) * out).toFloat()
+                ty[i] = my + (sin(a) * out).toFloat()
+            }
+        } else for (i in 0 until n) {
             val dx = ax[i] - ox
             val dy = ay[i] - oy
             val d = hypot(dx, dy)
@@ -1115,7 +1138,7 @@ private fun DrawScope.drawScene(scene: GlobeScene, proj: Ortho, style: GlobeStyl
         }
         val fade = 0.34f + 0.66f * stand(run.trip.id)
         val color = colorOf(run.trip)
-        if (run.trip.upcoming) drawPath(path, color.copy(alpha = 0.6f * fade), style = pens.upcoming)
+        if (run.trip.notStarted) drawPath(path, color.copy(alpha = 0.6f * fade), style = pens.upcoming)
         else drawPath(path, color.copy(alpha = 0.95f * fade), style = pens.route)
     }
 
@@ -1206,7 +1229,7 @@ private fun DrawScope.drawScene(scene: GlobeScene, proj: Ortho, style: GlobeStyl
         val color = colorOf(trip)
         val at = Offset(proj.px, proj.py)
         drawCircle(color, dotRadius, at)
-        if (trip.upcoming) {
+        if (trip.notStarted) {
             drawCircle(if (dark) Color(235, 240, 247, 250) else Color.White, dotRadius, at, style = pens.upRing)
         } else {
             drawCircle(if (dark) Color(20, 25, 32, 179) else Color(255, 255, 255, 217), dotRadius, at, style = pens.rim)

@@ -76,11 +76,13 @@ struct FollowSheet: View {
         .presentationDetents([.height(sheetHeight)])
     }
 
+    // Room for an error line only while there is one (Mark: still too much space under the field).
     private var sheetHeight: CGFloat {
-        switch flow.step {
-        case .password: 250
-        default: 190
+        let base: CGFloat = switch flow.step {
+        case .password: 196
+        default: 128
         }
+        return base + (flow.error == nil ? 0 : 30)
     }
 }
 

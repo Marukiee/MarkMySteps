@@ -246,7 +246,7 @@ final class GlobeScene {
         var rawAirports: [LonLat] = []
         for trip in trips {
             let pieces = trip.pieces
-            for run in pieces.runs { runs.append(Run(trip: trip, pts: GlobeScene.densify(run), dashed: trip.upcoming)) }
+            for run in pieces.runs { runs.append(Run(trip: trip, pts: GlobeScene.densify(run), dashed: trip.notStarted)) }
             // Ground nobody recorded: straight and dotted, so the line still runs from end to end.
             for gap in pieces.gaps { runs.append(Run(trip: trip, pts: GlobeScene.densify([gap.0, gap.1]), dashed: true)) }
             for b in pieces.bows { rawBows.append((b.0, b.1, trip.id)) }
@@ -758,7 +758,7 @@ struct GlobeCanvas {
             // While a trip is on show, every dot it touches holds its colour.
             let trip = place.members.first { $0.id == motion.active?.id } ?? place.members[0]
             ctx.fill(Path(ellipseIn: circle(pt, dot)), with: .color(colorOf(trip)))
-            if trip.upcoming {
+            if trip.notStarted {
                 ctx.stroke(Path(ellipseIn: circle(pt, dot)), with: .color(dark ? Color(red: 235 / 255, green: 240 / 255, blue: 247 / 255) : .white), lineWidth: 2)
             } else {
                 ctx.stroke(Path(ellipseIn: circle(pt, dot)), with: .color(rimColor), lineWidth: 1.2)
@@ -1090,4 +1090,10 @@ enum HomeAirports {
         return found.isEmpty ? [Demo.homeAirport] : found
     }
     static func contains(_ p: LonLat, within: Double = 0.4) -> Bool { points.contains { Geo.angle($0, p) < within } }
+}
+
+extension Trip {
+    /// Dotted on the globe only before it starts, as on the web: a trip under way draws its route solid, like a
+    /// finished one (Mark: a followed trip was dotted). `upcoming` also holds a trip that is on, for the lists.
+    var notStarted: Bool { upcoming && (startsInDays ?? 0) > 0 }
 }

@@ -265,10 +265,13 @@ object FollowNow {
         val span = kotlin.math.max(placed.maxOf { it.lon!! } - placed.minOf { it.lon!! }, placed.maxOf { it.lat!! } - placed.minOf { it.lat!! })
         val gap = apart ?: kotlin.math.max(0.4, span / 4)
         val picked = mutableListOf<Photo>()
-        for (p in placed.sortedByDescending { it.takenAt }) {
+        val newest = placed.sortedByDescending { it.takenAt }
+        for (p in newest) {
             if (picked.all { q -> kotlin.math.hypot(q.lon!! - p.lon!!, q.lat!! - p.lat!!) >= gap }) picked += p
             if (picked.size == max) break
         }
+        // Fewer places than photos asked for (a trip to one place): the newest of the rest, so it still shows a few.
+        if (picked.size < max) picked += newest.filter { it !in picked }.take(max - picked.size)
         return picked
     }
 

@@ -223,29 +223,30 @@
 }
 
 /* The newest photos: the places row's own tiles, with how many are new beside the title. */
-.share-newest-count {
-  display: inline-block;
-  margin-left: 10px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
-  font: 650 12.5px/18px var(--font-body);
-  vertical-align: 2px;
+/* The end of the newest photos: to the timeline, where all of them are. A tonal tile like the others, with the
+   accent only on its round arrow. */
+.share-newest-more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 12px 11px;
+  text-align: left;
+  color: var(--ink);
 }
 
-/* New since your last visit: a dot in the corner, as far from the top as from the side (the same space you
-   see on both). */
-.share-newest-dot {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 2;
-  width: 11px;
-  height: 11px;
+.share-newest-more-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 2px #fff;
+  color: #fff;
+}
+
+.share-newest-more-label {
+  font: 650 14px/16px var(--font-brand);
 }
 
 .share-description {

@@ -113,27 +113,29 @@ function dayLabel(day: string): string {
   });
 }
 
+/** How many of the newest photos the row shows: a glance, not a second timeline to scroll through (Mark). */
+const NEWEST_MAX = 8;
+
 /**
  * The newest photos at the top of a share link (Mark): the last ones taken, newest first, as tiles like the
- * places row. What came in since your last visit carries a dot, and the row says how many that is. A tap opens
- * the photo.
+ * places row. Only the first photo of a day says which day it is, and the row ends in a tile that goes to the
+ * newest photos in the timeline. No count of new ones: a day of travelling brings many. A tap opens the photo.
  */
 export function NewestPhotos({
   photos,
-  since,
   thumb,
   onOpen,
+  onMore,
 }: {
   /** Oldest first, as the timeline has them. */
   photos: RailPhoto[];
-  /** The newest photo you had seen before this visit (its takenAt), or null on a first visit. */
-  since: string | null;
   thumb: (id: string) => string;
   onOpen: (id: string) => void;
+  /** To the newest photos in the timeline, with the day they were taken. */
+  onMore?: (day: string) => void;
 }) {
   const railRef = useRef<HTMLDivElement>(null);
-  const list = photos.slice(-24).reverse();
-  const fresh = since ? photos.filter((p) => p.takenAt > since).length : 0;
+  const list = photos.slice(-NEWEST_MAX).reverse();
 
   // Which ends still hide a tile, for the soft fade at the sides, as the places row.
   useLayoutEffect(() => {
@@ -154,30 +156,47 @@ export function NewestPhotos({
   }, [list.length]);
 
   if (list.length === 0) return null;
+  const newestDay = photoDay(list[0]!);
   return (
     <nav className="stop-jump share-newest" aria-label={t('share.newest.title')}>
-      <h3 className="stop-jump-title">
-        {t('share.newest.title')}
-        {fresh > 0 && <span className="share-newest-count">{t('share.newest.fresh', { count: fresh })}</span>}
-      </h3>
+      <h3 className="stop-jump-title">{t('share.newest.title')}</h3>
       <div className="stop-jump-rail" ref={railRef}>
-        {list.map((p, i) => (
+        {list.map((p, i) => {
+          const day = photoDay(p);
+          // The day once, on its first photo; the photos after it on the same day need no label.
+          const first = i === 0 || photoDay(list[i - 1]!) !== day;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={first ? 'stop-jump-tile has-photo' : 'stop-jump-tile has-photo is-quiet'}
+              style={{ '--i': i } as CSSProperties}
+              onClick={() => onOpen(p.id)}
+            >
+              <span className="stop-jump-photo">
+                <img src={thumb(p.id)} alt="" loading="lazy" decoding="async" />
+              </span>
+              {first && (
+                <span className="stop-jump-label">
+                  <span className="stop-jump-name">{dayLabel(day)}</span>
+                </span>
+              )}
+            </button>
+          );
+        })}
+        {onMore && (
           <button
-            key={p.id}
             type="button"
-            className="stop-jump-tile has-photo"
-            style={{ '--i': i } as CSSProperties}
-            onClick={() => onOpen(p.id)}
+            className="stop-jump-tile share-newest-more"
+            style={{ '--i': list.length } as CSSProperties}
+            onClick={() => onMore(newestDay)}
           >
-            <span className="stop-jump-photo">
-              <img src={thumb(p.id)} alt="" loading="lazy" decoding="async" />
+            <span className="share-newest-more-icon" aria-hidden="true">
+              <Icon name="chevron-right" size={20} />
             </span>
-            {since && p.takenAt > since && <span className="share-newest-dot" aria-label={t('share.newest.new')} />}
-            <span className="stop-jump-label">
-              <span className="stop-jump-name">{dayLabel(photoDay(p))}</span>
-            </span>
+            <span className="share-newest-more-label">{t('share.newest.more')}</span>
           </button>
-        ))}
+        )}
       </div>
     </nav>
   );

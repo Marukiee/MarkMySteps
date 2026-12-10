@@ -5,9 +5,10 @@ import type { MediaItem, PhotoComment, RouteCollection } from '../api/types';
 import type { PlannedStop } from '../lib/arc';
 import { ArcOverlay, createArcOverlay, drawPlannedStops, groundRuns } from '../lib/mapRoute';
 import { PhotoLayer } from '../lib/photoGroups';
-import { colorForUser, formatDate, formatPhotoDay } from '../lib/colors';
+import { formatDate, formatPhotoDay, routeColors } from '../lib/colors';
 import { getMapStyle, getMapStyleId, resolvedTheme } from '../lib/prefs';
 import { tintGround } from '../lib/mapTint';
+import { localLabels } from '../lib/mapLabels';
 import { useCoverTone } from '../lib/coverTone';
 import { coverVars, toneOf } from '../lib/vibe';
 import { FastScroll } from '../components/FastScroll';
@@ -34,7 +35,7 @@ import '../components/timeline.css'; // the shared timeline IS the app's timelin
 import '../components/tripmap.css'; // photo markers on the shared map
 import './share-page.css';
 import { Flag } from '../components/Flag';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
 import { tr } from '../i18n/rich';
 import { photoDay } from '../lib/photoDay';
 import { shareGet } from '../lib/shareFetch';
@@ -344,6 +345,8 @@ function SharedTripView({
       },
     });
     mapRef.current = map;
+    // Place names in the reader's language, as in the app; again after a style swap.
+    map.on('style.load', () => localLabels(map, getLang()));
     // The flights are painted over the map rather than onto it, by the same
     // overlay the app's map uses.
     const overlay = createArcOverlay(map, container);
@@ -376,6 +379,17 @@ function SharedTripView({
    * is still to come. It used to be one line layer over the raw track, and
    * everything else was simply missing.
    */
+  // Whose line wears the trip's colour, as in the apps: the organiser's when they recorded one, else the first
+  // line there is (Mark: the map had someone's own purple instead of the trip's colour).
+  const ownerId = trip?.members.find((m) => m.role === 'OWNER')?.userId ?? null;
+  const primary = useMemo(() => {
+    const ids = routes?.features.map((f) => f.properties.userId) ?? [];
+    return ownerId && ids.includes(ownerId) ? ownerId : (ids[0] ?? ownerId);
+  }, [routes, ownerId]);
+  const lineColor = useMemo(() => routeColors(trip?.color, primary, resolvedTheme() === 'dark'), [trip?.color, primary]);
+  const lineColorRef = useRef(lineColor);
+  lineColorRef.current = lineColor;
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -416,7 +430,7 @@ function SharedTripView({
         id: `${id}-line`,
         type: 'line',
         source: id,
-        paint: { 'line-color': colorForUser(userId), 'line-width': 3 },
+        paint: { 'line-color': lineColor(userId), 'line-width': 3 },
         layout: { 'line-cap': 'round', 'line-join': 'round' },
       });
       if (gaps.length > 0) {
@@ -436,7 +450,7 @@ function SharedTripView({
           // Drawn like the line either side of it: a journey that happened is
           // solid, whether or not the tracker was awake for it. Dashes are for
           // what is still to come.
-          paint: { 'line-color': colorForUser(userId), 'line-width': 3 },
+          paint: { 'line-color': lineColor(userId), 'line-width': 3 },
           layout: { 'line-cap': 'round', 'line-join': 'round' },
         });
       }
@@ -473,7 +487,7 @@ function SharedTripView({
     // The traveller's own colour where there is a track to join up with, beige
     // where the trip is still only a plan.
     const firstUser = routes?.features[0]?.properties.userId;
-    const gapColour = realPoints.length > 0 && firstUser ? colorForUser(firstUser) : '#ffc46b';
+    const gapColour = realPoints.length > 0 && firstUser ? lineColor(firstUser) : '#ffc46b';
 
     let markers: maplibregl.Marker[] = [];
     try {
@@ -500,7 +514,7 @@ function SharedTripView({
     return () => {
       for (const marker of markers) marker.remove();
     };
-  }, [mapReady, routes, stops, media]);
+  }, [mapReady, routes, stops, media, lineColor]);
 
   /**
    * Far enough down the page that going back to the top is a journey.
@@ -572,6 +586,7 @@ function SharedTripView({
     if (!map) return;
     const layer = new PhotoLayer(map, {
       thumbUrl: thumb,
+      colorOf: (userId) => lineColorRef.current(userId),
       onOpen: (group) => {
         const front = group.front;
         if (group.members.length > 1) {
@@ -591,6 +606,11 @@ function SharedTripView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, thumb]);
+
+  // The trip (and so its colour) can come in after the photos are on the map.
+  useEffect(() => {
+    photoLayerRef.current?.recolor();
+  }, [lineColor]);
 
   // Once the map has loaded. Waiting for its 'load' event when isStyleLoaded() said no never put a photo on the
   // map at all: that answer is also no while tiles are still coming in, long after 'load' has gone by.
@@ -725,7 +745,7 @@ function SharedTripView({
 
       {showNewest && (
         <section className="share-section share-newest-section">
-          <NewestPhotos photos={orderedMedia} since={since} thumb={thumb} onOpen={(id) => openPhoto(id)} />
+          <NewestPhotos photos={orderedMedia} thumb={thumb} onOpen={(id) => openPhoto(id)} onMore={entries.length > 0 ? (day) => jumpToDay(day) : undefined} />
         </section>
       )}
 

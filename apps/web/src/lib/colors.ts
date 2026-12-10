@@ -15,6 +15,42 @@ export function colorForUser(userId: string): string {
   return PALETTE[hash % PALETTE.length]!;
 }
 
+/**
+ * A trip's colour made readable on the map, as the apps do it (legibleColor): saturated enough, never so pale it
+ * disappears on a light map or so dark it does on a dark one.
+ */
+export function legibleColor(hex: string, dark: boolean): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return hex;
+  const n = parseInt(m[1]!, 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const l = (mx + mn) / 2;
+  const d = mx - mn;
+  let h = 0;
+  let sat = 0;
+  if (d !== 0) {
+    sat = d / (1 - Math.abs(2 * l - 1));
+    h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  const s2 = Math.min(96, Math.max(sat * 100, 48));
+  const l2 = dark ? Math.min(80, Math.max(l * 100, 50)) : Math.max(26, Math.min(l * 100, 54));
+  return `hsl(${h.toFixed(1)} ${s2.toFixed(1)}% ${l2.toFixed(1)}%)`;
+}
+
+/**
+ * The colour of each traveller's line and photos, as in the apps (routeColor): the trip's own colour for the
+ * organiser (or whoever recorded the line when they did not), every companion their own.
+ */
+export function routeColors(tripColor: string | null | undefined, primary: string | null, dark: boolean): (userId: string) => string {
+  return (userId) => (tripColor && userId === primary ? legibleColor(tripColor, dark) : colorForUser(userId));
+}
+
 /** Mixes a #rrggbb colour toward white by `amount` (0..1). */
 export function lighten(hex: string, amount: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());

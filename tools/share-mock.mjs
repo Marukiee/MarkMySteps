@@ -83,7 +83,7 @@ const comments = [
 const reactions = { counts: [{ target: 'm030', kind: 'heart', count: 3 }, { target: 'm045', kind: 'heart', count: 1 }], mine: {} };
 
 // Other trips by slug, to see more than one followed trip (Nu onderweg, the globe): /s/noorwegen is on as well,
-// /s/ijsland was last month. Every other slug is Marokko en Spanje.
+// /s/ijsland was last month, /s/parijs is a trip to one place. Every other slug is Marokko en Spanje.
 function other(title, color, owner, from, to, places) {
   const st = places.map(([name, lat, lon, cc, a, b], i) => ({
     ...stop(`o${i}`, name, lat, lon, cc, i, 1, 1), arrivalDate: `${a}T00:00:00.000Z`, departureDate: `${b}T00:00:00.000Z`,
@@ -107,6 +107,8 @@ const others = {
     ['Oslo', 59.91, 10.75, 'no', day(6), day(8)], ['Lillehammer', 61.11, 10.47, 'no', day(8), day(10)],
     ['Ålesund', 62.47, 6.15, 'no', day(10), day(13)], ['Bergen', 60.39, 5.32, 'no', day(13), day(16)],
   ]),
+  // One place only: a city trip without a line, every photo taken there.
+  parijs: other('Weekend Parijs', '#b0496b', 'Sanne', day(8), day(12), [['Parijs', 48.86, 2.35, 'fr', day(8), day(12)]]),
   ijsland: other('IJsland rondje', '#5b8c5a', 'Joost', '2026-11-02', '2026-11-11', [
     ['Reykjavik', 64.15, -21.94, 'is', '2026-11-02', '2026-11-05'], ['Vik', 63.42, -19.0, 'is', '2026-11-05', '2026-11-08'], ['Akureyri', 65.68, -18.1, 'is', '2026-11-08', '2026-11-11'],
   ]),

@@ -274,5 +274,13 @@ class FollowTest {
         assertEquals(listOf("a", "d", "e"), FollowNow.spread(photos).map { it.id })
         assertEquals(listOf("a"), FollowNow.spread(photos, max = 1).map { it.id })
         assertEquals(emptyList<String>(), FollowNow.spread(emptyList()).map { it.id })
+        // More asked than there are places: the newest of the rest fill up, the spread ones first.
+        assertEquals(listOf("a", "d", "e", "f", "b"), FollowNow.spread(photos, max = 5).map { it.id })
+    }
+
+    @Test
+    fun spreadOnOnePlaceStillGivesTheNewestPhotos() {
+        val photos = (1..6).map { FollowNow.Photo("p$it", 2.35 + it * 0.001, 48.85, "2026-12-0${it}T10:00") }
+        assertEquals(listOf("p6", "p5", "p4", "p3"), FollowNow.spread(photos, max = 4).map { it.id })
     }
 }

@@ -143,6 +143,8 @@ export interface PhotoLayerHandlers {
   onOpen: (group: PhotoGroup) => void;
   /** Where a thumbnail is, when it needs no sign-in (a share link); otherwise it is fetched with the session. */
   thumbUrl?: (id: string) => string;
+  /** The ring colour of someone's photos; each person's own colour when left out. */
+  colorOf?: (userId: string) => string;
 }
 
 /**
@@ -161,6 +163,18 @@ export class PhotoLayer {
     private map: MapLibreMap,
     private handlers: PhotoLayerHandlers,
   ) {}
+
+  private colorOf(userId: string): string {
+    return this.handlers.colorOf?.(userId) ?? colorForUser(userId);
+  }
+
+  /** The colours changed (the trip came in after the photos): the photos on the map take them now. */
+  recolor(): void {
+    for (const s of this.shown.values()) {
+      s.face.style.borderColor = this.colorOf(s.group.front.userId);
+      if (s.countEl) s.countEl.style.background = this.colorOf(s.group.front.userId);
+    }
+  }
 
   setPhotos(photos: MediaItem[], hidden: boolean): void {
     this.levels = hidden ? null : new PhotoLevels(photos);
@@ -243,7 +257,7 @@ export class PhotoLayer {
     root.className = 'pm-root';
     const face = document.createElement('div');
     face.className = 'pm-face';
-    face.style.borderColor = colorForUser(g.front.userId);
+    face.style.borderColor = this.colorOf(g.front.userId);
     root.appendChild(face);
     const thumb = this.thumbs.get(g.front.id) ?? this.handlers.thumbUrl?.(g.front.id);
     if (thumb) face.style.backgroundImage = `url("${thumb}")`;
@@ -282,7 +296,7 @@ export class PhotoLayer {
     if (!s.countEl) {
       const el = document.createElement('span');
       el.className = 'pm-count';
-      el.style.background = colorForUser(s.group.front.userId);
+      el.style.background = this.colorOf(s.group.front.userId);
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         this.handlers.onOpen(s.group);

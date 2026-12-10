@@ -13,7 +13,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1430,7 +1429,6 @@ private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modif
             }
             on.forEach { (trip, r, place, day) ->
                 val who = trip.members.firstOrNull { it.role == "OWNER" }?.name?.takeIf { it.isNotBlank() }
-                val fresh = (r.lastCount - r.seenCount).coerceAtLeast(0)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).dip { onOpenTrip(trip) }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1455,15 +1453,12 @@ private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modif
                     }
                     LineIcon(Glyphs.chevronRight, cs.onSurfaceVariant, size = 20.dp, stroke = 2f)
                 }
-                // The newest photos, the new ones ringed in orange; under them how many there are and how many are new.
+                // The newest photos and how many there are. No count of new ones: a day brings many (Mark).
                 val photos = r.recentPhotos().take(5)
                 if (photos.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    photos.forEachIndexed { i, p ->
-                        // Newest first: the first ones are the new ones.
-                        val isNew = i < fresh
+                    photos.forEach { p ->
                         Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(cs.surfaceContainerHighest).dip { onOpenTrip(trip) }) {
                             RemotePhoto(FollowIds.mediaId(r.key, p.id), Modifier.fillMaxSize(), eager = true)
-                            if (isNew) Box(Modifier.matchParentSize().border(3.dp, cs.primary, RoundedCornerShape(16.dp)))
                         }
                     }
                     repeat(5 - photos.size) { Spacer(Modifier.weight(1f)) }
@@ -1472,11 +1467,6 @@ private fun FollowNowCard(onOpenTrip: (Trip) -> Unit, modifier: Modifier = Modif
                     Text(
                         pluralStringResource(R.plurals.follow_now_photo_count, r.lastCount, r.lastCount),
                         style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.5.sp, color = cs.onSurfaceVariant),
-                    )
-                    // New since the trip was last opened: the orange badge, as on the trip's card.
-                    if (fresh > 0) Text(
-                        stringResource(R.string.follow_badge, fresh), modifier = Modifier.padding(start = 8.dp).clip(CircleShape).background(cs.primary).padding(horizontal = 10.dp, vertical = 3.dp),
-                        style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 12.5.sp, color = cs.onPrimary),
                     )
                 }
             }

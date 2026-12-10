@@ -95,9 +95,17 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       APPLE_APP_ID geven.
 - [ ] Startpagina van een gast (10 dec): wereldbol met de gevolgde reizen, ingezoomd
       op de reis over land, foto's in een kring eromheen op een steeltje naar hun
-      plek; kaart Nu onderweg met wie waar is, dag, strook nieuwste foto's en
-      aantal nieuw. Android klaar, iPhone volgt na Marks akkoord. Instellingen van
-      een gast: een knop Inloggen of account maken, geen Gast-rij (beide apps).
+      plek (een reis naar een plek: een waaier boven die plek); kaart Nu onderweg
+      met wie waar is, dag, strook nieuwste foto's en het aantal foto's (geen
+      teller voor nieuw: een dag brengt er veel). Android klaar, iPhone volgt na
+      Marks akkoord. Instellingen van een gast: een knop Inloggen of account
+      maken, geen Gast-rij (beide apps). Wereldbol: een reis die bezig is is niet
+      meer gestippeld, alleen een reis die nog moet beginnen (zoals het web).
+- [x] Deelsite (10 dec): kaart in de kleur van de reis voor de organisator (zoals
+      de apps, was paars), plaatsnamen in de taal van de bezoeker; Nieuwste foto's
+      hooguit 8, de dag alleen bij de eerste foto van die dag, aan het eind een
+      tegel Naar de nieuwste foto's. De kaart in de webapp zelf kleurt nog per
+      persoon.
 
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
       de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en

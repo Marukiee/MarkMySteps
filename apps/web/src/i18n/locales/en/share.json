@@ -43,9 +43,7 @@
   "share.now.day": "Day {day} of {total}",
   "share.now.clock": "{time} there",
   "share.newest.title": "Latest photos",
-  "share.newest.fresh_one": "{count} new",
-  "share.newest.fresh_other": "{count} new",
-  "share.newest.new": "New",
+  "share.newest.more": "To the latest photos",
   "share.app.open": "Open in the app",
   "share.app.missing": "Install the MarkMySteps app first"
 }
