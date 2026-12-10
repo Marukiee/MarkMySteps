@@ -784,6 +784,34 @@
   color: #fff;
 }
 
+/* A soft change under the pointer, and the choice itself flows over instead of switching at once (Mark). */
+.app-invite-which button,
+.app-invite-later,
+.app-invite-go,
+.app-invite-close {
+  transition:
+    background-color 0.2s cubic-bezier(0.2, 0, 0, 1),
+    color 0.2s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.15s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.app-invite-which button:not(.on):hover,
+.app-invite-later:hover,
+.app-invite-close:hover {
+  background: color-mix(in srgb, var(--surface-highest) 88%, var(--ink-soft));
+}
+
+.app-invite-which button.on:hover,
+.app-invite-go:hover {
+  background: color-mix(in srgb, var(--accent) 90%, #000);
+}
+
+.app-invite-which button:active,
+.app-invite-later:active,
+.app-invite-go:active {
+  transform: scale(0.98);
+}
+
 .app-invite-qr {
   display: grid;
   justify-items: center;
@@ -794,10 +822,53 @@
   color: var(--ink-soft);
 }
 
-.app-invite-qr svg,
-.app-invite-qr img {
+.app-invite-qr-box {
   width: 168px;
   height: 168px;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.app-invite-qr svg,
+.app-invite-qr img {
+  display: block;
+  width: 168px;
+  height: 168px;
+  /* Round like the rest of the sheet (Mark); the code's own white edge keeps it scannable. */
+  border-radius: 18px;
+}
+
+/* A computer or a wide window: a dialog in the middle of the screen, round all round, that grows a little into
+   place (Mark: it sat oddly low). A phone keeps the sheet from the bottom edge. */
+@media (min-width: 700px) {
+  .app-invite-scrim {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .app-invite {
+    padding-bottom: 22px;
+    border-radius: 28px;
+    animation: appInviteGrow 0.34s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+  }
+
+  .app-invite-scrim.closing .app-invite {
+    animation: appInviteShrink 0.2s cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+  }
+}
+
+@keyframes appInviteGrow {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes appInviteShrink {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 .app-invite .app-invite-missing {

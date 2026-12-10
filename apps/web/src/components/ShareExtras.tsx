@@ -157,7 +157,9 @@ export function AppInvite({ slug, owner, open, onOpenChange }: { slug: string; o
     [],
   );
   const [links, setLinks] = useState<{ android: string | null; iphone: string | null } | null>(null);
-  const [chosen, setChosen] = useState<Phone>(null);
+  // A computer starts on Android with the choice beside it, so the code is there the moment the sheet opens
+  // instead of appearing after a tap (Mark: it came a beat late).
+  const [chosen, setChosen] = useState<Phone>('android');
   const [missing, setMissing] = useState(false);
   const [shown, closing] = useExit(open, 220);
   const kind = phone ?? chosen;
@@ -213,6 +215,16 @@ export function AppInvite({ slug, owner, open, onOpenChange }: { slug: string; o
     if (!open) setMissing(false);
   }, [open]);
 
+  // Escape closes it, as any dialog (Mark).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onOpenChange(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onOpenChange]);
+
   if (!shown) return null;
   const share = shareUrlOf(window.location.origin, slug);
   const url = kind === 'android' ? links?.android : kind === 'ios' ? links?.iphone : null;
@@ -260,9 +272,10 @@ export function AppInvite({ slug, owner, open, onOpenChange }: { slug: string; o
             </div>
           </div>
         )}
-        {!phone && url && (
+        {!phone && (
+          // Its room is kept while the links come in, so nothing moves when the code is drawn.
           <div className="app-invite-qr">
-            <QrCode value={url} label={t('share.invite.scan')} />
+            <div className="app-invite-qr-box">{url && <QrCode value={url} label={t('share.invite.scan')} />}</div>
             <span>{t('share.invite.scan')}</span>
           </div>
         )}
