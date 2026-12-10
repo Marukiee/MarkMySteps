@@ -20,7 +20,7 @@ describe('WellKnownController', () => {
     process.env.APPLE_APP_ID = 'TEAM123456.nl.markmaaktmedia.markmysteps.next';
     const c = new WellKnownController();
     const [link] = c.assetLinks();
-    expect(link!.target.package_name).toBe('nl.markmaaktmedia.markmysteps.next');
+    expect(link!.target.package_name).toBe('nl.markmaaktmedia.markmysteps');
     expect(link!.target.sha256_cert_fingerprints).toEqual([fp.toUpperCase()]);
     expect(c.appleAppSiteAssociation().applinks.details[0]!.appIDs).toEqual([
       'TEAM123456.nl.markmaaktmedia.markmysteps.next',

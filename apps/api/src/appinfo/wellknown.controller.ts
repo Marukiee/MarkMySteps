@@ -1,7 +1,7 @@
 import { Controller, Get, Header } from '@nestjs/common';
 
-/** The Android app that may open this server's links, unless the env names another build. */
-const DEFAULT_ANDROID_PACKAGE = 'nl.markmaaktmedia.markmysteps.next';
+/** The Android store build that may open this server's links, unless the env names another (the Dev build is .next). */
+const DEFAULT_ANDROID_PACKAGE = 'nl.markmaaktmedia.markmysteps';
 
 /**
  * Which apps may open this server's share and trip links straight away (Android App Links, iOS Universal

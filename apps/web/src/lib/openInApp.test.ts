@@ -18,7 +18,7 @@ describe('open in the app', () => {
   it('gives Chrome a fallback for when the app is not there', () => {
     const intent = androidIntent('https://example.org/s/x', 'https://example.org/app.apk');
     expect(intent).toContain('scheme=markmysteps');
-    expect(intent).toContain('package=nl.markmaaktmedia.markmysteps.next');
+    expect(intent).toContain('package=nl.markmaaktmedia.markmysteps;');
     expect(intent).toContain('S.browser_fallback_url=https%3A%2F%2Fexample.org%2Fapp.apk');
     expect(androidIntent('https://example.org/s/x', null)).not.toContain('browser_fallback_url');
   });

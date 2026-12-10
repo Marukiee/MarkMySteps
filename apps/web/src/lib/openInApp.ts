@@ -4,8 +4,8 @@
  * server advertises), never an error page. An iPhone gets the app's own scheme.
  */
 
-/** The Android app's package, as in its manifest. */
-export const ANDROID_PACKAGE = 'nl.markmaaktmedia.markmysteps.next';
+/** The Android app's package: the store build's (the Dev build next to it ends in .next). */
+export const ANDROID_PACKAGE = 'nl.markmaaktmedia.markmysteps';
 
 export type Phone = 'android' | 'ios' | null;
 
