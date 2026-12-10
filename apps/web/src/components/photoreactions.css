@@ -248,6 +248,21 @@
   font: 500 0.82rem/1.3 var(--font-body);
 }
 
+/* The globe beside a visitor's own name: quiet, in the line's colour, never filled like the hearts. */
+.reaction-names .reaction-names-guest {
+  display: inline-grid;
+  margin-left: -0.15rem;
+  color: rgb(255 255 255 / 0.55);
+}
+
+.reaction-names .reaction-names-guest svg {
+  color: inherit;
+}
+
+.reaction-names .reaction-names-guest svg path {
+  fill: none;
+}
+
 .reaction-names-row.muted {
   color: rgb(255 255 255 / 0.55);
 }

@@ -12,7 +12,6 @@ struct TripView: View {
     @State private var notes: [Remote.Note] = []
     @State private var comments: [Remote.Comment] = []
     @State private var storyEditor: StoryEditor?
-    @State private var commentsDay: String?
     @State private var deletingNote: Remote.Note?
     @State private var tab: TripTab
     @State private var plan: PlanState
@@ -255,9 +254,6 @@ struct TripView: View {
             }
         }
         .sheet(item: $storyEditor) { editor in StorySheet(editor: editor) { text in await saveStory(editor, text) } }
-        .sheet(isPresented: Binding(get: { commentsDay != nil }, set: { if !$0 { commentsDay = nil } })) {
-            CommentsSheet(trip: trip, mediaId: nil, day: commentsDay, comments: $comments)
-        }
         .confirmationDialog("Je verhaal van deze dag verwijderen?", isPresented: Binding(get: { deletingNote != nil }, set: { if !$0 { deletingNote = nil } }), titleVisibility: .visible) {
             Button("Verwijderen", role: .destructive) {
                 guard let note = deletingNote else { return }
@@ -379,14 +375,11 @@ struct TripView: View {
     }
 
     private var stories: DayStories {
-        var counts: [String: Int] = [:]
-        for c in comments where c.mediaId == nil { if let d = c.day { counts[d, default: 0] += 1 } }
-        return DayStories(
-            notes: notes, comments: counts, me: store.me?.id,
-            canWrite: role == "OWNER" || role == "MEMBER" || Launch.menuPreview, canComment: role != nil || trip.isFollowed || Launch.menuPreview,
+        DayStories(
+            notes: notes, me: store.me?.id,
+            canWrite: role == "OWNER" || role == "MEMBER" || Launch.menuPreview,
             onWrite: { day, note in storyEditor = StoryEditor(day: day, note: note) },
-            onDelete: { note in deletingNote = note },
-            onComments: { day in commentsDay = day }
+            onDelete: { note in deletingNote = note }
         )
     }
 

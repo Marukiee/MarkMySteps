@@ -59,17 +59,7 @@ object SocialRemote {
         return (0 until a.length()).map { parseComment(a.getJSONObject(it)) }
     }
 
-    /** Null when the answer was no comment (a dry run): the thread then keeps the one it shows already. */
-    suspend fun addDayComment(trip: Trip, day: String, body: String): Comment? =
-        runCatching { parseComment(JSONObject(Api.send("POST", "/api/trips/${trip.remoteId}/days/$day/comments", JSONObject().put("body", body.trim().take(2000))))) }
-            .getOrElse { if (it is Api.Failure) throw it else null }
-
     suspend fun deleteComment(trip: Trip, id: String) { Api.send("DELETE", "/api/trips/${trip.remoteId}/comments/$id") }
-
-    /** A comment is liked or it is not: a heart, or nothing. */
-    suspend fun likeComment(trip: Trip, commentId: String, on: Boolean) {
-        Api.send("PUT", "/api/trips/${trip.remoteId}/comments/$commentId/reaction", JSONObject().put("kind", if (on) "heart" else JSONObject.NULL))
-    }
 
     // ---- Share link password -----------------------------------------------------------------
 

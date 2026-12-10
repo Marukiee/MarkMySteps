@@ -118,12 +118,11 @@ struct TimelineRows: View {
                 onWrite: storied && stories.canWrite && !mine ? { stories.onWrite(day.day.date, nil) } : nil
             )
                 .plainRow()
-            if storied && (!notes.isEmpty || (stories.canComment && (stories.comments[iso] ?? 0) > 0)) {
+            if storied && !notes.isEmpty {
                 DayStoryRow(
-                    day: day.day.date, notes: notes, comments: stories.comments[iso] ?? 0, me: stories.me,
-                    canWrite: stories.canWrite, canComment: stories.canComment,
-                    onWrite: { n in stories.onWrite(day.day.date, n) }, onDelete: stories.onDelete,
-                    onComments: { stories.onComments(iso) }
+                    day: day.day.date, notes: notes, me: stories.me,
+                    canWrite: stories.canWrite,
+                    onWrite: { n in stories.onWrite(day.day.date, n) }, onDelete: stories.onDelete
                 )
                 .timelineLine(show: !(lastDay && rows.isEmpty), bottom: rows.isEmpty ? 30 : 12)
                 .plainRow()
@@ -263,13 +262,10 @@ extension View {
 /// you may do, and what happens on a tap.
 struct DayStories {
     var notes: [Remote.Note] = []
-    var comments: [String: Int] = [:]
     var me: String?
     var canWrite = false
-    var canComment = false
     var onWrite: (Date, Remote.Note?) -> Void = { _, _ in }
     var onDelete: (Remote.Note) -> Void = { _ in }
-    var onComments: (String) -> Void = { _ in }
 }
 
 private struct DayHeader: View {

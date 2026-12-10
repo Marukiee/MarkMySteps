@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Put, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { IsIn, IsOptional, ValidateIf } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import type { JwtPayload } from '../auth/auth.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -12,6 +12,16 @@ export class SetReactionDto {
   @ValidateIf((_, v) => v !== null)
   @IsIn(REACTION_KINDS)
   kind: string | null;
+
+  /**
+   * A visitor's own name, the one they gave for a comment, so the like is not anonymous (a share link or a guest in
+   * the app). Ignored for an account: the account's own name is used.
+   */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @MaxLength(60)
+  name?: string | null;
 }
 
 @Controller('trips/:tripId')

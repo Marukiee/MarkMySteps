@@ -19,7 +19,8 @@ const EMOJI: Record<string, string> = Object.fromEntries(REACTIONS.map((r) => [r
 export interface ReactionsView {
   counts: { target: string; kind: string; count: number }[];
   mine: Record<string, string>;
-  names?: Record<string, { kind: string; name: string }[]>;
+  /** `guest`: a name a visitor gave, not an account's (a globe beside it). */
+  names?: Record<string, { kind: string; name: string; guest?: boolean }[]>;
 }
 
 export interface ReactionsAdapter {
@@ -28,7 +29,7 @@ export interface ReactionsAdapter {
   /** The viewer's own pick. */
   mine: (target: string) => string | null;
   /** Who reacted, when the server tells (the app, not the share page). */
-  names: (target: string) => { kind: string; name: string }[];
+  names: (target: string) => { kind: string; name: string; guest?: boolean }[];
   set: (target: string, kind: string | null) => Promise<void>;
 }
 
@@ -166,9 +167,9 @@ const NAMES_SHOWN = 2;
  * Who liked a photo, under the picker: one red heart, the first names and "en 4 anderen", and a chevron (Mark). A tap
  * opens the whole list underneath, one person a line, with the visitors who left no name as a number at the end.
  */
-function ReactionNames({ names, total }: { names: string[]; total: number }) {
+function ReactionNames({ names, total }: { names: { name: string; guest?: boolean }[]; total: number }) {
   const [open, setOpen] = useState(false);
-  const shown = names.slice(0, NAMES_SHOWN);
+  const shown = names.slice(0, NAMES_SHOWN).map((n) => n.name);
   const more = Math.max(0, total - shown.length);
   const visitors = Math.max(0, total - names.length);
   return (
@@ -185,10 +186,16 @@ function ReactionNames({ names, total }: { names: string[]; total: number }) {
       </button>
       <div className="reaction-names-list" aria-hidden={!open}>
         <div>
-          {names.map((name, i) => (
-            <span key={`${name}-${i}`} className="reaction-names-row">
+          {names.map((n, i) => (
+            <span key={`${n.name}-${i}`} className="reaction-names-row">
               <Icon name="heart" size={12} />
-              {name}
+              {n.name}
+              {/* A name a visitor gave, through the browser, not an account's (Mark). */}
+              {n.guest && (
+                <span className="reaction-names-guest" title={t('social.reactions.guest')} aria-label={t('social.reactions.guest')}>
+                  <Icon name="globe" size={12} />
+                </span>
+              )}
             </span>
           ))}
           {visitors > 0 && (
@@ -267,7 +274,7 @@ export function ReactionBar({
               <span className="reaction-emoji">{r.emoji}</span>
             </button>
           ))}
-          {names.length > 0 && <ReactionNames names={names.map((n) => n.name)} total={total} />}
+          {names.length > 0 && <ReactionNames names={names} total={total} />}
         </div>
       )}
       <button

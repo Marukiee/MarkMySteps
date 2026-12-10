@@ -720,11 +720,18 @@ enum Remote {
     static let reactionKinds = ["heart", "laugh", "wow", "love", "clap"]
     static let reactionEmoji = ["heart": "❤️", "laugh": "😂", "wow": "😮", "love": "😍", "clap": "👏"]
 
+    /// One who reacted; `guest` means a visitor typed the name (share link or guest), not an account.
+    struct ReactionName {
+        let kind: String
+        let name: String
+        var guest = false
+    }
+
     struct Reactions {
         var counts: [String: [String: Int]] = [:]
         var mine: [String: String] = [:]
         /// Who gave what, per target, when the server says.
-        var names: [String: [(kind: String, name: String)]] = [:]
+        var names: [String: [ReactionName]] = [:]
     }
 
     private static func parseComment(_ o: [String: Any]) -> Comment? {
@@ -761,7 +768,7 @@ enum Remote {
         for (target, list) in o["names"] as? [String: [[String: Any]]] ?? [:] {
             out.names[target] = list.compactMap { n in
                 guard let kind = n["kind"] as? String, let name = n["name"] as? String else { return nil }
-                return (kind, name)
+                return ReactionName(kind: kind, name: name, guest: n["guest"] as? Bool ?? false)
             }
         }
         return out

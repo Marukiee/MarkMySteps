@@ -18,9 +18,9 @@ import { DayNote, TripNote } from '../components/DayNote';
 import { Lightbox } from '../components/Lightbox';
 import {
   CommentFlag,
-  DayComments,
   groupComments,
   type PhotoCommentsAdapter,
+  rememberedCommentName,
 } from '../components/PhotoComments';
 import { reactorKey, ReactionBadge, type ReactionsView, useReactions } from '../components/PhotoReactions';
 import { LogoMark } from '../components/Logo';
@@ -274,7 +274,8 @@ function SharedTripView({
       const res = await fetch(`/api/share/${slug}/${path}/reaction`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json', 'x-share-token': token, 'x-reactor': reactor },
-        body: JSON.stringify({ kind }),
+        // Under the name this visitor gave for a comment, when there is one, so the travellers see who it was.
+        body: JSON.stringify({ kind, name: rememberedCommentName() || undefined }),
       });
       if (!res.ok) throw new Error(String(res.status));
     },
@@ -832,11 +833,9 @@ function SharedTripView({
                     )}
                   </span>
                 </h3>
+                {/* The day's story, to read: no comments under it on a share link (Mark); the photos keep theirs. */}
                 {notesByDay.has(entry.date) && (
-                  <>
-                    <DayNote day={entry.date} notes={notesByDay.get(entry.date)!} canEdit={false} />
-                    <DayComments day={entry.date} adapter={commentsAdapter} />
-                  </>
+                  <DayNote day={entry.date} notes={notesByDay.get(entry.date)!} canEdit={false} />
                 )}
                 {/* Justified rows, same as the app: each photo keeps its own
                     shape instead of being cropped into a square. */}

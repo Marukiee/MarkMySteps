@@ -470,7 +470,7 @@ export class SharePublicController {
   ): Promise<void> {
     const session = await this.requireSession(slug, token);
     if (!reactor) throw new UnauthorizedException('Missing reactor key');
-    await this.reactions.setPublic(session.tripId, { mediaId: id }, reactor, dto.kind ?? null, null);
+    await this.reactions.setPublic(session.tripId, { mediaId: id }, reactor, dto.kind ?? null, visitorName(dto.name));
   }
 
   /** The same on a comment. */
@@ -486,7 +486,7 @@ export class SharePublicController {
   ): Promise<void> {
     const session = await this.requireSession(slug, token);
     if (!reactor) throw new UnauthorizedException('Missing reactor key');
-    await this.reactions.setPublic(session.tripId, { commentId: id }, reactor, dto.kind ?? null, null);
+    await this.reactions.setPublic(session.tripId, { commentId: id }, reactor, dto.kind ?? null, visitorName(dto.name));
   }
 
   private async requireSession(slug: string, token?: string): Promise<ShareTokenPayload> {
@@ -495,4 +495,10 @@ export class SharePublicController {
     if (session.slug !== slug) throw new UnauthorizedException('Invalid share token');
     return session;
   }
+}
+
+/** A visitor's name as given, tidied: trimmed, inner runs of space made one, nothing when empty. */
+function visitorName(name: string | null | undefined): string | null {
+  const clean = (name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return clean || null;
 }

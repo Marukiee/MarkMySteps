@@ -17,8 +17,11 @@ export interface ReactionsView {
   counts: { target: string; kind: string; count: number }[];
   /** The caller's own pick, per target. */
   mine: Record<string, string>;
-  /** Who reacted, when known; only for the people on the trip. */
-  names?: Record<string, { kind: string; name: string }[]>;
+  /**
+   * Who reacted, when known. `guest`: the name was given by a visitor (a share link, a guest in the app), not taken
+   * from an account; the apps show a globe beside it.
+   */
+  names?: Record<string, { kind: string; name: string; guest: boolean }[]>;
 }
 
 const commentKey = (id: string) => `c:${id}`;
@@ -32,9 +35,9 @@ export class ReactionsService {
 
   /** Visitors on the share page, by their browser key. */
   listPublic(tripId: string, reactorKey: string | undefined): Promise<ReactionsView> {
-    // Who of the travellers liked it, as their names are on the shared page already (Mark: a tap on the likes showed
-    // nothing). Visitors stay unnamed: they only count.
-    return this.view(tripId, reactorKey, 'travellers');
+    // Who liked it (Mark: a tap on the likes showed nothing): the travellers, whose names are on the page already,
+    // and visitors under the name they gave for a comment, as public as that comment. Without a name they only count.
+    return this.view(tripId, reactorKey, true);
   }
 
   async setPublic(
@@ -115,9 +118,9 @@ export class ReactionsService {
   private async view(
     tripId: string,
     reactorKey: string | undefined,
-    withNames: boolean | 'travellers',
+    withNames: boolean,
   ): Promise<ReactionsView> {
-    const named = withNames === 'travellers' ? { name: { not: null }, reactorKey: { startsWith: 'user:' } } : { name: { not: null } };
+    const named = { name: { not: null } };
     const [photoCounts, commentCounts, photoMine, commentMine, photoNamed, commentNamed] =
       await Promise.all([
         this.prisma.photoReaction.groupBy({
@@ -146,14 +149,14 @@ export class ReactionsService {
           ? this.prisma.photoReaction.findMany({
               where: { tripId, ...named },
               orderBy: { createdAt: 'asc' },
-              select: { mediaId: true, kind: true, name: true },
+              select: { mediaId: true, kind: true, name: true, reactorKey: true },
             })
           : Promise.resolve([]),
         withNames
           ? this.prisma.commentReaction.findMany({
               where: { tripId, ...named },
               orderBy: { createdAt: 'asc' },
-              select: { commentId: true, kind: true, name: true },
+              select: { commentId: true, kind: true, name: true, reactorKey: true },
             })
           : Promise.resolve([]),
       ]);
@@ -174,10 +177,11 @@ export class ReactionsService {
     };
     if (withNames) {
       const names: NonNullable<ReactionsView['names']> = {};
-      const add = (key: string, kind: string, name: string) =>
-        (names[key] ??= []).push({ kind, name });
-      for (const r of photoNamed) add(r.mediaId, r.kind, r.name!);
-      for (const r of commentNamed) add(commentKey(r.commentId), r.kind, r.name!);
+      // An account reacts as `user:<id>`; anything else is a visitor's own key.
+      const add = (key: string, kind: string, name: string, reactor: string) =>
+        (names[key] ??= []).push({ kind, name, guest: !reactor.startsWith('user:') });
+      for (const r of photoNamed) add(r.mediaId, r.kind, r.name!, r.reactorKey);
+      for (const r of commentNamed) add(commentKey(r.commentId), r.kind, r.name!, r.reactorKey);
       view.names = names;
     }
     return view;

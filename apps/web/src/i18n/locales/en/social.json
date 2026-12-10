@@ -88,6 +88,7 @@
   "social.reactions.others_other": "and {count} others",
   "social.reactions.visitors_one": "{count} visitor",
   "social.reactions.visitors_other": "{count} visitors",
+  "social.reactions.guest": "Name given in the browser, not an account",
   "social.reactions.change": "Change your like",
   "social.reactions.like": "Like",
   "social.reactions.unlike": "Remove like",

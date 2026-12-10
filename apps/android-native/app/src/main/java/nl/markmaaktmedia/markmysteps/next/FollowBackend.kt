@@ -138,11 +138,21 @@ object FollowBackend {
             is FollowRoute.Reactions -> mapReactions(key, JSONObject(call(key, "/reactions", reactor = true))).toString()
             is FollowRoute.AddMediaComment -> mapComment(key, JSONObject(call(key, "/media/${route.mediaId}/comments", "POST", commentBody(b), reactor = true))).toString()
             is FollowRoute.AddDayComment -> mapComment(key, JSONObject(call(key, "/days/${route.day}/comments", "POST", commentBody(b), reactor = true))).toString()
-            is FollowRoute.MediaReaction -> { call(key, "/media/${route.mediaId}/reaction", "PUT", JSONObject().put("kind", b.opt("kind") ?: JSONObject.NULL).toString(), reactor = true); "{}" }
-            is FollowRoute.CommentReaction -> { call(key, "/comments/${route.commentId}/reaction", "PUT", JSONObject().put("kind", b.opt("kind") ?: JSONObject.NULL).toString(), reactor = true); "{}" }
+            is FollowRoute.MediaReaction -> { call(key, "/media/${route.mediaId}/reaction", "PUT", reactionBody(b), reactor = true); "{}" }
+            is FollowRoute.CommentReaction -> { call(key, "/comments/${route.commentId}/reaction", "PUT", reactionBody(b), reactor = true); "{}" }
             is FollowRoute.VideoUrl -> JSONObject().put("url", videoUrl(key, route.mediaId)).toString()
             FollowRoute.Blocked -> blocked()
         }
+    }
+
+    /**
+     * A like as the share API takes it: the kind, and the name this visitor last commented under when the device
+     * remembers one. A like never asks for a name; without one it stays out of the body.
+     */
+    private fun reactionBody(b: JSONObject): String {
+        val o = JSONObject().put("kind", b.opt("kind") ?: JSONObject.NULL)
+        FollowStore.guestName.takeIf { it.isNotBlank() }?.let { o.put("name", it.take(60)) }
+        return o.toString()
     }
 
     /** The comment as the share API takes it: the visitor's name (asked once) and the words. */

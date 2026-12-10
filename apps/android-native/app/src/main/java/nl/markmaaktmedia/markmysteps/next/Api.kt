@@ -644,7 +644,10 @@ object Remote {
     data class Comment(val id: String, val mediaId: String?, val day: String?, val author: String, val body: String, val at: java.time.Instant, val canDelete: Boolean)
 
     /** Reactions per target (a media id, or "c:" + comment id): counts, your own pick, and who. */
-    data class Reactions(val counts: Map<String, List<Pair<String, Int>>>, val mine: Map<String, String>, val names: Map<String, List<Pair<String, String>>>)
+    data class Reactions(val counts: Map<String, List<Pair<String, Int>>>, val mine: Map<String, String>, val names: Map<String, List<ReactionName>>)
+
+    /** Who gave a reaction; guest is true when a visitor typed the name, so it is no account. */
+    data class ReactionName(val kind: String, val name: String, val guest: Boolean = false)
 
     private fun parseComment(o: JSONObject) = Comment(
         o.getString("id"), o.optString("mediaId").takeIf { it.isNotBlank() && it != "null" }, o.optString("day").takeIf { it.isNotBlank() && it != "null" },
@@ -663,8 +666,8 @@ object Remote {
         o.optJSONArray("counts")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { c -> counts.getOrPut(c.getString("target")) { mutableListOf() } += c.getString("kind") to c.getInt("count") } }
         val mine = mutableMapOf<String, String>()
         o.optJSONObject("mine")?.let { m -> m.keys().forEach { k -> mine[k] = m.getString(k) } }
-        val names = mutableMapOf<String, List<Pair<String, String>>>()
-        o.optJSONObject("names")?.let { m -> m.keys().forEach { k -> val a = m.getJSONArray(k); names[k] = (0 until a.length()).map { a.getJSONObject(it).let { n -> n.getString("kind") to n.getString("name") } } } }
+        val names = mutableMapOf<String, List<ReactionName>>()
+        o.optJSONObject("names")?.let { m -> m.keys().forEach { k -> val a = m.getJSONArray(k); names[k] = (0 until a.length()).map { a.getJSONObject(it).let { n -> ReactionName(n.getString("kind"), n.getString("name"), n.optBoolean("guest", false)) } } } }
         return Reactions(counts.mapValues { (_, v) -> v.sortedByDescending { it.second } }, mine, names)
     }
 

@@ -88,6 +88,7 @@
   "social.reactions.others_other": "en {count} anderen",
   "social.reactions.visitors_one": "{count} bezoeker",
   "social.reactions.visitors_other": "{count} bezoekers",
+  "social.reactions.guest": "Naam via de browser, geen account",
   "social.reactions.change": "Je like wijzigen",
   "social.reactions.like": "Like",
   "social.reactions.unlike": "Like weghalen",

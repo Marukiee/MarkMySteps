@@ -80,8 +80,8 @@ const comments = [
   { id: 'c1', mediaId: 'm030', day: null, authorName: 'Oma', body: 'Wat prachtig!', createdAt: '2026-12-06T10:00:00Z', traveller: false },
   { id: 'c2', mediaId: null, day: day(4), authorName: 'Joost', body: 'Neem je thee mee?', createdAt: '2026-12-04T20:00:00Z', traveller: false },
 ];
-// Who of the travellers liked a photo, as the server now tells a share link; the third like on m030 is a visitor.
-const reactions = { counts: [{ target: 'm030', kind: 'heart', count: 3 }, { target: 'm045', kind: 'heart', count: 1 }], mine: {}, names: { m030: [{ kind: 'heart', name: 'Sanne' }, { kind: 'heart', name: 'Mark' }], m045: [{ kind: 'heart', name: 'Sanne' }] } };
+// Who liked a photo, as the server tells a share link: travellers, and a visitor (guest) under the name she gave.
+const reactions = { counts: [{ target: 'm030', kind: 'heart', count: 3 }, { target: 'm045', kind: 'heart', count: 1 }], mine: {}, names: { m030: [{ kind: 'heart', name: 'Sanne', guest: false }, { kind: 'heart', name: 'Mark', guest: false }, { kind: 'heart', name: 'Oma', guest: true }], m045: [{ kind: 'heart', name: 'Sanne', guest: false }] } };
 
 // Other trips by slug, to see more than one followed trip (Nu onderweg, the globe): /s/noorwegen is on as well,
 // /s/ijsland was last month, /s/parijs is a trip to one place. Every other slug is Marokko en Spanje.

@@ -118,18 +118,14 @@ struct WeatherBadge: View {
 }
 
 /// The stories of a day under its heading: the others' as they wrote them, yours with a menu to edit or delete,
-/// a quiet invitation to write one, and the comments on the day.
+/// and a quiet invitation to write one. No reactions on the story (Mark: you cannot respond to the diary text).
 struct DayStoryRow: View {
     let day: Date
     let notes: [Remote.Note]
-    let comments: Int
     let me: String?
     let canWrite: Bool
-    let canComment: Bool
     let onWrite: (Remote.Note?) -> Void
     let onDelete: (Remote.Note) -> Void
-    let onComments: () -> Void
-    @Environment(\.buttonPair) var buttonPair
 
     var body: some View {
         let own = notes.first { $0.authorId != nil && $0.authorId == me }
@@ -157,31 +153,6 @@ struct DayStoryRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Brand.raised, in: .rect(cornerRadius: 20))
             }
-            HStack(spacing: 8) {
-                if canComment && (!notes.isEmpty || comments > 0) {
-                    pill(Label(comments == 0 ? "Reageer" : "\(comments) \(comments == 1 ? "reactie" : "reacties")", systemImage: "bubble.left")) { onComments() }
-                }
-            }
-        }
-    }
-
-    private func pill(_ label: some View, action: @escaping () -> Void) -> some View {
-        Button {
-            Haptic.tap()
-            action()
-        } label: {
-            label.labelStyle(Tight()).font(.outfit(13.5, 600)).foregroundStyle(buttonPair.ink)
-                .padding(.horizontal, 12).frame(height: 32)
-                // The cover's light tint with a deep ink, not a darker beige (Mark).
-                .background(buttonPair.tint, in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.borderless)
-    }
-
-    private struct Tight: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 5) { configuration.icon.font(.system(size: 12, weight: .semibold)); configuration.title }
         }
     }
 }

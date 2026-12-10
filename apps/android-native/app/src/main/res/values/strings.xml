@@ -97,6 +97,8 @@
     <string name="device_no_dates">This trip has no dates yet.</string>
     <plurals name="dev_taps"><item quantity="one">Tap %1$d more time for developer options</item><item quantity="other">Tap %1$d more times for developer options</item></plurals>
     <plurals name="offline_pending"><item quantity="one">%1$d change waiting for a connection</item><item quantity="other">%1$d changes waiting for a connection</item></plurals>
+    <plurals name="viewer_and_others"><item quantity="one">and %1$d other</item><item quantity="other">and %1$d others</item></plurals>
+    <plurals name="viewer_visitors"><item quantity="one">%1$d visitor</item><item quantity="other">%1$d visitors</item></plurals>
     <plurals name="device_count"><item quantity="one">%1$d photo from this phone in this trip.</item><item quantity="other">%1$d photos from this phone in this trip.</item></plurals>
     <plurals name="device_added"><item quantity="one">%1$d new photo found.</item><item quantity="other">%1$d new photos found.</item></plurals>
     <string name="common_back">Back</string>
@@ -625,14 +627,6 @@
     <!-- DayStory -->
     <string name="daystory_edit">Edit</string>
     <string name="daystory_write">Write something about this day…</string>
-    <string name="daystory_comment">comment</string>
-    <string name="daystory_comments">comments</string>
-    <string name="daystory_you">You</string>
-    <string name="daystory_write_comment">Write a comment…</string>
-    <string name="daystory_too_fast">One moment, you are commenting a bit fast. Try again shortly.</string>
-    <string name="daystory_not_sent">Your comment was not sent. Try again.</string>
-    <string name="daystory_post">Post</string>
-    <string name="daystory_traveller">traveller</string>
 
     <!-- Timeline -->
     <string name="timeline_places">Places</string>

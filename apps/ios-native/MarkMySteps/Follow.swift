@@ -503,7 +503,10 @@ enum FollowBackend {
 
     private static func react(_ key: String, sub: String, body: [String: Any]?) async throws -> Data {
         let kind: Any = (body?["kind"] as? String) ?? NSNull()
-        _ = try await call(key, "PUT", sub, body: ["kind": kind], reactor: true)
+        var payload: [String: Any] = ["kind": kind]
+        // The name the guest last gave for a comment goes along with the like; left out when none is remembered.
+        if let name = FollowStore.shared.guestName { payload["name"] = name }
+        _ = try await call(key, "PUT", sub, body: payload, reactor: true)
         return Data("{}".utf8)
     }
 

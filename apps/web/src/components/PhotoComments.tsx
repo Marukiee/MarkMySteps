@@ -46,6 +46,11 @@ export function groupComments(comments: PhotoComment[]) {
 
 const NAME_KEY = 'mms.commentName';
 
+/** The name this visitor last gave for a comment, for their likes too (the share page). */
+export function rememberedCommentName(): string {
+  return rememberedName();
+}
+
 function rememberedName(): string {
   try {
     return localStorage.getItem(NAME_KEY) ?? '';

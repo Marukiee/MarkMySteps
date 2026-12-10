@@ -62,8 +62,8 @@ import androidx.compose.ui.res.stringResource
 
 /*
  * The talk around a trip, as on the web: each day's stories (yours to write, change and remove, the others'
- * to read), the comments under a day's story with a like on each, and on the photo tiles how many people
- * reacted and how many wrote something.
+ * to read; no likes or comments on the story, Mark), and on the photo tiles how many people reacted and
+ * how many wrote something.
  */
 
 /** The trip's stories, comments and reactions, read once by the trip page and shared by the timeline. */
@@ -84,32 +84,6 @@ class TripTalk(val trip: Trip) {
         runCatching { SocialRemote.comments(trip) }.getOrNull()?.let { comments = it }
         runCatching { Remote.reactions(trip) }.getOrNull()?.let { reactions = it }
     }
-
-    /** Your like on a comment, shown at once and taken back if the server says no. */
-    fun likeTarget(target: String, on: Boolean) {
-        val before = reactions
-        val counts = reactions.counts.toMutableMap()
-        val list = counts[target].orEmpty().toMutableList()
-        val had = reactions.mine[target] != null
-        if (on && !had) {
-            val i = list.indexOfFirst { it.first == "heart" }
-            if (i >= 0) list[i] = "heart" to list[i].second + 1 else list += "heart" to 1
-        } else if (!on && had) {
-            val i = list.indexOfFirst { it.first == "heart" }
-            if (i >= 0) list[i] = "heart" to (list[i].second - 1)
-        }
-        counts[target] = list.filter { it.second > 0 }
-        val mine = reactions.mine.toMutableMap().apply { if (on) put(target, "heart") else remove(target) }
-        val me = Data.me?.name
-        val names = reactions.names.toMutableMap().apply {
-            val who = get(target).orEmpty().filter { it.second != me }
-            put(target, if (on && me != null) who + ("heart" to me) else who)
-        }
-        reactions = Remote.Reactions(counts, mine, names)
-        scope?.launch { runCatching { SocialRemote.likeComment(trip, target.removePrefix("c:"), on) }.onFailure { reactions = before } }
-    }
-
-    var scope: kotlinx.coroutines.CoroutineScope? = null
 }
 
 private val ReactionEmoji = mapOf("heart" to "❤️", "laugh" to "😂", "wow" to "😮", "love" to "😍", "clap" to "👏")
@@ -252,149 +226,5 @@ private fun StoryEditor(day: String, start: String, onCancel: () -> Unit, onSave
                 Text(stringResource(R.string.home_save), style = label)
             }
         }
-    }
-}
-
-/** "12 aug 14:05", as the web writes when a comment was made. */
-private fun commentTime(at: java.time.Instant): String {
-    val t = at.atZone(java.time.ZoneId.systemDefault())
-    return "${t.dayOfMonth} ${listOf("jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec")[t.monthValue - 1]} %02d:%02d".format(t.hour, t.minute)
-}
-
-/**
- * Under a day's story: the last comment and a clear "Reageer" with the count; open, the thread in place
- * with a like on each comment and the box to add one.
- */
-@Composable
-fun DayThread(talk: TripTalk, day: String, modifier: Modifier = Modifier) {
-    val cs = MaterialTheme.colorScheme
-    val scope = rememberCoroutineScope()
-    val haptics = rememberHaptics()
-    val comments = talk.comments.filter { it.mediaId == null && it.day == day }.sortedBy { it.at }
-    var open by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf(false) }
-    val motion = MaterialTheme.motionScheme
-    AnimatedContent(
-        open, modifier = modifier.fillMaxWidth(),
-        transitionSpec = { (fadeIn(motion.defaultEffectsSpec()) + expandVertically(motion.defaultSpatialSpec())) togetherWith (fadeOut(motion.fastEffectsSpec()) + shrinkVertically(motion.fastSpatialSpec())) using SizeTransform(clip = false) },
-        label = "thread",
-    ) { shown ->
-        if (!shown) Column {
-            comments.lastOrNull()?.let { last ->
-                val body = if (last.body.length > 90) last.body.take(90) + "…" else last.body
-                Text(
-                    androidx.compose.ui.text.buildAnnotatedString {
-                        pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight(650), color = cs.onSurface)); append(last.author); pop(); append(": $body")
-                    },
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(450), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant),
-                    modifier = Modifier.padding(bottom = 6.dp, start = 4.dp),
-                )
-            }
-            Row(
-                Modifier.clip(CircleShape).background(cs.button).clickable { haptics(Haptic.Tap); open = true }.padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LineIcon(Glyphs.comment, cs.onButton, size = 15.dp, stroke = 2f)
-                Text(stringResource(R.string.comments_react), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onButton), modifier = Modifier.padding(start = 6.dp))
-                if (comments.isNotEmpty()) Box(Modifier.padding(start = 8.dp).clip(CircleShape).background(cs.primary).padding(horizontal = 7.dp, vertical = 1.dp)) {
-                    Text("${comments.size}", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 12.sp, color = cs.onPrimary))
-                }
-            }
-        } else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(cs.surfaceContainerLow).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (comments.isEmpty()) stringResource(R.string.comments_title) else plural(comments.size, stringResource(R.string.daystory_comment), stringResource(R.string.daystory_comments)),
-                    style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 15.5.sp, color = cs.onSurface), modifier = Modifier.weight(1f),
-                )
-                Box(Modifier.size(40.dp).clip(CircleShape).clickable { open = false }, contentAlignment = Alignment.Center) {
-                    LineIcon(listOf(P("m6 15 6-6 6 6")), cs.onSurfaceVariant, size = 20.dp, stroke = 2.2f)
-                }
-            }
-            comments.forEach { c ->
-                androidx.compose.runtime.key(c.id) {
-                    CommentRow(c, talk, onDelete = {
-                        val before = talk.comments
-                        talk.comments = talk.comments.filter { it.id != c.id }
-                        scope.launch { runCatching { SocialRemote.deleteComment(talk.trip, c.id) }.onFailure { talk.comments = before } }
-                    })
-                }
-            }
-            CommentBox(onSend = { text ->
-                val made = SocialRemote.addDayComment(talk.trip, day, text)
-                // In a dry run nothing comes back: the comment still shows, as written, so the flow can be seen.
-                talk.comments = talk.comments + (made ?: SocialRemote.Comment(
-                    "local-" + java.util.UUID.randomUUID(), null, day, Data.me?.name ?: Lang.text(R.string.daystory_you), text, java.time.Instant.now(), canDelete = true, traveller = true,
-                ))
-            })
-        }
-    }
-}
-
-@Composable
-private fun CommentRow(c: SocialRemote.Comment, talk: TripTalk, onDelete: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val haptics = rememberHaptics()
-    val target = "c:${c.id}"
-    val liked = talk.reactions.mine[target] != null
-    val likes = talk.reactions.counts[target].orEmpty().sumOf { it.second }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp, end = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(c.author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 14.sp, color = cs.onSurface), modifier = Modifier.widthIn(max = 170.dp))
-            if (c.traveller) Box(Modifier.padding(start = 6.dp).clip(CircleShape).background(cs.secondaryContainer).padding(horizontal = 7.dp, vertical = 1.dp)) {
-                Text(stringResource(R.string.daystory_traveller), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 11.sp, color = cs.onSecondaryContainer))
-            }
-            Text(commentTime(c.at), style = TextStyle(fontFamily = Inter, fontSize = 12.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 8.dp))
-            Spacer(Modifier.weight(1f))
-            if (c.canDelete) Box(Modifier.size(32.dp).clip(CircleShape).clickable { haptics(Haptic.Tap); onDelete() }, contentAlignment = Alignment.Center) {
-                LineIcon(Glyphs.trash, cs.onSurfaceVariant, size = 15.dp, stroke = 1.9f)
-            }
-        }
-        Text(c.body, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(450), fontSize = 14.5.sp, lineHeight = 21.sp, color = cs.onSurface), modifier = Modifier.padding(top = 2.dp))
-        // One like: a heart and how many, filled when it is yours.
-        val heart by animateColorAsState(if (liked) Color(0xFFE5484D) else cs.onSurfaceVariant, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "heart")
-        val pop by animateFloatAsState(if (liked) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "pop")
-        Row(
-            Modifier.padding(top = 4.dp).clip(CircleShape).clickable { haptics(if (liked) Haptic.Tick else Haptic.Confirm); talk.likeTarget(target, !liked) }.padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LineIcon(Glyphs.heart, heart, size = 15.dp, stroke = 2f, filled = liked, modifier = Modifier.graphicsLayer { val s = 1f + 0.18f * pop * (1f - pop) * 4f; scaleX = s; scaleY = s })
-            if (likes > 0) Text("$likes", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 12.5.sp, color = heart), modifier = Modifier.padding(start = 4.dp))
-        }
-    }
-}
-
-@Composable
-private fun CommentBox(onSend: suspend (String) -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val scope = rememberCoroutineScope()
-    val haptics = rememberHaptics()
-    var body by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    HapticOn(error, Haptic.Reject)
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp, end = 6.dp), verticalAlignment = Alignment.Bottom) {
-        Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(cs.surfaceContainerHighest).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            val text = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 21.sp, color = cs.onSurface)
-            if (body.isEmpty()) Text(stringResource(R.string.daystory_write_comment), style = text.copy(color = cs.onSurfaceVariant.copy(alpha = 0.7f)))
-            BasicTextField(body, { body = it.take(2000) }, textStyle = text, cursorBrush = SolidColor(cs.primary), maxLines = 5,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth().clearOfKeyboard(room = 60.dp))
-        }
-        Button(
-            onClick = {
-                val text = body.trim()
-                busy = true; error = null
-                scope.launch {
-                    runCatching { onSend(text) }
-                        .onSuccess { body = ""; haptics(Haptic.Confirm) }
-                        .onFailure { error = if ((it as? Api.Failure)?.status == 429) Lang.text(R.string.daystory_too_fast) else Lang.text(R.string.daystory_not_sent) }
-                    busy = false
-                }
-            },
-            enabled = !busy && body.isNotBlank(), shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.padding(start = 8.dp).heightIn(min = 46.dp),
-        ) { Text(stringResource(R.string.daystory_post), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)) }
-    }
-    AnimatedVisibility(error != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-        Text(error ?: "", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.sp, color = cs.error), modifier = Modifier.padding(top = 6.dp, start = 4.dp))
     }
 }

@@ -6,20 +6,26 @@
   gap: 0.5rem;
 }
 
+/* The day's story: a soft tonal card in the cover's own warmth, no line round it and no shadow, round as the
+   other cards; the text in the brand face, a size you read rather than skim (Mark: it still looked plain). */
 .day-note-body {
   position: relative;
   margin: 0;
-  /* The page's own reading face, not the serif of the day names (Mark). */
-  font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.55;
+  padding: 1rem 1.15rem 1.05rem;
+  border: 0;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--cover-tint, var(--paper-sunken)) 72%, var(--paper));
+  box-shadow: none;
   color: var(--ink);
-  padding: 0.8rem 1rem;
-  background: var(--paper-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  box-shadow: var(--shadow-s);
+  font-family: var(--font-brand);
+  font-size: 1.05rem;
+  font-weight: 450;
+  line-height: 1.6;
   white-space: pre-wrap;
+}
+
+:root[data-theme='dark'] .day-note-body {
+  background: var(--cover-tint, var(--paper-raised));
 }
 
 .day-note-add {

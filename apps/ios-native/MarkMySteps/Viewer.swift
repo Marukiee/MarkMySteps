@@ -523,12 +523,77 @@ private struct PlaceLine: View {
 
 // MARK: Reactions
 
+/// A summary of who reacted that opens into a list: the first two names, how many more, and a row per named person
+/// (a globe after a name a visitor typed) with the unnamed ones counted as visitors. No emoji per name (Mark).
+private struct WhoLiked: View {
+    let names: [Remote.ReactionName]
+    let total: Int
+    @State private var open = false
+
+    private static let red = Color(hex: 0xFF5A5F)
+
+    private var summary: String {
+        let shown = names.prefix(2).map(\.name).joined(separator: ", ")
+        let more = total - min(names.count, 2)
+        if shown.isEmpty { return total == 1 ? "1 bezoeker" : "\(total) bezoekers" }
+        return more > 0 ? shown + " en \(more) \(more == 1 ? "ander" : "anderen")" : shown
+    }
+
+    var body: some View {
+        let unnamed = total - names.count
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                Haptic.tap()
+                withAnimation(.smooth(duration: 0.3)) { open.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "heart.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(Self.red)
+                    Text(summary).font(.inter(13, 500)).foregroundStyle(.white.opacity(0.92)).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                }
+                .padding(.leading, 6)
+                .frame(minHeight: 28)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Wie vond dit leuk")
+            if open {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(names.enumerated()), id: \.offset) { _, n in
+                            HStack(spacing: 6) {
+                                Image(systemName: "heart.fill").font(.system(size: 11)).foregroundStyle(Self.red)
+                                Text(n.name).font(.inter(13, 500)).foregroundStyle(.white.opacity(0.92))
+                                if n.guest {
+                                    Image(systemName: "globe").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                                        .accessibilityLabel("Bezoeker")
+                                }
+                            }
+                        }
+                        if unnamed > 0 {
+                            Text(unnamed == 1 ? "1 bezoeker" : "\(unnamed) bezoekers")
+                                .font(.inter(13, 500)).foregroundStyle(.white.opacity(0.55))
+                        }
+                    }
+                    .padding(.leading, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 200)
+                .fixedSize(horizontal: false, vertical: true)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .clipped()
+    }
+}
+
 /// Your reaction with what people gave, and the comments. A tap opens the five reactions, as on the web; the one you
 /// pick pops and lifts, and the button takes it over with a bounce. Your own pick again takes it back.
 private struct ReactionBar: View {
     let mine: String?
     let counts: [String: Int]
-    let names: [(kind: String, name: String)]
+    let names: [Remote.ReactionName]
     let comments: Int
     let enabled: Bool
     @Binding var picking: Bool
@@ -544,16 +609,10 @@ private struct ReactionBar: View {
     var body: some View {
         let total = counts.values.reduce(0, +)
         VStack(alignment: .leading, spacing: 10) {
+            // Who liked it, above the buttons, whether or not the five reactions are open.
+            if total > 0 { WhoLiked(names: names, total: total) }
             if picking {
                 VStack(alignment: .leading, spacing: 8) {
-                    // Who gave what, when the server says.
-                    if !names.isEmpty {
-                        Text(names.map { "\(Remote.reactionEmoji[$0.kind] ?? "") \($0.name)" }.joined(separator: "  ·  "))
-                            .font(.inter(13, 500))
-                            .foregroundStyle(.white.opacity(0.9))
-                            .lineLimit(2)
-                            .padding(.leading, 6)
-                    }
                     HStack(spacing: 2) {
                         ForEach(Array(Remote.reactionKinds.enumerated()), id: \.element) { i, kind in
                             ReactionChoice(

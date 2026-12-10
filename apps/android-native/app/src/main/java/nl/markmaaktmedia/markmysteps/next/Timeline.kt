@@ -228,7 +228,6 @@ private fun LiveTimeline(
     if (talk0 == null) androidx.compose.runtime.LaunchedEffect(trip.id) { talk.load() }
     val notes = talk.notes
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    androidx.compose.runtime.SideEffect { talk.scope = scope }
     val me = Data.me?.id
     // Organiser and companions write a story per day; guests read along.
     val canEdit = !FollowIds.isFollow(trip.id) && trip.remoteId != null && me != null && (trip.ownerId == me || trip.members.any { it.userId == me && it.role != "GUEST" })
@@ -409,8 +408,6 @@ private fun LiveTimeline(
                 onDelete = { removing = it },
                 modifier = Modifier.padding(start = 27.dp, top = 12.dp),
             )
-            // Comments on the day's story, from the trip.
-            if (dayNotes.isNotEmpty() && editingDay != dayKey && trip.remoteId != null) DayThread(talk, dayKey, Modifier.padding(start = 27.dp, top = 10.dp))
             Column(
                 Modifier.padding(start = 27.dp, top = 12.dp, bottom = 30.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),

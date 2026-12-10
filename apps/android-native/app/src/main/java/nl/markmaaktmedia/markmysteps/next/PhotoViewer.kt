@@ -743,13 +743,65 @@ private fun withMine(r: Remote.Reactions, target: String, kind: String?): Remote
     return r.copy(counts = r.counts + (target to list), mine = mine)
 }
 
+private val LikeRed = Color(0xFFFF5A5F)
+
+/**
+ * "Sanne, Tom en 3 anderen" with a chevron; a tap opens one row per person (a globe after a name a visitor
+ * typed) and a muted row for the likes without a name. No emoji per name (Mark).
+ */
+@Composable
+private fun WhoLiked(names: List<Remote.ReactionName>, total: Int) {
+    val unnamed = (total - names.size).coerceAtLeast(0)
+    if (names.isEmpty() && unnamed == 0) return
+    var open by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val turn by animateFloatAsState(if (open) 90f else 0f, tween(280, easing = androidx.compose.animation.core.LinearOutSlowInEasing), label = "chevron")
+    val text = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.9f))
+    val shown = names.take(2).map { it.name }
+    val rest = (total - shown.size).coerceAtLeast(0)
+    val summary = when {
+        shown.isEmpty() -> Lang.plural(R.plurals.viewer_visitors, unnamed)
+        rest > 0 -> shown.joinToString(", ") + " " + Lang.plural(R.plurals.viewer_and_others, rest)
+        else -> shown.joinToString(", ")
+    }
+    Column(Modifier.padding(start = 6.dp, bottom = 8.dp)) {
+        Row(
+            Modifier.clip(CircleShape).clickable { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); open = !open }.padding(vertical = 4.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LineIcon(Glyphs.heart, LikeRed, size = 14.dp, filled = true)
+            Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis, style = text, modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false))
+            LineIcon(Glyphs.chevronRight, Color.White.copy(alpha = 0.7f), size = 16.dp, stroke = 2.4f, modifier = Modifier.padding(start = 2.dp).graphicsLayer { rotationZ = turn })
+        }
+        AnimatedVisibility(
+            open,
+            enter = androidx.compose.animation.expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = androidx.compose.animation.shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
+            Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(top = 2.dp)) {
+                names.forEach { n ->
+                    Row(Modifier.padding(vertical = 4.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineIcon(Glyphs.heart, LikeRed, size = 13.dp, filled = true)
+                        Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = text, modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false))
+                        if (n.guest) LineIcon(Glyphs.globe, Color.White.copy(alpha = 0.6f), size = 13.dp, stroke = 2f, modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                if (unnamed > 0 && names.isNotEmpty()) Row(Modifier.padding(vertical = 4.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LineIcon(Glyphs.heart, LikeRed.copy(alpha = 0.6f), size = 13.dp, filled = true)
+                    Text(Lang.plural(R.plurals.viewer_visitors, unnamed), style = text.copy(color = Color.White.copy(alpha = 0.55f)), modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+        }
+    }
+}
+
 /**
  * Your reaction with what people gave, and the comments. A tap opens the five reactions, as on the web;
  * the one you pick pops and lifts, and the button takes it over with a bounce. Your own pick again takes it back.
  */
 @Composable
 private fun SocialBar(
-    mine: String?, counts: List<Pair<String, Int>>, names: List<Pair<String, String>>, comments: Int, enabled: Boolean,
+    mine: String?, counts: List<Pair<String, Int>>, names: List<Remote.ReactionName>, comments: Int, enabled: Boolean,
     onReact: (String?) -> Unit, onComments: () -> Unit, picking: Boolean, onPicking: (Boolean) -> Unit,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -768,12 +820,8 @@ private fun SocialBar(
                 scaleOut(motion.fastSpatialSpec(), targetScale = 0.6f, transformOrigin = TransformOrigin(0f, 1f)) + fadeOut(motion.fastEffectsSpec()),
         ) {
             Column(Modifier.padding(bottom = 10.dp)) {
-                // Who gave what, when the server says.
-                if (names.isNotEmpty()) Text(
-                    names.joinToString("  ·  ") { (k, n) -> "${emojiOf(k)} $n" }, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.9f)),
-                    modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
-                )
+                // Who gave what, when the server says: a short line that opens the whole list.
+                WhoLiked(names, counts.sumOf { it.second })
                 Row(
                     Modifier.clip(CircleShape).background(Color(0xFF2A2A2A).copy(alpha = 0.92f)).padding(horizontal = 6.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),

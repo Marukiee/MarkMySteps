@@ -96,6 +96,8 @@
     <string name="device_no_dates">Deze reis heeft nog geen datums.</string>
     <plurals name="dev_taps"><item quantity="one">Nog %1$d keer tikken voor ontwikkelaarsopties</item><item quantity="other">Nog %1$d keer tikken voor ontwikkelaarsopties</item></plurals>
     <plurals name="offline_pending"><item quantity="one">%1$d wijziging wacht op verbinding</item><item quantity="other">%1$d wijzigingen wachten op verbinding</item></plurals>
+    <plurals name="viewer_and_others"><item quantity="one">en %1$d ander</item><item quantity="other">en %1$d anderen</item></plurals>
+    <plurals name="viewer_visitors"><item quantity="one">%1$d bezoeker</item><item quantity="other">%1$d bezoekers</item></plurals>
     <plurals name="device_count"><item quantity="one">%1$d foto van dit toestel in deze reis.</item><item quantity="other">%1$d foto\'s van dit toestel in deze reis.</item></plurals>
     <plurals name="device_added"><item quantity="one">%1$d nieuwe foto gevonden.</item><item quantity="other">%1$d nieuwe foto\'s gevonden.</item></plurals>
     <string name="common_back">Terug</string>
@@ -624,14 +626,6 @@
     <!-- DayStory -->
     <string name="daystory_edit">Bewerken</string>
     <string name="daystory_write">Schrijf iets over deze dag…</string>
-    <string name="daystory_comment">reactie</string>
-    <string name="daystory_comments">reacties</string>
-    <string name="daystory_you">Jij</string>
-    <string name="daystory_write_comment">Schrijf een reactie…</string>
-    <string name="daystory_too_fast">Even geduld, je reageert wat snel. Probeer het zo opnieuw.</string>
-    <string name="daystory_not_sent">Je reactie is niet verstuurd. Probeer het opnieuw.</string>
-    <string name="daystory_post">Plaats</string>
-    <string name="daystory_traveller">reiziger</string>
 
     <!-- Timeline -->
     <string name="timeline_places">Plaatsen</string>
