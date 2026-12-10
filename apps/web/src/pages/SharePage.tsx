@@ -28,7 +28,7 @@ import { PhotoGrid } from '../components/PhotoGrid';
 import { GRID_ZOOM_PREVIEW, useGridZoom } from '../lib/gridZoom';
 import { jumpToDay, StopJump } from '../components/StopJump';
 import { SharedCover } from '../components/TripCover';
-import { NewestButton, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
+import { AppInvite, NewestButton, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
 import { WeatherBadge } from '../components/WeatherBadge';
 import { countTravellers, resolveFacts } from '../lib/tripFacts';
 import '../components/timeline.css'; // the shared timeline IS the app's timeline
@@ -219,6 +219,8 @@ function SharedTripView({
   /** Opened from a photo's comment flag: straight onto the conversation. */
   const [lightboxComments, setLightboxComments] = useState(false);
   const [lightboxReactions, setLightboxReactions] = useState(false);
+  /** The sheet with the app: from "Open in de app", or once by itself on a phone. */
+  const [invite, setInvite] = useState(false);
   const [comments, setComments] = useState<PhotoComment[]>([]);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -710,7 +712,7 @@ function SharedTripView({
           <LogoMark size={26} />
           MarkMySteps
         </span>
-        <OpenInApp slug={slug} />
+        <OpenInApp onOpen={() => setInvite(true)} />
       </header>
 
       {/* The same top as the trip page in the app: the cover card, and the figures in its tone under it. */}
@@ -900,6 +902,9 @@ function SharedTripView({
       {/* The same grip the app has: a trip of three months is a very long page
           to flick through, and this one scrolls the document itself. */}
       <FastScroll touchOnly />
+
+      {/* Once, on a phone: the app in one tap (Mark). */}
+      <AppInvite slug={slug} owner={trip?.members.find((m) => m.role === 'OWNER')?.user.displayName || null} open={invite} onOpenChange={setInvite} />
 
       {/* Straight back to the top. Nothing is pinned across the top of this
           page, so unlike the app's it can sit at the very top of the screen. */}

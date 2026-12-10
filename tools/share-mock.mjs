@@ -119,6 +119,8 @@ const json = (res, body, status = 200) => { res.writeHead(status, { 'content-typ
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
+  // The app in one tap, as GET /api/app/install gives it (made-up links).
+  if (p === '/api/app/install') return json(res, { android: 'https://example.invalid/markmysteps.apk', iphone: 'https://testflight.apple.com/join/EXAMPLE' });
   const thumb = p.match(/^\/api\/share\/[^/]+\/media\/m(\d+)\/thumbnail$/);
   if (thumb) {
     const f = files[(Number(thumb[1]) - 1) % files.length];

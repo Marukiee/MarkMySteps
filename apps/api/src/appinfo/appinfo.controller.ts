@@ -32,6 +32,9 @@ interface GhRelease {
  *   APP_LATEST_BUILD=<versionCode>  APP_LATEST_URL=<apk url>  APP_LATEST_NOTES=…
  *
  * The app compares its own build number and shows a download banner if older.
+ *
+ *   APP_TESTFLIGHT_URL=https://testflight.apple.com/join/…  – the public TestFlight link, for the iPhone button on a
+ *                                  share link (GET /app/install).
  */
 @Controller('app')
 export class AppInfoController {
@@ -73,6 +76,16 @@ export class AppInfoController {
     const value = await this.fetchLatestRelease(repo);
     this.cache = { at: Date.now(), value };
     return value;
+  }
+
+  /**
+   * Where a visitor of a share link gets the app in one tap (Mark): the newest APK for Android, the public TestFlight
+   * link for an iPhone. null where it is not set up, and the page leaves that button out.
+   */
+  @Get('install')
+  async install(): Promise<{ android: string | null; iphone: string | null }> {
+    const latest = await this.latest();
+    return { android: latest.url, iphone: process.env.APP_TESTFLIGHT_URL || null };
   }
 
   private async fetchLatestRelease(repo: string): Promise<LatestApp> {

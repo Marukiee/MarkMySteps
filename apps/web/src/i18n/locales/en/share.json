@@ -44,6 +44,15 @@
   "share.now.clock": "{time} there",
   "share.newest.title": "Latest photos",
   "share.newest.more": "To the latest photos",
+  "share.invite.title": "Follow this trip in the app",
+  "share.invite.body": "Get a notification for new photos and keep every trip you follow together.",
+  "share.invite.bodyHost": "Get a notification for new photos and keep the trips of {name} and others together.",
+  "share.invite.android": "Download the app",
+  "share.invite.iphone": "Install with TestFlight",
+  "share.invite.openApp": "Open in the app",
+  "share.invite.which": "Which phone do you have?",
+  "share.invite.scan": "Scan with your phone to download the app",
+  "share.invite.close": "Close",
   "share.app.open": "Open in the app",
   "share.app.missing": "Install the MarkMySteps app first"
 }

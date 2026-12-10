@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { intlLocale, t } from '../i18n';
 import { photoDay } from '../lib/photoDay';
 import { fetchNow, type WeatherNow } from '../lib/weather';
-import { androidIntent, followLink, phoneOf, shareUrlOf } from '../lib/openInApp';
+import { androidIntent, followLink, phoneOf, shareUrlOf, type Phone } from '../lib/openInApp';
+import { QrCode } from './QrCode';
 import { Flag } from './Flag';
 import { Icon } from './Icon';
 import { useExit } from '../lib/useExit';
@@ -128,58 +129,155 @@ export function NewestButton({
 }
 
 /**
- * "Open in de app" in the top bar of a share link, on a phone only: the app follows the trip without an account.
- * On an iPhone without the app nothing opens, so after a moment a line says to install it first.
+ * "Open in de app" in the top bar of a share link: opens the sheet with the app (Mark), which knows the phone or asks
+ * which one it is, offers the download, and opens the app for who has it already. On every device, a computer too.
  */
-export function OpenInApp({ slug }: { slug: string }) {
-  const phone = typeof navigator === 'undefined' ? null : phoneOf(navigator.userAgent, navigator.maxTouchPoints);
-  const [apk, setApk] = useState<string | null>(null);
+export function OpenInApp({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" className="share-open-app" onClick={onOpen}>
+      {t('share.app.open')}
+      <Icon name="external" size={15} />
+    </button>
+  );
+}
+
+/** Set once the invite has shown itself, so it never comes by itself again for this visitor. */
+const INVITE_KEY = 'mms.appInvite.seen';
+
+/**
+ * The app in one tap (Mark). Opened by "Open in de app", and once by itself on a phone after a visitor has looked
+ * around a little (past the map, or twenty seconds). A phone is known from its browser; a computer is asked which
+ * phone it is about and gets a code to scan. Android gets the newest APK straight away, an iPhone the public
+ * TestFlight link (both from GET /app/install); "Open in de app" is there for who has it already. The download also
+ * copies this share link, so the app offers to follow the trip the first time it opens (it looks at the clipboard).
+ */
+export function AppInvite({ slug, owner, open, onOpenChange }: { slug: string; owner: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const phone = useMemo(
+    () => (typeof navigator === 'undefined' ? null : phoneOf(navigator.userAgent, navigator.maxTouchPoints)),
+    [],
+  );
+  const [links, setLinks] = useState<{ android: string | null; iphone: string | null } | null>(null);
+  const [chosen, setChosen] = useState<Phone>(null);
   const [missing, setMissing] = useState(false);
-  const [missingShown, missingClosing] = useExit(missing, 220);
+  const [shown, closing] = useExit(open, 220);
+  const kind = phone ?? chosen;
+
   useEffect(() => {
-    if (phone !== 'android') return;
     let gone = false;
-    // The APK this server advertises, for a phone that does not have the app yet.
-    fetch('/api/app/latest')
-      .then((res) => (res.ok ? (res.json() as Promise<{ url: string | null }>) : null))
-      .then((info) => {
-        if (!gone && info?.url) setApk(info.url);
+    fetch('/api/app/install')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((l: { android: string | null; iphone: string | null } | null) => {
+        if (!gone && l) setLinks(l);
       })
       .catch(() => undefined);
     return () => {
       gone = true;
     };
-  }, [phone]);
+  }, []);
+
+  // Once by itself, on a phone that has a link to offer.
+  const ownLink = phone === 'android' ? links?.android : phone === 'ios' ? links?.iphone : null;
   useEffect(() => {
-    if (!missing) return;
-    const timer = window.setTimeout(() => setMissing(false), 4200);
-    return () => window.clearTimeout(timer);
-  }, [missing]);
-  if (!phone) return null;
-  const share = shareUrlOf(window.location.origin, slug);
-  const href = phone === 'android' ? androidIntent(share, apk ?? window.location.href) : followLink(share);
-  const onClick = () => {
-    if (phone !== 'ios') return;
-    // Still here after a moment: the app did not take over, so it is not installed.
-    const started = Date.now();
-    const check = () => {
-      document.removeEventListener('visibilitychange', check);
-      if (document.visibilityState === 'visible' && Date.now() - started < 2500) setMissing(true);
+    if (!ownLink) return;
+    try {
+      if (localStorage.getItem(INVITE_KEY)) return;
+    } catch {
+      return;
+    }
+    let done = false;
+    const show = () => {
+      if (done) return;
+      done = true;
+      onOpenChange(true);
+      try {
+        localStorage.setItem(INVITE_KEY, '1');
+      } catch {
+        // A private window: it may come again on the next visit, which is fine.
+      }
     };
-    window.setTimeout(check, 1400);
-    document.addEventListener('visibilitychange', () => document.removeEventListener('visibilitychange', check), { once: true });
+    const timer = window.setTimeout(show, 20000);
+    // The body scrolls on a share link (see FastScroll), the window on some browsers.
+    const onScroll = () => {
+      if (Math.max(document.body.scrollTop, window.scrollY) > window.innerHeight * 1.2) show();
+    };
+    document.body.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      document.body.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [ownLink]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open) setMissing(false);
+  }, [open]);
+
+  if (!shown) return null;
+  const share = shareUrlOf(window.location.origin, slug);
+  const url = kind === 'android' ? links?.android : kind === 'ios' ? links?.iphone : null;
+  const download = () => {
+    // Copied first: the app offers to follow it when it opens. Refused or not, the download goes ahead.
+    void navigator.clipboard?.writeText(share).catch(() => undefined);
+    if (url) window.location.href = url;
+  };
+  const openApp = () => {
+    if (phone === 'android') {
+      // Opens the app, or downloads it when it is not there.
+      window.location.href = androidIntent(share, links?.android ?? window.location.href);
+      return;
+    }
+    window.location.href = followLink(share);
+    // Still here after a moment: the app did not take over, so it is not on this iPhone yet.
+    const started = Date.now();
+    window.setTimeout(() => {
+      if (document.visibilityState === 'visible' && Date.now() - started < 2500) setMissing(true);
+    }, 1400);
   };
   return (
-    <>
-      <a className="share-open-app" href={href} onClick={onClick}>
-        {t('share.app.open')}
-        <Icon name="external" size={15} />
-      </a>
-      {missingShown && (
-        <div className={`share-app-missing ${missingClosing ? 'closing' : ''}`} role="status">
-          {t('share.app.missing')}
-        </div>
-      )}
-    </>
+    <div className={`app-invite-scrim ${closing ? 'closing' : ''}`} onClick={() => onOpenChange(false)}>
+      <div className="app-invite" role="dialog" aria-modal="true" aria-labelledby="app-invite-title" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="app-invite-close" aria-label={t('share.invite.close')} onClick={() => onOpenChange(false)}>
+          <Icon name="close" size={18} />
+        </button>
+        <span className="app-invite-mark" aria-hidden="true">
+          <Icon name="bell" size={24} />
+        </span>
+        <h2 id="app-invite-title">{t('share.invite.title')}</h2>
+        {/* Whose trips (Mark): the one who shares this one, and the others they may follow. */}
+        <p>{owner ? t('share.invite.bodyHost', { name: owner }) : t('share.invite.body')}</p>
+        {!phone && (
+          // A computer: which phone is it about?
+          <div className="app-invite-which" role="group" aria-label={t('share.invite.which')}>
+            <span>{t('share.invite.which')}</span>
+            <div>
+              <button type="button" className={chosen === 'android' ? 'on' : ''} onClick={() => setChosen('android')}>
+                Android
+              </button>
+              <button type="button" className={chosen === 'ios' ? 'on' : ''} onClick={() => setChosen('ios')}>
+                iPhone
+              </button>
+            </div>
+          </div>
+        )}
+        {!phone && url && (
+          <div className="app-invite-qr">
+            <QrCode value={url} label={t('share.invite.scan')} />
+            <span>{t('share.invite.scan')}</span>
+          </div>
+        )}
+        {phone && url && (
+          <button type="button" className="app-invite-go" onClick={download}>
+            {kind === 'android' ? t('share.invite.android') : t('share.invite.iphone')}
+          </button>
+        )}
+        {phone && (
+          <button type="button" className="app-invite-later" onClick={openApp}>
+            {t('share.invite.openApp')}
+          </button>
+        )}
+        {missing && <p className="app-invite-missing">{t('share.app.missing')}</p>}
+      </div>
+    </div>
   );
 }
