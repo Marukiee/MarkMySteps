@@ -205,8 +205,10 @@ function ShareTopbar({ onOpen }: { onOpen?: () => void }) {
 
 /** How long the page waits for its cover, its colour and its map once the trip is in, before it shows anyway. */
 const SETTLE_CAP_MS = 1500;
+/** How long it waits for the route on top of that: a long track can take a while, and the line can come in later. */
+const ROUTE_GRACE_MS = 800;
 /** And how long at all, should the trip itself be slow to come. */
-const OPEN_CAP_MS = 6000;
+const OPEN_CAP_MS = 4000;
 
 /** One entry per day with photos — the same shape the app's timeline uses. */
 interface DayEntry {
@@ -232,8 +234,13 @@ function SharedTripView({
   const [media, setMedia] = useState<SharedMedia[]>([]);
   const [notes, setNotes] = useState<TripNote[]>([]);
   const [routes, setRoutes] = useState<RouteCollection | null>(null);
-  /** Trip, places, photos, stories and route are in (or failed): the page has what it shows. */
+  /** Trip, places, photos and stories are in (or failed): the page has what it shows. */
   const [loaded, setLoaded] = useState(false);
+  /** The route is in (or failed), or the page stopped waiting for it. */
+  const [routeIn, setRouteIn] = useState(false);
+  const [routeWaited, setRouteWaited] = useState(false);
+  /** The map has been put on the trip once; later data only moves it if it never was. */
+  const fittedRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   /** The map stands on the trip with its tiles in. */
   const [mapSettled, setMapSettled] = useState(false);
@@ -361,14 +368,18 @@ function SharedTripView({
 
   useEffect(() => {
     const get = <T,>(path: string): Promise<T> => shareGet<T>(slug, token, path, onExpired);
-    // What the page shows; it waits for all of it (see `revealed`). The comments are only read in the viewer.
+    // What the page shows; it waits for all of it (see `revealed`), the route only a moment. The comments are only
+    // read in the viewer.
     void Promise.allSettled([
       get<SharedTrip>('trip').then(setTrip),
       get<SharedStop[]>('stops').then(setStops),
       get<SharedMedia[]>('media').then(setMedia),
       get<TripNote[]>('notes').then(setNotes),
-      get<RouteCollection>('route').then(setRoutes),
     ]).then(() => setLoaded(true));
+    get<RouteCollection>('route')
+      .then(setRoutes)
+      .catch(() => undefined)
+      .finally(() => setRouteIn(true));
     get<PhotoComment[]>('comments').then(setComments).catch(() => undefined);
 
     if (!mapContainerRef.current || mapRef.current) return;
@@ -557,8 +568,13 @@ function SharedTripView({
       // Kept, so the button in the corner can put the map back exactly here
       // after you have wandered off across it.
       homeBoundsRef.current = bounds;
-      // Straight there while the page is still opening, so it opens on the trip; gliding only for a change you see.
-      map.fitBounds(bounds, { padding: 70, maxZoom: 12, duration: revealedRef.current ? 800 : 0 });
+      // Straight there while the page is still opening, so it opens on the trip. Once it is shown, a route that comes
+      // in later only moves the map when nothing had put it on the trip yet (the button in the corner knows the new
+      // frame either way).
+      if (!revealedRef.current || !fittedRef.current) {
+        map.fitBounds(bounds, { padding: 70, maxZoom: 12, duration: revealedRef.current ? 800 : 0 });
+        fittedRef.current = true;
+      }
     }
 
     return () => {
@@ -755,22 +771,36 @@ function SharedTripView({
 
   // Shown when all of it is there: the trip, its cover drawn, its colour known and the map standing on it. Never
   // longer than a moment after the trip came in, or a few seconds at all.
-  const ready = loaded && (!coverSrc || coverDone === coverSrc) && toneSettled && mapSettled;
-  useEffect(() => {
-    if (ready) setRevealed(true);
-  }, [ready]);
+  const ready =
+    loaded && (routeIn || routeWaited) && (!coverSrc || coverDone === coverSrc) && toneSettled && mapSettled;
   useEffect(() => {
     if (!loaded) return;
-    const timer = window.setTimeout(() => setRevealed(true), SETTLE_CAP_MS);
+    const timer = window.setTimeout(() => setRouteWaited(true), ROUTE_GRACE_MS);
     return () => window.clearTimeout(timer);
   }, [loaded]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setRevealed(true), OPEN_CAP_MS);
-    return () => window.clearTimeout(timer);
+  // Shown and fading in, in one go: a frame in between would flash the page at full strength first.
+  // Once: a later timer must not fade it in a second time.
+  const revealOnce = useRef(false);
+  const reveal = useCallback(() => {
+    if (revealOnce.current) return;
+    revealOnce.current = true;
+    setRevealed(true);
+    setRevealing(true);
   }, []);
   useEffect(() => {
+    if (ready) reveal();
+  }, [ready, reveal]);
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = window.setTimeout(reveal, SETTLE_CAP_MS);
+    return () => window.clearTimeout(timer);
+  }, [loaded, reveal]);
+  useEffect(() => {
+    const timer = window.setTimeout(reveal, OPEN_CAP_MS);
+    return () => window.clearTimeout(timer);
+  }, [reveal]);
+  useEffect(() => {
     if (!revealed) return;
-    setRevealing(true);
     const timer = window.setTimeout(() => setRevealing(false), 600);
     return () => window.clearTimeout(timer);
   }, [revealed]);
