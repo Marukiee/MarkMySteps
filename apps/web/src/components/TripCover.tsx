@@ -80,6 +80,7 @@ export function SharedCover({
   coverSrc,
   tone,
   facts,
+  onCoverReady,
 }: {
   /** Names this share's remembered figures, as a trip id does in the app. */
   shareKey: string;
@@ -89,12 +90,28 @@ export function SharedCover({
   /** The cover's tone (worked out by the page, which wears it too), or null for a calm tone of its own. */
   tone: string | null;
   facts: Fact[] | null;
+  /** The cover is loaded and decoded (or failed to load), so the page can show it in one go. */
+  onCoverReady?: (src: string) => void;
 }) {
   return (
     <div className="td-cover-block">
       <div className={`td-cover ${coverSrc ? 'has-photo' : 'no-photo'}`}>
         {coverSrc && (
-          <img src={coverSrc} alt="" className="td-cover-img" decoding="async" fetchPriority="high" />
+          <img
+            src={coverSrc}
+            alt=""
+            className="td-cover-img"
+            decoding="async"
+            fetchPriority="high"
+            onLoad={(e) => {
+              const src = coverSrc;
+              void e.currentTarget
+                .decode()
+                .catch(() => undefined)
+                .then(() => onCoverReady?.(src));
+            }}
+            onError={() => onCoverReady?.(coverSrc)}
+          />
         )}
         <span className="td-cover-shade" aria-hidden="true" />
         <div className="td-cover-text">

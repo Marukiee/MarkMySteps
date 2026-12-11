@@ -103,28 +103,44 @@ function sample(url: string): Promise<string | null> {
  * cover photo, where the caller uses the trip's own colour).
  */
 export function useCoverTone(coverId: string | null | undefined, src?: string): string | null {
-  const [tone, setTone] = useState<string | null>(() => (coverId ? remembered(coverId) : null));
+  return useCoverToneState(coverId, src).tone;
+}
+
+/**
+ * The cover's tone, and whether it is settled: known, or found to have none. A share link waits for that before it
+ * shows itself, so the page opens in its colour instead of changing colour a moment later.
+ */
+export function useCoverToneState(
+  coverId: string | null | undefined,
+  src?: string,
+): { tone: string | null; settled: boolean } {
+  const [found, setFound] = useState<{ id: string; tone: string | null } | null>(() => {
+    const known = coverId ? remembered(coverId) : null;
+    return coverId && known ? { id: coverId, tone: known } : null;
+  });
   useEffect(() => {
-    if (!coverId) {
-      setTone(null);
+    if (!coverId) return;
+    const known = remembered(coverId);
+    if (known) {
+      setFound({ id: coverId, tone: known });
       return;
     }
-    const known = remembered(coverId);
-    setTone(known);
-    if (known) return;
     let cancelled = false;
     // A share link names its own picture (its token rides in the address), the app asks with its login.
     (src ? Promise.resolve(src) : loadImage(`/media/${coverId}/thumbnail?size=thumbnail`))
       .then(sample)
-      .then((found) => {
-        if (cancelled || !found) return;
-        remember(coverId, found);
-        setTone(found);
+      .then((tone) => {
+        if (cancelled) return;
+        if (tone) remember(coverId, tone);
+        setFound({ id: coverId, tone });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setFound({ id: coverId, tone: null });
+      });
     return () => {
       cancelled = true;
     };
   }, [coverId, src]);
-  return tone;
+  const mine = coverId && found?.id === coverId ? found : null;
+  return { tone: mine?.tone ?? null, settled: !coverId || mine !== null };
 }

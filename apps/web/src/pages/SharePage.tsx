@@ -9,7 +9,7 @@ import { formatDate, formatPhotoDay, routeColors } from '../lib/colors';
 import { getMapStyle, getMapStyleId, resolvedTheme } from '../lib/prefs';
 import { tintGround } from '../lib/mapTint';
 import { localLabels } from '../lib/mapLabels';
-import { useCoverTone } from '../lib/coverTone';
+import { useCoverToneState } from '../lib/coverTone';
 import { coverVars, toneOf } from '../lib/vibe';
 import { FastScroll } from '../components/FastScroll';
 import { useExit } from '../lib/useExit';
@@ -146,6 +146,16 @@ export function SharePage() {
     );
   }
 
+  // Opening a link without a password: the page's own top bar while it opens, so the page comes in under it in one
+  // go instead of a loading screen first.
+  if (!token && !needsPassword) {
+    return (
+      <div className="share-view waiting">
+        <ShareTopbar />
+      </div>
+    );
+  }
+
   if (!token) {
     return (
       <div className="share-gate">
@@ -171,9 +181,7 @@ export function SharePage() {
               {error && <p className="error-text">{error}</p>}
               <button className="btn btn-primary">{t('share.page.view')}</button>
             </form>
-          ) : (
-            <p className="muted share-gate-loading">{t('common.loading')}</p>
-          )}
+          ) : null}
         </div>
       </div>
     );
@@ -181,6 +189,24 @@ export function SharePage() {
 
   return <SharedTripView key={slug} slug={slug!} token={token} onExpired={expired} />;
 }
+
+/** The brand and "Open in de app", the same while the page opens as once it is there. */
+function ShareTopbar({ onOpen }: { onOpen?: () => void }) {
+  return (
+    <header className="share-topbar">
+      <span className="share-brand">
+        <LogoMark size={26} />
+        MarkMySteps
+      </span>
+      <OpenInApp onOpen={onOpen ?? (() => undefined)} />
+    </header>
+  );
+}
+
+/** How long the page waits for its cover, its colour and its map once the trip is in, before it shows anyway. */
+const SETTLE_CAP_MS = 1500;
+/** And how long at all, should the trip itself be slow to come. */
+const OPEN_CAP_MS = 6000;
 
 /** One entry per day with photos — the same shape the app's timeline uses. */
 interface DayEntry {
@@ -206,7 +232,22 @@ function SharedTripView({
   const [media, setMedia] = useState<SharedMedia[]>([]);
   const [notes, setNotes] = useState<TripNote[]>([]);
   const [routes, setRoutes] = useState<RouteCollection | null>(null);
+  /** Trip, places, photos, stories and route are in (or failed): the page has what it shows. */
+  const [loaded, setLoaded] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  /** The map stands on the trip with its tiles in. */
+  const [mapSettled, setMapSettled] = useState(false);
+  /** The cover picture that has been loaded and decoded. */
+  const [coverDone, setCoverDone] = useState<string | null>(null);
+  /**
+   * The page is shown. Until then it is laid out but invisible, so the figures, the cover, its colour, the map and
+   * the rows under it come in at once instead of one by one (Mark: the figures came in a moment after the rest).
+   */
+  const [revealed, setRevealed] = useState(false);
+  const revealedRef = useRef(false);
+  revealedRef.current = revealed;
+  /** Fading in, the moment after it is shown. */
+  const [revealing, setRevealing] = useState(false);
   /** The frame the whole trip was given, for the recentre button. */
   const homeBoundsRef = useRef<LngLatBounds | null>(null);
   const [atTop, setAtTop] = useState(true);
@@ -320,12 +361,15 @@ function SharedTripView({
 
   useEffect(() => {
     const get = <T,>(path: string): Promise<T> => shareGet<T>(slug, token, path, onExpired);
-    get<SharedTrip>('trip').then(setTrip).catch(() => undefined);
-    get<SharedStop[]>('stops').then(setStops).catch(() => undefined);
-    get<SharedMedia[]>('media').then(setMedia).catch(() => undefined);
-    get<TripNote[]>('notes').then(setNotes).catch(() => undefined);
+    // What the page shows; it waits for all of it (see `revealed`). The comments are only read in the viewer.
+    void Promise.allSettled([
+      get<SharedTrip>('trip').then(setTrip),
+      get<SharedStop[]>('stops').then(setStops),
+      get<SharedMedia[]>('media').then(setMedia),
+      get<TripNote[]>('notes').then(setNotes),
+      get<RouteCollection>('route').then(setRoutes),
+    ]).then(() => setLoaded(true));
     get<PhotoComment[]>('comments').then(setComments).catch(() => undefined);
-    get<RouteCollection>('route').then(setRoutes).catch(() => undefined);
 
     if (!mapContainerRef.current || mapRef.current) return;
     const container = mapContainerRef.current;
@@ -513,13 +557,31 @@ function SharedTripView({
       // Kept, so the button in the corner can put the map back exactly here
       // after you have wandered off across it.
       homeBoundsRef.current = bounds;
-      map.fitBounds(bounds, { padding: 70, maxZoom: 12, duration: 800 });
+      // Straight there while the page is still opening, so it opens on the trip; gliding only for a change you see.
+      map.fitBounds(bounds, { padding: 70, maxZoom: 12, duration: revealedRef.current ? 800 : 0 });
     }
 
     return () => {
       for (const marker of markers) marker.remove();
     };
   }, [mapReady, routes, stops, media, lineColor]);
+
+  // Once everything is in and the map stands on the trip: when its tiles are there too. A repaint makes sure the
+  // map says so even when nothing was left to load.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !loaded) return;
+    let gone = false;
+    const done = () => {
+      if (!gone) setMapSettled(true);
+    };
+    map.once('idle', done);
+    map.triggerRepaint();
+    return () => {
+      gone = true;
+      map.off('idle', done);
+    };
+  }, [mapReady, loaded]);
 
   /**
    * Far enough down the page that going back to the top is a journey.
@@ -681,7 +743,8 @@ function SharedTripView({
 
   // The page wears its cover, as the trip page in the app: the figures, the map's ground and its button.
   const coverId = trip?.resolvedCoverId ?? null;
-  const coverTone = useCoverTone(coverId, coverId ? thumb(coverId) : undefined);
+  const coverSrc = coverId ? thumb(coverId, 'preview') : null;
+  const { tone: coverTone, settled: toneSettled } = useCoverToneState(coverId, coverId ? thumb(coverId) : undefined);
   const toned = coverVars(coverTone, trip?.color);
   const groundTone = toneOf(coverTone, trip?.color);
   useEffect(() => {
@@ -689,6 +752,28 @@ function SharedTripView({
     if (!map || !mapReady) return;
     tintGround(map, getMapStyleId() === 'satellite' ? null : groundTone, resolvedTheme() === 'dark');
   }, [mapReady, groundTone]);
+
+  // Shown when all of it is there: the trip, its cover drawn, its colour known and the map standing on it. Never
+  // longer than a moment after the trip came in, or a few seconds at all.
+  const ready = loaded && (!coverSrc || coverDone === coverSrc) && toneSettled && mapSettled;
+  useEffect(() => {
+    if (ready) setRevealed(true);
+  }, [ready]);
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = window.setTimeout(() => setRevealed(true), SETTLE_CAP_MS);
+    return () => window.clearTimeout(timer);
+  }, [loaded]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRevealed(true), OPEN_CAP_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!revealed) return;
+    setRevealing(true);
+    const timer = window.setTimeout(() => setRevealing(false), 600);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
 
   const isOn = trip ? tripIsOn(trip.startDate, trip.endDate) : false;
   /** Where they are today: today's day trip, else the place they sleep, else the last place they reached. */
@@ -707,21 +792,19 @@ function SharedTripView({
   const showNewest = isOn || (since !== null && orderedMedia.some((m) => m.takenAt > since));
 
   return (
-    <div className={`share-view ${toned ? 'cover-toned' : ''}`} style={toned}>
-      <header className="share-topbar">
-        <span className="share-brand">
-          <LogoMark size={26} />
-          MarkMySteps
-        </span>
-        <OpenInApp onOpen={() => setInvite(true)} />
-      </header>
+    <div
+      className={`share-view ${toned ? 'cover-toned' : ''} ${revealed ? '' : 'waiting'} ${revealing ? 'revealing' : ''}`}
+      style={toned}
+    >
+      <ShareTopbar onOpen={() => setInvite(true)} />
 
       {/* The same top as the trip page in the app: the cover card, and the figures in its tone under it. */}
       <SharedCover
         shareKey={slug}
         title={trip?.title ?? '\u00a0'}
         dates={trip ? t('common.dateRange', { from: formatDate(trip.startDate), to: formatDate(trip.endDate) }) : null}
-        coverSrc={coverId ? thumb(coverId, 'preview') : null}
+        coverSrc={coverSrc}
+        onCoverReady={setCoverDone}
         tone={toneOf(coverTone, trip?.color)}
         facts={
           !trip

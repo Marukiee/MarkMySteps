@@ -1,4 +1,2 @@
-- Reizen volgen via een link
-- Als gast, zonder account
-- Melding bij nieuwe foto's
-- Deelpagina opgeknapt
+- Fotogroepen op de drukste plek
+- Deelpagina laadt in een keer

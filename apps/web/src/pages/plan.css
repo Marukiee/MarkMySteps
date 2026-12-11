@@ -465,6 +465,24 @@
   font-weight: 600;
   color: var(--ink-soft);
   white-space: nowrap;
+  /* It is asked for after the row is drawn: it fades in rather than popping up. */
+  animation: weatherIn 220ms ease-out both;
+}
+
+.weather-sep {
+  animation: weatherIn 220ms ease-out both;
+}
+
+@keyframes weatherIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-badge,
+  .weather-sep {
+    animation: none;
+  }
 }
 
 .stop-item.dragging {

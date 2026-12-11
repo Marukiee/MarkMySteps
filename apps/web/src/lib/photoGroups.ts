@@ -10,7 +10,7 @@ import { colorForUser } from './colors';
  * Groups are worked out per half zoom step, from close up downwards, each step
  * from the one above it: zooming out only ever joins groups and zooming in
  * only splits them, and the photo in front of a group stays in front of the
- * bigger group it joins. Passing a step, the photos of a group that splits
+ * bigger group it joins. A group stands at its biggest part. Passing a step, the photos of a group that splits
  * glide out of it to their own spots, and a group that joins another glides
  * into it and fades there (320 ms, emphasized). A small pan never regroups:
  * the step only changes with the zoom.
@@ -31,16 +31,20 @@ function mapPoint(lat: number, lon: number, zoom: number): [number, number] {
 }
 
 /**
- * Joins groups whose front photos lie closer than `reach` points at `zoom`, in
- * their order (the first one keeps its front). A grid of cells as wide as
- * `reach` keeps it quick for hundreds of photos.
+ * Joins groups whose front photos lie closer than `reach` points at `zoom`, the
+ * biggest first: the biggest keeps its front, so a group stands where most of
+ * its photos are rather than where the first one was taken (Mark: 99 photos at
+ * the train window, and zoomed in nearly all of them were in Granada). A grid
+ * of cells as wide as `reach` keeps it quick for hundreds of photos.
  */
 function joinGroups(groups: PhotoGroup[], zoom: number, reach: number): PhotoGroup[] {
   const fronts: Located[] = [];
   const members: Located[][] = [];
   const spots: [number, number][] = [];
   const cells = new Map<string, number[]>();
-  for (const g of groups) {
+  // A stable sort: groups of one size keep their order, the earliest in front.
+  const biggestFirst = [...groups].sort((a, b) => b.members.length - a.members.length);
+  for (const g of biggestFirst) {
     const at = mapPoint(g.front.latitude, g.front.longitude, zoom);
     const cx = Math.floor(at[0] / reach);
     const cy = Math.floor(at[1] / reach);

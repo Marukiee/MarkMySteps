@@ -111,6 +111,15 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       scrollbalk; venster met de app in een tik (APK of TestFlight, QR op een
       computer), ook achter Open in de app. Mark: APP_TESTFLIGHT_URL op de server
       zetten zodra de openbare TestFlight-link er is.
+- [x] Deelsite openen (11 dec): de pagina komt in een keer binnen in plaats van
+      stukje voor stukje: hij wacht onzichtbaar op de reis, de omslag, de kleur
+      ervan en de kaart (met de tegels), hooguit anderhalve seconde na de reis.
+      Geen laadscherm meer tussendoor, de kaart springt meteen naar de reis, het
+      weer bij een dag komt zacht in beeld. Tik naast het reactiepaneel of de likes-kiezer in
+      de viewer sluit alleen dat, niet de viewer (de apps deden dat al goed).
+- [x] Fotogroepen op de kaart (11 dec): een groep staat op de plek waar de meeste
+      foto's zijn, niet waar de eerste genomen is (99 foto's bij het treinraam die
+      bijna allemaal in Granada bleken). Web, Android en iPhone.
 
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
       de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en

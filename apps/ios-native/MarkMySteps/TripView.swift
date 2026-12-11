@@ -1164,13 +1164,20 @@ final class PhotoLevels {
         return (((m.lon ?? 0) + 180) / 360 * size, (0.5 - log((1 + s) / (1 - s)) / (4 * .pi)) * size)
     }
 
-    /// Joins groups whose front photos lie closer than `reach` points at `zoom`, in their order (the first keeps its
-    /// front). A grid of cells as wide as `reach` keeps it quick for hundreds of photos.
+    /// Joins groups whose front photos lie closer than `reach` points at `zoom`, the biggest first: the biggest keeps
+    /// its front, so a group stands where most of its photos are rather than where the first one was taken (Mark: 99
+    /// photos at the train window, and zoomed in nearly all of them were in Granada). Groups of one size keep their
+    /// order. A grid of cells as wide as `reach` keeps it quick for hundreds of photos.
     private static func join(_ groups: [PhotoGroup], zoom: Double, reach: Double) -> [PhotoGroup] {
         var fronts: [Media] = [], members: [[Media]] = [], spots: [(Double, Double)] = []
         var cells: [Int64: [Int]] = [:]
         func cell(_ x: Int64, _ y: Int64) -> Int64 { x &* 1_000_003 &+ y }
-        for g in groups {
+        let biggestFirst = groups.enumerated().sorted {
+            $0.element.members.count != $1.element.members.count
+                ? $0.element.members.count > $1.element.members.count
+                : $0.offset < $1.offset
+        }.map(\.element)
+        for g in biggestFirst {
             let at = point(g.front, zoom: zoom)
             let cx = Int64((at.0 / reach).rounded(.down)), cy = Int64((at.1 / reach).rounded(.down))
             var near = -1

@@ -1,5 +1,5 @@
 import { Style, StatusBar } from '@capacitor/status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   CSSProperties,
   MouseEvent as ReactMouseEvent,
@@ -161,6 +161,16 @@ function WebLightbox({
   // Read by the back gesture below, which is registered once per session.
   const layersRef = useRef({ comments: false, reactions: false });
   layersRef.current = { comments: commentsOpen, reactions: reactionsOpen };
+  // The reaction choices close on the press itself (a popover's own listener), so by the time that press becomes a
+  // click nothing looks open any more. When the choices closed, and when the latest press began: a click of the
+  // press that closed them only closes them, never the viewer as well.
+  const choicesClosedAt = useRef(-1);
+  const pressedAt = useRef(0);
+  const pressClosedChoices = () => choicesClosedAt.current >= pressedAt.current;
+  const changeReactions = useCallback((open: boolean) => {
+    if (!open) choicesClosedAt.current = performance.now();
+    setReactionsOpen(open);
+  }, []);
 
   // ---- Zoom ------------------------------------------------------------
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -555,10 +565,11 @@ function WebLightbox({
     if (!g.moved && now - g.at < 320) {
       tap.current = { at: now, x: t.clientX, y: t.clientY };
       // A tap shows or hides the buttons at once, without waiting to see
-      // whether a second tap follows. With the reaction choices open, the tap
-      // only closes those.
-      if (reactionsOpen) setReactionsOpen(false);
-      else setChrome((c) => !c);
+      // whether a second tap follows. With the reactions or the reaction
+      // choices open, the tap only closes those.
+      if (commentsOpen) setCommentsOpen(false);
+      else if (reactionsOpen) setReactionsOpen(false);
+      else if (!pressClosedChoices()) setChrome((c) => !c);
     }
 
     if (g.mode === 'pan') {
@@ -630,9 +641,18 @@ function WebLightbox({
       className={`lightbox ${closing ? 'closing' : ''} ${chrome ? '' : 'chrome-off'} ${
         items.length > 1 ? 'has-strip' : ''
       }`}
-      // With the menu open, a tap outside it means "never mind" — not "close
-      // the photo I was about to act on".
-      onClick={() => (menuOpen ? closeMenu() : close())}
+      // With the menu or a panel open, a tap outside it means "never mind": it
+      // closes that, not the photo I was about to act on (Mark: a tap beside
+      // the reactions closed the whole viewer).
+      onPointerDownCapture={(e) => {
+        pressedAt.current = e.timeStamp;
+      }}
+      onClick={() => {
+        if (menuOpen) closeMenu();
+        else if (commentsOpen) setCommentsOpen(false);
+        else if (reactionsOpen) setReactionsOpen(false);
+        else if (!pressClosedChoices()) close();
+      }}
       role="dialog"
       aria-modal="true"
     >
@@ -704,8 +724,14 @@ function WebLightbox({
             return;
           }
           // A mouse click on the photo shows or hides the buttons, as a tap
-          // does (a touch already did that in onTouchEnd).
+          // does (a touch already did that in onTouchEnd). With the reactions
+          // open it closes those first, as a click beside the photo does.
           if (Date.now() - lastTouch.current < 700) return;
+          if (commentsOpen) {
+            setCommentsOpen(false);
+            return;
+          }
+          if (pressClosedChoices()) return;
           if ((e.target as Element).closest('.lightbox-imgwrap')) setChrome((c) => !c);
         }}
       >
@@ -857,7 +883,7 @@ function WebLightbox({
           mediaId={item.id}
           adapter={reactions}
           open={reactionsOpen}
-          onOpenChange={setReactionsOpen}
+          onOpenChange={changeReactions}
         />
       )}
       {comments && !onDevice && commentsShown && (

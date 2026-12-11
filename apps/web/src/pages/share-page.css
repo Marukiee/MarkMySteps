@@ -81,6 +81,40 @@
   }
 }
 
+/* Opening: laid out (the map needs its size) but not shown, so everything comes in at once (Mark: the figures came
+   in a moment after the rest). The brand stays; the "Open in de app" pill waits too, as it wears the cover's colour.
+   The cover, the map and "Nu onderweg" hold their rise until then, so it plays as the page is shown. */
+.share-view.waiting > :not(.share-topbar),
+.share-view.waiting .share-open-app,
+.share-view.waiting .td-cover-block,
+.share-view.waiting .share-map,
+.share-view.waiting .share-now {
+  visibility: hidden;
+  pointer-events: none;
+  animation-play-state: paused;
+}
+
+/* What has no rise of its own fades in with them. */
+.share-view.revealing .share-open-app,
+.share-view.revealing > .share-description,
+.share-view.revealing > .share-now-row,
+.share-view.revealing > .share-section,
+.share-view.revealing > .share-footer {
+  animation: shareReveal 0.32s var(--ease) both;
+}
+
+@keyframes shareReveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-view.revealing .share-open-app,
+  .share-view.revealing > * {
+    animation: none;
+  }
+}
+
 .share-topbar {
   display: flex;
   align-items: center;

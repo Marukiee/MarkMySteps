@@ -750,13 +750,15 @@ private fun mapPoint(lat: Double, lon: Double, zoom: Double): Pair<Double, Doubl
 }
 
 /**
- * Joins groups whose front photos lie closer than [reach] points at [zoom], in their order (the first one keeps
- * its front). A grid of cells as wide as [reach] keeps it quick for hundreds of photos.
+ * Joins groups whose front photos lie closer than [reach] points at [zoom], the biggest first: the biggest keeps its
+ * front, so a group stands where most of its photos are rather than where the first one was taken (Mark: 99 photos
+ * at the train window, and zoomed in nearly all of them were in Granada). Groups of one size keep their order. A
+ * grid of cells as wide as [reach] keeps it quick for hundreds of photos.
  */
 private fun joinGroups(groups: List<PhotoGroup>, zoom: Double, reach: Double): List<PhotoGroup> {
     val fronts = ArrayList<Media>(); val members = ArrayList<MutableList<Media>>(); val spots = ArrayList<Pair<Double, Double>>()
     val cells = HashMap<Long, MutableList<Int>>()
-    for (g in groups) {
+    for (g in groups.sortedByDescending { it.members.size }) {
         val at = mapPoint(g.front.lat!!, g.front.lon!!, zoom)
         val cx = kotlin.math.floor(at.first / reach).toLong(); val cy = kotlin.math.floor(at.second / reach).toLong()
         var near = -1
