@@ -152,11 +152,21 @@ export class AdminService {
     await this.twoFactor.resetForUser(userId);
   }
 
-  async setRole(userId: string, role: UserRole, actingAdminId: string): Promise<void> {
+  async setRole(
+    userId: string,
+    role: UserRole,
+    actingAdminId: string,
+    proof: { code?: string; password?: string } = {},
+  ): Promise<void> {
     if (userId === actingAdminId && role !== UserRole.ADMIN) {
       throw new BadRequestException('You cannot demote yourself');
     }
-    await this.requireUser(userId);
+    const target = await this.requireUser(userId);
+    // Making someone admin hands out the whole server, so the acting admin
+    // proves it is them first (Mark): the code from their app, or the password.
+    if (role === UserRole.ADMIN && target.role !== UserRole.ADMIN) {
+      await this.twoFactor.requireStepUp(actingAdminId, proof);
+    }
     await this.prisma.user.update({ where: { id: userId }, data: { role } });
   }
 

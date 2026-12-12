@@ -16,5 +16,11 @@
   "apiError.route.noRail": "Couldn't find a rail route between those stations. Outside Europe the rail map knows no routes.",
   "apiError.route.nothingToFill": "There is no route to fill in yet.",
   "apiError.route.noDrawnNear": "No drawn route nearby.",
-  "apiError.route.noStraightNear": "No straight stretch nearby to fill in."
+  "apiError.route.noStraightNear": "No straight stretch nearby to fill in.",
+  "apiError.admin.codeRequired": "Enter the code from your authenticator app",
+  "apiError.admin.wrongCode": "That code is not right",
+  "apiError.admin.passwordRequired": "Enter your password",
+  "apiError.admin.wrongPassword": "That password is not right",
+  "apiError.account.wrongPassword": "The password is not right",
+  "apiError.account.lastAdmin": "You are the only admin on this server"
 }

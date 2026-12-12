@@ -133,7 +133,12 @@ object SettingsRemote {
     suspend fun decide(id: String, approve: Boolean) { Api.send("POST", "/api/admin/users/$id/${if (approve) "approve" else "reject"}") }
     suspend fun resetPassword(id: String, temp: String) { Api.send("POST", "/api/admin/users/$id/reset-password", JSONObject().put("tempPassword", temp)) }
     suspend fun resetTwoFactor(id: String) { Api.send("POST", "/api/admin/users/$id/reset-2fa") }
-    suspend fun setRole(id: String, admin: Boolean) { Api.send("POST", "/api/admin/users/$id/role", JSONObject().put("role", if (admin) "ADMIN" else "USER")) }
+    /** Making someone admin needs [code] (from your own app) or, without one, your [password]. */
+    suspend fun setRole(id: String, admin: Boolean, code: String? = null, password: String? = null) {
+        Api.send("POST", "/api/admin/users/$id/role", JSONObject().put("role", if (admin) "ADMIN" else "USER").apply {
+            code?.let { put("code", it) }; password?.let { put("password", it) }
+        })
+    }
     suspend fun deleteUser(id: String) { Api.send("DELETE", "/api/admin/users/$id") }
 
     // Data.

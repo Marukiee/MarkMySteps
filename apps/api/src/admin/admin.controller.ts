@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { UserRole } from '@prisma/client';
-import { IsEmail, IsEnum, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsEmail, IsEnum, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import type { JwtPayload } from '../auth/auth.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -46,6 +46,18 @@ class ResetPasswordDto {
 class SetRoleDto {
   @IsEnum(UserRole)
   role: UserRole;
+
+  /** Making someone admin: the code from the acting admin's app (or a recovery code)... */
+  @IsOptional()
+  @IsString()
+  @Length(1, 64)
+  code?: string;
+
+  /** ...or, without two-step sign-in, their password. */
+  @IsOptional()
+  @IsString()
+  @Length(1, 128)
+  password?: string;
 }
 
 @Controller('admin/users')
@@ -99,12 +111,13 @@ export class AdminController {
 
   @Post(':id/role')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async setRole(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SetRoleDto,
   ): Promise<void> {
-    await this.admin.setRole(id, dto.role, user.sub);
+    await this.admin.setRole(id, dto.role, user.sub, { code: dto.code, password: dto.password });
   }
 
   @Delete(':id')

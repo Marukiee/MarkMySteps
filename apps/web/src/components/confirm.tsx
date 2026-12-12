@@ -142,6 +142,8 @@ interface PromptOptions {
   suggest?: { label: string; make: () => string };
   /** A password: typed hidden, filled in by a password manager, and given back exactly as typed. */
   secret?: boolean;
+  /** A code from an authenticator app (or a recovery code): offered by the phone's code autofill. */
+  oneTimeCode?: boolean;
   /** Something that cannot be undone: the button is red. */
   danger?: boolean;
 }
@@ -213,7 +215,7 @@ function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (r:
               ref={field}
               autoFocus
               type={options.secret ? 'password' : 'text'}
-              autoComplete={options.secret ? 'current-password' : 'off'}
+              autoComplete={options.secret ? 'current-password' : options.oneTimeCode ? 'one-time-code' : 'off'}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}

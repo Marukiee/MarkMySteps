@@ -16,5 +16,11 @@
   "apiError.route.noRail": "Kon geen spoorroute tussen die stations vinden. Buiten Europa kent de spoorkaart geen route.",
   "apiError.route.nothingToFill": "Er is nog geen route om aan te vullen.",
   "apiError.route.noDrawnNear": "Geen getekende route in de buurt.",
-  "apiError.route.noStraightNear": "Geen recht stuk in de buurt om aan te vullen."
+  "apiError.route.noStraightNear": "Geen recht stuk in de buurt om aan te vullen.",
+  "apiError.admin.codeRequired": "Vul de code uit je authenticator-app in",
+  "apiError.admin.wrongCode": "Die code klopt niet",
+  "apiError.admin.passwordRequired": "Vul je wachtwoord in",
+  "apiError.admin.wrongPassword": "Dat wachtwoord klopt niet",
+  "apiError.account.wrongPassword": "Het wachtwoord klopt niet",
+  "apiError.account.lastAdmin": "Je bent de enige beheerder van deze server"
 }

@@ -157,7 +157,13 @@ enum SettingsRemote {
     static func decide(_ id: String, approve: Bool) async throws { try await Api.shared.send("POST", "/api/admin/users/\(id)/\(approve ? "approve" : "reject")") }
     static func resetPassword(_ id: String, temp: String) async throws { try await Api.shared.send("POST", "/api/admin/users/\(id)/reset-password", body: ["tempPassword": temp]) }
     static func resetTwoFactor(_ id: String) async throws { try await Api.shared.send("POST", "/api/admin/users/\(id)/reset-2fa") }
-    static func setRole(_ id: String, admin: Bool) async throws { try await Api.shared.send("POST", "/api/admin/users/\(id)/role", body: ["role": admin ? "ADMIN" : "USER"]) }
+    /// Making someone admin needs `code` (from your own app) or, without one, your `password`.
+    static func setRole(_ id: String, admin: Bool, code: String? = nil, password: String? = nil) async throws {
+        var body: [String: Any] = ["role": admin ? "ADMIN" : "USER"]
+        if let code { body["code"] = code }
+        if let password { body["password"] = password }
+        try await Api.shared.send("POST", "/api/admin/users/\(id)/role", body: body)
+    }
     static func deleteUser(_ id: String) async throws { try await Api.shared.send("DELETE", "/api/admin/users/\(id)") }
 
     /// A temporary password as the web makes one: twelve letters and digits that are hard to mix up.

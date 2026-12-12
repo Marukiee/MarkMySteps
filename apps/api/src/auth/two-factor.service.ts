@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -9,6 +10,7 @@ import {
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { CryptoService } from '../common/crypto/crypto.service';
+import { coded } from '../common/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { CODE_ATTEMPTS, LoginAttemptsService } from './login-attempts.service';
 import { SecurityAlertsService } from './security-alerts.service';
@@ -173,6 +175,40 @@ export class TwoFactorService {
       data: { usedAt: new Date() },
     });
     return count === 1;
+  }
+
+  /**
+   * Proof that the admin at the keyboard is really them, before a step that
+   * hands out power (making someone admin): the code from the app when
+   * two-step sign-in is on, the password when it is off. A miss counts toward
+   * the same lock as signing in. Answers 403, not 401, so the apps do not take
+   * a wrong code for a session that ran out.
+   */
+  async requireStepUp(userId: string, proof: { code?: string; password?: string }): Promise<void> {
+    const user = await this.requireUser(userId);
+    this.assertNotLocked(user.id);
+    if (user.totpEnabledAt) {
+      if (!proof.code?.trim()) {
+        throw new ForbiddenException(coded('Vul de code uit je authenticator-app in', 'admin.codeRequired'));
+      }
+      if (!(await this.verifySecondFactor(user, proof.code))) {
+        await this.countMiss(user);
+        throw new ForbiddenException(coded('Die code klopt niet', 'admin.wrongCode'));
+      }
+      this.attempts.recordSuccess(mfaKey(user.id));
+      return;
+    }
+    if (!proof.password) {
+      throw new ForbiddenException(coded('Vul je wachtwoord in', 'admin.passwordRequired'));
+    }
+    const { passwordHash } = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (!(await argon2.verify(passwordHash, proof.password).catch(() => false))) {
+      await this.countMiss(user);
+      throw new ForbiddenException(coded('Dat wachtwoord klopt niet', 'admin.wrongPassword'));
+    }
   }
 
   // ---- internals ----------------------------------------------------------
