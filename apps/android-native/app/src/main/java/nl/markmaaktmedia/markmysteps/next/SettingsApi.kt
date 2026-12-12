@@ -44,6 +44,11 @@ object SettingsRemote {
         Api.send("POST", "/api/users/me/password", JSONObject().put("currentPassword", current).put("newPassword", new))
     }
 
+    /** Your own account and everything only yours, gone for good; the password once more. */
+    suspend fun deleteAccount(password: String) {
+        Api.send("POST", "/api/users/me/delete", JSONObject().put("password", password))
+    }
+
     suspend fun uploadAvatar(jpeg: ByteArray) { Api.upload("/api/users/me/avatar", "file", "avatar.jpg", "image/jpeg", jpeg) }
     suspend fun removeAvatar() { Api.send("DELETE", "/api/users/me/avatar") }
 

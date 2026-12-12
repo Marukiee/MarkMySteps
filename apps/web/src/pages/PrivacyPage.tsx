@@ -129,9 +129,9 @@ export function PrivacyPage() {
         <section>
           <h2>Je rechten</h2>
           <p>
-            Je mag je gegevens inzien, laten verbeteren of je account met alles erop laten
-            verwijderen. Mail daarvoor naar <a href={`mailto:${CONTACT}`}>{CONTACT}</a>; het is binnen
-            een maand geregeld. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij
+            Je mag je gegevens inzien en laten verbeteren: mail daarvoor naar{' '}
+            <a href={`mailto:${CONTACT}`}>{CONTACT}</a>, het is binnen een maand geregeld. Je account
+            met alles erop verwijder je zelf, onderaan je profiel in Instellingen. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij
             de Autoriteit Persoonsgegevens.
           </p>
         </section>

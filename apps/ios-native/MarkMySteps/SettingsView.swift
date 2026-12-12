@@ -347,7 +347,7 @@ private struct AboutPage: View {
                     NavigationLink { PrivacyPage() } label: { Label("Privacy", systemImage: "lock") }
                     external("Broncode", "github.com/Marukiee/MarkMySteps", "chevron.left.forwardslash.chevron.right", "https://github.com/Marukiee/MarkMySteps")
                     external("Licentie", "AGPL-3.0", "doc.text", "https://www.gnu.org/licenses/agpl-3.0.html")
-                } header: { Text("Meer") } footer: { Text("Nieuwe versies voor iPhone komen via TestFlight.") }
+                } header: { Text("Meer") }
             }
             .listRowBackground(Brand.raised)
         }
@@ -435,7 +435,7 @@ private struct PrivacyPage: View {
             ("Weer", "Open-Meteo: de coördinaten van een plaats."),
         ]),
         ("Waar het staat en hoe lang", [(nil, "Alles staat op de server van MarkMySteps en gaat er versleuteld (https) naartoe. Je gegevens blijven bewaard zolang je account bestaat.")]),
-        ("Je rechten", [(nil, "Je mag je gegevens inzien, laten verbeteren of je account met alles erop laten verwijderen. Mail daarvoor; het is binnen een maand geregeld.")]),
+        ("Je rechten", [(nil, "Je mag je gegevens inzien en laten verbeteren: mail daarvoor, het is binnen een maand geregeld. Je account met alles erop verwijder je zelf, onderaan Instellingen › Account.")]),
     ]
 
     var body: some View {

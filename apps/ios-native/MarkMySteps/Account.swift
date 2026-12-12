@@ -28,6 +28,10 @@ struct AccountPage: View {
     @State private var twoFactor: SettingsRemote.TwoFactor?
     @State private var twoFactorFlow: TwoFactorFlow?
     @State private var confirmSignOut = false
+    @State private var confirmDelete = false
+    @State private var deletePassword = ""
+    @State private var deleteNote: String?
+    @State private var deleting = false
     @State private var loaded = false
 
     /// Screenshots only (`-menuPreview YES`): the page as when signed in, on the demo; nothing can reach a server.
@@ -53,6 +57,15 @@ struct AccountPage: View {
                             Label("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right").foregroundStyle(.red)
                         }
                     } footer: { Text("Ingelogd op \(Api.shared.host).") }
+                    // At the very bottom (Mark; Apple wants it in the app): the account and everything only yours.
+                    Section {
+                        Button(role: .destructive) { deletePassword = ""; deleteNote = nil; confirmDelete = true } label: {
+                            Label("Account helemaal verwijderen", systemImage: "trash").foregroundStyle(.red)
+                        }
+                        .disabled(deleting)
+                    } footer: {
+                        if let deleteNote { Text(deleteNote).foregroundStyle(.red) } else { Text("Je account en alles wat alleen van jou is.") }
+                    }
                 }
             }
             .listRowBackground(Brand.raised)
@@ -68,6 +81,14 @@ struct AccountPage: View {
         .confirmationDialog("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Uitloggen", role: .destructive, action: onSignIn)
         } message: { Text("Je reizen blijven op de server. Daarna zie je de voorbeelden.") }
+        // The password once more, so a phone left unlocked cannot do it.
+        .alert("Account verwijderen?", isPresented: $confirmDelete) {
+            SecureField("Je wachtwoord", text: $deletePassword)
+            Button("Annuleren", role: .cancel) { deletePassword = "" }
+            Button("Verwijderen", role: .destructive) { deleteAccount() }
+        } message: {
+            Text("Dit kan niet ongedaan worden. Je account, je eigen reizen, routes en reacties gaan van de server. Een reis waar anderen ook op staan, blijft voor hen bestaan. Je foto's in Immich blijven staan.")
+        }
         .confirmationDialog("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto, titleVisibility: .visible) {
             Button("Verwijderen", role: .destructive) { removePhoto() }
         } message: { Text("Je initiaal komt er weer voor in de plaats.") }
@@ -306,6 +327,33 @@ struct AccountPage: View {
                 passwordNote = ((error as? Api.Failure)?.message ?? "Wijzigen lukte niet", true)
             }
             savingPassword = false
+        }
+    }
+
+    // MARK: Delete
+
+    private func deleteAccount() {
+        let password = deletePassword
+        deletePassword = ""
+        guard !password.isEmpty else { deleteNote = "Vul je wachtwoord in om je account te verwijderen."; return }
+        deleting = true
+        deleteNote = nil
+        Task {
+            do {
+                try await SettingsRemote.deleteAccount(password: password)
+                deleting = false
+                // Never in test mode: that "success" is only a blocked write.
+                if !Api.dryRun { onSignIn() }
+            } catch {
+                deleting = false
+                let failure = error as? Api.Failure
+                switch failure?.status {
+                case 403: deleteNote = "Dat wachtwoord klopt niet."
+                case 409: deleteNote = "Je bent de enige beheerder van deze server. Maak eerst iemand anders beheerder."
+                default: deleteNote = failure?.message ?? "Account verwijderen lukte niet."
+                }
+                Haptic.tap()
+            }
         }
     }
 

@@ -48,6 +48,11 @@ enum SettingsRemote {
         try await Api.shared.send("POST", "/api/users/me/password", body: ["currentPassword": current, "newPassword": new])
     }
 
+    /// Your own account and everything only yours, gone for good; the password once more.
+    static func deleteAccount(password: String) async throws {
+        try await Api.shared.send("POST", "/api/users/me/delete", body: ["password": password])
+    }
+
     static func uploadAvatar(_ jpeg: Data) async throws {
         try await Api.shared.upload("/api/users/me/avatar", filename: "avatar.jpg", mime: "image/jpeg", data: jpeg)
     }

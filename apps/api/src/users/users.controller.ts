@@ -23,7 +23,7 @@ import type { Response as ExpressResponse } from 'express';
 import type { JwtPayload } from '../auth/auth.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { ChangePasswordDto, UpdateProfileDto } from './dto/profile.dto';
+import { ChangePasswordDto, DeleteAccountDto, UpdateProfileDto } from './dto/profile.dto';
 import { PublicUser, TravelStats, UserSuggestion, UsersService } from './users.service';
 
 @Controller('users')
@@ -49,6 +49,14 @@ export class UsersController {
     @Body() dto: ChangePasswordDto,
   ): Promise<void> {
     await this.users.changePassword(user.sub, dto.currentPassword, dto.newPassword);
+  }
+
+  /** Your own account and everything only yours, gone for good (the bottom of the account page). */
+  @Post('me/delete')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  async deleteMe(@CurrentUser() user: JwtPayload, @Body() dto: DeleteAccountDto): Promise<void> {
+    await this.users.deleteOwnAccount(user.sub, dto.password);
   }
 
   /** Avatar upload: small images only; client resizes before sending. */

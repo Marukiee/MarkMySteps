@@ -25,3 +25,9 @@ export class ChangePasswordDto {
   @Length(10, 128)
   newPassword: string;
 }
+
+export class DeleteAccountDto {
+  @IsString()
+  @Length(1, 128)
+  password: string;
+}

@@ -168,6 +168,7 @@ export function SettingsPage() {
             <>
               <LocalModeCard />
               <ProfileSection />
+              <DeleteAccountCard />
             </>
           )}
           {section === 'display' && <DisplaySection />}
@@ -700,6 +701,57 @@ function LocalModeCard() {
       </p>
       <button className="btn btn-ghost" onClick={logout}>
         {t('settings.local.connect')}
+      </button>
+    </section>
+  );
+}
+
+/**
+ * At the bottom of Profiel (Mark; Apple wants it in the app, so every app has it): the account and everything only
+ * yours, gone for good. Asks for the password once more; a wrong one, or the last admin, is said in the card.
+ */
+function DeleteAccountCard() {
+  const { logout } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (isLocalMode()) return null;
+
+  async function remove() {
+    setError(null);
+    const password = await promptModal({
+      title: t('settings.profile.delete.title'),
+      body: t('settings.profile.delete.body'),
+      label: t('settings.profile.delete.password'),
+      confirmLabel: t('settings.profile.delete.confirm'),
+      secret: true,
+      danger: true,
+    });
+    if (!password) return;
+    setBusy(true);
+    try {
+      await api('/users/me/delete', { method: 'POST', body: { password } });
+      logout();
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : 0;
+      setError(
+        status === 403
+          ? t('settings.profile.delete.wrongPassword')
+          : status === 409
+            ? t('settings.profile.delete.lastAdmin')
+            : t('settings.profile.delete.failed'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card settings-card">
+      <h2>{t('settings.profile.delete.heading')}</h2>
+      <p className="muted">{t('settings.profile.delete.hint')}</p>
+      {error && <p className="error-text">{error}</p>}
+      <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>
+        <Icon name="trash" size={16} /> {t('settings.profile.delete.button')}
       </button>
     </section>
   );

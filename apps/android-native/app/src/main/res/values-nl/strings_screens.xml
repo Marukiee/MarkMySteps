@@ -242,7 +242,7 @@
     <string name="settings_privacy_where">Waar het staat en hoe lang</string>
     <string name="settings_privacy_where_text">Alles staat op de server van MarkMySteps en gaat er versleuteld (https) naartoe. Je gegevens blijven bewaard zolang je account bestaat.</string>
     <string name="settings_privacy_rights">Je rechten</string>
-    <string name="settings_privacy_rights_text">Je mag je gegevens inzien, laten verbeteren of je account met alles erop laten verwijderen. Mail daarvoor; het is binnen een maand geregeld. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij de Autoriteit Persoonsgegevens.</string>
+    <string name="settings_privacy_rights_text">Je mag je gegevens inzien en laten verbeteren: mail daarvoor, het is binnen een maand geregeld. Je account met alles erop verwijder je zelf, onderaan Instellingen › Account. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij de Autoriteit Persoonsgegevens.</string>
     <string name="settings_privacy_mail">Mail Mark Maakt Media</string>
     <plurals name="settings_tracking_buffered">
         <item quantity="one">%1$d punt wacht op netwerk</item>
@@ -281,6 +281,15 @@
     <string name="account_sign_in_hint">met je eigen server</string>
     <string name="account_sign_out_title">Uitloggen?</string>
     <string name="account_sign_out_text">Je reizen blijven op je server. Daarna log je opnieuw in.</string>
+    <string name="account_delete">Account helemaal verwijderen</string>
+    <string name="account_delete_hint">Je account en alles wat alleen van jou is</string>
+    <string name="account_delete_title">Account verwijderen?</string>
+    <string name="account_delete_text">Dit kan niet ongedaan worden. Je account, je eigen reizen, routes en reacties gaan van de server. Een reis waar anderen ook op staan, blijft voor hen bestaan. Je foto\'s in Immich blijven staan.</string>
+    <string name="account_delete_password">Je wachtwoord</string>
+    <string name="account_delete_confirm">Verwijderen</string>
+    <string name="account_delete_wrong_password">Dat wachtwoord klopt niet</string>
+    <string name="account_delete_last_admin">Je bent de enige beheerder van deze server. Maak eerst iemand anders beheerder.</string>
+    <string name="account_delete_failed">Account verwijderen lukte niet</string>
     <string name="account_photo_unreadable">Deze foto kon niet gelezen worden</string>
     <string name="account_photo">Profielfoto</string>
     <string name="account_photo_view">Foto bekijken</string>

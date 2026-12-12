@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -11,6 +12,7 @@ import { revokeAllSessions } from '../auth/sessions';
 import { coded } from '../common/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { addDays, type FlightEnd, isoDay, LEG_NAMES, PLAN_STOP_SELECT, planTrip } from '../trips/trip-schedule';
+import { deleteAccount } from './delete-account';
 import { USERNAME_PATTERN } from './dto/profile.dto';
 
 export interface PublicUser {
@@ -242,6 +244,26 @@ export class UsersService {
     });
     // Changing the password invalidates every other session.
     await revokeAllSessions(this.prisma, id);
+  }
+
+  /**
+   * Your own account, gone for good, from the bottom of the account page. Asks for the password again, so a phone
+   * left unlocked cannot do it. The last admin cannot: the server would be left without anyone to run it.
+   * 403 and not 401 for a wrong password, so the apps do not take it for a session that ran out.
+   */
+  async deleteOwnAccount(id: string, password: string): Promise<void> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id } });
+    const valid = await argon2.verify(user.passwordHash, password).catch(() => false);
+    if (!valid) {
+      throw new ForbiddenException(coded('Het wachtwoord klopt niet', 'account.wrongPassword'));
+    }
+    if (user.role === 'ADMIN') {
+      const others = await this.prisma.user.count({ where: { role: 'ADMIN', id: { not: id } } });
+      if (others === 0) {
+        throw new ConflictException(coded('Je bent de enige beheerder van deze server', 'account.lastAdmin'));
+      }
+    }
+    await deleteAccount(this.prisma, id);
   }
 
   /**

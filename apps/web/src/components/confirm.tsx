@@ -140,6 +140,10 @@ interface PromptOptions {
   minHint?: string;
   /** A button beside the field that fills it in, such as a made-up password. */
   suggest?: { label: string; make: () => string };
+  /** A password: typed hidden, filled in by a password manager, and given back exactly as typed. */
+  secret?: boolean;
+  /** Something that cannot be undone: the button is red. */
+  danger?: boolean;
 }
 
 /**
@@ -166,7 +170,7 @@ function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (r:
   const [closing, setClosing] = useState(false);
   const [value, setValue] = useState('');
   const field = useRef<HTMLInputElement>(null);
-  const answer = value.trim();
+  const answer = options.secret ? value : value.trim();
   const long = answer.length >= (options.minLength ?? 1);
 
   const close = (result: string | null) => {
@@ -208,7 +212,8 @@ function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (r:
               id="prompt-input"
               ref={field}
               autoFocus
-              autoComplete="off"
+              type={options.secret ? 'password' : 'text'}
+              autoComplete={options.secret ? 'current-password' : 'off'}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
@@ -239,7 +244,7 @@ function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (r:
           <button type="button" className="btn btn-ghost" onClick={() => close(null)}>
             {options.cancelLabel ?? t('common.cancel')}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={!long}>
+          <button type="submit" className={`btn ${options.danger ? 'btn-danger' : 'btn-primary'}`} disabled={!long}>
             {options.confirmLabel ?? t('ui.confirm.confirm')}
           </button>
         </div>

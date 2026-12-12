@@ -242,7 +242,7 @@
     <string name="settings_privacy_where">Where it\'s kept and for how long</string>
     <string name="settings_privacy_where_text">Everything is on the MarkMySteps server and travels there encrypted (https). Your data is kept as long as your account exists.</string>
     <string name="settings_privacy_rights">Your rights</string>
-    <string name="settings_privacy_rights_text">You may view your data, have it corrected, or have your account deleted with everything on it. Send an email for that; it\'s sorted within a month. If you disagree with something, you can file a complaint with the Dutch Data Protection Authority (Autoriteit Persoonsgegevens).</string>
+    <string name="settings_privacy_rights_text">You may view your data and have it corrected: send an email for that, it\'s sorted within a month. You remove your account with everything on it yourself, at the bottom of Settings › Account. If you disagree with something, you can file a complaint with the Dutch Data Protection Authority (Autoriteit Persoonsgegevens).</string>
     <string name="settings_privacy_mail">Email Mark Maakt Media</string>
     <plurals name="settings_tracking_buffered">
         <item quantity="one">%1$d point waiting for network</item>
@@ -281,6 +281,15 @@
     <string name="account_sign_in_hint">with your own server</string>
     <string name="account_sign_out_title">Sign out?</string>
     <string name="account_sign_out_text">Your trips stay on your server. Then you sign in again.</string>
+    <string name="account_delete">Remove account completely</string>
+    <string name="account_delete_hint">Your account and everything that is only yours</string>
+    <string name="account_delete_title">Remove your account?</string>
+    <string name="account_delete_text">This cannot be undone. Your account, your own trips, routes and comments go from the server. A trip others are on stays for them. Your photos in Immich stay where they are.</string>
+    <string name="account_delete_password">Your password</string>
+    <string name="account_delete_confirm">Remove</string>
+    <string name="account_delete_wrong_password">That password is not right</string>
+    <string name="account_delete_last_admin">You are the only admin of this server. Make someone else admin first.</string>
+    <string name="account_delete_failed">Could not remove the account</string>
     <string name="account_photo_unreadable">Couldn\'t read this photo</string>
     <string name="account_photo">Profile photo</string>
     <string name="account_photo_view">View photo</string>

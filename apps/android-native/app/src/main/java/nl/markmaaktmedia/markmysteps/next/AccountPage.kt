@@ -86,6 +86,7 @@ fun AccountPage(onBack: () -> Unit, onSignIn: () -> Unit) {
     var account by remember { mutableStateOf<SettingsRemote.Account?>(null) }
     LaunchedEffect(live, Data.version) { if (live) runCatching { SettingsRemote.account() }.onSuccess { account = it } }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     SettingsScaffold(stringResource(R.string.account_title), onBack) {
         PhotoPanel(account)
@@ -93,14 +94,66 @@ fun AccountPage(onBack: () -> Unit, onSignIn: () -> Unit) {
         PasswordPanel(account, onSignIn)
         TwoFactorPanel()
         Spacer(Modifier.size(24.dp))
-        Group(null, listOf(
+        Group(null, listOfNotNull(
             Item(if (live) Glyphs.signOut else Glyphs.arrowRight, if (live) stringResource(R.string.account_sign_out) else stringResource(R.string.account_sign_in), if (live) stringResource(R.string.account_sign_out_hint) else stringResource(R.string.account_sign_in_hint), plain = true, danger = live,
                 action = { if (live) confirmSignOut = true else onSignIn() }),
+            // At the very bottom (Mark; Apple wants it in the app): the account and everything only yours, for good.
+            if (live) Item(Glyphs.trash, stringResource(R.string.account_delete), stringResource(R.string.account_delete_hint), plain = true, danger = true,
+                action = { confirmDelete = true }) else null,
         ))
     }
     if (confirmSignOut) Confirm(
         stringResource(R.string.account_sign_out_title), stringResource(R.string.account_sign_out_text), stringResource(R.string.account_sign_out),
         onConfirm = onSignIn, onDismiss = { confirmSignOut = false },
+    )
+    if (confirmDelete) DeleteAccountDialog(onDone = onSignIn, onDismiss = { confirmDelete = false })
+}
+
+/**
+ * Deleting your account: what goes and what stays, the password once more (so a phone left unlocked cannot do it),
+ * and a red button. Stays open while the server works and says what went wrong in place; signs out when done.
+ */
+@Composable
+private fun DeleteAccountDialog(onDone: () -> Unit, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) { onDispose { password = "" } }
+    val close = { if (!busy) onDismiss() }
+    androidx.compose.material3.AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.account_delete_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(stringResource(R.string.account_delete_text), style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 21.sp))
+                FormField(stringResource(R.string.account_delete_password), password, { password = it; error = null }, secret = true,
+                    autofill = androidx.compose.ui.autofill.ContentType.Password)
+                Note(error, true)
+            }
+        },
+        confirmButton = {
+            DialogButtons(stringResource(R.string.account_delete_confirm), danger = true, enabled = password.isNotEmpty() && !busy, onConfirm = {
+                busy = true; error = null
+                val p = password
+                scope.launch {
+                    runCatching { SettingsRemote.deleteAccount(p) }.fold({
+                        password = ""; busy = false
+                        onDismiss()
+                        // Never in test mode: that "success" is only a blocked write.
+                        if (!Api.dryRun) onDone()
+                    }, { e ->
+                        busy = false
+                        error = when ((e as? Api.Failure)?.status) {
+                            403 -> Lang.text(R.string.account_delete_wrong_password)
+                            409 -> Lang.text(R.string.account_delete_last_admin)
+                            else -> e.message ?: Lang.text(R.string.account_delete_failed)
+                        }
+                    })
+                }
+            }, onDismiss = close)
+        },
     )
 }
 

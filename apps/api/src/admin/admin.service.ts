@@ -4,6 +4,7 @@ import * as argon2 from 'argon2';
 import { revokeAllSessions } from '../auth/sessions';
 import { TwoFactorService } from '../auth/two-factor.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { deleteAccount } from '../users/delete-account';
 
 export interface AdminUserRow {
   id: string;
@@ -164,35 +165,7 @@ export class AdminService {
       throw new BadRequestException('You cannot delete your own account');
     }
     await this.requireUser(userId);
-    await this.prisma.$transaction(async (tx) => {
-      // A trip they own that others travelled on goes to the companion who has
-      // been on it longest, instead of disappearing with everybody's notes,
-      // comments, photos and routes on it. A trip with nobody else (or only
-      // guests) still goes with them.
-      const owned = await tx.trip.findMany({
-        where: { ownerId: userId },
-        select: {
-          id: true,
-          members: {
-            where: { userId: { not: userId }, role: { not: 'GUEST' }, pending: false },
-            orderBy: { joinedAt: 'asc' },
-            take: 1,
-            select: { userId: true },
-          },
-        },
-      });
-      for (const trip of owned) {
-        const heir = trip.members[0];
-        if (!heir) continue;
-        await tx.trip.update({ where: { id: trip.id }, data: { ownerId: heir.userId } });
-        await tx.tripMember.update({
-          where: { tripId_userId: { tripId: trip.id, userId: heir.userId } },
-          data: { role: 'OWNER' },
-        });
-      }
-      // Cascades: the trips still theirs, memberships, points, media refs, connection.
-      await tx.user.delete({ where: { id: userId } });
-    });
+    await deleteAccount(this.prisma, userId);
   }
 
   private async requireUser(userId: string) {
