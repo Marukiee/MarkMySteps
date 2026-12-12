@@ -86,6 +86,7 @@ struct AccountPage: View {
             SecureField("Je wachtwoord", text: $deletePassword)
             Button("Annuleren", role: .cancel) { deletePassword = "" }
             Button("Verwijderen", role: .destructive) { deleteAccount() }
+                .disabled(deletePassword.isEmpty)
         } message: {
             Text("Dit kan niet ongedaan worden. Je account, je eigen reizen, routes en reacties gaan van de server. Een reis waar anderen ook op staan, blijft voor hen bestaan. Je foto's in Immich blijven staan.")
         }
