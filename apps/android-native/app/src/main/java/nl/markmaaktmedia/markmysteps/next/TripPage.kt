@@ -755,7 +755,7 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
     // fades into its own tile below, so the labels stand still while the page loads.
     val labels = items.map { it.second }
     androidx.compose.animation.Crossfade(labels, animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(), label = "facts") { shownLabels ->
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         shownLabels.forEachIndexed { i, label ->
             val value = items.getOrNull(i)?.takeIf { it.second == label }?.first
             val lastIndex = shownLabels.lastIndex

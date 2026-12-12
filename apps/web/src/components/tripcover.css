@@ -145,7 +145,8 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 3px;
+  /* The same seam as between the cover and the tiles, as on the iPhone (Mark). */
+  gap: 4px;
   --td-tile: var(--td-surface-low);
   animation: tdFactsIn 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
