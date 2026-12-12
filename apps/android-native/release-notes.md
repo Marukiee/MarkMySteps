@@ -10,3 +10,4 @@
 - Naamlabel op de globe slimmer geplaatst
 - Geen losse lijnen meer op de globe
 - Nieuw app-icoon, hele logo zichtbaar
+- Kortere teksten in de instellingen

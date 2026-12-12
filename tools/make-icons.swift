@@ -3,10 +3,10 @@
 //   swift tools/make-icons.swift apply              writes the iOS icon and all Android launcher layers
 //   swift tools/make-icons.swift preview <dir>      writes how each colour pair looks on a home screen, to compare
 //
-// Colours: the orange of the app (#E8613C) on its dark slate (#20303B), as Mark asked in December 2026, in place
-// of the light paper the iPhone had and the cream line Android had. Android draws the logo smaller than iOS: an
-// adaptive icon shows only the middle two thirds of its layer, and at the old size the ring fell outside it, so
-// a phone showed just the needle (Mark's home screen).
+// Colours: the orange of the app (#E8613C) on its light paper (#FBF7F2), on every platform, as the iPhone always
+// had (Mark, December 2026: not the cream needle on dark slate Android had). Android draws the logo smaller than
+// iOS: an adaptive icon shows only the middle two thirds of its layer, and at the old size the ring fell outside
+// it, so a phone showed just the needle (Mark's home screen).
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -14,12 +14,12 @@ import UniformTypeIdentifiers
 
 struct Pair { let name: String; let back: (Int, Int, Int); let line: (Int, Int, Int) }
 let slate = (0x20, 0x30, 0x3B), orange = (0xE8, 0x61, 0x3C), paper = (0xFB, 0xF7, 0xF2), cream = (0xF6, 0xEC, 0xDE)
-let chosen = Pair(name: "orange-on-slate", back: slate, line: orange)
+let chosen = Pair(name: "orange-on-paper", back: paper, line: orange)
 let pairs = [
     chosen,
+    Pair(name: "orange-on-slate", back: slate, line: orange),
     Pair(name: "slate-on-orange", back: orange, line: slate),
     Pair(name: "now-android", back: slate, line: cream),
-    Pair(name: "now-iphone", back: paper, line: orange),
 ]
 
 func color(_ c: (Int, Int, Int), _ a: CGFloat = 1) -> CGColor {
@@ -31,8 +31,10 @@ enum Mask { case none, square(CGFloat), circle }
 /// One square picture `size` px wide: the background (or none), then the logo `logo` of the width, in `line`.
 func draw(size: Int, back: (Int, Int, Int)?, line: CGColor, logo: CGFloat, mask: Mask = .none, inset: CGFloat = 0) -> CGImage {
     let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    // A full square with a background has no alpha channel at all: the App Store refuses an icon that has one.
+    let opaque: Bool = { if case .none = mask { return back != nil } else { return false } }()
     let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                        bitmapInfo: (opaque ? CGImageAlphaInfo.noneSkipLast : CGImageAlphaInfo.premultipliedLast).rawValue)!
     let s = CGFloat(size)
     let box = CGRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
     switch mask {
