@@ -88,7 +88,7 @@ struct AccountPage: View {
             Button("Verwijderen", role: .destructive) { deleteAccount() }
                 .disabled(deletePassword.isEmpty)
         } message: {
-            Text("Dit kan niet ongedaan worden. Je account, je eigen reizen, routes en reacties gaan van de server. Een reis waar anderen ook op staan, blijft voor hen bestaan. Je foto's in Immich blijven staan.")
+            Text("Dit kan niet ongedaan worden. Je account, je eigen reizen, routes en reacties verdwijnen van de server. Reizen met anderen erop blijven voor hen bestaan. Je foto's in Immich blijven staan.")
         }
         .confirmationDialog("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto, titleVisibility: .visible) {
             Button("Verwijderen", role: .destructive) { removePhoto() }
@@ -379,7 +379,7 @@ struct AccountPage: View {
                 HStack { Text("Tweestapsverificatie"); Spacer(); ProgressView().controlSize(.small) }
             }
         } header: { Text("Tweestapsverificatie") } footer: {
-            Text("Naast je wachtwoord een code uit een app als Google Authenticator of 1Password, zodat alleen jij erin kunt.")
+            Text("Inloggen vraagt ook een code uit je authenticator-app.")
         }
     }
 }
@@ -422,7 +422,7 @@ private struct TwoFactorSheet: View {
                                 }
                             }
                         } header: { Text("Herstelcodes") } footer: {
-                            Text("Bewaar ze ergens veilig. Elke code werkt één keer, als je je telefoon niet bij de hand hebt.")
+                            Text("Je ziet ze maar één keer. Elke code werkt één keer, voor als je telefoon kwijt is. Bewaar ze bijvoorbeeld in je wachtwoordmanager.")
                         }
                     } else if flow == .enable, let setup {
                         Section {

@@ -293,7 +293,7 @@ private struct AppearancePage: View {
                     }
                     .disabled(count == 0)
                 } footer: {
-                    Text("Automatisch: aankomende reizen en de laatste reis groot, de rest als rij. Per reis kies je het ook in het menu van de reis.")
+                    Text("Automatisch: aankomende reizen en de laatste groot. Per reis te kiezen in het menu van de reis.")
                 }
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
@@ -318,7 +318,7 @@ private struct AppearancePage: View {
                     }
                     .padding(.vertical, 6)
                     .sensoryFeedback(.selection, trigger: mapStyle)
-                } header: { Text("Kaartstijl") } footer: { Text("Voor alle kaarten in de app. In de donkere stand worden de lichte stijlen vanzelf de donkere kaart.") }
+                } header: { Text("Kaartstijl") } footer: { Text("Voor alle kaarten. In het donker worden de lichte stijlen vanzelf donker.") }
             }
             .listRowBackground(Brand.raised)
         }

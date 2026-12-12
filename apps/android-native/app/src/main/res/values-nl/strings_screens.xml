@@ -150,7 +150,7 @@
     <string name="settings_track_gpx">GPX, voor apps en horloges</string>
     <string name="settings_track_kml">KML, voor Google Earth</string>
     <string name="settings_photo_cache">Foto-cache</string>
-    <string name="settings_photo_cache_hint">Bekeken foto\'s, zolang de app open is. Nu %1$s.</string>
+    <string name="settings_photo_cache_hint">Bekeken foto\'s blijven bewaard zolang de app open is. Nu %1$s.</string>
     <string name="settings_photo_cache_clear">Cache leegmaken</string>
     <string name="settings_photo_cache_clear_title">Cache leegmaken?</string>
     <string name="settings_photo_cache_clear_text">Ze worden opnieuw opgehaald als je ze bekijkt. Er gaat niets verloren.</string>

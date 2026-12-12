@@ -150,7 +150,7 @@
     <string name="settings_track_gpx">GPX, for apps and watches</string>
     <string name="settings_track_kml">KML, for Google Earth</string>
     <string name="settings_photo_cache">Photo cache</string>
-    <string name="settings_photo_cache_hint">Photos you looked at, while the app is open. %1$s now.</string>
+    <string name="settings_photo_cache_hint">Photos you looked at stay saved while the app is open. %1$s now.</string>
     <string name="settings_photo_cache_clear">Clear cache</string>
     <string name="settings_photo_cache_clear_title">Clear the cache?</string>
     <string name="settings_photo_cache_clear_text">They\'re fetched again when you look at them. Nothing is lost.</string>

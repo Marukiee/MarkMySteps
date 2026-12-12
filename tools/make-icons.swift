@@ -75,8 +75,9 @@ func write(_ image: CGImage, _ path: String) {
 /// Share of the icon the logo fills where it is seen: 62 percent on iOS, as before.
 let iosLogo: CGFloat = 0.62
 /// Of an Android layer (108 dp), only the middle 72 dp shows, and launchers may cut that to a 66 dp circle.
-/// 0.42 of the layer is 45 dp: the same 62 percent of the visible 72 dp, ring and all inside the circle.
-let androidLogo: CGFloat = 0.42
+/// 0.54 of the layer puts the ring at 51 dp across, 70 percent of the visible circle and inside the 66 dp
+/// safe zone (Mark, December 2026: 0.42 looked small in its round icon).
+let androidLogo: CGFloat = 0.54
 
 let args = CommandLine.arguments
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().path

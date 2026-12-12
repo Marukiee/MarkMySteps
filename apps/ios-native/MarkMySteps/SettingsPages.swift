@@ -61,7 +61,7 @@ struct PreferencesPage: View {
                         }
                     }
                 } header: { Text("Standaard vliegvelden") } footer: {
-                    Text("De eerste is je thuisvliegveld: de heenvlucht vertrekt er en vluchten bieden ze als eerste aan. Veeg naar rechts om er een thuis te maken.")
+                    Text("De eerste geldt als thuis. Veeg naar rechts om er een eerst te zetten.")
                 }
                 Section {
                     Picker("Tussenstops", selection: $stopsAlways) {
@@ -73,14 +73,14 @@ struct PreferencesPage: View {
                     .listRowInsets(EdgeInsets())
                     .sensoryFeedback(.selection, trigger: stopsAlways)
                 } header: { Text("Tussenstops op de globe") } footer: {
-                    Text("Bij uitlichten zie je de stops van de reis waar de globe naartoe draait; Altijd toont ze van elke reis.")
+                    Text("Bij de uitgelichte reis, of bij elke reis.")
                 }
                 // Your own dot is on the same globe (Mark): right under it, not down by route tracking.
                 Section {
                     Toggle(isOn: $selfOnHome) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Eigen locatie")
-                            Text("Je positie als stip op de globe, terwijl je een reis trackt. De app vraagt nooit los om je locatie.")
+                            Text("Je positie op de globe tijdens het tracken.")
                                 .font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
                         }
                     }
@@ -90,7 +90,7 @@ struct PreferencesPage: View {
                     Toggle(isOn: Binding(get: { !ownPhotosOnly }, set: { ownPhotosOnly = !$0 })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Foto's van reisgenoten meetellen")
-                            Text("Bij Reizigers telt een reis alle foto's van de dagen dat iemand mee was. Uit telt alleen wat jij zelf toevoegde.")
+                            Text("Voor het aantal foto's bij Reizigers.")
                                 .font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
                         }
                     }
@@ -158,7 +158,7 @@ struct ServicesPage: View {
             Button("Annuleren", role: .cancel) {}
             Button("Wisselen", role: .destructive) { switchServer() }
         } message: {
-            Text("De app praat daarna met \(confirmServer ?? ""). Je wordt uitgelogd en logt daar opnieuw in. Reizen op de oude server blijven daar.")
+            Text("Je wordt uitgelogd en logt in op \(confirmServer ?? ""). Reizen op de oude server blijven daar.")
         }
         .alert("Immich loskoppelen?", isPresented: $confirmOff) {
             Button("Annuleren", role: .cancel) {}
@@ -198,7 +198,7 @@ struct ServicesPage: View {
             }
         } header: { Text("Server") } footer: {
             if let serverError { Text(serverError).foregroundStyle(.red) }
-            else { Text("De server waarmee deze app praat. Een andere kiezen logt je uit; daarna log je daar opnieuw in.") }
+            else { Text("Waar je reizen staan. Wisselen logt je uit.") }
         }
         .animation(.calm, value: trimmed == Api.shared.base)
     }
@@ -258,7 +258,7 @@ struct ServicesPage: View {
             }
         } header: { Text("Immich") } footer: {
             if let note { Text(note.0).foregroundStyle(note.1 ? .red : Brand.inkSoft) }
-            else { Text("Maak een API-key in **Immich › Accountinstellingen › API-keys**. Hij wordt versleuteld opgeslagen. Het publieke adres opent je foto's vanuit de fotoviewer.") }
+            else { Text("Maak een API-key in **Immich › Accountinstellingen › API-keys**. Het publieke adres opent je foto's in de fotoviewer.") }
         }
     }
 
@@ -367,7 +367,7 @@ struct DataPage: View {
             Button("Terugzetten") { restore() }
         } message: {
             let n = (pendingRestore?["trips"] as? [Any])?.count ?? 0
-            Text("Deze back-up bevat \(n) \(n == 1 ? "reis" : "reizen"). Reizen die je al hebt blijven zoals ze zijn; de rest wordt toegevoegd.")
+            Text("Deze back-up bevat \(n) \(n == 1 ? "reis" : "reizen"). Wat je al hebt blijft zoals het is; de rest wordt toegevoegd.")
         }
         .confirmationDialog("Route exporteren als", isPresented: $askFormat, titleVisibility: .visible) {
             Button("GPX") { export("gpx") }
@@ -396,7 +396,7 @@ struct DataPage: View {
             Button { importKind = .backup } label: { Label("Terugzetten", systemImage: "arrow.up.doc") }.disabled(busy != nil)
         } header: { Text("Back-up") } footer: {
             if let backupNote { Text(backupNote.0).foregroundStyle(backupNote.1 ? .red : Brand.inkSoft) }
-            else { Text("Al je reizen, stops, routepunten en notities in één bestand, plus je instellingen. Foto's staan erin als verwijzing. Terugzetten voegt toe wat je nog niet hebt en laat bestaande reizen met rust.") }
+            else { Text("Je reizen, routes, notities en instellingen in één bestand. Terugzetten voegt alleen toe wat ontbreekt.") }
         }
     }
 
@@ -411,7 +411,7 @@ struct DataPage: View {
             .disabled(busy != nil)
         } header: { Text("Polarsteps importeren") } footer: {
             if let polarNote { Text(polarNote.0).foregroundStyle(polarNote.1 ? .red : Brand.inkSoft) }
-            else { Text("Vraag je export op via **[polarsteps.com](https://www.polarsteps.com/settings) › Settings › Privacy › Download my data** en kies de zip hier. Elke reis erin wordt aangemaakt met de volledige GPS-route.") }
+            else { Text("Vraag je export op via **[polarsteps.com](https://www.polarsteps.com/settings) › Settings › Privacy › Download my data** en kies de zip hier.") }
         }
     }
 
@@ -436,7 +436,7 @@ struct DataPage: View {
             .disabled(trackTrip == nil || busy != nil)
         } header: { Text("Route-bestanden") } footer: {
             if let trackNote { Text(trackNote.0).foregroundStyle(trackNote.1 ? .red : Brand.inkSoft) }
-            else { Text("Bewaar de route van een reis als GPX of KML, of voeg een track uit een ander apparaat toe aan een reis.") }
+            else { Text("Exporteer een reis als GPX of KML, of voeg een track van elders toe.") }
         }
     }
 
@@ -452,7 +452,7 @@ struct DataPage: View {
             }
             .disabled(cacheCleared)
         } header: { Text("Foto-cache") } footer: {
-            Text("Foto's worden bewaard zolang de app open is en opnieuw opgehaald als je ze bekijkt. Er gaat niets van je reizen verloren.")
+            Text("Bekeken foto's blijven bewaard zolang de app open is.")
         }
     }
 
@@ -744,7 +744,7 @@ struct AdminAccountsPage: View {
                     Button("Aanmaken") { create() }
                         .disabled(busy || newEmail.isEmpty || newName.isEmpty || newUsername.count < 3 || newTemp.count < 10)
                 } header: { Text("Account aanmaken") } footer: {
-                    Text(newTemp.isEmpty || newTemp.count >= 10 ? "Diegene kiest bij de eerste keer inloggen zelf een nieuw wachtwoord." : "Minstens 10 tekens")
+                    Text(newTemp.isEmpty || newTemp.count >= 10 ? "Met een tijdelijk wachtwoord, dat diegene bij het eerste inloggen zelf verandert." : "Minstens 10 tekens")
                 }
             }
             .listRowBackground(Brand.raised)
@@ -795,13 +795,13 @@ struct AdminAccountsPage: View {
     private var askMessage: String {
         guard let (a, u) = ask else { return "" }
         switch a {
-        case .reject: return "Diegene kan niet inloggen. Het account blijft bestaan, zodat dezelfde naam en e-mail niet meteen opnieuw gebruikt worden."
+        case .reject: return "Diegene kan niet inloggen. Naam en e-mail blijven bezet."
         case .reset: return "@\(u.username) wordt overal uitgelogd en kiest bij de volgende keer inloggen zelf een nieuw wachtwoord. Minstens 10 tekens."
-        case .twoFactor: return "@\(u.username) kan daarna weer inloggen met alleen een wachtwoord en wordt overal uitgelogd. Doe dit alleen als diegene telefoon en herstelcodes kwijt is."
+        case .twoFactor: return "@\(u.username) logt daarna in met alleen een wachtwoord. Doe dit alleen als diegene telefoon én herstelcodes kwijt is."
         case .delete: return "Account @\(u.username) wordt verwijderd, samen met hun eigen reizen en routes."
         case .admin: return meHasApp
-            ? "Een admin beheert alle accounts en de hele server. Vul de code uit je authenticator-app in, zodat zeker is dat jij het bent."
-            : "Een admin beheert alle accounts en de hele server. Vul je wachtwoord in, zodat zeker is dat jij het bent."
+            ? "Een admin beheert de hele server. Bevestig met de code uit je authenticator-app."
+            : "Een admin beheert de hele server. Bevestig met je wachtwoord."
         }
     }
 
