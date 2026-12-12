@@ -125,8 +125,9 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       Marokko en trok daarna een streep vanaf Schiphol). Een stip die het licht
       bereikt zwelt op en geeft een ring, na een landing even later en zolang het
       licht er staat; een vliegtuig in de lucht vliegt door als je een andere reis
-      kiest. De rand om gezichten op een kaart heeft de lichte kleur van de lijn.
-      Android en iPhone; het web deed dit al.
+      kiest. Licht en ringen: Android en iPhone (het web deed dit al). De rand
+      om gezichten op een kaart heeft de lichte kleur van de lijn, op web,
+      Android en iPhone.
 
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
       de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en

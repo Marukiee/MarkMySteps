@@ -682,9 +682,10 @@
   margin-left: -13px;
 }
 
+/* The ring is the light colour of the trip's line (set on .trip-card-members), as in the apps; white without one. */
 .member-dot {
   position: relative;
-  border: 2px solid #fff;
+  border: 2px solid var(--face-ring, #fff);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
 }
 
@@ -698,7 +699,7 @@
   display: grid;
   place-content: center;
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 2px solid var(--face-ring, #fff);
   background: rgb(255 255 255 / 0.22);
   backdrop-filter: blur(4px);
   font-size: 0.62rem;

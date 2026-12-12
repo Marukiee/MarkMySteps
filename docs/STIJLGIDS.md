@@ -173,6 +173,16 @@ Vaste maten die Mark goedkeurde:
 - Een getal dat verandert terwijl je kijkt rolt naar de nieuwe waarde (omhoog
   bij meer, omlaag bij minder, 420 ms). Niet meteen bij het openen van een
   pagina: wacht tot de pagina staat (ongeveer 900 ms na openen).
+- Licht over een reis op de wereldbol (web GlobeBackdrop is de bron, de apps
+  volgen het precies): het licht volgt de reis in de volgorde die de server
+  geeft (journey), niet een gok op basis van aansluitende lijnen. Het wacht na
+  een landing 2,7 s, bij een overstap 0,45 s, voor vertrek 0,8 s en aan het
+  eind 1,5 s. Een stip die het licht bereikt zwelt op (sinus, tot 1,5 keer voor
+  een stop, 1,4 keer voor een plaats) en geeft een ring van 0,95 s die naar
+  buiten vervaagt; na een landing komt de eerste ring 420 ms later, en zolang
+  het licht er stilstaat volgen er meer. Kies je midden in een vlucht een
+  andere reis, dan vliegt het vliegtuig met een stukje condensstreep door tot
+  zijn vliegveld.
 
 ## 4. Haptiek
 

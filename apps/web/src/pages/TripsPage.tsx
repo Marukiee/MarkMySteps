@@ -1,4 +1,5 @@
 import {
+  CSSProperties,
   FormEvent,
   Fragment,
   MouseEvent,
@@ -19,7 +20,7 @@ import { GlobeBackdrop } from '../components/GlobeBackdrop';
 import { LogoMark } from '../components/Logo';
 import { Icon } from '../components/Icon';
 import { AppMenu, MENU_CLOSE_MS, MENU_PICK_HOLD_MS, type MenuEntry } from '../components/AppMenu';
-import { coverGradient, formatDate, tripCoverBg } from '../lib/colors';
+import { coverGradient, formatDate, legibleColor, tripCoverBg } from '../lib/colors';
 import { useCoverTone } from '../lib/coverTone';
 import { cardTone } from '../lib/vibe';
 import {
@@ -993,7 +994,12 @@ function TripCard({
               {trip.distanceKm.toLocaleString(intlLocale())} {t('common.km')}
             </span>
           )}
-          <TripCardMembers members={trip.members} ownerId={trip.ownerId} tripId={trip.id} />
+          <TripCardMembers
+            members={trip.members}
+            ownerId={trip.ownerId}
+            tripId={trip.id}
+            ring={coverTone ?? trip.color ? legibleColor((coverTone ?? trip.color)!, true) : tone}
+          />
         </div>
 
         {menuEl}
@@ -1068,10 +1074,13 @@ function TripCardMembers({
   members,
   ownerId,
   tripId,
+  ring,
 }: {
   members: Trip['members'];
   ownerId: string;
   tripId: string;
+  /** The ring round each face: the light colour of the trip's line, as in the apps. */
+  ring?: string;
 }) {
   const navigate = useNavigate();
   // The faces are the travellers, yourself included; guests only look along (as in the apps).
@@ -1085,6 +1094,7 @@ function TripCardMembers({
     <button
       type="button"
       className="trip-card-members"
+      style={ring ? ({ '--face-ring': ring } as CSSProperties) : undefined}
       aria-label={t('trips.card.people')}
       onClick={(e) => {
         // The whole card is already a link to the trip; without this the card
