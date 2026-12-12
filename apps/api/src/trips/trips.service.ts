@@ -286,9 +286,15 @@ const FLIGHT_MATCH_KM = 120;
  *
  * A phone that kept a fix through the flight leaves no gap, and then the light
  * simply follows the real path it recorded — which is the truth of it anyway.
+ *
+ * A planned flight that fills no gap but leaves where the recording stops (it
+ * was switched off at the gate) is the way home, and one that lands where the
+ * recording starts is the way out: they go at that end. Left out, the plane
+ * never flew home after the last stop.
  */
-function trackedJourney(line: [number, number][], flights: [number, number][][]): JourneyLeg[] {
+export function trackedJourney(line: [number, number][], flights: [number, number][][]): JourneyLeg[] {
   const journey: JourneyLeg[] = [];
+  const used = new Set<[number, number][]>();
   let run: [number, number][] = line.length > 0 ? [line[0]!] : [];
   const closeRun = () => {
     if (run.length >= 2) journey.push({ flight: false, points: run });
@@ -309,10 +315,32 @@ function trackedJourney(line: [number, number][], flights: [number, number][][])
         kmLngLat(start, from) < FLIGHT_MATCH_KM && kmLngLat(end, to) < FLIGHT_MATCH_KM
       );
     });
+    if (planned) used.add(planned);
     journey.push({ flight: !!planned, points: planned ?? [from, to] });
     run = [to];
   }
   closeRun();
+  // Only at an end that is on the ground: a recording that already starts (or
+  // ends) with a flight has its way out (or home).
+  const first = line[0];
+  const last = line[line.length - 1];
+  const openStart = journey.length > 0 && !journey[0]!.flight;
+  const openEnd = journey.length > 0 && !journey[journey.length - 1]!.flight;
+  if (first && last) {
+    const before: JourneyLeg[] = [];
+    const after: JourneyLeg[] = [];
+    for (const f of flights) {
+      if (used.has(f) || f.length < 2) continue;
+      // A flight between the two ends (recorded from arrival, driven home)
+      // goes to the end it is nearest.
+      const toEnd = openEnd ? kmLngLat(f[0]!, last) : Infinity;
+      const toStart = openStart ? kmLngLat(f[f.length - 1]!, first) : Infinity;
+      if (toEnd < FLIGHT_MATCH_KM && toEnd <= toStart) after.push({ flight: true, points: f });
+      else if (toStart < FLIGHT_MATCH_KM) before.push({ flight: true, points: f });
+    }
+    journey.unshift(...before);
+    journey.push(...after);
+  }
   return journey;
 }
 
