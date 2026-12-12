@@ -7,6 +7,7 @@ import land110m from 'world-atlas/land-110m.json';
 import type { Trip } from '../api/types';
 import { airportByCode } from '../lib/airports';
 import { withEndFlights } from '../lib/endFlights';
+import { pickCardSide } from '../lib/cardSide';
 import { getDefaultAirports, getGlobeStops, type GlobeStopsMode } from '../lib/prefs';
 import './globe.css';
 import { localToday } from '../lib/tripDays';
@@ -140,6 +141,8 @@ export function GlobeBackdrop({
 
     // Per-trip label opacity, eased across frames for a soft pop-in.
     const labelOpacity = new Map<string, number>();
+    // The side each card was given, kept once it is plain to see so it never swaps sides on screen.
+    const cardSides = new Map<string, { side: 1 | -1; locked: boolean }>();
     // When each trip first showed up. Trips arrive a beat after the page (the
     // list is fetched), so they ease in with a small per-trip stagger instead of
     // snapping onto the globe all at once.
@@ -1766,7 +1769,40 @@ export function GlobeBackdrop({
         // To the right of the dot, or the left when it fits there and not on the right; clamped only as a last resort.
         const fitsRight = projected[0] + off + pw <= w - margin;
         const fitsLeft = projected[0] - off - pw >= margin;
-        const pointSide = fitsRight ? 1 : fitsLeft ? -1 : w - projected[0] >= projected[0] ? 1 : -1;
+        // The side the trip's own flights and route leave free; else right, as before.
+        let held = cardSides.get(trip.id);
+        const visibleNow = showIds.has(trip.id) || (labelOpacity.get(trip.id) ?? 0) > 0.03;
+        if (visibleNow && (!held || !held.locked)) {
+          const runs: [number, number][][] = [];
+          const addRun = (pts: [number, number][], arcDeg?: number) => {
+            let cur: [number, number][] = [];
+            pts.forEach((p, i) => {
+              const sp = arcDeg === undefined ? projection(p) : flightPoint(p, i / (pts.length - 1), arcDeg);
+              if (sp) cur.push([sp[0], sp[1]]);
+              else {
+                if (cur.length >= 2) runs.push(cur);
+                cur = [];
+              }
+            });
+            if (cur.length >= 2) runs.push(cur);
+          };
+          for (const itin of trip.flights ?? []) {
+            for (let k = 1; k < itin.length; k++) addRun(greatCircle(itin[k - 1]!, itin[k]!), distance(itin[k - 1]!, itin[k]!));
+          }
+          for (const seg of trip.path ?? []) addRun(seg);
+          const lean = pickCardSide(runs, projected, off, 150 * dpr, 20 * dpr);
+          held = { side: lean === 0 ? 1 : lean, locked: false };
+          cardSides.set(trip.id, held);
+        }
+        const wantSide = held?.side ?? 1;
+        const pointSide =
+          wantSide > 0
+            ? fitsRight || !fitsLeft
+              ? 1
+              : -1
+            : fitsLeft || !fitsRight
+              ? -1
+              : 1;
         let px = pointSide > 0 ? projected[0] + off : projected[0] - off - pw;
         px = Math.max(margin, Math.min(px, w - pw - margin));
         const collides = overlaps({ x: px, y: projected[1] - 17 * dpr, w: pw, h: ph });
@@ -1776,7 +1812,11 @@ export function GlobeBackdrop({
         // Eases IN noticeably slower than it fades out: appearing was a pop.
         const next = cur + (target - cur) * (target > cur ? 0.055 : 0.13);
         labelOpacity.set(trip.id, next);
-        if (next < 0.03) continue;
+        if (next < 0.03) {
+          cardSides.delete(trip.id);
+          continue;
+        }
+        if (next > 0.08 && held) held.locked = true;
         // The card sits still; the growth below is what carries it into place.
         const py = Math.max(margin, Math.min(projected[1] - 8 * dpr, h - ph - margin));
         if (next > 0.5) placed.push({ x: px, y: py, w: pw, h: ph });

@@ -437,12 +437,17 @@ export class UsersService {
       const tripStart = km;
       km += plan.extras.filter((e) => inside(e.day)).reduce((sum, e) => sum + e.km, 0);
 
+      // One traveller's line, as on the trip itself (TripsService.getStats):
+      // everyone's points in one line zigzag between phones and count double.
       const [tracked] = await this.prisma.$queryRaw<{ meters: number | null }[]>`
         SELECT ST_Length(ST_MakeLine(geom ORDER BY "recordedAt")::geography) AS meters
         FROM location_points
         WHERE "tripId" = ${trip.id}::uuid
           AND "recordedAt" >= ${new Date(`${from}T00:00:00Z`)}
           AND "recordedAt" < ${new Date(`${addDays(to, 1)}T00:00:00Z`)}
+        GROUP BY "userId"
+        ORDER BY COUNT(*) DESC, "userId"
+        LIMIT 1
       `;
       km += (tracked?.meters ?? 0) / 1000;
       // Often one person takes the pictures for everyone.

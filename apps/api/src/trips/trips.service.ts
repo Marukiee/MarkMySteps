@@ -419,11 +419,18 @@ export class TripsService {
     if (trips.length === 0) return [];
 
     // One grouped query for route distance per trip (cheap panel stat).
+    // One traveller's line, the one who recorded the most: everyone's points
+    // in one line by time zigzag between phones whose tracks do not line up
+    // (Afrikatrip: Marrakesh to Rabat and straight back, twice), which drew a
+    // stray line on the globe and counted the stretch double (Mark). The trip
+    // page draws each traveller apart and was right all along.
     const distances = await this.prisma.$queryRaw<{ tripId: string; meters: number | null }[]>`
-      SELECT "tripId", ST_Length(ST_MakeLine(geom ORDER BY "recordedAt")::geography) AS meters
+      SELECT DISTINCT ON ("tripId") "tripId",
+             ST_Length(ST_MakeLine(geom ORDER BY "recordedAt")::geography) AS meters
       FROM location_points
       WHERE "tripId" = ANY(${trips.map((t) => t.id)}::uuid[])
-      GROUP BY "tripId"
+      GROUP BY "tripId", "userId"
+      ORDER BY "tripId", COUNT(*) DESC, "userId"
     `;
     // Tracked kilometres only; the plan's own extras are added once the stops
     // are read below, so the card says what the trip's page says (getStats).
@@ -437,11 +444,12 @@ export class TripsService {
     // home screen asks for every trip at once, so the line has to stay cheap.
     const tripIds = trips.map((t) => t.id);
     const routeRows = await this.prisma.$queryRaw<{ tripId: string; geojson: string | null }[]>`
-      SELECT "tripId",
+      SELECT DISTINCT ON ("tripId") "tripId",
              ST_AsGeoJSON(ST_Simplify(ST_MakeLine(geom ORDER BY "recordedAt"), 0.05)) AS geojson
       FROM location_points
       WHERE "tripId" = ANY(${tripIds}::uuid[])
-      GROUP BY "tripId"
+      GROUP BY "tripId", "userId"
+      ORDER BY "tripId", COUNT(*) DESC, "userId"
     `;
     const routeByTrip = new Map<string, [number, number][]>();
     for (const row of routeRows) {
@@ -719,12 +727,16 @@ export class TripsService {
   async getStatsUnchecked(tripId: string): Promise<TripStats> {
     const trip = await this.prisma.trip.findUniqueOrThrow({ where: { id: tripId } });
 
+    // The same traveller as the trips list and the globe (listForUser).
     const [distanceRow] = await this.prisma.$queryRaw<{ meters: number | null }[]>`
       SELECT ST_Length(
         ST_MakeLine(geom ORDER BY "recordedAt")::geography
       ) AS meters
       FROM location_points
       WHERE "tripId" = ${tripId}::uuid
+      GROUP BY "userId"
+      ORDER BY COUNT(*) DESC, "userId"
+      LIMIT 1
     `;
 
     const [photoCount, stopCountries, orderedStops] = await Promise.all([

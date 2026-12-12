@@ -685,6 +685,10 @@ private fun TouringGlobe(
                 val step = 8f * density
                 val room = floor((max(proj.px, box[0] - proj.px) - (9f + NAME_CARD_POINT + 6f) * density) / step) * step
                 if (room != cardRoom.floatValue) cardRoom.floatValue = room
+                // Until the card is there to be seen, which side leaves the trip's own flights and route clear.
+                if (motion.cardVisible && motion.cardOpacity <= CARD_SIDE_LOCK) {
+                    motion.cardPref = cardSidePick(currentScene, id, proj, density, motion.cardX, motion.cardY)
+                }
             }
             val shownTour = id?.let { i -> currentTrips.firstOrNull { it.id == i } }
             val shown = shownTour?.trip
@@ -904,6 +908,32 @@ private class PinFrame {
     }
 }
 
+/** Opacity from which a card keeps its side: it is plain to see by then, and moving would be a jump. */
+private const val CARD_SIDE_LOCK = 0.08f
+
+/** [CardSide.pick] for a trip's flight bows and route as they are on screen this frame; the projection is left changed. */
+private fun cardSidePick(scene: GlobeScene, id: String, proj: Ortho, density: Float, dotX: Float, dotY: Float): Int {
+    val runs = ArrayList<FloatArray>()
+    // One line may leave the near side and come back: it is cut where it is not seen.
+    fun add(pts: DoubleArray, lift: DoubleArray?) {
+        var cur = FloatArray(pts.size)
+        var n = 0
+        for (i in 0 until pts.size / 2) {
+            if (proj.project(pts[i * 2], pts[i * 2 + 1], lift?.get(i) ?: 0.0)) {
+                cur[n++] = proj.px
+                cur[n++] = proj.py
+            } else {
+                if (n >= 4) runs += cur.copyOf(n)
+                n = 0
+            }
+        }
+        if (n >= 4) runs += cur.copyOf(n)
+    }
+    for (b in scene.bows) if (id in b.tripIds) add(b.pts, b.lift)
+    for (r in scene.runs) if (r.trip.id == id) add(r.pts, null)
+    return CardSide.pick(runs, dotX, dotY, (9f + NAME_CARD_POINT) * density, 150f * density, 20f * density)
+}
+
 /** How far photo [index] has come out: one after the other, after the name card. */
 private fun pinShown(motion: GlobeMotion, index: Int) = ((motion.cardOpacity - 0.22f - index * 0.13f) / 0.42f).coerceIn(0f, 1f)
 
@@ -997,6 +1027,8 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
     }
     // 0 = not chosen yet, 1 = right, -1 = left. State, so the point is drawn again on the other side when it moves.
     val side = remember(trip.id) { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The side is open to the trip's own lines (motion.cardPref) until the card is plain to see, then kept.
+    val locked = remember(trip.id) { BooleanArray(1) }
     Column(
         Modifier
             .layout { measurable, constraints ->
@@ -1016,13 +1048,19 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                     val cardY = motion.cardY
                     val fitsLeft = cardX - off - p.width >= margin
                     val fitsRight = cardX + off + p.width <= w - margin
-                    if (side.intValue == 0) {
+                    if (!locked[0]) {
+                        // The side with the least of the trip's own lines under it, else away from the rest of the trip.
+                        val want = when {
+                            motion.cardTripId != trip.id || motion.cardPref == 0 -> if (awayLeft) -1 else 1
+                            else -> motion.cardPref
+                        }
                         side.intValue = when {
-                            awayLeft && fitsLeft -> -1
-                            !awayLeft && fitsRight -> 1
+                            want < 0 && fitsLeft -> -1
+                            want > 0 && fitsRight -> 1
                             fitsRight -> 1
                             else -> -1
                         }
+                        if (motion.cardTripId == trip.id && motion.cardOpacity > CARD_SIDE_LOCK) locked[0] = true
                     }
                     // The camera can move the dot after the side was chosen (it zooms in on the trip): when the card no
                     // longer fits there it would slide over its own dot and point at nothing (Mark), so it goes to the

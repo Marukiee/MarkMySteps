@@ -540,7 +540,8 @@ final class GlobeMotion {
     var cardVisible = false
     /// The card's width once it has been laid out, so the side can be checked before it is seen.
     var cardWidth: CGFloat = 0
-    var cardSideChecked = false
+    /// Kept once the card is plain to see: until then the side follows the trip's lines as the camera settles.
+    var cardSideLocked = false
 
     /// Close up (the guest home, Mark): the trip on the ground, not the flight from home, with the camera in far
     /// enough to see the trip itself. The account home keeps the wider look.
@@ -830,7 +831,7 @@ final class GlobeMotion {
         if activeId != cardTripId {
             // Fold the old card away first; the new one opens once it is gone.
             cardOpacity += (0 - cardOpacity) * perFrame(0.13)
-            if cardOpacity < 0.03 { cardTripId = activeId; cardOpacity = 0; cardSide = 0; cardWidth = 0; cardSideChecked = false }
+            if cardOpacity < 0.03 { cardTripId = activeId; cardOpacity = 0; cardSide = 0; cardWidth = 0; cardSideLocked = false }
         } else if cardTripId != nil {
             let target: Double = cardVisible ? 1 : 0
             // Eases in slower than it fades out: appearing was a pop.
@@ -1271,6 +1272,22 @@ struct GlobeHero<Overlay: View>: View {
         motion.tap(best?.0)
     }
 
+    /// The trip's flight bows and route as they are on screen now, cut where they go round the back.
+    private static func cardLines(_ scene: GlobeScene, _ id: String, _ proj: Ortho) -> [[CGPoint]] {
+        var out: [[CGPoint]] = []
+        func add(_ pts: [LonLat], _ lifts: [Double]?) {
+            var cur: [CGPoint] = []
+            for (i, p) in pts.enumerated() {
+                let (pt, near) = proj.project(p.lon, p.lat, lift: lifts?[i] ?? 0)
+                if near { cur.append(pt) } else { if cur.count >= 2 { out.append(cur) }; cur = [] }
+            }
+            if cur.count >= 2 { out.append(cur) }
+        }
+        for b in scene.bows where b.tripIds.contains(id) { add(b.pts, b.lifts) }
+        for r in scene.runs where r.trip.id == id { add(r.pts, nil) }
+        return out
+    }
+
     /// The name card of the trip on show: it unfolds from the trip's dot, on the side away from the rest of the
     /// trip, and opens the trip on a tap. Small, with a point towards its dot instead of a dot of its own, and never
     /// over the dot (Mark): it goes to the other side when it does not fit, and a long name is cut short so it
@@ -1284,15 +1301,21 @@ struct GlobeHero<Overlay: View>: View {
             let _ = motion.cardVisible = near
             let gap: CGFloat = 9, margin: CGFloat = 8
             let _ = {
-                if motion.cardSide == 0 {
+                // Open until the card is plain to see, then kept, so it never swaps sides on screen.
+                guard !motion.cardSideLocked else { return }
+                // The side the trip's own flights and route leave free; else away from the rest of the trip.
+                var want: CGFloat = 0
+                let lean = CardSide.pick(runs: Self.cardLines(scene, id, proj), dot: pt, gap: gap, reach: 150, halfH: 20)
+                if lean != 0 { want = CGFloat(lean) } else {
                     let (c, _) = proj.project(tour.centre.lon, tour.centre.lat)
-                    motion.cardSide = c.x >= pt.x ? -1 : 1
+                    want = c.x >= pt.x ? -1 : 1
                 }
                 // Measured (still invisible, it fades in from nothing): the other side when it does not fit here.
-                if !motion.cardSideChecked, motion.cardWidth > 0 {
-                    motion.cardSideChecked = true
-                    motion.cardSide = NameCard.side(prefer: motion.cardSide, dotX: pt.x, width: motion.cardWidth, screen: size.width, gap: gap, margin: margin)
+                if motion.cardWidth > 0 {
+                    want = NameCard.side(prefer: want, dotX: pt.x, width: motion.cardWidth, screen: size.width, gap: gap, margin: margin)
                 }
+                if want != motion.cardSide { motion.cardSide = want }
+                if motion.cardOpacity > CardSide.lock { motion.cardSideLocked = true }
             }()
             let o = motion.cardOpacity
             let side = motion.cardSide == 0 ? 1 : motion.cardSide
@@ -1346,6 +1369,38 @@ enum NameCard {
         let fitsLeft = dotX - gap - width >= margin
         if prefer > 0 { return fitsRight || !fitsLeft ? 1 : -1 }
         return fitsLeft || !fitsRight ? -1 : 1
+    }
+}
+
+/// Which side of its dot the name card goes, so it hides as little as possible of the trip's own lines.
+enum CardSide {
+    /// Opacity from which a card keeps its side: it is plain to see by then, and moving would be a jump.
+    static let lock = 0.08
+
+    /// The card is a `reach` wide, 2 * `halfH` tall box starting `gap` from the dot on one side; the side with less
+    /// of `runs` (the trip's lines on screen) under that box wins (-1 left, 1 right). 0 when nothing is near or the
+    /// two are about equal: the caller's own rule decides then.
+    static func pick(runs: [[CGPoint]], dot: CGPoint, gap: CGFloat, reach: CGFloat, halfH: CGFloat) -> Int {
+        let step = max(1, reach / 60)
+        var left: CGFloat = 0, right: CGFloat = 0
+        for run in runs where run.count >= 2 {
+            for i in 1..<run.count {
+                let a = run[i - 1], b = run[i]
+                let len = hypot(b.x - a.x, b.y - a.y)
+                let n = max(1, Int((len / step).rounded(.up)))
+                let piece = len / CGFloat(n)
+                for k in 0..<n {
+                    let t = (CGFloat(k) + 0.5) / CGFloat(n)
+                    let x = a.x + (b.x - a.x) * t - dot.x, y = a.y + (b.y - a.y) * t - dot.y
+                    if abs(y) > halfH { continue }
+                    if x >= gap && x <= gap + reach { right += piece }
+                    else if -x >= gap && -x <= gap + reach { left += piece }
+                }
+            }
+        }
+        // About equal (or both clear): not worth moving the card for.
+        if abs(left - right) <= reach * 0.05 { return 0 }
+        return left < right ? -1 : 1
     }
 }
 

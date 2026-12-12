@@ -786,6 +786,8 @@ internal class GlobeMotion(startLon: Double) {
     var cardVisible = false
     var cardX = 0f
     var cardY = 0f
+    /** The side the trip's own lines leave free (-1 left, 1 right, 0 no clear answer), set by Globe.kt until the card shows. */
+    var cardPref = 0
 
     private fun stepCard(activeId: String?, dt: Double) {
         if (activeId != cardTripId) {
@@ -794,6 +796,7 @@ internal class GlobeMotion(startLon: Double) {
             if (cardOpacity < 0.03f) {
                 cardTripId = activeId
                 cardOpacity = 0f
+                cardPref = 0
             }
         } else if (cardTripId != null) {
             val target = if (cardVisible) 1f else 0f
@@ -804,6 +807,44 @@ internal class GlobeMotion(startLon: Double) {
 
     /** A per-frame lerp factor from the web's 60 Hz loop, made frame-rate independent. */
     private fun perFrame(k: Double, dt: Double): Float = (1 - (1 - k).pow(dt * 60)).toFloat()
+}
+
+/** Which side of its dot the name card goes, so it hides as little as possible of the trip's own lines. */
+internal object CardSide {
+    /**
+     * [runs] are the trip's lines on screen (flight bows, route), each a flat x, y list. The card is a [reach] wide
+     * and 2 * [halfH] tall box that starts [gap] from the dot ([dx], [dy]) on one side; the side with less line
+     * under that box wins (-1 left, 1 right). 0 when nothing is near or the two are about equal: the caller's own
+     * rule decides then.
+     */
+    fun pick(runs: List<FloatArray>, dx: Float, dy: Float, gap: Float, reach: Float, halfH: Float): Int {
+        val step = max(1f, reach / 60f)
+        var left = 0f
+        var right = 0f
+        for (run in runs) {
+            var i = 2
+            while (i + 1 < run.size) {
+                val x0 = run[i - 2]
+                val y0 = run[i - 1]
+                val x1 = run[i]
+                val y1 = run[i + 1]
+                val n = max(1, kotlin.math.ceil(hypot(x1 - x0, y1 - y0) / step).toInt())
+                val piece = hypot(x1 - x0, y1 - y0) / n
+                for (k in 0 until n) {
+                    val t = (k + 0.5f) / n
+                    val x = (x0 + (x1 - x0) * t) - dx
+                    val y = (y0 + (y1 - y0) * t) - dy
+                    if (abs(y) > halfH) continue
+                    if (x >= gap && x <= gap + reach) right += piece
+                    else if (-x >= gap && -x <= gap + reach) left += piece
+                }
+                i += 2
+            }
+        }
+        // About equal (or both clear): not worth moving the card for.
+        if (abs(left - right) <= reach * 0.05f) return 0
+        return if (left < right) -1 else 1
+    }
 }
 
 /** How the light's tail follows its head (see GlobeMotion.tailDist). */
