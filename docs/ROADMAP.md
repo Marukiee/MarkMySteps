@@ -77,6 +77,16 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
+      Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
+      eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar
+      de reisgenoot die er het langst op staat. De laatste beheerder kan het
+      niet. Server `POST /api/users/me/delete`. Rode randknop leest nu ook in
+      donker op het web.
+- [x] Deellinks op markmysteps.nl (12 dec, docs/VOLGEN.md 9b): `SHARE_URL`
+      en `SERVER_URL` op de server; apps volgen via het vaste serveradres.
+      Mark: domein in Cloudflare, tunnel erbij, dan de twee regels in .env.
+
 - [x] Deelpagina opgeknapt (10 dec): zelfde omslagkaart en tegels in de
       omslagkleur als de reispagina, kaart met fotopins en stops (die
       ontbraken: pins werden nooit gezet, stopstijlen stonden alleen bij de

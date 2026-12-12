@@ -189,6 +189,18 @@ iOS gebruikt Nederlandse teksten direct in de code, zoals de rest van de iOS-app
   Domains aan voor de App ID in het Apple-portaal en geeft de Team ID voor `apple-app-site-association`
   (env `APPLE_APP_ID` op de server, vorm `TEAMID.nl.markmaaktmedia.markmysteps.next`).
 
+## 9b. Deellinks op een eigen domein (12 dec)
+
+- **Server:** `SHARE_URL` (bijvoorbeeld `https://markmysteps.nl`) zet nieuwe deellinks op dat adres; zonder
+  blijft het het pad `/s/slug` op het eigen adres. `SERVER_URL` is het vaste adres van de server (het adres
+  dat altijd blijft); de server geeft het mee als `server` bij `GET /api/share/:slug/info` en
+  `POST /api/share/:slug/session`. Zet ze samen, en pas als het nieuwe domein echt werkt.
+- **Apps:** volgen gaat via `server` uit dat antwoord (`FollowLink.home` op Android, `FollowLogic.home` op
+  de iPhone), niet via het adres van de link. Valt het deeldomein ooit weg, dan blijft een gevolgde reis
+  werken. Een link die al via het vaste adres gevolgd wordt, telt als dezelfde reis.
+- **Android App Links:** het intent-filter kent `linkHost` en `shareHost` (standaard `markmysteps.nl`, aan
+  te passen in `local.properties`). Op de iPhone komen Universal Links pas met de Associated Domains (9).
+
 ## 10. Ronde 2 (Mark, 10 dec, na de eerste screenshots)
 
 1. **Inlogscherm: de keuze bovenin.** Direct onder het logo en de zin een verbonden knoppengroep met drie

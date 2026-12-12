@@ -1,4 +1,4 @@
-- Licht op de wereldbol als vroeger
-- Ringen bij aankomst op de bol
-- Vliegtuig vliegt weer naar huis
-- Rand om gezichten in reiskleur
+- Account helemaal verwijderen onder Account
+- Deellinks openen ook op markmysteps.nl
+- Volgen blijft werken op vast adres
+- Tegels op de reispagina gelijk verdeeld

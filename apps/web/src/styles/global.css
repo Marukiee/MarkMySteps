@@ -513,6 +513,17 @@ textarea {
   background: #fbeae4;
 }
 
+/* In dark the light red was too faint on a card; the theme's own danger red reads. The filled red in a
+   confirm dialog keeps its own colours (:not). */
+:root[data-theme='dark'] .btn-danger:not(.confirm-actions .btn-danger) {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+:root[data-theme='dark'] .btn-danger:not(.confirm-actions .btn-danger):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
 /* ---------- Forms ---------- */
 
 .field {
@@ -563,7 +574,8 @@ textarea {
 }
 
 .error-text {
-  color: #b3402a;
+  /* The same red in light; in dark the theme's lighter red, so it reads on a card. */
+  color: var(--danger);
   font-size: 0.88rem;
 }
 

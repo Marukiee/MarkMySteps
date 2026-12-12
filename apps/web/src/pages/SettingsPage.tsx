@@ -747,12 +747,16 @@ function DeleteAccountCard() {
 
   return (
     <section className="card settings-card">
-      <h2>{t('settings.profile.delete.heading')}</h2>
+      <h2>
+        <Icon name="trash" size={18} /> {t('settings.profile.delete.heading')}
+      </h2>
       <p className="muted">{t('settings.profile.delete.hint')}</p>
       {error && <p className="error-text">{error}</p>}
-      <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>
-        <Icon name="trash" size={16} /> {t('settings.profile.delete.button')}
-      </button>
+      <div className="settings-actions">
+        <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>
+          {t('settings.profile.delete.button')}
+        </button>
+      </div>
     </section>
   );
 }
