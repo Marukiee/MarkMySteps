@@ -30,7 +30,27 @@ private let ringSeconds = 0.95
 private let ribbonMinDeg = 1.2
 private let pauseDeg = 1.2
 private let legJoinDeg = 0.8
+/// Within this of where a journey starts or stops (about 120 km, as on the server), a planned flight lands or leaves there.
+private let endFlightDeg = 1.08
 private let flyGapDeg = 3.5
+
+/// The server's order, with a planned flight it left out put at the end it belongs to, as the server does now too:
+/// one that leaves where the journey stops on the ground is the way home, one that lands where it starts on the ground
+/// the way out. A recording switched off at the gate had no flight home, so the plane never flew back.
+func withEndFlights(_ journey: [Trip.JourneyPart], _ flights: [[LonLat]]) -> [Trip.JourneyPart] {
+    guard let head = journey.first, let tail = journey.last, let first = head.points.first, let last = tail.points.last else { return journey }
+    let known = journey.filter { $0.flight && $0.points.count >= 2 }
+    var before: [Trip.JourneyPart] = [], after: [Trip.JourneyPart] = []
+    for f in flights where f.count >= 2 {
+        if known.contains(where: { Geo.angle($0.points[0], f[0]) < 0.1 && Geo.angle($0.points[$0.points.count - 1], f[f.count - 1]) < 0.1 }) { continue }
+        // A flight between the two ends (recorded from arrival, driven home) goes to the end it is nearest.
+        let toEnd = tail.flight ? .infinity : Geo.angle(f[0], last)
+        let toStart = head.flight ? .infinity : Geo.angle(f[f.count - 1], first)
+        if toEnd < endFlightDeg && toEnd <= toStart { after.append(Trip.JourneyPart(flight: true, points: f)) }
+        else if toStart < endFlightDeg { before.append(Trip.JourneyPart(flight: true, points: f)) }
+    }
+    return before + journey + after
+}
 
 // MARK: Journey
 
@@ -117,7 +137,7 @@ final class TourTrip {
         anchor = trip.marker ?? trip.route.first { !HomeAirports.contains($0) } ?? trip.stops.first?.at ?? trip.route.first ?? Demo.homeAirport
         var hits = [anchor]
         for s in segments { hits += s }
-        hits += trip.stops.map(\.at)
+        hits += trip.stopDots
         for f in flights { for p in [f[0], f[f.count - 1]] where !HomeAirports.contains(p) { hits.append(p) } }
         hitPoints = hits
 
@@ -144,7 +164,7 @@ final class TourTrip {
             // The order the server walked the trip in is taken as it is, as on the web: it knows, and guessing from
             // matching ends goes wrong when a recording starts at the airport (the Afrikatrip flew to Morocco first).
             var ordered: [JourneyLeg] = []
-            for part in trip.journey {
+            for part in withEndFlights(trip.journey, flights) {
                 let pts = part.points
                 if part.flight {
                     // Each hop on its own: a layover is a place the plane touches down, not one it flies over.
@@ -250,12 +270,20 @@ final class TourTrip {
     }
 
     /// How far into the journey a dot at lon, lat sits, or nil when it is not on it. The earliest point that comes
-    /// within 1.2 degrees, not the nearest: a flight leaving a city curves back over it, and that later point would
-    /// have the ring come long after the plane had left.
+    /// near it, not the nearest: a flight leaving a city curves back over it, and that later point would have the ring
+    /// come long after the plane had left. Near is within 0.6 degrees, or a little further than the journey ever comes
+    /// (up to 1.2) for a dot off the route. Not 1.2 for all: Agrigento counted as reached when the plane landed at
+    /// Palermo, and rang at the same moment as Palermo itself.
     func distOf(_ lon: Double, _ lat: Double) -> Double? {
         let la = lat * Geo.rad, lo = lon * Geo.rad
         let x = cos(la) * cos(lo), y = cos(la) * sin(lo), z = sin(la)
-        let near = cos(1.2 * Geo.rad)
+        var closest = -2.0
+        for i in stride(from: 0, to: marks.count, by: 4) {
+            closest = max(closest, marks[i] * x + marks[i + 1] * y + marks[i + 2] * z)
+        }
+        let closestDeg = acos(min(1, max(-1, closest))) / Geo.rad
+        guard closestDeg <= 1.2 else { return nil }
+        let near = cos(min(1.2, max(0.6, closestDeg + 0.3)) * Geo.rad)
         var at: Double?
         for i in stride(from: 0, to: marks.count, by: 4) where marks[i] * x + marks[i + 1] * y + marks[i + 2] * z >= near {
             if at == nil || marks[i + 3] < at! { at = marks[i + 3] }
@@ -315,7 +343,7 @@ final class GlobeScene {
     private var colors: [String: Color] = [:]
 
     static func key(_ trips: [Trip]) -> String {
-        trips.map { "\($0.id):\($0.segments.count):\($0.route.count):\($0.flights.count):\($0.stops.count):\($0.journey.count):\($0.marker.map { "\($0.lon),\($0.lat)" } ?? "")" }.joined(separator: ",")
+        trips.map { "\($0.id):\($0.segments.count):\($0.route.count):\($0.flights.count):\($0.stops.count):\($0.stopPoints.count):\($0.journey.count):\($0.marker.map { "\($0.lon),\($0.lat)" } ?? "")" }.joined(separator: ",")
     }
 
     init(trips: [Trip]) {
@@ -376,7 +404,7 @@ final class GlobeScene {
                 if !HomeAirports.contains(f.to) { points.append(f.to) }
             }
             for p in points {
-                let snapped = trip.stops.map(\.at).filter { Geo.angle($0, p) < 0.5 }.min { Geo.angle($0, p) < Geo.angle($1, p) } ?? p
+                let snapped = trip.stopDots.filter { Geo.angle($0, p) < 0.5 }.min { Geo.angle($0, p) < Geo.angle($1, p) } ?? p
                 add(snapped, trip)
             }
         }
@@ -391,7 +419,7 @@ final class GlobeScene {
         self.places = places
 
         // Airports with no dot of their own nearby: a small grey point.
-        let dotted = places.map(\.at) + trips.flatMap { $0.stops.map(\.at) }
+        let dotted = places.map(\.at) + trips.flatMap(\.stopDots)
         var seen = Set<String>()
         airports = rawAirports.filter { ap in
             let key = "\(Int((ap.lon / 1.2).rounded())),\(Int((ap.lat / 1.2).rounded()))"
@@ -401,7 +429,7 @@ final class GlobeScene {
 
         var free: [String: [LonLat]] = [:]
         for trip in trips {
-            free[trip.id] = trip.stops.map(\.at).filter { s in !places.contains { Geo.angle($0.at, s) < 0.12 } }
+            free[trip.id] = trip.stopDots.filter { s in !places.contains { Geo.angle($0.at, s) < 0.12 } }
         }
         freeStops = free
     }
@@ -430,12 +458,14 @@ final class GlobeScene {
 
 /// A dot's rings as the light reaches it: how far into its ring it is, or -1 once it has had one (nan: not yet).
 final class Flare {
+    let lon: Double, lat: Double
     var ring = Double.nan
     /// After a landing: when its first ring may start.
     var wait = Double.nan
     /// The frame it was last stepped in, so drawing twice in one frame does not run it twice.
     var frame = -1.0
     var shown = -1.0
+    init(lon: Double, lat: Double) { self.lon = lon; self.lat = lat }
 }
 
 /// A flight under way: from a to b, f of the way along, rate of it a second.
@@ -742,7 +772,7 @@ final class GlobeMotion {
     func flare(_ lon: Double, _ lat: Double) -> Double {
         let key = flareKey(lon, lat)
         let f: Flare
-        if let known = flares[key] { f = known } else { f = Flare(); flares[key] = f }
+        if let known = flares[key] { f = known } else { f = Flare(lon: lon, lat: lat); flares[key] = f }
         if f.frame == now { return f.shown }
         f.frame = now
         f.shown = stepFlare(f, lon, lat)
@@ -763,7 +793,7 @@ final class GlobeMotion {
             }
             f.ring = 0
         }
-        let holding = holdPoint.map { Geo.angle($0, LonLat(lon, lat)) < 0.6 } ?? false
+        let holding = holdsAt(f)
         if f.ring < 0 {
             // Done, but the light has since come to a stop here (an arc passes near a city before it lands there).
             if holding && now < holdUntil { f.ring = 0 } else { return -1 }
@@ -773,8 +803,17 @@ final class GlobeMotion {
         return f.ring
     }
 
+    /// Whether the light stands still at dot f: within 0.6 degrees of where it waits, and the nearest dot there.
+    /// Leaving Catania, Taormina and Noto both lay within reach and rang together, while the plane is at one place.
+    private func holdsAt(_ f: Flare) -> Bool {
+        guard let hold = holdPoint else { return false }
+        let d = Geo.angle(hold, LonLat(f.lon, f.lat))
+        if d >= 0.6 { return false }
+        return !flares.values.contains { $0 !== f && Geo.angle(hold, LonLat($0.lon, $0.lat)) < d - 0.05 }
+    }
+
     private func stepStops(_ trips: [TourTrip], _ activeId: String?) {
-        for t in trips where !t.trip.stops.isEmpty {
+        for t in trips where !t.trip.stopDots.isEmpty {
             let want: Double = t.id == activeId ? 1 : 0
             let cur = stopReveal[t.id] ?? 0
             if cur == want { continue }

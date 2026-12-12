@@ -44,6 +44,8 @@ private const val RING_S = 0.95
 internal const val RIBBON_MIN_DEG = 1.2
 private const val PAUSE_DEG = 1.2
 private const val LEG_JOIN_DEG = 0.8
+/** Within this of where a journey starts or stops (about 120 km, as on the server), a planned flight lands or leaves there. */
+private const val END_FLIGHT_DEG = 1.08
 private const val FLY_GAP_DEG = 3.5
 /** Moved further than this (dp) it was a drag, not a tap. */
 internal const val TAP_SLOP_DP = 8f
@@ -112,6 +114,31 @@ internal fun slerp(a: LonLat, b: LonLat, f: Double, out: DoubleArray) {
     out[1] = atan2(z, sqrt(x * x + y * y)) / rad
 }
 
+/**
+ * The server's order, with a planned flight it left out put at the end it belongs to, as the server does now too:
+ * one that leaves where the journey stops on the ground is the way home, one that lands where it starts on the
+ * ground the way out. A recording switched off at the gate had no flight home, so the plane never flew back.
+ */
+internal fun withEndFlights(journey: List<JourneyPart>, flights: List<List<LonLat>>): List<JourneyPart> {
+    val first = journey.firstOrNull()?.points?.firstOrNull() ?: return journey
+    val last = journey.last().points.lastOrNull() ?: return journey
+    val openStart = !journey.first().flight
+    val openEnd = !journey.last().flight
+    val known = journey.filter { it.flight && it.points.size >= 2 }
+    val before = ArrayList<JourneyPart>()
+    val after = ArrayList<JourneyPart>()
+    for (f in flights) {
+        if (f.size < 2) continue
+        if (known.any { angle(it.points.first(), f.first()) < 0.1 && angle(it.points.last(), f.last()) < 0.1 }) continue
+        // A flight between the two ends (recorded from arrival, driven home) goes to the end it is nearest.
+        val toEnd = if (openEnd) angle(f.first(), last) else Double.MAX_VALUE
+        val toStart = if (openStart) angle(f.last(), first) else Double.MAX_VALUE
+        if (toEnd < END_FLIGHT_DEG && toEnd <= toStart) after += JourneyPart(true, f)
+        else if (toStart < END_FLIGHT_DEG) before += JourneyPart(true, f)
+    }
+    return before + journey + after
+}
+
 /** A trip as the tour sees it: where to look, how far in, and its journey in order. */
 internal class TourTrip(val trip: Trip) {
     val id = trip.id
@@ -132,7 +159,7 @@ internal class TourTrip(val trip: Trip) {
     val hitPoints: List<LonLat> = buildList {
         add(anchor)
         segments.forEach { addAll(it) }
-        trip.stops.forEach { add(it.at) }
+        addAll(trip.stopDots)
         for (f in flights) for (p in listOf(f.first(), f.last())) if (!AirportPref.isHome(p)) add(p)
     }
 
@@ -175,7 +202,7 @@ internal class TourTrip(val trip: Trip) {
     val legs: List<JourneyLeg> by lazy {
         if (trip.journey.isNotEmpty()) {
             val ordered = ArrayList<JourneyLeg>()
-            for (part in trip.journey) {
+            for (part in withEndFlights(trip.journey, flights)) {
                 val pts = part.points
                 if (part.flight) {
                     // Each hop on its own: a layover is a place the plane touches down, not one it flies over.
@@ -282,8 +309,10 @@ internal class TourTrip(val trip: Trip) {
 
     /**
      * How far into the journey a dot at [lon], [lat] sits, or NaN when it is not on it. The earliest point that comes
-     * within 1.2 degrees, not the nearest: a flight leaving a city curves back over it, and that later point would
-     * have the ring come long after the plane had left.
+     * near it, not the nearest: a flight leaving a city curves back over it, and that later point would have the ring
+     * come long after the plane had left. Near is within 0.6 degrees, or a little further than the journey ever comes
+     * (up to 1.2) for a dot off the route. Not 1.2 for all: Agrigento counted as reached when the plane landed at
+     * Palermo, and rang at the same moment as Palermo itself.
      */
     fun distOf(lon: Double, lat: Double): Double {
         val la = lat * PI / 180
@@ -291,10 +320,18 @@ internal class TourTrip(val trip: Trip) {
         val x = cos(la) * cos(lo)
         val y = cos(la) * sin(lo)
         val z = sin(la)
-        val near = cos(1.2 * PI / 180)
-        var at = Double.NaN
         val m = marks
+        var closest = -2.0
         var i = 0
+        while (i < m.size) {
+            closest = max(closest, m[i] * x + m[i + 1] * y + m[i + 2] * z)
+            i += 4
+        }
+        val closestDeg = acos(closest.coerceIn(-1.0, 1.0)) * 180 / PI
+        if (closestDeg > 1.2) return Double.NaN
+        val near = cos(min(1.2, max(0.6, closestDeg + 0.3)) * PI / 180)
+        var at = Double.NaN
+        i = 0
         while (i < m.size) {
             if (m[i] * x + m[i + 1] * y + m[i + 2] * z >= near && (at.isNaN() || m[i + 3] < at)) at = m[i + 3]
             i += 4
@@ -347,7 +384,7 @@ internal class TourTrip(val trip: Trip) {
 }
 
 /** A dot's rings as the light reaches it: how far into its ring it is, or -1 once it has had one (NaN: not yet). */
-internal class Flare {
+internal class Flare(val lon: Double, val lat: Double) {
     var ring = Float.NaN
     /** After a landing: when its first ring may start. */
     var wait = Double.NaN
@@ -687,7 +724,7 @@ internal class GlobeMotion(startLon: Double) {
      * stands still there; once the light moves on the ring under way finishes and that is the last.
      */
     fun flare(lon: Double, lat: Double): Float {
-        val f = flares.getOrPut(flareKey(lon, lat)) { Flare() }
+        val f = flares.getOrPut(flareKey(lon, lat)) { Flare(lon, lat) }
         if (f.frame == now) return f.shown
         f.frame = now
         f.shown = stepFlare(f, lon, lat)
@@ -710,8 +747,7 @@ internal class GlobeMotion(startLon: Double) {
             }
             f.ring = 0f
         }
-        val hold = holdPoint
-        val holding = hold != null && angle(hold, lon to lat) < 0.6
+        val holding = holdsAt(f)
         if (f.ring < 0f) {
             // Done, but the light has since come to a stop here (an arc passes near a city before it lands there).
             if (holding && now < holdUntil) f.ring = 0f else return -1f
@@ -721,9 +757,20 @@ internal class GlobeMotion(startLon: Double) {
         return f.ring
     }
 
+    /**
+     * Whether the light stands still at dot [f]: within 0.6 degrees of where it waits, and the nearest dot there.
+     * Leaving Catania, Taormina and Noto both lay within reach and rang together, while the plane is at one place.
+     */
+    private fun holdsAt(f: Flare): Boolean {
+        val hold = holdPoint ?: return false
+        val d = angle(hold, f.lon to f.lat)
+        if (d >= 0.6) return false
+        return flares.values.none { it !== f && angle(hold, it.lon to it.lat) < d - 0.05 }
+    }
+
     private fun stepStops(trips: List<TourTrip>, activeId: String?, dt: Double) {
         for (t in trips) {
-            if (t.trip.stops.isEmpty()) continue
+            if (t.trip.stopDots.isEmpty()) continue
             val want = if (t.id == activeId) 1f else 0f
             val cur = stopReveal[t.id] ?: 0f
             if (cur == want) continue

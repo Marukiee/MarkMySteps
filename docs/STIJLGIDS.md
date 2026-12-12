@@ -180,9 +180,16 @@ Vaste maten die Mark goedkeurde:
   eind 1,5 s. Een stip die het licht bereikt zwelt op (sinus, tot 1,5 keer voor
   een stop, 1,4 keer voor een plaats) en geeft een ring van 0,95 s die naar
   buiten vervaagt; na een landing komt de eerste ring 420 ms later, en zolang
-  het licht er stilstaat volgen er meer. Kies je midden in een vlucht een
-  andere reis, dan vliegt het vliegtuig met een stukje condensstreep door tot
-  zijn vliegveld.
+  het licht er stilstaat volgen er meer. Een stip telt als bereikt bij het
+  eerste punt van de reis binnen 0,6 graad, of iets verder als de reis nooit
+  dichterbij komt (tot 1,2): zo gaat bij een landing alleen de plek af waar
+  het vliegtuig neerkomt, niet ook een stop vlakbij. Een geplande vlucht die
+  niet in de reis van de server zit, hangt aan het eind waar hij hoort (binnen
+  120 km): zo vliegt het vliegtuig na de laatste stop nog naar huis, ook als de
+  opname bij de gate stopte. Een vliegveld binnen 0,5 graad van een stop valt
+  samen met die stop, ook bij een reis van de server (stopPoints): een plek is
+  een stip. Kies je midden in een vlucht een andere reis, dan vliegt het
+  vliegtuig met een stukje condensstreep door tot zijn vliegveld.
 
 ## 4. Haptiek
 

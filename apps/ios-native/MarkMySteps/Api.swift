@@ -560,7 +560,8 @@ enum Remote {
                     return LonLat(lng, lat)
                 }(),
                 autoTrack: o["autoTrack"] as? Bool ?? false,
-                journey: journey
+                journey: journey,
+                stopPoints: points(o["stopPoints"])
             )
         }
         .sorted { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }

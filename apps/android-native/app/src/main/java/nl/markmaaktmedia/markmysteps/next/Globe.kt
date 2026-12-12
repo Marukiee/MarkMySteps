@@ -357,6 +357,13 @@ data class GlobeStyle(
 
 private data class Place(val at: LonLat, val members: MutableList<Trip>)
 
+/**
+ * Where a trip's stops are on the globe: its named stops, or for a trip from the server (which sends only the
+ * points) its stop points, as on the web. Without them an airport was never snapped onto its city, so Istanbul had
+ * a dot at the airport beside the one in town, and a picked trip's stops never came out.
+ */
+internal val Trip.stopDots: List<LonLat> get() = stops.map { it.at }.ifEmpty { stopPoints }
+
 /** One unbroken run of a trip's route, sampled along great circles as lon, lat pairs. */
 private class SceneRun(val trip: Trip, val pts: DoubleArray)
 
@@ -452,7 +459,7 @@ private fun buildScene(trips: List<Trip>, dark: Boolean): GlobeScene {
         if (g == null) places += Place(p, mutableListOf(trip)) else if (trip !in g.members) g.members += trip
     }
     fun snapToStop(trip: Trip, p: LonLat): LonLat =
-        trip.stops.map { it.at }.filter { angle(it, p) < AIRPORT_OF_CITY_DEG }.minByOrNull { angle(it, p) } ?: p
+        trip.stopDots.filter { angle(it, p) < AIRPORT_OF_CITY_DEG }.minByOrNull { angle(it, p) } ?: p
     for (trip in trips) {
         // A spot picked by hand in the trip's settings is its one dot, as on the web: snapped onto the nearest
         // point of the recorded line, so it always sits on the route and never on empty land.
@@ -477,7 +484,7 @@ private fun buildScene(trips: List<Trip>, dark: Boolean): GlobeScene {
     }
 
     // Airports with no dot of their own nearby: a small grey point.
-    val dotted = places.map { it.at } + trips.flatMap { t -> t.stops.map { it.at } }
+    val dotted = places.map { it.at } + trips.flatMap { t -> t.stopDots }
     val airportSeen = HashSet<String>()
     val shownAirports = mutableListOf<LonLat>()
     for (ap in airports) {
@@ -493,7 +500,7 @@ private fun buildScene(trips: List<Trip>, dark: Boolean): GlobeScene {
         trip.id to (places.filter { trip in it.members }.minByOrNull { angle(it.at, want) }?.at ?: want)
     }
     val freeStops = trips.associate { trip ->
-        trip.id to trip.stops.map { it.at }.ifEmpty { trip.stopPoints }.filter { s -> places.none { angle(it.at, s) < SAME_PLACE_DEG } }
+        trip.id to trip.stopDots.filter { s -> places.none { angle(it.at, s) < SAME_PLACE_DEG } }
     }
     return GlobeScene(trips, colors, runs, sceneBows, flatten(shownAirports), places, labelAt, freeStops)
 }

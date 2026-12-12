@@ -6,6 +6,7 @@ import * as topojson from 'topojson-client';
 import land110m from 'world-atlas/land-110m.json';
 import type { Trip } from '../api/types';
 import { airportByCode } from '../lib/airports';
+import { withEndFlights } from '../lib/endFlights';
 import { getDefaultAirports, getGlobeStops, type GlobeStopsMode } from '../lib/prefs';
 import './globe.css';
 import { localToday } from '../lib/tripDays';
@@ -231,9 +232,17 @@ export function GlobeBackdrop({
      */
     const journeyDistOf = (p: [number, number]): number | null => {
       if (!journeyMarks) return null;
+      // Near is within 0.6 degrees, or a little further than the journey ever
+      // comes (up to 1.2) for a dot off the route. Not 1.2 for all: Agrigento
+      // counted as reached when the plane landed at Palermo, and rang at the
+      // same moment as Palermo itself.
+      let closest = Infinity;
+      for (const mark of journeyMarks) closest = Math.min(closest, distance(mark.p, p));
+      if (closest > 1.2) return null;
+      const near = Math.min(1.2, Math.max(0.6, closest + 0.3));
       let at: number | null = null;
       for (const mark of journeyMarks) {
-        if (distance(mark.p, p) > 1.2) continue;
+        if (distance(mark.p, p) > near) continue;
         if (at === null || mark.d < at) at = mark.d;
       }
       return at;
@@ -317,6 +326,20 @@ export function GlobeBackdrop({
     const NO_FLARE: Flare = { swell: 0, ring: -1 };
     /** Per dot: how far into its ripple it is, or -1 once it has had one. */
     const flares = new Map<string, number>();
+    /** Per dot: where it is, to tell which dot the light stands at. */
+    const flarePos = new Map<string, [number, number]>();
+    /**
+     * Whether the light stands still at this dot: within 0.6 degrees of where
+     * it waits, and the nearest dot there. Leaving Catania, Taormina and Noto
+     * both lay within reach and rang together, while the plane is at one place.
+     */
+    const holdsAt = (key: string, p: [number, number]): boolean => {
+      if (!holdPoint) return false;
+      const d = distance(holdPoint, p);
+      if (d >= 0.6) return false;
+      for (const [k, q] of flarePos) if (k !== key && distance(holdPoint, q) < d - 0.05) return false;
+      return true;
+    };
     /** How long one ripple lasts. Two of them fit inside a DWELL. */
     const RING_S = 0.95;
     /**
@@ -329,6 +352,7 @@ export function GlobeBackdrop({
      * times instead of throwing rings.
      */
     const flareAt = (key: string, p: [number, number], dt: number): Flare => {
+      flarePos.set(key, p);
       let ring = flares.get(key);
       if (ring === undefined) {
         // Reached, asked along the journey rather than across the map: a place
@@ -352,13 +376,13 @@ export function GlobeBackdrop({
         // comes within reach of a city before it actually lands there, so the
         // first ring can be over and done before the plane is down. While the
         // light stands at a place, that place keeps answering.
-        if (holdPoint && distance(holdPoint, p) < 0.6 && performance.now() < holdUntil) ring = 0;
+        if (holdsAt(key, p) && performance.now() < holdUntil) ring = 0;
         else return NO_FLARE;
       }
       ring += dt / RING_S;
       // Standing at a dot keeps the ripples coming; once the light moves on the
       // one under way finishes, and that is the last of them.
-      if (ring >= 1) ring = holdPoint && distance(holdPoint, p) < 0.6 ? ring - 1 : -1;
+      if (ring >= 1) ring = holdsAt(key, p) ? ring - 1 : -1;
       flares.set(key, ring);
       return ring < 0 ? NO_FLARE : { swell: Math.sin(Math.PI * ring), ring };
     };
@@ -1084,7 +1108,12 @@ export function GlobeBackdrop({
           const flare = flareAt(`${trip.id}:${i}`, sp, dt);
           // A stop that already carries a full-size dot — a route end, or a city
           // two trips share — would only be drawn underneath it.
-          if (places.some((q) => distance([q.lng, q.lat], sp) < SAME_PLACE_DEG)) continue;
+          // Nor does it count as a dot the light can stand at: that is the one
+          // on top.
+          if (places.some((q) => distance([q.lng, q.lat], sp) < SAME_PLACE_DEG)) {
+            flarePos.delete(`${trip.id}:${i}`);
+            continue;
+          }
           if (center && distance(center, sp) > 90) continue;
           const pr = projection(sp);
           if (!pr) continue;
@@ -1217,6 +1246,7 @@ export function GlobeBackdrop({
         // Every dot gets to react again: they remember having been reached, and
         // a journey starting over has reached none of them yet.
         flares.clear();
+        flarePos.clear();
         flareWait.clear();
         glowTripId = activeId;
       }
@@ -1428,6 +1458,7 @@ export function GlobeBackdrop({
                 glowDist = 0;
                 tailDist = 0;
                 flares.clear();
+                flarePos.clear();
                 flareWait.clear();
               }
               glowRuns += 1;
@@ -2090,7 +2121,7 @@ function journeyLegs(trip: GlobeTrip): Leg[] {
   // that is exactly the kind of gap that put the plane on the wrong leg.
   if (trip.journey) {
     const ordered: Leg[] = [];
-    for (const leg of trip.journey) {
+    for (const leg of withEndFlights(trip.journey, trip.flights)) {
       if (leg.flight) {
         // Each hop on its own: a layover is a place the plane lands, and the
         // light should touch it rather than fly straight over it.

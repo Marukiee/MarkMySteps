@@ -128,6 +128,15 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       kiest. Licht en ringen: Android en iPhone (het web deed dit al). De rand
       om gezichten op een kaart heeft de lichte kleur van de lijn, op web,
       Android en iPhone.
+- [x] Wereldbol, ronde 2 (12 dec): bij een landing gaat alleen de stip af waar
+      het vliegtuig neerkomt (Sicilië: Palermo, niet ook Agrigento), en zolang
+      het licht wacht ringt alleen de dichtstbijzijnde stip. Na de laatste stop
+      vliegt het vliegtuig weer naar huis, ook als de opname bij de gate stopte
+      (Afrikatrip); de server zet die vlucht nu ook zelf in de reis. Een reis van
+      de server met een plek heeft een stip (Istanbul had er twee: vliegveld en
+      stad). Web, Android, iPhone en server.
+- [x] Web, nieuwe reis (12 dec): Wanneer en Van/Tot op een lijn met Titel; de
+      kalender hangt over de pagina in plaats van de kaart te laten groeien.
 
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
       de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en

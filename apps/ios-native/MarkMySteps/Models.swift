@@ -172,6 +172,13 @@ struct Trip: Identifiable, Hashable {
     /// light along this; without it the order is guessed from matching ends, which goes wrong when a recording
     /// starts at the airport (the Afrikatrip flew to Morocco and then lit up a line from Schiphol).
     var journey: [JourneyPart] = []
+    /// Where the stops are, as the server sends them for a trip from the server (which has no named stops here).
+    var stopPoints: [LonLat] = []
+
+    /// Where the trip's stops are on the globe: its named stops, or else its stop points, as on the web. Without
+    /// them an airport was never snapped onto its city, so Istanbul had a dot at the airport beside the one in town,
+    /// and a picked trip's stops never came out.
+    var stopDots: [LonLat] { stops.isEmpty ? stopPoints : stops.map(\.at) }
 
     struct Flight: Hashable {
         let from: LonLat
