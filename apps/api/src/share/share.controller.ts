@@ -144,13 +144,13 @@ export class SharePublicController {
   ) {}
 
   @Get(':slug/info')
-  info(@Param('slug') slug: string): Promise<{ title: string; hasPassword: boolean }> {
+  info(@Param('slug') slug: string): Promise<{ title: string; hasPassword: boolean; server: string | null }> {
     return this.share.publicInfo(slug);
   }
 
   @Post(':slug/session')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
-  unlock(@Param('slug') slug: string, @Body() dto: UnlockShareDto): Promise<{ token: string }> {
+  unlock(@Param('slug') slug: string, @Body() dto: UnlockShareDto): Promise<{ token: string; server: string | null }> {
     return this.share.createSession(slug, dto.password);
   }
 

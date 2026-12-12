@@ -107,6 +107,14 @@ enum FollowLogic {
         return nil
     }
 
+    /// The same link on the server's own lasting address (SERVER_URL, which the share API names): followed there, a
+    /// trip keeps coming in when the domain of the link itself goes (Mark). The link as it is without one.
+    nonisolated static func home(_ link: Link, server: String?) -> Link {
+        guard var s = server?.trimmingCharacters(in: .whitespacesAndNewlines), s.lowercased().hasPrefix("https://") else { return link }
+        while s.hasSuffix("/") { s.removeLast() }
+        return parseURL(s + "/s/" + link.slug) ?? link
+    }
+
     /// What a link takes to share again: the link as it came in.
     nonisolated static func shareURL(base: String, slug: String) -> String { "\(base)/s/\(slug)" }
 

@@ -363,12 +363,12 @@ enum FollowBackend {
         return token
     }
 
-    /// GET <base>/api/share/<slug>/info: the title and whether there is a password.
-    static func info(base: String, slug: String) async throws -> (title: String, hasPassword: Bool) {
+    /// GET <base>/api/share/<slug>/info: the title, whether there is a password, and the server's own lasting address.
+    static func info(base: String, slug: String) async throws -> (title: String, hasPassword: Bool, server: String?) {
         let (data, code) = try await plain("GET", "\(base)/api/share/\(slug)/info", body: nil)
         guard (200..<300).contains(code) else { throw failure(data, code) }
         let o = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-        return (o["title"] as? String ?? "Reis", o["hasPassword"] as? Bool ?? false)
+        return (o["title"] as? String ?? "Reis", o["hasPassword"] as? Bool ?? false, o["server"] as? String)
     }
 
     /// A call without a session (info, session), with a clear failure.
@@ -807,27 +807,32 @@ final class FollowFlow {
     /// trip; then the follow is kept.
     static func follow(_ link: FollowLogic.Link, password: String?) async -> Result {
         let store = FollowStore.shared
-        let key = FollowLogic.key(base: link.base, slug: link.slug)
-        if let r = store.record(key), !r.gone { return .opened(id: r.id, first: false) }
-        let info: (title: String, hasPassword: Bool)
+        let linkKey = FollowLogic.key(base: link.base, slug: link.slug)
+        if let r = store.record(linkKey), !r.gone { return .opened(id: r.id, first: false) }
+        let info: (title: String, hasPassword: Bool, server: String?)
         do { info = try await FollowBackend.info(base: link.base, slug: link.slug) } catch let f as Api.Failure {
             return .failed(f.status == 404 ? "Deze link werkt niet meer" : f.message, wrongPassword: false)
         } catch { return .failed("Kan de server niet bereiken", wrongPassword: false) }
+        // Kept on the server's own lasting address, not the link's: following goes on if that domain ever goes (Mark).
+        // The same trip through another address of its server is the same follow.
+        let home = FollowLogic.home(link, server: info.server)
+        let key = FollowLogic.key(base: home.base, slug: home.slug)
+        if key != linkKey, let r = store.record(key), !r.gone { return .opened(id: r.id, first: false) }
         FollowFlow.shared.lastTitle = info.title
         // A link of your own trip, on your own server: that trip opens, nothing is followed.
-        if Api.shared.signedIn, link.base == Api.shared.base, let own = Store.shared.trips.first(where: { $0.title == info.title }) {
+        if Api.shared.signedIn, link.base == Api.shared.base || home.base == Api.shared.base, let own = Store.shared.trips.first(where: { $0.title == info.title }) {
             return .opened(id: own.id, first: false)
         }
         if info.hasPassword && password == nil { return .needsPassword(title: info.title) }
         let token: String
-        do { token = try await FollowBackend.session(base: link.base, slug: link.slug, password: info.hasPassword ? password : nil) } catch let f as Api.Failure {
+        do { token = try await FollowBackend.session(base: home.base, slug: home.slug, password: info.hasPassword ? password : nil) } catch let f as Api.Failure {
             if f.status == 401 || f.status == 403 { return .failed("Verkeerd wachtwoord", wrongPassword: true) }
             return .failed(f.status == 404 ? "Deze link werkt niet meer" : f.message, wrongPassword: false)
         } catch { return .failed("Kan de server niet bereiken", wrongPassword: false) }
         let had = store.record(key)
         let first = store.records.isEmpty
         var record = FollowRecord(
-            key: key, base: link.base, slug: link.slug, url: FollowLogic.shareURL(base: link.base, slug: link.slug), token: token, tokenAt: Date(),
+            key: key, base: home.base, slug: home.slug, url: FollowLogic.shareURL(base: home.base, slug: home.slug), token: token, tokenAt: Date(),
             hasPassword: info.hasPassword, title: info.title, coverId: nil, startDate: nil, endDate: nil, color: nil, addedAt: had?.addedAt ?? Date(),
             seenCount: had?.seenCount ?? 0, seenTakenAt: had?.seenTakenAt, notifiedCount: had?.notifiedCount ?? 0, knownCount: had?.knownCount, gone: false
         )

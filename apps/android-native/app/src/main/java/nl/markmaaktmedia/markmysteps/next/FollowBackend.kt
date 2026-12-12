@@ -199,13 +199,13 @@ object FollowBackend {
 
     // ---- Following and checking, for the screens and the hourly job ----------------------------------------
 
-    class Info(val title: String, val hasPassword: Boolean)
+    class Info(val title: String, val hasPassword: Boolean, val server: String? = null)
 
     /** What a link says before anything is kept: its trip's title and whether it has a password. 404 is [Api.Failure] "gone". */
     suspend fun info(link: FollowLink): Info = withContext(Dispatchers.IO) {
         val reply = try { raw(link.base, link.slug, "/info") } catch (_: java.io.IOException) { unreachable() }
         when {
-            reply.code in 200..299 -> JSONObject(reply.text).let { Info(it.optString("title"), it.optBoolean("hasPassword")) }
+            reply.code in 200..299 -> JSONObject(reply.text).let { Info(it.optString("title"), it.optBoolean("hasPassword"), it.optString("server")) }
             reply.code == 404 -> fail(404, Lang.text(R.string.follow_gone))
             else -> fail(reply.code, message(reply))
         }
@@ -221,12 +221,14 @@ object FollowBackend {
             else -> fail(session.code, message(session))
         }
         val token = JSONObject(session.text).getString("token")
-        val trip = try { raw(link.base, link.slug, "/trip", token = token) } catch (_: java.io.IOException) { unreachable() }
+        // Kept on the server's own lasting address, not the link's: following goes on if that domain ever goes.
+        val home = FollowLink.home(link, JSONObject(session.text).optString("server"))
+        val trip = try { raw(home.base, home.slug, "/trip", token = token) } catch (_: java.io.IOException) { unreachable() }
         if (trip.code !in 200..299) fail(trip.code, message(trip))
         val now = System.currentTimeMillis()
-        val base = FollowRecord(link.key, link.base, link.slug, link.url, token, now, hasPassword, "", null, "", "", null, now)
+        val base = FollowRecord(home.key, home.base, home.slug, home.url, token, now, hasPassword, "", null, "", "", null, now)
         val record = applyTrip(base, JSONObject(trip.text)).let { it.copy(seenCount = it.lastCount, notifiedCount = it.lastCount) }
-        FollowStore.setPassword(link.key, if (hasPassword) password else null)
+        FollowStore.setPassword(home.key, if (hasPassword) password else null)
         FollowStore.add(record)
         record
     }

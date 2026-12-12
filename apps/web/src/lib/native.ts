@@ -91,6 +91,11 @@ export function webBase(): string {
   return isNativeApp() ? DEFAULT_SERVER_URL : window.location.origin;
 }
 
+/** A share link as the server gives it: a whole address (SHARE_URL on the server) as it is, a path after webBase. */
+export function shareLinkUrl(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : `${webBase()}${url}`;
+}
+
 interface Insets {
   top: number;
   bottom: number;

@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { confirmModal } from './confirm';
 import { api } from '../api/client';
 import type { ShareLinkInfo } from '../api/types';
-import { webBase } from '../lib/native';
+import { shareLinkUrl } from '../lib/native';
 import { Icon } from './Icon';
 import { t } from '../i18n';
 import './share.css';
@@ -106,7 +106,7 @@ export function SharePanel({ tripId, ownerView }: { tripId: string; ownerView: b
   }
 
   function copy(link: ShareLinkInfo) {
-    const url = `${webBase()}${link.url}`;
+    const url = shareLinkUrl(link.url);
     const flash = () => {
       setCopied(link.id);
       window.setTimeout(() => setCopied(null), 1600);
@@ -328,13 +328,13 @@ function ShareLinkRow({
     if (ok) await onRemove();
   }
 
-  const shown = `${webBase().replace(/^https?:\/\//, '')}${link.url}`;
+  const shown = shareLinkUrl(link.url).replace(/^https?:\/\//, '');
 
   return (
     <div ref={wrapRef} className={`share-link card ${leaving ? 'leaving' : ''}`}>
       <a
         className="share-url"
-        href={`${webBase()}${link.url}`}
+        href={shareLinkUrl(link.url)}
         target="_blank"
         rel="noreferrer"
         title={shown}

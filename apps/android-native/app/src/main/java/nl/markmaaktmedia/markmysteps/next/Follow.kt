@@ -28,6 +28,13 @@ data class FollowLink(val base: String, val slug: String) {
          * with words around it (as pasted from a message). The first one that is a link to a trip counts; null
          * when there is none (a link to anything else is no link to a trip).
          */
+        /**
+         * The same link on the server's own lasting address (SERVER_URL, which the share API names): followed there,
+         * a trip keeps coming in when the domain of the link itself goes (Mark). The link as it is without one.
+         */
+        fun home(link: FollowLink, server: String?): FollowLink =
+            server?.takeIf { it.isNotBlank() && it != "null" }?.let { parse("${it.trimEnd('/')}/s/${link.slug}") } ?: link
+
         fun parse(text: String): FollowLink? =
             urlPattern.findAll(text).firstNotNullOfOrNull { one(it.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')) }
 

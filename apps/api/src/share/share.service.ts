@@ -17,7 +17,8 @@ import { TripsService } from '../trips/trips.service';
 export interface ShareLinkInfo {
   id: string;
   slug: string;
-  url: string; // path only; frontend prefixes its origin
+  /** The link: a path the app puts its own server address in front of, or a whole address when SHARE_URL is set. */
+  url: string;
   hasPassword: boolean;
   /**
    * Whether this caller may change the link itself. Travel companions see the
@@ -154,14 +155,17 @@ export class ShareService {
 
   // ---- Public access ----
 
-  /** Basic info shown before unlocking: trip title + whether a password is needed. */
-  async publicInfo(slug: string): Promise<{ title: string; hasPassword: boolean }> {
+  /**
+   * Basic info shown before unlocking: trip title + whether a password is needed, and the server's own lasting
+   * address (see serverUrl) for an app that follows the trip.
+   */
+  async publicInfo(slug: string): Promise<{ title: string; hasPassword: boolean; server: string | null }> {
     const link = await this.findBySlug(slug);
-    return { title: link.trip.title, hasPassword: link.passwordHash !== null };
+    return { title: link.trip.title, hasPassword: link.passwordHash !== null, server: serverUrl() };
   }
 
-  /** Exchanges slug (+ password when set) for a read-only session token. */
-  async createSession(slug: string, password?: string): Promise<{ token: string }> {
+  /** Exchanges slug (+ password when set) for a read-only session token, with the server's lasting address. */
+  async createSession(slug: string, password?: string): Promise<{ token: string; server: string | null }> {
     const link = await this.findBySlug(slug);
 
     if (link.passwordHash) {
@@ -181,7 +185,7 @@ export class ShareService {
 
     const payload: ShareTokenPayload = { scope: 'share', slug, tripId: link.tripId };
     if (link.passwordHash) payload.pv = passwordFingerprint(link.passwordHash);
-    return { token: await this.jwt.signAsync(payload, { expiresIn: SHARE_TOKEN_TTL }) };
+    return { token: await this.jwt.signAsync(payload, { expiresIn: SHARE_TOKEN_TTL }), server: serverUrl() };
   }
 
   /** Validates a share token and confirms the link still exists. */
@@ -242,6 +246,29 @@ function passwordFingerprint(passwordHash: string): string {
   return createHash('sha256').update(passwordHash).digest('hex').slice(0, 16);
 }
 
+/**
+ * Where new share links point (SHARE_URL), for example a short domain of their own. Unset: the address the app or
+ * the website itself uses. Links made before keep working, on every address that reaches this server.
+ */
+export function shareUrl(): string | null {
+  return cleanOrigin(process.env.SHARE_URL);
+}
+
+/**
+ * This server's own lasting address (SERVER_URL). An app that follows a trip through a share link keeps talking to
+ * this one, so the following goes on when the domain of the link itself goes (Mark: a domain not paid for any more).
+ * Unset: the app keeps the address of the link.
+ */
+export function serverUrl(): string | null {
+  return cleanOrigin(process.env.SERVER_URL);
+}
+
+/** An address as https://host (or http, with a port), without a path or a slash at the end; null for anything else. */
+export function cleanOrigin(value: string | undefined): string | null {
+  const v = value?.trim().replace(/\/+$/, '');
+  return v && /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v) ? v.toLowerCase() : null;
+}
+
 function toInfo(
   link: {
     id: string;
@@ -254,7 +281,7 @@ function toInfo(
   return {
     id: link.id,
     slug: link.slug,
-    url: `/s/${link.slug}`,
+    url: `${shareUrl() ?? ''}/s/${link.slug}`,
     hasPassword: link.passwordHash !== null,
     canManage,
     createdAt: link.createdAt,

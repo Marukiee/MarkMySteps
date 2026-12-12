@@ -259,10 +259,9 @@ fun FollowFlowPage(link: FollowLink, onBack: () -> Unit, onOpenTrip: (Trip) -> U
     }
     LaunchedEffect(link.key, attempt) {
         state = "loading"; failure = null
-        // A trip of your own server that you are on: it opens as one of yours, not as a follow.
-        val own = Api.signedIn && !LocalMode.on && link.base.equals(Api.base.trimEnd('/'), ignoreCase = true)
-        val known = FollowStore.find(link.key)
-        if (known != null && !known.gone && !known.needsPassword) { FollowStore.trip(FollowIds.tripId(known.key))?.let { onOpenTrip(it); return@LaunchedEffect } }
+        val ready = { r: FollowRecord? -> r != null && !r.gone && !r.needsPassword }
+        val first = FollowStore.find(link.key)
+        if (ready(first)) { FollowStore.trip(FollowIds.tripId(first!!.key))?.let { onOpenTrip(it); return@LaunchedEffect } }
         val read = runCatching { FollowBackend.info(link) }
         val i = read.getOrNull()
         if (i == null) {
@@ -270,10 +269,17 @@ fun FollowFlowPage(link: FollowLink, onBack: () -> Unit, onOpenTrip: (Trip) -> U
             if (f?.status == 404) state = "gone" else { state = "failed"; failure = f?.message ?: Lang.text(R.string.common_failed) }
             return@LaunchedEffect
         }
+        // The same trip through another address of its server (markmysteps.nl or reis...) is the same follow.
+        val home = FollowLink.home(link, i.server)
+        val known = FollowStore.find(home.key) ?: first
+        if (home.key != link.key && ready(known)) { FollowStore.trip(FollowIds.tripId(known!!.key))?.let { onOpenTrip(it); return@LaunchedEffect } }
+        // A trip of your own server that you are on: it opens as one of yours, not as a follow.
+        val mine = Api.base.trimEnd('/')
+        val own = Api.signedIn && !LocalMode.on && (link.base.equals(mine, ignoreCase = true) || home.base.equals(mine, ignoreCase = true))
         if (own) Data.all.firstOrNull { it.remoteId != null && it.title == i.title }?.let { onOpenTrip(it); return@LaunchedEffect }
         info = i
-        if (i.hasPassword && (known == null || known.needsPassword || FollowStore.password(link.key) == null)) state = "password"
-        else follow(i.hasPassword, FollowStore.password(link.key))
+        if (i.hasPassword && (known == null || known.needsPassword || FollowStore.password(home.key) == null)) state = "password"
+        else follow(i.hasPassword, FollowStore.password(home.key))
     }
     Column(Modifier.fillMaxSize().background(cs.background).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))

@@ -35,6 +35,8 @@ android {
         val props = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
         val linkHost = props.getProperty("linkHost") ?: "reis.markmaaktmedia.nl"
         manifestPlaceholders["linkHost"] = linkHost
+        // The address share links of that server may also come on (SHARE_URL on the server): shareHost in local.properties.
+        manifestPlaceholders["shareHost"] = props.getProperty("shareHost") ?: "markmysteps.nl"
         resValue("string", "link_host", linkHost)
     }
 

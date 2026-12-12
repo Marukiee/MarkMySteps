@@ -283,4 +283,26 @@ class FollowTest {
         val photos = (1..6).map { FollowNow.Photo("p$it", 2.35 + it * 0.001, 48.85, "2026-12-0${it}T10:00") }
         assertEquals(listOf("p6", "p5", "p4", "p3"), FollowNow.spread(photos, max = 4).map { it.id })
     }
+
+    @Test
+    fun aLinkOnAnotherAddressIsKeptOnTheServersOwn() {
+        val link = FollowLink.parse("https://share.example.com/s/abc123")!!
+        val home = FollowLink.home(link, "https://trips.example.org/")
+        assertEquals("https://trips.example.org", home.base)
+        assertEquals("abc123", home.slug)
+        assertEquals("https://trips.example.org/s/abc123", home.url)
+        // The same trip through either address is one follow.
+        assertEquals(FollowLink.parse("https://trips.example.org/s/abc123")!!.key, home.key)
+    }
+
+    @Test
+    fun withoutAServerAddressTheLinkStaysAsItIs() {
+        val link = FollowLink.parse("https://share.example.com/s/abc123")!!
+        assertEquals(link, FollowLink.home(link, null))
+        assertEquals(link, FollowLink.home(link, ""))
+        assertEquals(link, FollowLink.home(link, "null"))
+        // Never to a plain http address or something that is no address.
+        assertEquals(link, FollowLink.home(link, "http://trips.example.org"))
+        assertEquals(link, FollowLink.home(link, "not an address"))
+    }
 }
