@@ -86,6 +86,27 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 - [x] Deellinks op markmysteps.nl (12 dec, docs/VOLGEN.md 9b): `SHARE_URL`
       en `SERVER_URL` op de server; apps volgen via het vaste serveradres.
       Mark: domein in Cloudflare, tunnel erbij, dan de twee regels in .env.
+- [x] Admin maken vraagt bevestiging (13 dec): de code uit je eigen
+      authenticator-app (of een herstelcode), zonder tweestapsverificatie je
+      wachtwoord. Server `POST /api/admin/users/:id/role` met `code` of
+      `password`; een misser telt mee voor dezelfde blokkade als inloggen.
+      Android, iPhone en web.
+- [x] Instellingen samengevoegd (13 dec): Eigen locatie hangt onder Globe,
+      het mailadres onder Je rechten (privacy), accentkleur onder Thema.
+      Polarsteps.com is een link naar hun instellingen.
+- [x] Drie-puntjesmenu (Android, 13 dec): scrollen naast het menu sluit het
+      en scrolt meteen; terug sluit eerst het menu.
+- [x] Taal wisselen op het web (13 dec): geen wit scherm meer (thema staat
+      al in index.html), en de pagina komt in een keer terug zonder
+      animaties (lib/quietStart.ts).
+- [x] Globe: het naamlabel gaat naar de kant met de minste eigen lijnen
+      (13 dec). Routelijn en kilometers van een reis met meerdere reizigers
+      volgen nu de reiziger met de meeste punten: alle punten door elkaar op
+      tijd gaven een zigzag (Afrikatrip, Marrakesh naar Rabat en terug) en
+      telden kilometers dubbel. Kilometers kunnen daardoor lager uitvallen.
+- [x] App-icoon donker met oranje kompas, logo past binnen de rand op
+      Android (13 dec, tools/make-icons.swift). Favicon met open wijzer.
+      Wacht op Marks keus tussen de twee kleurparen.
 
 - [x] Deelpagina opgeknapt (10 dec): zelfde omslagkaart en tegels in de
       omslagkleur als de reispagina, kaart met fotopins en stops (die

@@ -3,3 +3,10 @@
 - Volgen blijft werken op vast adres
 - Tegels op de reispagina gelijk verdeeld
 - Accentkleur staat nu onder Thema
+- Admin maken vraagt je code
+- Eigen locatie staat nu onder Globe
+- Polarsteps.com is nu een link
+- Menu sluit en scrolt meteen
+- Naamlabel op de globe slimmer geplaatst
+- Geen losse lijnen meer op de globe
+- Nieuw app-icoon, hele logo zichtbaar
