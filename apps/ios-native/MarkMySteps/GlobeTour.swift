@@ -21,6 +21,11 @@ private let airArrival = 2.7
 private let takeoff = 0.8
 private let layover = 0.45
 private let endHold = 1.5
+/// A beat between wheels-down and the dot's first ring, so the ring reads as the place greeting the plane rather
+/// than as part of the landing. Only landings get it: on the ground a place answers the moment the light arrives.
+private let flareDelay = 0.42
+/// How long one ring out of a dot lasts; two fit in the stand after a landing.
+private let ringSeconds = 0.95
 /// Shorter than this a journey is a city trip: rings instead of a light.
 private let ribbonMinDeg = 1.2
 private let pauseDeg = 1.2
@@ -91,6 +96,12 @@ final class TourTrip {
     let legs: [JourneyLeg]
     let total: Double
     let arrivals: [(at: Double, seconds: Double)]
+    /// How far into the journey the places flown into sit (the last stop too, when a flight ends there).
+    let airMarks: [Double]
+    /// Points along the journey as unit vectors with how far into it each lies (x, y, z, distance), so a dot can be
+    /// asked whether the light has reached it: along the journey, not across the map, or a city a flight merely
+    /// passes over would ring before the plane got there (web: journeyMarks).
+    private let marks: [Double]
     let runsNeeded: Int
 
     init(_ trip: Trip) {
@@ -128,44 +139,57 @@ final class TourTrip {
         groundCentre = ground.0
         groundSpread = ground.1
 
-        // Path and flights chained by matching ends; the first leg is the one nothing ends at.
-        var all: [JourneyLeg] = []
-        for seg in segments where seg.count >= 2 { all.append(.ground(seg)) }
-        for f in flights { for i in f.indices.dropFirst() { all.append(.flight(a: f[i - 1], b: f[i], len: Geo.angle(f[i - 1], f[i]), layoverAfter: i < f.count - 1)) } }
         var chain: [JourneyLeg] = []
-        if all.count <= 1 {
-            chain = all
+        if !trip.journey.isEmpty {
+            // The order the server walked the trip in is taken as it is, as on the web: it knows, and guessing from
+            // matching ends goes wrong when a recording starts at the airport (the Afrikatrip flew to Morocco first).
+            var ordered: [JourneyLeg] = []
+            for part in trip.journey {
+                let pts = part.points
+                if part.flight {
+                    // Each hop on its own: a layover is a place the plane touches down, not one it flies over.
+                    for i in pts.indices.dropFirst() { ordered.append(.flight(a: pts[i - 1], b: pts[i], len: Geo.angle(pts[i - 1], pts[i]), layoverAfter: i < pts.count - 1)) }
+                } else if pts.count >= 2 {
+                    ordered.append(.ground(pts))
+                }
+            }
+            chain = TourTrip.stitch(ordered)
         } else {
-            var rest = all
-            var first = rest.indices.first { i in rest.indices.allSatisfy { o in o == i || Geo.angle(rest[o].end, rest[i].start) > legJoinDeg } } ?? 0
-            if first >= rest.count { first = 0 }
-            chain = [rest.remove(at: first)]
-            while !rest.isEmpty {
-                let tail = chain[chain.count - 1].end
-                var best = 0, bestD = Double.greatestFiniteMagnitude
-                for (i, l) in rest.enumerated() {
-                    let d = Geo.angle(tail, l.start)
-                    if d < bestD { bestD = d; best = i }
+            // Path and flights chained by matching ends; the first leg is the one nothing ends at.
+            var all: [JourneyLeg] = []
+            for seg in segments where seg.count >= 2 { all.append(.ground(seg)) }
+            for f in flights { for i in f.indices.dropFirst() { all.append(.flight(a: f[i - 1], b: f[i], len: Geo.angle(f[i - 1], f[i]), layoverAfter: i < f.count - 1)) } }
+            if all.count <= 1 {
+                chain = all
+            } else {
+                var rest = all
+                // A trip there and back has no leg that nothing ends at: then it starts with the leg that leaves
+                // nearest home (the way out), never with the way back (as on Android).
+                let home = HomeAirports.points
+                func fromHome(_ i: Int) -> Double { home.map { Geo.angle(rest[i].start, $0) }.min() ?? 0 }
+                var first = rest.indices.first { i in rest.indices.allSatisfy { o in o == i || Geo.angle(rest[o].end, rest[i].start) > legJoinDeg } }
+                    ?? rest.indices.min { fromHome($0) < fromHome($1) } ?? 0
+                if first >= rest.count { first = 0 }
+                chain = [rest.remove(at: first)]
+                while !rest.isEmpty {
+                    let tail = chain[chain.count - 1].end
+                    var best = 0, bestD = Double.greatestFiniteMagnitude
+                    for (i, l) in rest.enumerated() {
+                        let d = Geo.angle(tail, l.start)
+                        if d < bestD { bestD = d; best = i }
+                    }
+                    chain.append(rest.remove(at: best))
                 }
-                chain.append(rest.remove(at: best))
+                chain = TourTrip.stitch(chain)
             }
-            // Close the gaps so the light never jumps; a wide one was flown.
-            var stitched: [JourneyLeg] = []
-            for leg in chain {
-                if let prev = stitched.last {
-                    let gap = Geo.angle(prev.end, leg.start)
-                    if gap > flyGapDeg { stitched.append(.flight(a: prev.end, b: leg.start, len: gap, layoverAfter: false)) }
-                    else if gap > 0.05 { stitched.append(.ground([prev.end, leg.start])) }
-                }
-                stitched.append(leg)
-            }
-            chain = stitched
         }
         legs = chain
         total = chain.reduce(0) { $0 + $1.len }
 
         // Where the light waits between legs: a landing, a layover, a take-off.
         var out: [(Double, Double)] = []
+        var air: [Double] = []
+        if chain.last?.isFlight ?? false { air.append(total) }
         var walked = 0.0
         var carriedAir = false
         if chain.count > 1 {
@@ -179,13 +203,64 @@ final class TourTrip {
                 if case .flight(_, _, _, let lay) = chain[i] { isLayover = lay }
                 let byAir = (chain[i].isFlight && !isLayover) || carriedAir
                 carriedAir = false
+                if byAir { air.append(walked) }
                 let takingOff = chain[i + 1].isFlight
                 let seconds = isLayover ? layover : byAir ? airArrival : takingOff ? takeoff : 0
                 if seconds > 0 { out.append((walked, seconds)) }
             }
         }
         arrivals = out.map { (at: $0.0, seconds: $0.1) }
+        airMarks = air
+
+        var m: [Double] = []
+        func mark(_ p: LonLat, _ d: Double) {
+            let la = p.lat * Geo.rad, lo = p.lon * Geo.rad
+            m += [cos(la) * cos(lo), cos(la) * sin(lo), sin(la), d]
+        }
+        var run = 0.0
+        for leg in chain {
+            switch leg {
+            case .ground(let pts, let cum, let len):
+                // A recorded route can be hundreds of points; one in every few is plenty to place a dot along it.
+                let step = max(1, (pts.count + 119) / 120)
+                for i in stride(from: 0, to: pts.count, by: step) { mark(pts[i], run + cum[i]) }
+                mark(pts[pts.count - 1], run + len)
+            case .flight(let a, let b, let len, _):
+                mark(a, run)
+                mark(b, run + len)
+            }
+            run += leg.len
+        }
+        marks = m
         runsNeeded = (chain.contains { $0.isFlight } || out.count >= 2 || total > 40) ? 1 : 2
+    }
+
+    /// Closes the gaps between legs so the light never jumps; a wide one was flown.
+    private static func stitch(_ legs: [JourneyLeg]) -> [JourneyLeg] {
+        var stitched: [JourneyLeg] = []
+        for leg in legs {
+            if let prev = stitched.last {
+                let gap = Geo.angle(prev.end, leg.start)
+                if gap > flyGapDeg { stitched.append(.flight(a: prev.end, b: leg.start, len: gap, layoverAfter: false)) }
+                else if gap > 0.05 { stitched.append(.ground([prev.end, leg.start])) }
+            }
+            stitched.append(leg)
+        }
+        return stitched
+    }
+
+    /// How far into the journey a dot at lon, lat sits, or nil when it is not on it. The earliest point that comes
+    /// within 1.2 degrees, not the nearest: a flight leaving a city curves back over it, and that later point would
+    /// have the ring come long after the plane had left.
+    func distOf(_ lon: Double, _ lat: Double) -> Double? {
+        let la = lat * Geo.rad, lo = lon * Geo.rad
+        let x = cos(la) * cos(lo), y = cos(la) * sin(lo), z = sin(la)
+        let near = cos(1.2 * Geo.rad)
+        var at: Double?
+        for i in stride(from: 0, to: marks.count, by: 4) where marks[i] * x + marks[i + 1] * y + marks[i + 2] * z >= near {
+            if at == nil || marks[i + 3] < at! { at = marks[i + 3] }
+        }
+        return at
     }
 
     struct Head {
@@ -240,7 +315,7 @@ final class GlobeScene {
     private var colors: [String: Color] = [:]
 
     static func key(_ trips: [Trip]) -> String {
-        trips.map { "\($0.id):\($0.segments.count):\($0.route.count):\($0.flights.count):\($0.stops.count):\($0.marker.map { "\($0.lon),\($0.lat)" } ?? "")" }.joined(separator: ",")
+        trips.map { "\($0.id):\($0.segments.count):\($0.route.count):\($0.flights.count):\($0.stops.count):\($0.journey.count):\($0.marker.map { "\($0.lon),\($0.lat)" } ?? "")" }.joined(separator: ",")
     }
 
     init(trips: [Trip]) {
@@ -353,6 +428,31 @@ final class GlobeScene {
 
 // MARK: Motion
 
+/// A dot's rings as the light reaches it: how far into its ring it is, or -1 once it has had one (nan: not yet).
+final class Flare {
+    var ring = Double.nan
+    /// After a landing: when its first ring may start.
+    var wait = Double.nan
+    /// The frame it was last stepped in, so drawing twice in one frame does not run it twice.
+    var frame = -1.0
+    var shown = -1.0
+}
+
+/// A flight under way: from a to b, f of the way along, rate of it a second.
+final class Flight {
+    let a: LonLat, b: LonLat, len: Double
+    /// Which leg of the trip it is, to tell a flight that goes on from the next one.
+    let leg: Int
+    var f = 0.0
+    var rate = 0.0
+    init(a: LonLat, b: LonLat, len: Double, leg: Int) { self.a = a; self.b = b; self.len = len; self.leg = leg }
+}
+
+/// A dot's key for its rings: where it is in the world, to about a kilometre, so the turning globe keeps it.
+private func flareKey(_ lon: Double, _ lat: Double) -> Int64 {
+    (Int64((lon * 100).rounded()) << 32) | (Int64((lat * 100).rounded()) & 0xffffffff)
+}
+
 /// Everything that moves on the globe, stepped once per frame.
 final class GlobeMotion {
     var lon = 8.0, lat = centerLat, zoom: CGFloat = 1
@@ -371,6 +471,8 @@ final class GlobeMotion {
     private var lastFocusId: String?
     private var queue: [String] = []
     var selectedId: String?
+    /// Test mode: a trip to pick at start, from the launch argument "globeTrip".
+    static var testPick: String? = UserDefaults.standard.string(forKey: "globeTrip")
 
     var glowDist = 0.0
     /// Where the light's tail is, behind the head. When the head waits at a stop the tail keeps going and slides into
@@ -381,6 +483,17 @@ final class GlobeMotion {
     private var glowRunsNeeded = 2
     private var holdUntil = 0.0
     private var glowTripId: String?
+    /// The head of the light is on the near side (set by the drawing): only a light you can see makes dots ring.
+    var headSeen = false
+    /// Where the light stands still right now (a landing, a layover, the end), while it does.
+    private var holdPoint: LonLat?
+    /// Per dot (flareKey): its rings as the light reaches it.
+    private var flares: [Int64: Flare] = [:]
+    /// A plane still in the air over a trip nobody is watching any more: tap another trip (or nothing) mid-flight and
+    /// it finishes its leg and lands, on its own, while the light starts on the next journey (as on the web).
+    private(set) var landing: Flight?
+    /// The flight under way this frame, ready to be handed over as a landing.
+    private var inFlight: Flight?
 
     private(set) var active: TourTrip?
     /// 0 = every trip equal, 1 = one shown and the rest stepped back.
@@ -465,6 +578,12 @@ final class GlobeMotion {
             if abs(flingLon) < 0.05 && abs(flingLat) < 0.05 { stopFling() }
         }
 
+        // Test mode only (-dryRun YES -globeTrip Afrika): the trip whose title holds that text is picked at start, as
+        // if it was tapped, so its journey can be watched from the beginning (as Android's "globeTrip").
+        if let want = GlobeMotion.testPick, Api.dryRun, let pick = trips.first(where: { $0.trip.title.localizedCaseInsensitiveContains(want) }) {
+            selectedId = pick.id
+            GlobeMotion.testPick = nil
+        }
         if (!idle && selectedId == nil) || trips.isEmpty {
             phaseStart = now
             tourPhase = 0
@@ -475,6 +594,7 @@ final class GlobeMotion {
                 if tourPhase != 1 || lastFocusId != selectedId {
                     tourPhase = 1; tourIdx = tapped; lastFocusId = selectedId
                     glowDist = 0; tailDist = 0; glowRuns = 0; holdUntil = 0; phaseStart = now
+                    holdPoint = nil; flares.removeAll()
                 } else if glowRuns >= glowRunsNeeded || now - phaseStart > dur * 5 {
                     // Its journey has been shown: let go and pull back out.
                     selectedId = nil; tourPhase = 0; phaseStart = now
@@ -492,6 +612,7 @@ final class GlobeMotion {
                     tourIdx = max(0, trips.firstIndex { $0.id == next } ?? 0)
                     lastFocusId = trips[tourIdx].id
                     glowDist = 0; tailDist = 0; glowRuns = 0; holdUntil = 0; phaseStart = now
+                    holdPoint = nil; flares.removeAll()
                 } else if glowRuns >= glowRunsNeeded || now - phaseStart > dur * 5 {
                     // Held until the light has run the whole route, with a ceiling.
                     tourPhase = 0; phaseStart = now
@@ -537,6 +658,10 @@ final class GlobeMotion {
         if focus < 0.002 { recedeId = nil }
 
         stepGlow(activeId)
+        if let l = landing {
+            l.f = min(1, l.f + l.rate * dt)
+            if l.f >= 1 { landing = nil }
+        }
         stepStops(trips, activeId)
         stepCard(activeId)
     }
@@ -546,8 +671,16 @@ final class GlobeMotion {
     private func stepGlow(_ activeId: String?) {
         // Every highlight starts its trip over.
         if activeId != glowTripId {
+            // Whatever was in the air keeps flying, on its own, to the airport it was heading for.
+            if let flying = inFlight { landing = flying }
+            inFlight = nil
             glowDist = 0; tailDist = 0; glowRuns = 0; holdUntil = 0; glowTripId = activeId; planeAngle = nil
+            holdPoint = nil
+            // Every dot gets to answer again: a journey starting over has reached none of them yet.
+            flares.removeAll()
         }
+        let wasFlying = inFlight
+        inFlight = nil
         guard let act = active else { return }
         if !act.legs.isEmpty && act.total > ribbonMinDeg {
             let total = act.total
@@ -563,17 +696,30 @@ final class GlobeMotion {
                 for arrival in act.arrivals where before < arrival.at && glowDist >= arrival.at {
                     glowDist = arrival.at
                     holdUntil = now + arrival.seconds
+                    holdPoint = act.head(arrival.at)?.at
                     break
                 }
                 // The last stop is an arrival too.
                 if before < total && glowDist > total {
                     glowDist = total
                     holdUntil = now + ((act.legs.last?.isFlight ?? false) ? airArrival : endHold)
+                    holdPoint = act.head(total)?.at
                 }
                 if glowDist > total + trail(act) + pauseDeg {
-                    if glowRuns + 1 < glowRunsNeeded { glowDist = 0; tailDist = 0 }
+                    if glowRuns + 1 < glowRunsNeeded {
+                        glowDist = 0; tailDist = 0
+                        flares.removeAll()
+                    }
                     glowRuns += 1
                 }
+            }
+            if now >= holdUntil { holdPoint = nil }
+            // The flight under way, ready to be handed over if the globe looks at something else next.
+            if glowDist <= total, let h = act.head(glowDist), h.flying, case .flight(let a, let b, let len, _) = act.legs[h.leg], len > 0 {
+                let flight = wasFlying.flatMap { $0.leg == h.leg ? $0 : nil } ?? Flight(a: a, b: b, len: len, leg: h.leg)
+                flight.f = h.f
+                flight.rate = speed * 60 / len
+                inFlight = flight
             }
             let waiting = now < holdUntil || glowRuns >= glowRunsNeeded
             if waiting {
@@ -588,6 +734,43 @@ final class GlobeMotion {
             glowRunsNeeded = 2
             if now - phaseStart > 5.4 { glowRuns = glowRunsNeeded }
         }
+    }
+
+    /// The rings of the dot at lon, lat this frame, as on the web: how far into its ring it is (0 to 1), or -1 for
+    /// none. It rings once when the light reaches it (after a landing a beat later), and keeps ringing while the light
+    /// stands still there; once the light moves on the ring under way finishes and that is the last.
+    func flare(_ lon: Double, _ lat: Double) -> Double {
+        let key = flareKey(lon, lat)
+        let f: Flare
+        if let known = flares[key] { f = known } else { f = Flare(); flares[key] = f }
+        if f.frame == now { return f.shown }
+        f.frame = now
+        f.shown = stepFlare(f, lon, lat)
+        return f.shown
+    }
+
+    private func stepFlare(_ f: Flare, _ lon: Double, _ lat: Double) -> Double {
+        if f.ring.isNaN {
+            // Reached along the journey, by a light you can see.
+            guard headSeen, let act = active, let mark = act.distOf(lon, lat), glowDist >= mark else { return -1 }
+            // Landed, but not greeted yet: the ring waits a beat.
+            if act.airMarks.contains(where: { abs($0 - mark) < 0.35 }) {
+                if f.wait.isNaN {
+                    f.wait = now + flareDelay
+                    return -1
+                }
+                if now < f.wait { return -1 }
+            }
+            f.ring = 0
+        }
+        let holding = holdPoint.map { Geo.angle($0, LonLat(lon, lat)) < 0.6 } ?? false
+        if f.ring < 0 {
+            // Done, but the light has since come to a stop here (an arc passes near a city before it lands there).
+            if holding && now < holdUntil { f.ring = 0 } else { return -1 }
+        }
+        f.ring += dt / ringSeconds
+        if f.ring >= 1 { f.ring = holding ? f.ring - 1 : -1 }
+        return f.ring
     }
 
     private func stepStops(_ trips: [TourTrip], _ activeId: String?) {
@@ -648,6 +831,7 @@ struct GlobeCanvas {
         drawLand(&ctx, proj)
         drawScene(&ctx, proj, motion)
         drawJourney(&ctx, proj, motion)
+        drawLanding(&ctx, proj, motion)
         // Your own position while tracking, when Voorkeuren › Eigen locatie says so.
         if let me = Tracker.selfDot {
             let (pt, near) = proj.project(me.lon, me.lat)
@@ -754,25 +938,36 @@ struct GlobeCanvas {
             let color = colorOf(trip)
             let head = reveal * (Double(stops.count - 1) * 0.06 + 0.45)
             for (i, s) in stops.enumerated() {
+                // Read before anything can skip the dot, so one that turned out of sight while ringing does not ring on.
+                let ring = motion.flare(s.lon, s.lat)
                 let local = min(1, max(0, (head - Double(i) * 0.06) / 0.45))
                 let (pt, near) = proj.project(s.lon, s.lat)
                 guard local > 0, near else { continue }
                 // Ease-out-back: it overshoots a touch and settles.
                 let k = local - 1
                 let pop = 1 + 2.3 * k * k * k + 1.5 * k * k
-                let r = 3.1 * ds * CGFloat(pop)
+                // Reached by the light: it swells and a ring leaves its edge, fading on its way out (as on the web).
+                let r = 3.1 * ds * CGFloat(pop) * CGFloat(1 + 0.5 * swell(ring))
                 let a = min(1, local * 1.6)
+                if ring >= 0 {
+                    ctx.stroke(Path(ellipseIn: circle(pt, r + CGFloat(1.2 + 8 * ring))), with: .color(color.opacity(a * 0.6 * pow(1 - ring, 1.4))), lineWidth: CGFloat(1.8 * (1 - ring)))
+                }
                 ctx.fill(Path(ellipseIn: circle(pt, r)), with: .color(color.opacity(a)))
                 ctx.stroke(Path(ellipseIn: circle(pt, r)), with: .color(rimColor.opacity(a)), lineWidth: 1.1)
             }
         }
 
-        let dot = 4.5 * ds
         for place in scene.places {
             let (pt, near) = proj.project(place.at.lon, place.at.lat)
             guard near else { continue }
+            // Reached by the light: the dot swells and throws a ring; after a landing two, a beat after touchdown.
+            let ring = motion.flare(place.at.lon, place.at.lat)
+            let dot = 4.5 * ds * CGFloat(1 + 0.4 * swell(ring))
             // While a trip is on show, every dot it touches holds its colour.
             let trip = place.members.first { $0.id == motion.active?.id } ?? place.members[0]
+            if ring >= 0 {
+                ctx.stroke(Path(ellipseIn: circle(pt, dot + CGFloat(1.5 + 10 * ring))), with: .color(colorOf(trip).opacity(0.6 * pow(1 - ring, 1.4))), lineWidth: CGFloat(2 * (1 - ring)))
+            }
             ctx.fill(Path(ellipseIn: circle(pt, dot)), with: .color(colorOf(trip)))
             if trip.notStarted {
                 ctx.stroke(Path(ellipseIn: circle(pt, dot)), with: .color(dark ? Color(red: 235 / 255, green: 240 / 255, blue: 247 / 255) : .white), lineWidth: 2)
@@ -785,6 +980,7 @@ struct GlobeCanvas {
     /// The trip on show, travelled: a head of light with a fading ribbon along the ground, a grey contrail and a
     /// small plane along a flight, or breathing rings for a city trip with no route to run.
     private func drawJourney(_ ctx: inout GraphicsContext, _ proj: Ortho, _ motion: GlobeMotion) {
+        motion.headSeen = false
         guard let act = motion.active else { return }
         let glow = scene.color(act.trip, dark: style.dark)
         let total = act.total
@@ -797,6 +993,8 @@ struct GlobeCanvas {
         let span = max(0, motion.glowDist - motion.tailDist)
         // Fading as it shortens, so arriving reads as the light running on and going out, not a streak left behind.
         let left = min(1, span / max(trail, 1e-6))
+        // Where the head is, for the dots to ring as it reaches them: only a head on the near side counts.
+        if motion.glowDist <= total, let h = act.head(motion.glowDist), proj.project(h.at.lon, h.at.lat).1 { motion.headSeen = true }
         // Sampled head to tail; a sample off the route is dropped, so the ribbon slides on and off.
         var samples: [(CGPoint, Double, Bool)] = []
         for i in 0...28 {
@@ -848,17 +1046,53 @@ struct GlobeCanvas {
         } else {
             motion.planeAngle = target
         }
-        // Small at both gates, full size in the cruise, fading over the same stretch.
-        let ends = min(f, 1 - f)
+        drawPlane(&ctx, hp, angle: motion.planeAngle ?? 0, ends: min(f, 1 - f))
+    }
+
+    /// The small grey plane at `at`, nose along `angle`: small at both gates, full size in the cruise, fading over the
+    /// same stretch (`ends` is how far it is from the nearer gate).
+    private func drawPlane(_ ctx: inout GraphicsContext, _ at: CGPoint, angle: Double, ends: Double) {
         let scale = 8 * (0.5 + 0.5 * min(1, ends / 0.2))
         let alpha = min(1, ends / 0.07)
         guard alpha > 0.01 else { return }
         let planeColor = style.dark ? Color(hex: 0xCDD5DE) : Color(hex: 0x79838F)
-        let rotate = CGAffineTransform(rotationAngle: motion.planeAngle ?? 0).scaledBy(x: scale, y: scale)
+        let rotate = CGAffineTransform(rotationAngle: angle).scaledBy(x: scale, y: scale)
         let shape = GlobeCanvas.plane.applying(rotate)
-        ctx.fill(shape.applying(CGAffineTransform(translationX: hp.x, y: hp.y + 1.2)), with: .color(Color(red: 10 / 255, green: 14 / 255, blue: 20 / 255).opacity(0.22 * alpha)))
-        ctx.fill(shape.applying(CGAffineTransform(translationX: hp.x, y: hp.y)), with: .color(planeColor.opacity(alpha)))
+        ctx.fill(shape.applying(CGAffineTransform(translationX: at.x, y: at.y + 1.2)), with: .color(Color(red: 10 / 255, green: 14 / 255, blue: 20 / 255).opacity(0.22 * alpha)))
+        ctx.fill(shape.applying(CGAffineTransform(translationX: at.x, y: at.y)), with: .color(planeColor.opacity(alpha)))
     }
+
+    /// A plane finishing a flight nobody is watching any more: it lands where it was going with a stub of contrail
+    /// behind it, so tapping another trip does not make it vanish over the sea (as on the web).
+    private func drawLanding(_ ctx: inout GraphicsContext, _ proj: Ortho, _ motion: GlobeMotion) {
+        guard let l = motion.landing else { return }
+        let f = l.f
+        func spot(_ t: Double) -> (CGPoint, Bool) {
+            let p = slerp(l.a, l.b, t)
+            return proj.project(p.lon, p.lat, lift: bowLift(l.len, t))
+        }
+        let (hp, near) = spot(f)
+        guard near else { return }
+        let contrail = style.dark ? Color(red: 186 / 255, green: 195 / 255, blue: 205 / 255) : Color(red: 128 / 255, green: 137 / 255, blue: 148 / 255)
+        for i in 1...6 {
+            let back = f - 0.06 * Double(i) / 6
+            let next = f - 0.06 * Double(i - 1) / 6
+            if back < 0 { break }
+            let (a, okA) = spot(back)
+            let (b, okB) = spot(next)
+            guard okA, okB else { continue }
+            var line = Path()
+            line.move(to: a)
+            line.addLine(to: b)
+            ctx.stroke(line, with: .color(contrail.opacity(0.4 * (1 - Double(i) / 6))), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+        }
+        let (A, okA) = spot(min(1, f + 0.01))
+        let (B, okB) = spot(max(0, f - 0.01))
+        drawPlane(&ctx, hp, angle: okA && okB ? atan2(Double(A.y - B.y), Double(A.x - B.x)) : 0, ends: min(f, 1 - f))
+    }
+
+    /// How much a ringing dot is swollen: once up and back per ring.
+    private func swell(_ ring: Double) -> Double { ring >= 0 ? sin(.pi * ring) : 0 }
 
     /// A city trip: a breathing halo and two rings a beat apart.
     private func drawCityRings(_ ctx: inout GraphicsContext, _ proj: Ortho, _ motion: GlobeMotion, _ act: TourTrip, _ glow: Color) {

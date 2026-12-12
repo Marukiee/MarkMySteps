@@ -1,2 +1,3 @@
-- Fotogroepen op de drukste plek
-- Deelpagina laadt in een keer
+- Licht op de wereldbol als vroeger
+- Ringen bij aankomst op de bol
+- Rand om gezichten in reiskleur

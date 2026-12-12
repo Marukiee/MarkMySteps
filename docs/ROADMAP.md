@@ -120,6 +120,13 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 - [x] Fotogroepen op de kaart (11 dec): een groep staat op de plek waar de meeste
       foto's zijn, niet waar de eerste genomen is (99 foto's bij het treinraam die
       bijna allemaal in Granada bleken). Web, Android en iPhone.
+- [x] Licht op de wereldbol als vroeger (12 dec): de apps volgen de volgorde van
+      de reis die de server stuurt, zoals het web (de Afrikatrip vloog eerst naar
+      Marokko en trok daarna een streep vanaf Schiphol). Een stip die het licht
+      bereikt zwelt op en geeft een ring, na een landing even later en zolang het
+      licht er staat; een vliegtuig in de lucht vliegt door als je een andere reis
+      kiest. De rand om gezichten op een kaart heeft de lichte kleur van de lijn.
+      Android en iPhone; het web deed dit al.
 
 - [x] Kaart in de kleur van de omslag (8 dec): de ondergrond leunt licht naar
       de tint van de omslag, warmer bij geel, koeler bij blauw; knoppen en

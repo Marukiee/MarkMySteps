@@ -168,10 +168,20 @@ struct Trip: Identifiable, Hashable {
     /// A followed trip (see Follow.swift): photos that came after you last opened it, and a link that has ended.
     var followNew = 0
     var followGone = false
+    /// The route and the flights in the order they were travelled, as the server walked them. The globe runs its
+    /// light along this; without it the order is guessed from matching ends, which goes wrong when a recording
+    /// starts at the airport (the Afrikatrip flew to Morocco and then lit up a line from Schiphol).
+    var journey: [JourneyPart] = []
 
     struct Flight: Hashable {
         let from: LonLat
         let to: LonLat
+    }
+
+    /// One leg of a trip in travel order: a line on the ground, or a flight as [departure, layovers..., arrival].
+    struct JourneyPart: Hashable {
+        let flight: Bool
+        let points: [LonLat]
     }
 
     var hasCover: Bool { cover != nil || coverId != nil }

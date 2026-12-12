@@ -508,6 +508,7 @@ enum Remote {
                 let p = points(line)
                 return p.count >= 2 ? Trip.Flight(from: p[0], to: p[p.count - 1]) : nil
             }
+            let journey = (o["journey"] as? [[String: Any]] ?? []).map { Trip.JourneyPart(flight: $0["flight"] as? Bool ?? false, points: points($0["points"])) }
             let rows = o["members"] as? [[String: Any]] ?? []
             let everyone = rows.map { m in
                 let user = m["user"] as? [String: Any]
@@ -558,7 +559,8 @@ enum Remote {
                     guard let lng = (o["markerLng"] as? NSNumber)?.doubleValue, let lat = (o["markerLat"] as? NSNumber)?.doubleValue else { return nil }
                     return LonLat(lng, lat)
                 }(),
-                autoTrack: o["autoTrack"] as? Bool ?? false
+                autoTrack: o["autoTrack"] as? Bool ?? false,
+                journey: journey
             )
         }
         .sorted { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }
