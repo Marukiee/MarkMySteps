@@ -777,7 +777,6 @@ function PreferencesSection() {
       </section>
       <GlobeSection />
       <StatsPhotosSection />
-      {isNative() && <SelfLocationSection />}
       {isNative() && <NotifySection />}
       {isNative() && <TrackingSection />}
     </>
@@ -850,6 +849,7 @@ function NotifySection() {
 /** How much of a trip the homepage globe draws when it isn't the one on show. */
 function GlobeSection() {
   const [mode, setMode] = useState<GlobeStopsMode>(getGlobeStops());
+  const [onHome, setOnHome] = useState(getShowSelfOnHome());
   const pick = (next: GlobeStopsMode) => {
     setMode(next);
     setGlobeStops(next);
@@ -883,11 +883,27 @@ function GlobeSection() {
           {t('common.always')}
         </button>
       </div>
+      {/* Your own dot is drawn on this same globe, so it lives in this card (only the app tracks you). */}
+      {isNative() && (
+        <label className="settings-toggle">
+          <div>
+            <strong>{t('settings.selfLocation.title')}</strong>
+            <span className="muted">{t('settings.selfLocation.homeHint')}</span>
+          </div>
+          <input
+            type="checkbox"
+            checked={onHome}
+            onChange={(e) => {
+              setOnHome(e.target.checked);
+              setShowSelfOnHome(e.target.checked);
+            }}
+          />
+        </label>
+      )}
     </section>
   );
 }
 
-/** Where your own live position may be drawn. */
 /** Whose photos a traveller's photo count takes in. */
 function StatsPhotosSection() {
   const [ownOnly, setOwnOnly] = useState(getStatsOwnPhotosOnly());
@@ -905,35 +921,6 @@ function StatsPhotosSection() {
           onChange={(e) => {
             setOwnOnly(!e.target.checked);
             setStatsOwnPhotosOnly(!e.target.checked);
-          }}
-        />
-      </label>
-    </section>
-  );
-}
-
-function SelfLocationSection() {
-  const [onHome, setOnHome] = useState(getShowSelfOnHome());
-  return (
-    <section className="card settings-card">
-      <h2>
-        {t('settings.selfLocation.title')}
-        <HelpTip>
-          {t('settings.selfLocation.help')}
-        </HelpTip>
-      </h2>
-      <p className="muted">{t('settings.selfLocation.hint')}</p>
-      <label className="settings-toggle">
-        <div>
-          <strong>{t('settings.selfLocation.home')}</strong>
-          <span className="muted">{t('settings.selfLocation.homeHint')}</span>
-        </div>
-        <input
-          type="checkbox"
-          checked={onHome}
-          onChange={(e) => {
-            setOnHome(e.target.checked);
-            setShowSelfOnHome(e.target.checked);
           }}
         />
       </label>
@@ -2878,11 +2865,40 @@ function AccountsSection() {
   }
 
   async function toggleRole(row: AdminUserRow) {
-    await api(`/admin/users/${row.id}/role`, {
-      method: 'POST',
-      body: { role: row.role === 'ADMIN' ? 'USER' : 'ADMIN' },
-    });
-    load();
+    setError(null);
+    setMessage(null);
+    const makeAdmin = row.role !== 'ADMIN';
+    // Making someone admin hands out the whole server, so you prove it is you first (Mark): the code from
+    // your own app, or your password when you have no two-step sign-in.
+    let proof: { code?: string; password?: string } = {};
+    if (makeAdmin) {
+      const hasApp = users.find((u) => u.id === me?.id)?.twoFactor === true;
+      const typed = await promptModal({
+        title: t('settings.accounts.adminConfirm.title', { name: row.displayName }),
+        body: t(hasApp ? 'settings.accounts.adminConfirm.bodyCode' : 'settings.accounts.adminConfirm.bodyPassword'),
+        label: t(hasApp ? 'settings.accounts.adminConfirm.code' : 'settings.accounts.adminConfirm.password'),
+        minLength: hasApp ? 6 : 1,
+        confirmLabel: t('settings.accounts.row.makeAdmin'),
+        secret: !hasApp,
+        oneTimeCode: hasApp,
+      });
+      if (!typed) return;
+      proof = hasApp ? { code: typed } : { password: typed };
+    }
+    try {
+      await api(`/admin/users/${row.id}/role`, {
+        method: 'POST',
+        body: { role: makeAdmin ? 'ADMIN' : 'USER', ...proof },
+      });
+      setMessage(
+        makeAdmin
+          ? t('settings.accounts.madeAdmin', { username: row.username })
+          : t('settings.accounts.demoted', { username: row.username }),
+      );
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('settings.accounts.failed'));
+    }
   }
 
   const requests = users.filter((u) => u.status === 'PENDING');
@@ -3070,7 +3086,11 @@ function PolarstepsSection() {
           // Polarsteps itself is in English, so its menu path is the same in every language.
           path: (site) => (
             <span className="inline-path">
-              {site} <Icon name="chevron-right" size={12} /> Settings{' '}
+              {/* Straight to their settings, where the export is (Mark). */}
+              <a href="https://www.polarsteps.com/settings" target="_blank" rel="noopener noreferrer">
+                {site}
+              </a>{' '}
+              <Icon name="chevron-right" size={12} /> Settings{' '}
               <Icon name="chevron-right" size={12} /> Privacy <Icon name="chevron-right" size={12} />
               “Download my data”
             </span>

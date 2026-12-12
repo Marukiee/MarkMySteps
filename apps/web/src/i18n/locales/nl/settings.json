@@ -124,10 +124,7 @@
   "settings.statsPhotos.toggle": "Foto's van reisgenoten meetellen",
   "settings.statsPhotos.hint": "Bij Reizigers telt elke reis alle foto's van de dagen dat iemand mee was, ook die een ander maakte. Uit telt alleen wat iemand zelf toevoegde.",
   "settings.selfLocation.title": "Eigen locatie",
-  "settings.selfLocation.help": "Je positie komt van de route-tracking, dus je ziet jezelf alleen terwijl je een reis aan het tracken bent. De app vraagt nooit apart je locatie op.",
-  "settings.selfLocation.hint": "Op de kaart van een reis zie je jezelf altijd tijdens het tracken.",
-  "settings.selfLocation.home": "Ook op de homepage",
-  "settings.selfLocation.homeHint": "Zet je positie ook als stip op de globe.",
+  "settings.selfLocation.homeHint": "Je positie als stip op de globe, terwijl je een reis trackt. De app vraagt nooit los om je locatie.",
 
   "settings.tracking.title": "Route-tracking",
   "settings.tracking.help": "Elk interval zet de app de GPS heel even aan voor precies één positie en daarna weer uit; daartussen kost tracking niets. Blijf je op dezelfde plek, dan worden die metingen samengevoegd tot één punt in plaats van een wirwar van stipjes. Een groter interval scheelt dus flink batterij. Offline wordt alles gebufferd en later geüpload. Vereist locatie op “{always}”.",
@@ -423,5 +420,12 @@
   "settings.twoFactor.disableHint": "Uitzetten vraagt je wachtwoord én een code, zodat een open sessie niet genoeg is.",
   "settings.twoFactor.renewHint": "De oude herstelcodes werken daarna niet meer. Dit vraagt je wachtwoord én een code.",
   "settings.twoFactor.codeOrRecovery": "Code uit de app, of een herstelcode",
-  "settings.twoFactor.makeCodes": "Nieuwe codes maken"
+  "settings.twoFactor.makeCodes": "Nieuwe codes maken",
+  "settings.accounts.adminConfirm.title": "{name} admin maken?",
+  "settings.accounts.adminConfirm.bodyCode": "Een admin beheert alle accounts en de hele server. Vul de code uit je authenticator-app in, zodat zeker is dat jij het bent.",
+  "settings.accounts.adminConfirm.bodyPassword": "Een admin beheert alle accounts en de hele server. Vul je wachtwoord in, zodat zeker is dat jij het bent.",
+  "settings.accounts.adminConfirm.code": "Code uit de app, of een herstelcode",
+  "settings.accounts.adminConfirm.password": "Je wachtwoord",
+  "settings.accounts.madeAdmin": "@{username} is nu admin",
+  "settings.accounts.demoted": "@{username} is geen admin meer"
 }

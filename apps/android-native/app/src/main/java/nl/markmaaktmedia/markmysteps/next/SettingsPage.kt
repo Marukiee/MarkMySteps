@@ -89,7 +89,7 @@ fun SettingsPage(onSignIn: () -> Unit = {}) {
     val allSections = listOfNotNull(
         Section("account", Glyphs.person, stringResource(R.string.settings_account), stringResource(R.string.settings_account_summary)),
         Section("display", Glyphs.sun, stringResource(R.string.settings_display), stringResource(R.string.settings_display_summary)),
-        Section("prefs", Glyphs.plane, stringResource(R.string.settings_preferences), stringResource(R.string.settings_default_airports)),
+        Section("prefs", Glyphs.plane, stringResource(R.string.settings_preferences), stringResource(R.string.settings_preferences_summary)),
         Section("services", Glyphs.cloud, stringResource(R.string.settings_services), stringResource(R.string.settings_services_summary)),
         Section("data", Glyphs.download, stringResource(R.string.settings_data), stringResource(R.string.settings_data_summary)),
         if (admin) Section("accounts", Glyphs.friends, stringResource(R.string.settings_accounts), stringResource(R.string.settings_accounts_summary)) else null,
@@ -257,19 +257,22 @@ private fun PreferencesPage(onBack: () -> Unit) {
     SettingsScaffold(stringResource(R.string.settings_preferences), onBack) {
         AirportsPanel()
         Header(stringResource(R.string.settings_globe))
-        Panel {
-            Hint(stringResource(R.string.settings_globe_hint))
-            Choices(listOf(false to stringResource(R.string.settings_globe_highlight), true to stringResource(R.string.settings_globe_always)), UiPrefs.globeStopsAlways, { UiPrefs.changeGlobeStopsAlways(it) })
+        // Your own dot is on the same globe (Mark): one group, joined like Thema and the wallpaper colour.
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Panel(shape = slabShape(0, 2)) {
+                Hint(stringResource(R.string.settings_globe_hint))
+                Choices(listOf(false to stringResource(R.string.settings_globe_highlight), true to stringResource(R.string.settings_globe_always)), UiPrefs.globeStopsAlways, { UiPrefs.changeGlobeStopsAlways(it) })
+            }
+            SettingRow(
+                Item(Glyphs.pin, stringResource(R.string.settings_self_location), stringResource(R.string.settings_self_location_home_hint),
+                    toggle = UiPrefs.selfOnHome, action = { UiPrefs.changeSelfOnHome(!UiPrefs.selfOnHome) }),
+                1, 2, 0,
+            )
         }
         Header(stringResource(R.string.settings_stats_photos))
         Group(null, listOf(
             Item(Glyphs.camera, stringResource(R.string.settings_stats_photos_toggle), stringResource(R.string.settings_stats_photos_hint),
                 toggle = !UiPrefs.ownPhotosOnly, action = { UiPrefs.changeOwnPhotosOnly(!UiPrefs.ownPhotosOnly); kotlinx.coroutines.MainScope().launch { Data.load() } }),
-        ))
-        Header(stringResource(R.string.settings_self_location))
-        Group(null, listOf(
-            Item(Glyphs.pin, stringResource(R.string.settings_self_location_home), stringResource(R.string.settings_self_location_home_hint),
-                toggle = UiPrefs.selfOnHome, action = { UiPrefs.changeSelfOnHome(!UiPrefs.selfOnHome) }),
         ))
         NotifyPanel()
         TrackingPanel()
@@ -817,7 +820,9 @@ private fun PolarstepsPanel() {
     val cs = MaterialTheme.colorScheme
     Header(stringResource(R.string.settings_polarsteps))
     Panel {
-        PathHint(stringResource(R.string.settings_polarsteps_hint_prefix), listOf("polarsteps.com", "Settings", "Privacy", "Download my data"), stringResource(R.string.settings_polarsteps_hint_suffix))
+        // polarsteps.com opens their settings, where the export is (Mark).
+        PathHint(stringResource(R.string.settings_polarsteps_hint_prefix), listOf("polarsteps.com", "Settings", "Privacy", "Download my data"), stringResource(R.string.settings_polarsteps_hint_suffix),
+            links = mapOf("polarsteps.com" to "https://www.polarsteps.com/settings"))
         Row(
             Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHigh)
                 .dip { pick.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }.padding(horizontal = 16.dp),
@@ -954,7 +959,10 @@ private fun AccountsPage(onBack: () -> Unit) {
     // Confirmations, as on the web: reject, reset password, reset 2FA, delete.
     var ask by remember { mutableStateOf<Pair<String, SettingsRemote.AdminUser>?>(null) }
     var tempForReset by remember { mutableStateOf("") }
-    DisposableEffect(Unit) { onDispose { tempForReset = "" } }
+    // Making someone admin: the code from your own app, or your password when you have no app (Mark).
+    var proof by remember { mutableStateOf("") }
+    val meHasApp = users.orEmpty().firstOrNull { it.id == meId }?.twoFactor == true
+    DisposableEffect(Unit) { onDispose { tempForReset = ""; proof = "" } }
     fun act(done: String, block: suspend () -> Unit) {
         note = null
         scope.launch { note = runCatching { block() }.fold({ reload++; done to false }, { (it.message ?: Lang.text(R.string.settings_failed)) to true }) }
@@ -1008,7 +1016,10 @@ private fun AccountsPage(onBack: () -> Unit) {
                             listOfNotNull(
                                 MenuEntry(stringResource(R.string.settings_accounts_reset_password), Glyphs.lock) { tempForReset = tempPassword(); ask = "reset" to u },
                                 if (u.twoFactor) MenuEntry(stringResource(R.string.settings_accounts_reset_2fa), Glyphs.shield) { ask = "2fa" to u } else null,
-                                MenuEntry(if (u.admin) stringResource(R.string.settings_accounts_demote) else stringResource(R.string.settings_accounts_make_admin), Glyphs.person) { act(if (u.admin) Lang.text(R.string.settings_accounts_demoted, u.username) else Lang.text(R.string.settings_accounts_made_admin, u.username)) { SettingsRemote.setRole(u.id, !u.admin) } },
+                                MenuEntry(if (u.admin) stringResource(R.string.settings_accounts_demote) else stringResource(R.string.settings_accounts_make_admin), Glyphs.person) {
+                                    if (u.admin) act(Lang.text(R.string.settings_accounts_demoted, u.username)) { SettingsRemote.setRole(u.id, false) }
+                                    else { proof = ""; ask = "admin" to u }
+                                },
                             ),
                             listOf(MenuEntry(stringResource(R.string.settings_accounts_delete), Glyphs.trash, danger = true) { ask = "delete" to u }),
                         ))
@@ -1026,6 +1037,24 @@ private fun AccountsPage(onBack: () -> Unit) {
                 onConfirm = { val t = tempForReset; tempForReset = ""; act(Lang.text(R.string.settings_reset_done, u.username, t)) { SettingsRemote.resetPassword(u.id, t) } },
                 onDismiss = { ask = null; tempForReset = "" }, confirmEnabled = tempForReset.length >= 10,
                 extra = { SecureWhile(true); FormField(stringResource(R.string.settings_accounts_temp_password_label), tempForReset, { tempForReset = it }, type = KeyboardType.Ascii, support = if (tempForReset.length < 10) stringResource(R.string.settings_accounts_min_length) else null, supportError = true) })
+            "admin" -> Confirm(stringResource(R.string.settings_admin_title, u.displayName),
+                stringResource(if (meHasApp) R.string.settings_admin_text_code else R.string.settings_admin_text_password),
+                stringResource(R.string.settings_accounts_make_admin), danger = false,
+                onConfirm = {
+                    val typed = proof; proof = ""
+                    act(Lang.text(R.string.settings_accounts_made_admin, u.username)) {
+                        SettingsRemote.setRole(u.id, true, code = typed.takeIf { meHasApp }, password = typed.takeIf { !meHasApp })
+                    }
+                },
+                onDismiss = { ask = null; proof = "" },
+                confirmEnabled = if (meHasApp) proof.count { it.isLetterOrDigit() } >= 6 else proof.isNotEmpty(),
+                extra = {
+                    SecureWhile(true)
+                    if (meHasApp) FormField(stringResource(R.string.account_2fa_code_or_recovery), proof, { proof = it.take(24) }, hint = "123 456",
+                        type = KeyboardType.NumberPassword, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode)
+                    else FormField(stringResource(R.string.settings_admin_password), proof, { proof = it }, secret = true,
+                        type = KeyboardType.Password, autofill = androidx.compose.ui.autofill.ContentType.Password)
+                })
             "2fa" -> Confirm(stringResource(R.string.settings_reset_2fa_title), stringResource(R.string.settings_reset_2fa_text, u.username), stringResource(R.string.settings_reset_confirm),
                 onConfirm = { act(Lang.text(R.string.settings_reset_2fa_done, u.username)) { SettingsRemote.resetTwoFactor(u.id) } }, onDismiss = { ask = null })
             else -> Confirm(stringResource(R.string.settings_delete_title), stringResource(R.string.settings_delete_text, u.username), stringResource(R.string.settings_delete_confirm),
@@ -1126,15 +1155,19 @@ private fun AboutBody(onBack: () -> Unit, version: String, open: (String) -> () 
 private fun PrivacyPage(onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
-    @Composable fun Section(title: String, vararg lines: Pair<String?, String>) {
+    /** A titled block of text; [below] is a row joined to it, as Thema and the wallpaper colour are. */
+    @Composable fun Section(title: String, vararg lines: Pair<String?, String>, below: Item? = null) {
         Header(title)
-        Panel {
-            lines.forEach { (bold, text) ->
-                Text(
-                    pathText("", listOfNotNull(bold), if (bold != null) ": $text" else text, cs.onSurface),
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant),
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Panel(shape = if (below != null) slabShape(0, 2) else RoundedCornerShape(26.dp)) {
+                lines.forEach { (bold, text) ->
+                    Text(
+                        pathText("", listOfNotNull(bold), if (bold != null) ": $text" else text, cs.onSurface),
+                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant),
+                    )
+                }
             }
+            if (below != null) SettingRow(below, 1, 2, 0)
         }
     }
     SettingsScaffold(stringResource(R.string.settings_privacy), onBack) {
@@ -1164,10 +1197,10 @@ private fun PrivacyPage(onBack: () -> Unit) {
             null to stringResource(R.string.settings_privacy_no_ads),
         )
         Section(stringResource(R.string.settings_privacy_where), null to stringResource(R.string.settings_privacy_where_text))
-        Section(stringResource(R.string.settings_privacy_rights), null to stringResource(R.string.settings_privacy_rights_text))
-        Spacer(Modifier.height(10.dp))
-        Group(null, listOf(Item(Glyphs.send, stringResource(R.string.settings_privacy_mail), "mark@markmaaktmedia.nl", external = true, action = {
-            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:mark@markmaaktmedia.nl"))) }; Unit
-        })))
+        // The rights say "mail for it": the mail row is part of that block (Mark).
+        Section(stringResource(R.string.settings_privacy_rights), null to stringResource(R.string.settings_privacy_rights_text),
+            below = Item(Glyphs.send, stringResource(R.string.settings_privacy_mail), "mark@markmaaktmedia.nl", external = true, action = {
+                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:mark@markmaaktmedia.nl"))) }; Unit
+            }))
     }
 }

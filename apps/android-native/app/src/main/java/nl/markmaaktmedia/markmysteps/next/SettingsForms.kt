@@ -68,6 +68,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -237,19 +241,32 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 }
 
 /** A path through menus as on the web: the steps bold, joined by ›. */
-fun pathText(prefix: String, steps: List<String>, suffix: String = "", color: Color): AnnotatedString = buildAnnotatedString {
+fun pathText(
+    prefix: String,
+    steps: List<String>,
+    suffix: String = "",
+    color: Color,
+    /** Steps that open a site when tapped (step to address), drawn in [linkColor] and underlined. */
+    links: Map<String, String> = emptyMap(),
+    linkColor: Color = color,
+): AnnotatedString = buildAnnotatedString {
     append(prefix)
     steps.forEachIndexed { i, s ->
         if (i > 0) append(" › ")
-        pushStyle(SpanStyle(fontWeight = FontWeight(650), color = color)); append(s); pop()
+        val url = links[s]
+        if (url != null) {
+            withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(fontWeight = FontWeight(650), color = linkColor, textDecoration = TextDecoration.Underline)))) { append(s) }
+        } else {
+            pushStyle(SpanStyle(fontWeight = FontWeight(650), color = color)); append(s); pop()
+        }
     }
     append(suffix)
 }
 
 @Composable
-fun PathHint(prefix: String, steps: List<String>, suffix: String = "") {
+fun PathHint(prefix: String, steps: List<String>, suffix: String = "", links: Map<String, String> = emptyMap()) {
     val cs = MaterialTheme.colorScheme
-    Text(pathText(prefix, steps, suffix, cs.onSurface), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 18.sp, color = cs.onSurfaceVariant))
+    Text(pathText(prefix, steps, suffix, cs.onSurface, links, cs.primary), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 18.sp, color = cs.onSurfaceVariant))
 }
 
 /**

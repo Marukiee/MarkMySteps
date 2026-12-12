@@ -6,6 +6,19 @@
     <meta name="theme-color" content="#faf6ef" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>MarkMySteps</title>
+    <!-- The page's own colour from the first frame, light or dark as chosen (lib/prefs.ts, applyTheme), so a
+         reload (changing the language does one) never flashes white before the app's code has run (Mark). -->
+    <style>
+      html { background: #faf6ef; }
+      html[data-theme='dark'] { background: #14181d; }
+    </style>
+    <script>
+      try {
+        var t = localStorage.getItem('mms.theme') || 'system';
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

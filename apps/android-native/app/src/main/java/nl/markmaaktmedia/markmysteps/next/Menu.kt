@@ -77,6 +77,9 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
     // last part of closing, a crossfade, so its own glass never jumps back in one frame.
     val handover = if (showing) (open.value / 0.3f).coerceIn(0f, 1f) else 0f
     androidx.compose.runtime.SideEffect { onShowing?.invoke(handover) }
+    // The popup below takes no keys (see there), so Back is caught here: it closes the menu first. Composed only
+    // while open, so it is the newest handler and wins over the page's own.
+    if (expanded) androidx.activity.compose.BackHandler(onBack = onDismiss)
     if (!showing) return
     // The button it came from, as the popup is placed on it.
     var anchor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -101,7 +104,9 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
         }
     }
     val motion = MaterialTheme.motionScheme
-    androidx.compose.ui.window.Popup(popupPositionProvider = position, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+    // Not focusable (Mark): a touch beside it reaches the page as well, so a swipe that closes the menu scrolls
+    // at once instead of only closing it, as the planner's menu does.
+    androidx.compose.ui.window.Popup(popupPositionProvider = position, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = false, dismissOnClickOutside = true)) {
       val density = androidx.compose.ui.platform.LocalDensity.current
       // The menu's outer corners: the inner ones (24 dp) plus the 4 dp they sit inside it, so they run alike.
       val cornerFull = with(density) { 28.dp.toPx() }

@@ -9,6 +9,7 @@
     <string name="settings_display">Display</string>
     <string name="settings_display_summary">Language, theme, trip cards, map style</string>
     <string name="settings_preferences">Preferences</string>
+    <string name="settings_preferences_summary">Airports, globe, tracking, notifications</string>
     <string name="settings_default_airports">Default airports</string>
     <string name="settings_services">Services</string>
     <string name="settings_services_summary">Server, Immich</string>
@@ -42,7 +43,6 @@
     <string name="settings_stats_photos_toggle">Count companions\' photos</string>
     <string name="settings_stats_photos_hint">Under Travellers a trip counts all photos from the days someone was there. Off counts only what someone added themselves.</string>
     <string name="settings_self_location">Your location</string>
-    <string name="settings_self_location_home">On the home page too</string>
     <string name="settings_self_location_home_hint">Your position as a dot on the globe while you track a trip. The app never asks for your location separately.</string>
     <string name="settings_airports_hint">Your home airports. Tap one to make it the first: that one counts as home on the globe.</string>
     <string name="settings_airports_add">Add an airport</string>
@@ -181,6 +181,10 @@
     <string name="settings_reset_done">Password for @%1$s reset. Pass on the temporary password: %2$s</string>
     <string name="settings_accounts_temp_password_label">Temporary password</string>
     <string name="settings_accounts_min_length">At least 10 characters</string>
+    <string name="settings_admin_title">Make %1$s admin?</string>
+    <string name="settings_admin_text_code">An admin manages every account and the whole server. Enter the code from your authenticator app, so it is sure that it is you.</string>
+    <string name="settings_admin_text_password">An admin manages every account and the whole server. Enter your password, so it is sure that it is you.</string>
+    <string name="settings_admin_password">Your password</string>
     <string name="settings_reset_2fa_title">Reset 2FA?</string>
     <string name="settings_reset_2fa_text">\@%1$s can then sign in again with just a password and is signed out everywhere. Only do this if they have lost both their phone and their recovery codes.</string>
     <string name="settings_reset_2fa_done">2FA for @%1$s is off.</string>

@@ -25,13 +25,17 @@ import { initNativeGlass } from './lib/nativeGlass';
 import { initNativeTabBar } from './lib/nativeTabBar';
 import { initDynamicAccent } from './lib/dynamicColor';
 import { applyTheme, getThemeId } from './lib/prefs';
+import { quietStartIfAsked } from './lib/quietStart';
 import { enforceThumbBudget } from './lib/offlineCache';
 import { initPendingWrites } from './lib/pendingWrites';
 import { captureCurrentLocation, resumeIfTracking } from './tracking/tracker';
 import './styles/global.css';
 
-// Theme before first paint; keep following the OS when set to "system".
+// Theme before first paint (index.html already set it; this tells the listeners); keep following the OS when
+// set to "system".
 applyTheme();
+// After changing the language the page comes back without anything flying in.
+quietStartIfAsked();
 // Optional: borrow the accent from the wallpaper. Fire-and-forget, because the
 // designed accent is already painted and this only ever replaces it.
 void initDynamicAccent();

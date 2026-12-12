@@ -348,7 +348,6 @@ enum Notices {
 struct TrackingSettings: View {
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
-    @AppStorage("set.selfOnHome") private var selfOnHome = false
     @State private var tracker = Tracker.shared
     @State private var pickedTrip: String?
     @State private var explainLocation = false
@@ -429,17 +428,6 @@ struct TrackingSettings: View {
                 else if tracker.authorization == .authorizedWhenInUse { Text("Met locatie op Tijdens gebruik stopt tracken als het scherm uit gaat. Zet hem op Altijd om je route ook in je zak bij te houden.") }
                 else { Text("Houdt je route bij voor een reis, ook met het scherm uit. Een reis met Automatisch tracken begint vanzelf zodra hij begint en stopt na de laatste dag.") }
             }
-
-            Section {
-                Toggle(isOn: $selfOnHome) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Ook op de homepage")
-                        Text("Je positie als stip op de globe, terwijl je een reis trackt. De app vraagt nooit los om je locatie.")
-                            .font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
-                    }
-                }
-                .sensoryFeedback(.selection, trigger: selfOnHome)
-            } header: { Text("Eigen locatie") }
 
             Section {
                 Toggle(isOn: Binding(get: { notify }, set: { on in

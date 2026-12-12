@@ -12,6 +12,7 @@ struct PreferencesPage: View {
     @Environment(Store.self) private var store
     @AppStorage("set.globeStopsAlways") private var stopsAlways = false
     @AppStorage("set.ownPhotosOnly") private var ownPhotosOnly = false
+    @AppStorage("set.selfOnHome") private var selfOnHome = false
     @State private var airports = Prefs.airports
     @State private var query = ""
     @State private var found: [FlightAirports.Airport] = []
@@ -73,6 +74,17 @@ struct PreferencesPage: View {
                     .sensoryFeedback(.selection, trigger: stopsAlways)
                 } header: { Text("Tussenstops op de globe") } footer: {
                     Text("Bij uitlichten zie je de stops van de reis waar de globe naartoe draait; Altijd toont ze van elke reis.")
+                }
+                // Your own dot is on the same globe (Mark): right under it, not down by route tracking.
+                Section {
+                    Toggle(isOn: $selfOnHome) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Eigen locatie")
+                            Text("Je positie als stip op de globe, terwijl je een reis trackt. De app vraagt nooit los om je locatie.")
+                                .font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
+                        }
+                    }
+                    .sensoryFeedback(.selection, trigger: selfOnHome)
                 }
                 Section {
                     Toggle(isOn: Binding(get: { !ownPhotosOnly }, set: { ownPhotosOnly = !$0 })) {
@@ -399,7 +411,7 @@ struct DataPage: View {
             .disabled(busy != nil)
         } header: { Text("Polarsteps importeren") } footer: {
             if let polarNote { Text(polarNote.0).foregroundStyle(polarNote.1 ? .red : Brand.inkSoft) }
-            else { Text("Vraag je export op via **polarsteps.com › Settings › Privacy › Download my data** en kies de zip hier. Elke reis erin wordt aangemaakt met de volledige GPS-route.") }
+            else { Text("Vraag je export op via **[polarsteps.com](https://www.polarsteps.com/settings) › Settings › Privacy › Download my data** en kies de zip hier. Elke reis erin wordt aangemaakt met de volledige GPS-route.") }
         }
     }
 
@@ -646,6 +658,7 @@ struct DataPage: View {
 // MARK: Accounts (admin)
 
 struct AdminAccountsPage: View {
+    @Environment(Store.self) private var store
     @State private var users: [SettingsRemote.AdminUser]?
     @State private var query = ""
     @State private var note: (String, Bool)?
@@ -656,8 +669,13 @@ struct AdminAccountsPage: View {
     @State private var newName = ""
     @State private var newUsername = ""
     @State private var newTemp = ""
+    /// Making someone admin: the code from your own app, or your password when you have no app (Mark).
+    @State private var proof = ""
 
-    enum Ask { case reject, reset, twoFactor, delete }
+    enum Ask { case reject, reset, twoFactor, delete, admin }
+
+    /// Whether you yourself sign in with a code, so the admin step asks for that code instead of the password.
+    private var meHasApp: Bool { (users ?? []).first { $0.id == store.me?.id }?.twoFactor == true }
 
     var body: some View {
         let pending = (users ?? []).filter { $0.status == "PENDING" }
@@ -698,7 +716,8 @@ struct AdminAccountsPage: View {
                                 Button("Wachtwoord resetten", systemImage: "lock") { temp = SettingsRemote.tempPassword(); ask = (.reset, u) }
                                 if u.twoFactor { Button("2FA resetten", systemImage: "shield.slash") { ask = (.twoFactor, u) } }
                                 Button(u.admin ? "Geen admin meer" : "Maak admin", systemImage: "person.badge.key") {
-                                    act(u.admin ? "@\(u.username) is geen admin meer." : "@\(u.username) is nu admin.") { try await SettingsRemote.setRole(u.id, admin: !u.admin) }
+                                    if u.admin { act("@\(u.username) is geen admin meer.") { try await SettingsRemote.setRole(u.id, admin: false) } }
+                                    else { proof = ""; ask = (.admin, u) }
                                 }
                                 Divider()
                                 Button("Account verwijderen", systemImage: "trash", role: .destructive) { ask = (.delete, u) }
@@ -736,8 +755,12 @@ struct AdminAccountsPage: View {
         .task { await load() }
         .alert(askTitle, isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } })) {
             if ask?.0 == .reset { TextField("Tijdelijk wachtwoord", text: $temp) }
-            Button("Annuleren", role: .cancel) {}
-            Button(askButton, role: ask?.0 == .reset ? nil : .destructive) { confirm() }
+            if ask?.0 == .admin {
+                if meHasApp { TextField("Code uit de app, of een herstelcode", text: $proof).textContentType(.oneTimeCode).textInputAutocapitalization(.never).autocorrectionDisabled() }
+                else { SecureField("Je wachtwoord", text: $proof).textContentType(.password) }
+            }
+            Button("Annuleren", role: .cancel) { proof = "" }
+            Button(askButton, role: ask?.0 == .reset || ask?.0 == .admin ? nil : .destructive) { confirm() }
         } message: { Text(askMessage) }
     }
 
@@ -765,6 +788,7 @@ struct AdminAccountsPage: View {
         case .reset: return "Nieuw tijdelijk wachtwoord"
         case .twoFactor: return "2FA resetten?"
         case .delete: return "Account verwijderen?"
+        case .admin: return "\(u.displayName) admin maken?"
         }
     }
 
@@ -775,6 +799,9 @@ struct AdminAccountsPage: View {
         case .reset: return "@\(u.username) wordt overal uitgelogd en kiest bij de volgende keer inloggen zelf een nieuw wachtwoord. Minstens 10 tekens."
         case .twoFactor: return "@\(u.username) kan daarna weer inloggen met alleen een wachtwoord en wordt overal uitgelogd. Doe dit alleen als diegene telefoon en herstelcodes kwijt is."
         case .delete: return "Account @\(u.username) wordt verwijderd, samen met hun eigen reizen en routes."
+        case .admin: return meHasApp
+            ? "Een admin beheert alle accounts en de hele server. Vul de code uit je authenticator-app in, zodat zeker is dat jij het bent."
+            : "Een admin beheert alle accounts en de hele server. Vul je wachtwoord in, zodat zeker is dat jij het bent."
         }
     }
 
@@ -784,6 +811,7 @@ struct AdminAccountsPage: View {
         case .reset: "Resetten"
         case .twoFactor: "Resetten"
         case .delete: "Verwijderen"
+        case .admin: "Maak admin"
         case nil: "OK"
         }
     }
@@ -798,6 +826,11 @@ struct AdminAccountsPage: View {
             act("Nieuw tijdelijk wachtwoord voor @\(u.username): \(t)") { try await SettingsRemote.resetPassword(u.id, temp: t) }
         case .twoFactor: act("2FA van @\(u.username) is gereset.") { try await SettingsRemote.resetTwoFactor(u.id) }
         case .delete: act("Account @\(u.username) is verwijderd.") { try await SettingsRemote.deleteUser(u.id) }
+        case .admin:
+            let typed = proof, app = meHasApp
+            proof = ""
+            guard !typed.isEmpty else { note = (app ? "Vul de code uit je authenticator-app in." : "Vul je wachtwoord in.", true); return }
+            act("@\(u.username) is nu admin.") { try await SettingsRemote.setRole(u.id, admin: true, code: app ? typed : nil, password: app ? nil : typed) }
         }
     }
 

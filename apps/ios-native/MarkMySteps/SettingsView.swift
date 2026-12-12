@@ -450,14 +450,15 @@ private struct PrivacyPage: View {
                                 Text(line.1).font(.inter(15, 450)).foregroundStyle(Brand.ink)
                             }
                         }
-                    }
-                }
-                Section {
-                    Link(destination: URL(string: "mailto:mark@markmaaktmedia.nl")!) {
-                        HStack {
-                            Label("Mail Mark Maakt Media", systemImage: "envelope").foregroundStyle(Brand.ink)
-                            Spacer()
-                            Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Brand.inkSoft)
+                        // The rights say "mail for it": the mail row belongs to that block (Mark).
+                        if s.0 == sections.last?.0 {
+                            Link(destination: URL(string: "mailto:mark@markmaaktmedia.nl")!) {
+                                HStack {
+                                    Label("Mail Mark Maakt Media", systemImage: "envelope").foregroundStyle(Brand.ink)
+                                    Spacer()
+                                    Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Brand.inkSoft)
+                                }
+                            }
                         }
                     }
                 }

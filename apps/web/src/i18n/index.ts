@@ -15,6 +15,7 @@
  * language until the next launch.
  */
 import type nlDict from './locales/nl';
+import { QUIET_START_KEY } from '../lib/quietStart';
 
 /** The languages there are words for. Dutch came first; English is the fallback. */
 export const LANGUAGES = [
@@ -105,6 +106,8 @@ export function setLangSetting(next: LangSetting): void {
   if (next === setting) return;
   try {
     localStorage.setItem(LANG_KEY, next);
+    // The page comes back as it was, only in the other language: nothing flies in (lib/quietStart.ts).
+    sessionStorage.setItem(QUIET_START_KEY, '1');
   } catch {
     return;
   }
