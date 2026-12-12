@@ -101,14 +101,18 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       animaties (lib/quietStart.ts).
 - [x] Globe: het naamlabel gaat naar de kant met de minste eigen lijnen
       (13 dec). Routelijn en kilometers van een reis met meerdere reizigers
-      volgen nu de reiziger met de meeste punten: alle punten door elkaar op
+      volgen nu de reiziger met de langste route: alle punten door elkaar op
       tijd gaven een zigzag (Afrikatrip, Marrakesh naar Rabat en terug) en
       telden kilometers dubbel. Kilometers kunnen daardoor lager uitvallen.
+      De vier queries zijn op een echte PostGIS getest (13 dec).
 - [x] Android-icoon licht met oranje kompas, zoals de iPhone (Mark, 13 dec),
       en het hele logo past binnen de rand (tools/make-icons.swift). Favicon
       met open wijzer.
-- [x] Korte teksten in alle instellingen (13 dec): een regel die zegt wat
-      iets is, niet wat uit doet. Privacyverklaring blijft volledig.
+- [x] Korte teksten in alle instellingen (13 dec): twee regels die zeggen
+      wat iets is, niet wat uit doet, onder wat ze uitleggen. Route-tracking
+      zonder uitleg. Privacyverklaring blijft volledig.
+- [x] Tik naast een open menu sluit alleen het menu (Android); vegen sluit
+      en scrolt (13 dec).
 
 - [x] Deelpagina opgeknapt (10 dec): zelfde omslagkaart en tegels in de
       omslagkleur als de reispagina, kaart met fotopins en stops (die
