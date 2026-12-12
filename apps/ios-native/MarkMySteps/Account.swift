@@ -379,7 +379,7 @@ struct AccountPage: View {
                 HStack { Text("Tweestapsverificatie"); Spacer(); ProgressView().controlSize(.small) }
             }
         } header: { Text("Tweestapsverificatie") } footer: {
-            Text("Inloggen vraagt ook een code uit je authenticator-app.")
+            Text("Inloggen vraagt naast je wachtwoord ook een code uit je authenticator-app. Telefoon kwijt? Dan werkt een herstelcode.")
         }
     }
 }

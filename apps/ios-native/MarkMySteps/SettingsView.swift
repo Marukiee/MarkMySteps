@@ -293,7 +293,7 @@ private struct AppearancePage: View {
                     }
                     .disabled(count == 0)
                 } footer: {
-                    Text("Automatisch: aankomende reizen en de laatste groot. Per reis te kiezen in het menu van de reis.")
+                    Text("Automatisch: aankomende reizen en de laatste groot. Per reis kies je het in het menu van de reis.")
                 }
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {

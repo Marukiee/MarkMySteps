@@ -24,14 +24,14 @@
     <string name="settings_theme_light">Licht</string>
     <string name="settings_theme_dark">Donker</string>
     <string name="settings_theme_system">Systeem</string>
-    <string name="settings_theme_hint">Systeem volgt de licht- of donkerstand van je telefoon.</string>
+    <string name="settings_theme_hint">Systeem volgt vanzelf de licht- of donkerstand van je telefoon.</string>
     <string name="settings_wallpaper_accent">Accentkleur van je achtergrond</string>
-    <string name="settings_wallpaper_accent_hint">In plaats van het oranje.</string>
+    <string name="settings_wallpaper_accent_hint">De app kleurt mee met je achtergrond, in plaats van oranje.</string>
     <string name="settings_cards">Reiskaarten op de homepage</string>
     <string name="settings_cards_auto">Auto</string>
     <string name="settings_cards_large">Groot</string>
     <string name="settings_cards_small">Klein</string>
-    <string name="settings_cards_hint">Auto: komende reizen en de laatste groot. Per reis te kiezen via de drie puntjes.</string>
+    <string name="settings_cards_hint">Auto: komende reizen en de laatste groot. Per reis kies je het via de drie puntjes.</string>
     <string name="settings_cards_reset">Handmatige keuzes wissen</string>
     <string name="settings_map_style">Kaartstijl</string>
     <string name="settings_map_style_hint">Voor alle kaarten. In het donker wordt Licht &amp; minimaal vanzelf donker.</string>
@@ -41,9 +41,9 @@
     <string name="settings_globe_always">Altijd</string>
     <string name="settings_stats_photos">Foto\'s in je statistieken</string>
     <string name="settings_stats_photos_toggle">Foto\'s van reisgenoten meetellen</string>
-    <string name="settings_stats_photos_hint">Voor het aantal foto\'s bij Reizigers.</string>
+    <string name="settings_stats_photos_hint">Voor het aantal foto\'s per reis bij Reizigers.</string>
     <string name="settings_self_location">Eigen locatie</string>
-    <string name="settings_self_location_home_hint">Je positie op de globe tijdens het tracken.</string>
+    <string name="settings_self_location_home_hint">Je positie als stip op de globe, terwijl je een reis trackt.</string>
     <string name="settings_airports_hint">De eerste geldt als thuis. Tik er een aan om hem eerst te zetten.</string>
     <string name="settings_airports_add">Vliegveld toevoegen</string>
     <string name="settings_airports_add_example">bv. Eindhoven</string>
@@ -58,7 +58,6 @@
     <string name="settings_continue">Verder</string>
     <string name="settings_tracking_denied">Zonder locatie kan de app je route niet bijhouden. Geef toegang bij Instellingen › Apps › %1$s › Toegang › Locatie.</string>
     <string name="settings_tracking">Route-tracking</string>
-    <string name="settings_tracking_hint">Houdt je route bij, ook met het scherm uit en zonder netwerk.</string>
     <string name="settings_tracking_interval">Locatie opslaan elke</string>
     <string name="settings_tracking_minutes">%1$d min</string>
     <string name="settings_tracking_custom">Eigen</string>
@@ -81,7 +80,7 @@
     <string name="settings_this_trip">deze reis</string>
     <string name="settings_tracking_stop_confirm">Stoppen</string>
     <string name="settings_server">Server</string>
-    <string name="settings_server_hint">Waar je reizen staan. Wisselen logt je uit.</string>
+    <string name="settings_server_hint">De server waar je reizen staan. Kies je een andere, dan word je uitgelogd.</string>
     <string name="settings_server_address">Adres</string>
     <string name="settings_server_address_example">https://jouw-server.nl</string>
     <string name="settings_server_reset">Herstellen</string>
@@ -120,7 +119,7 @@
     <string name="settings_backup_not_ours">Dit bestand komt niet van MarkMySteps.</string>
     <string name="settings_backup_newer">Deze back-up komt van een nieuwere versie van de app.</string>
     <string name="settings_backup">Back-up</string>
-    <string name="settings_backup_hint">Je reizen, routes, notities en instellingen in één bestand. Terugzetten voegt alleen toe wat ontbreekt.</string>
+    <string name="settings_backup_hint">Je reizen, routes, notities en instellingen in één bestand. Terugzetten vult alleen aan.</string>
     <string name="settings_backup_collecting">Verzamelen</string>
     <string name="settings_backup_restore">Terugzetten</string>
     <string name="settings_backup_create">Back-up maken</string>
@@ -155,7 +154,7 @@
     <string name="settings_photo_cache_clear_title">Cache leegmaken?</string>
     <string name="settings_photo_cache_clear_text">Ze worden opnieuw opgehaald als je ze bekijkt. Er gaat niets verloren.</string>
     <string name="settings_photo_cache_clear_confirm">Leegmaken</string>
-    <string name="settings_requests_hint">Aangemeld op je server. Tot je ze toelaat, kunnen ze niets.</string>
+    <string name="settings_requests_hint">Deze mensen meldden zich aan op je server. Tot je ze toelaat, kunnen ze niets.</string>
     <string name="settings_requests_signed_up">%1$s · aangemeld %2$s</string>
     <string name="settings_requests_decline">Afwijzen</string>
     <string name="settings_requests_let_in">Toelaten</string>
@@ -193,7 +192,7 @@
     <string name="settings_delete_confirm">Verwijderen</string>
     <string name="settings_deleted">Account @%1$s verwijderd.</string>
     <string name="settings_create">Account aanmaken</string>
-    <string name="settings_create_hint">Met een tijdelijk wachtwoord, dat ze bij het eerste inloggen zelf veranderen.</string>
+    <string name="settings_create_hint">Diegene kiest bij het eerste inloggen zelf een nieuw wachtwoord.</string>
     <string name="settings_create_name">Naam</string>
     <string name="settings_create_username">Gebruikersnaam</string>
     <string name="settings_create_email">E-mail</string>
@@ -304,7 +303,7 @@
     <string name="account_photo_removed">Profielfoto verwijderd.</string>
     <string name="account_photo_remove_failed">Verwijderen mislukt</string>
     <string name="account_examples_signed_out">voorbeelden, niet ingelogd</string>
-    <string name="account_photo_hint">Tik op je foto om hem te wijzigen.</string>
+    <string name="account_photo_hint">Zo zien reisgenoten je op kaarten en in tijdlijnen. Tik op je foto om hem te wijzigen.</string>
     <string name="account_photo_saved">Profielfoto opgeslagen.</string>
     <string name="account_photo_upload_failed">Upload mislukt</string>
     <string name="account_crop_hint">Sleep en knijp om de foto in de cirkel te zetten.</string>
@@ -343,11 +342,11 @@
     <string name="account_2fa_off">Uit</string>
     <string name="account_2fa_no_codes">Geen herstelcodes meer</string>
     <string name="account_2fa_on_hint">Inloggen vraagt ook een code uit je authenticator-app. Telefoon kwijt? Dan werkt een herstelcode.</string>
-    <string name="account_2fa_off_hint">Inloggen vraagt dan ook een code uit je authenticator-app.</string>
+    <string name="account_2fa_off_hint">Inloggen vraagt dan naast je wachtwoord ook een code uit je authenticator-app.</string>
     <string name="account_2fa_new_codes">Nieuwe codes</string>
     <string name="account_2fa_disable">Uitschakelen</string>
     <string name="account_2fa_enable">Inschakelen</string>
-    <string name="account_2fa_password_first">Eerst je wachtwoord, zodat zeker is dat jij het bent.</string>
+    <string name="account_2fa_password_first">Eerst je wachtwoord, zodat zeker is dat jij het bent en niet een ander.</string>
     <string name="account_continue">Verder</string>
     <string name="account_2fa_no_key">Geen sleutel ontvangen van de server</string>
     <string name="account_2fa_scan_app">Authenticator-app</string>
@@ -404,7 +403,7 @@
     <string name="tripsettings_facts">Feitjes op de cover</string>
     <string name="tripsettings_facts_hint">Er is plek voor vier. Kies je niets, dan neemt de app de eerste vier die deze reis heeft.</string>
     <string name="tripsettings_photos">Foto\'s</string>
-    <string name="tripsettings_photos_hint">Kijkt in Immich welke foto\'s op de dagen van deze reis genomen zijn en zet ze in de tijdlijn; met een locatie ook op de kaart.</string>
+    <string name="tripsettings_photos_hint">Zet de foto\'s uit Immich van deze reisdagen in de tijdlijn, en met een locatie op de kaart.</string>
     <string name="tripsettings_photos_sync">Foto\'s syncen</string>
     <string name="tripsettings_sync_result">%1$s (%2$d gevonden, %3$s)</string>
     <string name="tripsettings_sync_failed">Sync mislukt</string>
@@ -412,7 +411,7 @@
     <string name="tripsettings_marker">Bolletje op de globe</string>
     <string name="tripsettings_marker_set">Eigen plek ingesteld. Tik op de kaart om hem te verplaatsen.</string>
     <string name="tripsettings_marker_placing">Tik op de kaart om de plek te kiezen.</string>
-    <string name="tripsettings_marker_hint">Op de globe staat deze reis met een bolletje op het begin en het eind. Kies hier één eigen plek, handig bij een rondreis.</string>
+    <string name="tripsettings_marker_hint">In plaats van een bolletje op begin en eind één eigen plek, handig bij een rondreis.</string>
     <string name="tripsettings_marker_reset">Terug naar automatisch</string>
     <string name="tripsettings_marker_place">Bolletje zelf plaatsen</string>
     <string name="tripsettings_cancel">Annuleren</string>

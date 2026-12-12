@@ -988,7 +988,6 @@ function TrackingSection() {
           {t('settings.tracking.help', { always: alwaysLabel() })}
         </HelpTip>
       </h2>
-      <p className="muted">{t('settings.tracking.hint')}</p>
 
       <div className="field">
         <label>{t('settings.tracking.interval')}</label>

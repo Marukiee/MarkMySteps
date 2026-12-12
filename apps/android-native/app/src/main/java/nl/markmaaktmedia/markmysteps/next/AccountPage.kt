@@ -372,11 +372,11 @@ private fun PasswordPanel(account: SettingsRemote.Account?, onSignIn: () -> Unit
     val strength = passwordStrength(new, listOfNotNull(account?.username, account?.displayName, account?.email?.substringBefore('@')))
     val mismatch = again.isNotEmpty() && again != new
     Header(stringResource(R.string.account_password))
+    // The rule sits under the field it is about, not on top of the panel (Mark).
     Panel {
-        Hint(stringResource(R.string.account_password_hint))
         FormField(stringResource(R.string.account_password_current), current, { current = it; note = null }, secret = true, autofill = androidx.compose.ui.autofill.ContentType.Password)
         FormField(stringResource(R.string.account_password_new), new, { new = it; note = null }, secret = true, autofill = androidx.compose.ui.autofill.ContentType.NewPassword,
-            support = strength.first, supportError = strength.second)
+            support = strength.first ?: stringResource(R.string.account_password_hint), supportError = strength.second)
         FormField(stringResource(R.string.account_password_again), again, { again = it; note = null }, secret = true, autofill = androidx.compose.ui.autofill.ContentType.NewPassword,
             support = if (mismatch) stringResource(R.string.account_password_mismatch) else null, supportError = mismatch)
         MainButton(stringResource(R.string.account_password_change), {

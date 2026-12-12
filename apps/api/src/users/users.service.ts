@@ -446,7 +446,7 @@ export class UsersService {
           AND "recordedAt" >= ${new Date(`${from}T00:00:00Z`)}
           AND "recordedAt" < ${new Date(`${addDays(to, 1)}T00:00:00Z`)}
         GROUP BY "userId"
-        ORDER BY COUNT(*) DESC, "userId"
+        ORDER BY meters DESC NULLS LAST, "userId"
         LIMIT 1
       `;
       km += (tracked?.meters ?? 0) / 1000;

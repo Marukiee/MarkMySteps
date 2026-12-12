@@ -426,7 +426,6 @@ struct TrackingSettings: View {
             } header: { Text("Route-tracking") } footer: {
                 if let msg = tracker.autoStopped { Text(msg) }
                 else if tracker.authorization == .authorizedWhenInUse { Text("Met locatie op Tijdens gebruik stopt tracken als het scherm uit gaat. Zet hem op Altijd om je route ook in je zak bij te houden.") }
-                else { Text("Houdt je route bij, ook met het scherm uit en zonder netwerk.") }
             }
 
             Section {

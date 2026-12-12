@@ -260,8 +260,9 @@ private fun PreferencesPage(onBack: () -> Unit) {
         // Your own dot is on the same globe (Mark): one group, joined like Thema and the wallpaper colour.
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Panel(shape = slabShape(0, 2)) {
-                Hint(stringResource(R.string.settings_globe_hint))
+                // Description under what it describes, as on Weergave (Mark: not on top).
                 Choices(listOf(false to stringResource(R.string.settings_globe_highlight), true to stringResource(R.string.settings_globe_always)), UiPrefs.globeStopsAlways, { UiPrefs.changeGlobeStopsAlways(it) })
+                Hint(stringResource(R.string.settings_globe_hint))
             }
             SettingRow(
                 Item(Glyphs.pin, stringResource(R.string.settings_self_location), stringResource(R.string.settings_self_location_home_hint),
@@ -293,7 +294,6 @@ internal fun AirportsPanel() {
         val haptics = rememberHaptics()
         // The panel grows and shrinks with the chips; the suggestions bring their own height in and out.
         Panel(animate = true) {
-            Hint(stringResource(R.string.settings_airports_hint))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AirportPref.codes.forEachIndexed { i, code ->
                     val first = i == 0
@@ -313,6 +313,7 @@ internal fun AirportsPanel() {
                     }
                 }
             }
+            Hint(stringResource(R.string.settings_airports_hint))
             FormField(stringResource(R.string.settings_airports_add), query, { query = it }, hint = stringResource(R.string.settings_airports_add_example), type = KeyboardType.Text)
             // While they slide away the last suggestions stay drawn, so they leave instead of vanishing.
             var shownResults by remember { mutableStateOf(results) }
@@ -410,7 +411,6 @@ private fun TrackingPanel() {
 
     Header(stringResource(R.string.settings_tracking))
     Panel {
-        Hint(stringResource(R.string.settings_tracking_hint))
         Text(stringResource(R.string.settings_tracking_interval), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 6.dp))
         Choices(presets.map { it to stringResource(R.string.settings_tracking_minutes, it) } + (0 to stringResource(R.string.settings_tracking_custom)), if (custom) 0 else UiPrefs.trackMinutes, { v ->
             if (v == 0) { custom = true; customText = UiPrefs.trackMinutes.toString() } else { custom = false; UiPrefs.changeTrackMinutes(v); Tracker.restartIfRunning(context) }
@@ -498,8 +498,8 @@ private fun ServerPanel(onSignIn: () -> Unit) {
     val changed = trimmed != current
     Header(stringResource(R.string.settings_server), top = true)
     Panel {
-        Hint(stringResource(R.string.settings_server_hint))
-        FormField(stringResource(R.string.settings_server_address), url, { url = it; error = null }, hint = stringResource(R.string.settings_server_address_example), type = KeyboardType.Uri)
+        FormField(stringResource(R.string.settings_server_address), url, { url = it; error = null }, hint = stringResource(R.string.settings_server_address_example), type = KeyboardType.Uri,
+            support = stringResource(R.string.settings_server_hint))
         Note(error, true)
         ButtonRow {
             AnimatedVisibility(changed, Modifier.weight(1f), enter = fadeIn(), exit = fadeOut()) {
@@ -1050,8 +1050,9 @@ private fun AccountsPage(onBack: () -> Unit) {
                 confirmEnabled = if (meHasApp) proof.count { it.isLetterOrDigit() } >= 6 else proof.isNotEmpty(),
                 extra = {
                     SecureWhile(true)
-                    if (meHasApp) FormField(stringResource(R.string.account_2fa_code_or_recovery), proof, { proof = it.take(24) }, hint = "123 456",
-                        type = KeyboardType.NumberPassword, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode)
+                    // Letters too: a recovery code is not only digits (as Account's own code field).
+                    if (meHasApp) FormField(stringResource(R.string.account_2fa_code_or_recovery), proof, { proof = it.take(24) }, secret = true,
+                        type = KeyboardType.Password, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode)
                     else FormField(stringResource(R.string.settings_admin_password), proof, { proof = it }, secret = true,
                         type = KeyboardType.Password, autofill = androidx.compose.ui.autofill.ContentType.Password)
                 })
@@ -1082,11 +1083,10 @@ private fun CreateAccountPanel(onCreated: () -> Unit) {
     DisposableEffect(Unit) { onDispose { temp = "" } }
     Header(stringResource(R.string.settings_create))
     Panel {
-        Hint(stringResource(R.string.settings_create_hint))
         FormField(stringResource(R.string.settings_create_name), name, { name = it }, capitalize = true)
         FormField(stringResource(R.string.settings_create_username), username, { username = it.filter { c -> !c.isWhitespace() }.take(30) }, prefix = "@", type = KeyboardType.Ascii)
         FormField(stringResource(R.string.settings_create_email), email, { email = it.trim() }, type = KeyboardType.Email)
-        FormField(stringResource(R.string.settings_accounts_temp_password_label), temp, { temp = it }, type = KeyboardType.Ascii, support = if (temp.isNotEmpty() && temp.length < 10) stringResource(R.string.settings_accounts_min_length) else null, supportError = true)
+        FormField(stringResource(R.string.settings_accounts_temp_password_label), temp, { temp = it }, type = KeyboardType.Ascii, support = if (temp.isNotEmpty() && temp.length < 10) stringResource(R.string.settings_accounts_min_length) else stringResource(R.string.settings_create_hint), supportError = temp.isNotEmpty() && temp.length < 10)
         ButtonRow {
             SoftButton(stringResource(R.string.settings_create_generate), { temp = tempPassword() }, Modifier.weight(1f))
             MainButton(stringResource(R.string.settings_create_button), {

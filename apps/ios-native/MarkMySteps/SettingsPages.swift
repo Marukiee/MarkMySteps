@@ -73,14 +73,14 @@ struct PreferencesPage: View {
                     .listRowInsets(EdgeInsets())
                     .sensoryFeedback(.selection, trigger: stopsAlways)
                 } header: { Text("Tussenstops op de globe") } footer: {
-                    Text("Bij de uitgelichte reis, of bij elke reis.")
+                    Text("Tussenstops op de globe: bij de uitgelichte reis, of bij elke reis.")
                 }
                 // Your own dot is on the same globe (Mark): right under it, not down by route tracking.
                 Section {
                     Toggle(isOn: $selfOnHome) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Eigen locatie")
-                            Text("Je positie op de globe tijdens het tracken.")
+                            Text("Je positie als stip op de globe, terwijl je een reis trackt.")
                                 .font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
                         }
                     }
@@ -90,7 +90,7 @@ struct PreferencesPage: View {
                     Toggle(isOn: Binding(get: { !ownPhotosOnly }, set: { ownPhotosOnly = !$0 })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Foto's van reisgenoten meetellen")
-                            Text("Voor het aantal foto's bij Reizigers.")
+                            Text("Voor het aantal foto's per reis bij Reizigers.")
                                 .font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
                         }
                     }
@@ -198,7 +198,7 @@ struct ServicesPage: View {
             }
         } header: { Text("Server") } footer: {
             if let serverError { Text(serverError).foregroundStyle(.red) }
-            else { Text("Waar je reizen staan. Wisselen logt je uit.") }
+            else { Text("De server waar je reizen staan. Kies je een andere, dan word je uitgelogd.") }
         }
         .animation(.calm, value: trimmed == Api.shared.base)
     }
@@ -396,7 +396,7 @@ struct DataPage: View {
             Button { importKind = .backup } label: { Label("Terugzetten", systemImage: "arrow.up.doc") }.disabled(busy != nil)
         } header: { Text("Back-up") } footer: {
             if let backupNote { Text(backupNote.0).foregroundStyle(backupNote.1 ? .red : Brand.inkSoft) }
-            else { Text("Je reizen, routes, notities en instellingen in één bestand. Terugzetten voegt alleen toe wat ontbreekt.") }
+            else { Text("Je reizen, routes, notities en instellingen in één bestand. Terugzetten vult alleen aan.") }
         }
     }
 
@@ -744,7 +744,7 @@ struct AdminAccountsPage: View {
                     Button("Aanmaken") { create() }
                         .disabled(busy || newEmail.isEmpty || newName.isEmpty || newUsername.count < 3 || newTemp.count < 10)
                 } header: { Text("Account aanmaken") } footer: {
-                    Text(newTemp.isEmpty || newTemp.count >= 10 ? "Met een tijdelijk wachtwoord, dat diegene bij het eerste inloggen zelf verandert." : "Minstens 10 tekens")
+                    Text(newTemp.isEmpty || newTemp.count >= 10 ? "Diegene kiest bij het eerste inloggen zelf een nieuw wachtwoord." : "Minstens 10 tekens")
                 }
             }
             .listRowBackground(Brand.raised)

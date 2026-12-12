@@ -24,14 +24,14 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_system">System</string>
-    <string name="settings_theme_hint">System follows your phone\'s light or dark mode.</string>
+    <string name="settings_theme_hint">System follows your phone\'s light or dark mode by itself.</string>
     <string name="settings_wallpaper_accent">Accent colour from your wallpaper</string>
-    <string name="settings_wallpaper_accent_hint">Instead of the orange.</string>
+    <string name="settings_wallpaper_accent_hint">The app takes its colour from your wallpaper, instead of orange.</string>
     <string name="settings_cards">Trip cards on the home page</string>
     <string name="settings_cards_auto">Auto</string>
     <string name="settings_cards_large">Large</string>
     <string name="settings_cards_small">Small</string>
-    <string name="settings_cards_hint">Auto: upcoming trips and the latest large. Per trip via the three dots.</string>
+    <string name="settings_cards_hint">Auto: upcoming trips and the latest large. Choose it per trip with the three dots.</string>
     <string name="settings_cards_reset">Clear manual choices</string>
     <string name="settings_map_style">Map style</string>
     <string name="settings_map_style_hint">For every map. In dark mode Light &amp; minimal turns dark by itself.</string>
@@ -41,9 +41,9 @@
     <string name="settings_globe_always">Always</string>
     <string name="settings_stats_photos">Photos in your stats</string>
     <string name="settings_stats_photos_toggle">Count companions\' photos</string>
-    <string name="settings_stats_photos_hint">For the photo count under Travellers.</string>
+    <string name="settings_stats_photos_hint">For the number of photos per trip under Travellers.</string>
     <string name="settings_self_location">Your location</string>
-    <string name="settings_self_location_home_hint">Your position on the globe while tracking.</string>
+    <string name="settings_self_location_home_hint">Your position as a dot on the globe while you track a trip.</string>
     <string name="settings_airports_hint">The first counts as home. Tap one to put it first.</string>
     <string name="settings_airports_add">Add an airport</string>
     <string name="settings_airports_add_example">e.g. Gatwick</string>
@@ -58,7 +58,6 @@
     <string name="settings_continue">Continue</string>
     <string name="settings_tracking_denied">Without location the app can\'t record your route. Allow it in Settings › Apps › %1$s › Permissions › Location.</string>
     <string name="settings_tracking">Route tracking</string>
-    <string name="settings_tracking_hint">Records your route, even with the screen off and offline.</string>
     <string name="settings_tracking_interval">Save location every</string>
     <string name="settings_tracking_minutes">%1$d min</string>
     <string name="settings_tracking_custom">Custom</string>
@@ -81,7 +80,7 @@
     <string name="settings_this_trip">this trip</string>
     <string name="settings_tracking_stop_confirm">Stop</string>
     <string name="settings_server">Server</string>
-    <string name="settings_server_hint">Where your trips are kept. Switching signs you out.</string>
+    <string name="settings_server_hint">The server your trips are on. If you choose another one, you\'re signed out.</string>
     <string name="settings_server_address">Address</string>
     <string name="settings_server_address_example">https://your-server.com</string>
     <string name="settings_server_reset">Reset</string>
@@ -155,7 +154,7 @@
     <string name="settings_photo_cache_clear_title">Clear the cache?</string>
     <string name="settings_photo_cache_clear_text">They\'re fetched again when you look at them. Nothing is lost.</string>
     <string name="settings_photo_cache_clear_confirm">Clear</string>
-    <string name="settings_requests_hint">Signed up on your server. Until you let them in, they can\'t do anything.</string>
+    <string name="settings_requests_hint">These people signed up on your server. Until you let them in, they can\'t do anything.</string>
     <string name="settings_requests_signed_up">%1$s · signed up %2$s</string>
     <string name="settings_requests_decline">Decline</string>
     <string name="settings_requests_let_in">Let in</string>
@@ -193,7 +192,7 @@
     <string name="settings_delete_confirm">Delete</string>
     <string name="settings_deleted">Account @%1$s deleted.</string>
     <string name="settings_create">Create account</string>
-    <string name="settings_create_hint">With a temporary password they change when they first sign in.</string>
+    <string name="settings_create_hint">They choose a new password of their own the first time they sign in.</string>
     <string name="settings_create_name">Name</string>
     <string name="settings_create_username">Username</string>
     <string name="settings_create_email">Email</string>
@@ -304,7 +303,7 @@
     <string name="account_photo_removed">Profile photo removed.</string>
     <string name="account_photo_remove_failed">Couldn\'t remove it</string>
     <string name="account_examples_signed_out">examples, not signed in</string>
-    <string name="account_photo_hint">Tap your photo to change it.</string>
+    <string name="account_photo_hint">How travel companions see you on maps and in timelines. Tap your photo to change it.</string>
     <string name="account_photo_saved">Profile photo saved.</string>
     <string name="account_photo_upload_failed">Upload failed</string>
     <string name="account_crop_hint">Drag and pinch to fit the photo in the circle.</string>
@@ -343,11 +342,11 @@
     <string name="account_2fa_off">Off</string>
     <string name="account_2fa_no_codes">No recovery codes left</string>
     <string name="account_2fa_on_hint">Signing in also asks for a code from your authenticator app. Lost your phone? A recovery code works.</string>
-    <string name="account_2fa_off_hint">Signing in then also asks for a code from your authenticator app.</string>
+    <string name="account_2fa_off_hint">Signing in then asks for a code from your authenticator app as well as your password.</string>
     <string name="account_2fa_new_codes">New codes</string>
     <string name="account_2fa_disable">Turn off</string>
     <string name="account_2fa_enable">Turn on</string>
-    <string name="account_2fa_password_first">Your password first, so it\'s sure it\'s you.</string>
+    <string name="account_2fa_password_first">Your password first, so it\'s sure it\'s you and not someone else.</string>
     <string name="account_continue">Continue</string>
     <string name="account_2fa_no_key">No key received from the server</string>
     <string name="account_2fa_scan_app">Authenticator app</string>
@@ -404,7 +403,7 @@
     <string name="tripsettings_facts">Facts on the cover</string>
     <string name="tripsettings_facts_hint">There\'s room for four. If you choose nothing, the app takes the first four this trip has.</string>
     <string name="tripsettings_photos">Photos</string>
-    <string name="tripsettings_photos_hint">Looks in Immich for photos taken on the days of this trip and puts them in the timeline; with a location, on the map too.</string>
+    <string name="tripsettings_photos_hint">Puts the Immich photos from these trip days in the timeline, and with a location on the map.</string>
     <string name="tripsettings_photos_sync">Sync photos</string>
     <string name="tripsettings_sync_result">%1$s (%2$d found, %3$s)</string>
     <string name="tripsettings_sync_failed">Sync failed</string>
@@ -412,7 +411,7 @@
     <string name="tripsettings_marker">Dot on the globe</string>
     <string name="tripsettings_marker_set">Own place set. Tap the map to move it.</string>
     <string name="tripsettings_marker_placing">Tap the map to choose the place.</string>
-    <string name="tripsettings_marker_hint">On the globe this trip has a dot at the start and one at the end. Choose one place of your own here, handy for a round trip.</string>
+    <string name="tripsettings_marker_hint">One place of your own instead of a dot at the start and the end, handy for a round trip.</string>
     <string name="tripsettings_marker_reset">Back to automatic</string>
     <string name="tripsettings_marker_place">Place the dot yourself</string>
     <string name="tripsettings_cancel">Cancel</string>

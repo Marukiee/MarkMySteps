@@ -419,7 +419,7 @@ export class TripsService {
     if (trips.length === 0) return [];
 
     // One grouped query for route distance per trip (cheap panel stat).
-    // One traveller's line, the one who recorded the most: everyone's points
+    // One traveller's line, the one who covered the most ground: everyone's points
     // in one line by time zigzag between phones whose tracks do not line up
     // (Afrikatrip: Marrakesh to Rabat and straight back, twice), which drew a
     // stray line on the globe and counted the stretch double (Mark). The trip
@@ -430,7 +430,7 @@ export class TripsService {
       FROM location_points
       WHERE "tripId" = ANY(${trips.map((t) => t.id)}::uuid[])
       GROUP BY "tripId", "userId"
-      ORDER BY "tripId", COUNT(*) DESC, "userId"
+      ORDER BY "tripId", meters DESC NULLS LAST, "userId"
     `;
     // Tracked kilometres only; the plan's own extras are added once the stops
     // are read below, so the card says what the trip's page says (getStats).
@@ -449,7 +449,7 @@ export class TripsService {
       FROM location_points
       WHERE "tripId" = ANY(${tripIds}::uuid[])
       GROUP BY "tripId", "userId"
-      ORDER BY "tripId", COUNT(*) DESC, "userId"
+      ORDER BY "tripId", ST_Length(ST_MakeLine(geom ORDER BY "recordedAt")::geography) DESC NULLS LAST, "userId"
     `;
     const routeByTrip = new Map<string, [number, number][]>();
     for (const row of routeRows) {
@@ -735,7 +735,7 @@ export class TripsService {
       FROM location_points
       WHERE "tripId" = ${tripId}::uuid
       GROUP BY "userId"
-      ORDER BY COUNT(*) DESC, "userId"
+      ORDER BY meters DESC NULLS LAST, "userId"
       LIMIT 1
     `;
 

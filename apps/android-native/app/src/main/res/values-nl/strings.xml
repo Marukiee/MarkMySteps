@@ -17,11 +17,11 @@
     <string name="nav_title">Navigatiebalk</string>
     <string name="nav_auto">Automatisch</string>
     <string name="nav_always">Altijd</string>
-    <string name="nav_hint">De balk onderin met Reizen, Reizigers en Instellingen. Automatisch schuift hem weg zodra je een reis opent; de pijl linksboven brengt je terug. Altijd houdt hem overal in beeld, behalve over de fotoviewer, de grote kaart en het fotoboek.</string>
+    <string name="nav_hint">Automatisch schuift de balk onderin weg zodra je een reis opent. Altijd houdt hem in beeld.</string>
     <string name="lang_title">Taal</string>
     <string name="lang_hint">Systeem volgt de taal van je toestel. Het scherm wordt opnieuw opgebouwd in de nieuwe taal als je wisselt.</string>
     <string name="cache_title">Foto-cache</string>
-    <string name="cache_help">Foto\'s die je bekijkt worden op dit toestel bewaard, zodat je ze meteen en zonder internet terugziet. Bereikt de cache de grens, dan verdwijnen de foto\'s die je het langst niet hebt bekeken het eerst.</string>
+    <string name="cache_help">Bekeken foto\'s blijven op dit toestel staan. Is het vol, dan gaan de oudste eruit.</string>
     <string name="cache_usage">%1$s in gebruik van %2$s</string>
     <string name="cache_usage_no_limit">%1$s in gebruik (geen grens)</string>
     <string name="cache_max">Maximale grootte</string>

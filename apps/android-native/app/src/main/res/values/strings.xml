@@ -18,11 +18,11 @@
     <string name="nav_title">Navigation bar</string>
     <string name="nav_auto">Automatic</string>
     <string name="nav_always">Always</string>
-    <string name="nav_hint">The bar at the bottom with Trips, Travellers and Settings. Automatic slides it away as soon as you open a trip; the arrow at the top left brings you back. Always keeps it on screen everywhere, except over the photo viewer, the big map and the photo book.</string>
+    <string name="nav_hint">Automatic slides the bar at the bottom away when you open a trip. Always keeps it on screen.</string>
     <string name="lang_title">Language</string>
     <string name="lang_hint">System follows the language of your phone. The screen is built again in the new language when you switch.</string>
     <string name="cache_title">Photo cache</string>
-    <string name="cache_help">Photos you look at are kept on this phone, so you see them again at once and without internet. Once the cache reaches the limit, the photos you have not looked at for longest go first.</string>
+    <string name="cache_help">Photos you looked at stay on this phone. When it is full, the oldest go first.</string>
     <string name="cache_usage">%1$s used of %2$s</string>
     <string name="cache_usage_no_limit">%1$s used (no limit)</string>
     <string name="cache_max">Maximum size</string>
