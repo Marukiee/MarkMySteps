@@ -340,12 +340,15 @@
 /* --- A range: a first and a last day, the days between lit up --- */
 
 /* The field: "Van" and "Tot en met" side by side, as a booking site shows them. */
+/* As tall as a text field: next to Title it stood 17 px taller, which pushed
+   its label above the others. */
 .dr-summary {
   display: flex;
   align-items: center;
   gap: 0.7rem;
   width: 100%;
-  padding: 0.55rem 0.85rem;
+  min-height: var(--field-h);
+  padding: 0.3rem 0.85rem;
   border: 1.5px solid var(--line);
   border-radius: var(--radius-s);
   background: var(--paper-raised);
@@ -372,13 +375,13 @@
   display: grid;
   flex: 1;
   min-width: 0;
-  gap: 0.05rem;
 }
 
 .dr-half small {
   color: var(--ink-faint);
   font-size: 0.74rem;
   font-weight: 600;
+  line-height: 1.15;
   transition: color 0.2s var(--ease);
 }
 
@@ -390,6 +393,7 @@
   overflow: hidden;
   font-size: 0.98rem;
   font-weight: 600;
+  line-height: 1.25;
   white-space: nowrap;
   text-overflow: ellipsis;
 }

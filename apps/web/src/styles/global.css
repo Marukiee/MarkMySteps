@@ -30,6 +30,11 @@
 
   --radius-s: 10px;
   --radius-m: 16px;
+  /* How tall a one-line field is: .field input's padding and border around one
+     line of body text (15 px at 1.55). Anything standing in a row with one,
+     like the date field and the button next to it, takes this height so the
+     labels above them line up too. */
+  --field-h: calc(1.3rem + 3px + 15px * 1.55);
   --radius-l: 24px;
 
   /* No shadows (docs/STIJLGIDS.md): surfaces stand apart by tone and a fine

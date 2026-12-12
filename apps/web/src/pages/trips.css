@@ -120,19 +120,33 @@
   }
 }
 
+/* Lined up from the top: every label on one line, every field under it at one
+   height. Lined up at the bottom, Title and Create dropped down to the foot of
+   the calendar when it opened. */
 .new-trip-form {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr auto;
   gap: 1rem;
-  align-items: end;
+  align-items: start;
   padding: 1.25rem;
   margin-bottom: 1.5rem;
   animation: none;
 }
 
+/* As tall as the fields beside it, and with no label of its own it starts a
+   label's line (and the gap under it) down, where they do. */
+.new-trip-form > .btn {
+  min-height: var(--field-h);
+  margin-top: calc(0.82rem * 1.55 + 0.35rem);
+}
+
 @media (max-width: 720px) {
   .new-trip-form {
     grid-template-columns: 1fr;
+  }
+
+  .new-trip-form > .btn {
+    margin-top: 0;
   }
 }
 
