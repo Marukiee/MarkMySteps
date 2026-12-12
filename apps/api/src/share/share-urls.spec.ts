@@ -10,7 +10,7 @@ describe('share addresses', () => {
   it('takes an address with or without a slash at the end', () => {
     expect(cleanOrigin('https://share.example.com/')).toBe('https://share.example.com');
     expect(cleanOrigin(' https://Share.Example.com ')).toBe('https://share.example.com');
-    expect(cleanOrigin('http://192.168.0.10:8080')).toBe('http://192.168.0.10:8080');
+    expect(cleanOrigin('http://198.51.100.7:8080')).toBe('http://198.51.100.7:8080');
   });
 
   it('refuses anything that is not a bare address', () => {
