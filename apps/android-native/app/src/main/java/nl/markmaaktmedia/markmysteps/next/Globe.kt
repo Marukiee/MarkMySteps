@@ -624,6 +624,14 @@ private fun TouringGlobe(
     // Trips the tour can frame: anything with a place on the map, biggest first.
     val tourTrips = remember(trips) { trips.filter { it.route.isNotEmpty() || it.stops.isNotEmpty() }.map(::TourTrip).sortedByDescending { it.size } }
     val currentTrips by rememberUpdatedState(tourTrips)
+    // Test mode only: a trip picked at start ("globeTrip"), as if it was tapped.
+    LaunchedEffect(tourTrips) {
+        val want = MapDebug.globeTrip ?: return@LaunchedEffect
+        tourTrips.firstOrNull { it.trip.title.contains(want, ignoreCase = true) }?.let {
+            motion.selectedId = it.id
+            MapDebug.globeTrip = null
+        }
+    }
     val currentScene by rememberUpdatedState(scene)
     val currentOnScale by rememberUpdatedState(onScale)
     val currentOnTap by rememberUpdatedState(onTripTap)
@@ -751,6 +759,7 @@ private fun TouringGlobe(
                 drawLand(fine?.takeIf { motion.scale > 2.2 } ?: rings, proj, style.land, pens)
                 drawScene(scene, proj, style, pens, showStops, motion)
                 drawJourney(motion, proj, style, pens)
+                drawLanding(motion, proj, style, pens)
             }
         }
         cardTrip?.let { trip ->
@@ -1205,26 +1214,39 @@ private fun DrawScope.drawScene(scene: GlobeScene, proj: Ortho, style: GlobeStyl
         val rimColor = if (dark) Color(20, 25, 32, 166) else Color(255, 255, 255, 230)
         val head = reveal * ((stops.size - 1) * 0.06f + 0.45f)
         stops.forEachIndexed { i, s ->
+            // Read before anything can skip the dot, so one that turned out of sight while ringing does not ring on.
+            val ring = motion.flare(s.first, s.second)
             val local = ((head - i * 0.06f) / 0.45f).coerceIn(0f, 1f)
             if (local <= 0f || !proj.project(s.first, s.second)) return@forEachIndexed
             // Ease-out-back: it overshoots a touch and settles.
             val k = local - 1
             val pop = 1 + 2.3f * k * k * k + 1.5f * k * k
-            val r = 3.1f * density * ds * pop
+            // Reached by the light: it swells and a ring leaves its edge, fading on its way out (as on the web).
+            val r = 3.1f * density * ds * pop * (1 + 0.5f * swellOf(ring))
             val a = min(1f, local * 1.6f)
             val at = Offset(proj.px, proj.py)
+            if (ring >= 0f) drawCircle(
+                color, r + (1.2f + 8f * ring) * density, at, alpha = a * 0.6f * (1 - ring).pow(1.4f),
+                style = Stroke(1.8f * density * (1 - ring)),
+            )
             drawCircle(color, r, at, alpha = a)
             drawCircle(rimColor, r, at, alpha = a, style = pens.stopRim)
         }
     }
 
-    val dotRadius = 4.5f * ds * density
     for (place in scene.places) {
         if (!proj.project(place.at.first, place.at.second)) continue
+        val at = Offset(proj.px, proj.py)
+        // Reached by the light: the dot swells and throws a ring; after a landing two, a beat after touchdown.
+        val ring = motion?.flare(place.at.first, place.at.second) ?: -1f
+        val dotRadius = 4.5f * ds * density * (1 + 0.4f * swellOf(ring))
         // While a trip is on show, every dot it touches holds its colour.
         val trip = place.members.firstOrNull { it.id == motion?.active?.id } ?: place.members.first()
         val color = colorOf(trip)
-        val at = Offset(proj.px, proj.py)
+        if (ring >= 0f) drawCircle(
+            color, dotRadius + (1.5f + 10f * ring) * density, at, alpha = 0.6f * (1 - ring).pow(1.4f),
+            style = Stroke(2f * density * (1 - ring)),
+        )
         drawCircle(color, dotRadius, at)
         if (trip.notStarted) {
             drawCircle(if (dark) Color(235, 240, 247, 250) else Color.White, dotRadius, at, style = pens.upRing)
@@ -1233,6 +1255,9 @@ private fun DrawScope.drawScene(scene: GlobeScene, proj: Ortho, style: GlobeStyl
         }
     }
 }
+
+/** How much a ringing dot is swollen: once up and back per ring. */
+private fun swellOf(ring: Float): Float = if (ring >= 0f) sin(PI * ring).toFloat() else 0f
 
 private val headScratch = DoubleArray(5)
 private val ribbon = FloatArray(29 * 2)
@@ -1245,6 +1270,7 @@ private val ribbonAir = BooleanArray(29)
  * city trip with no route to run.
  */
 private fun DrawScope.drawJourney(motion: GlobeMotion, proj: Ortho, style: GlobeStyle, pens: Pens) {
+    motion.headSeen = false
     val act = motion.active ?: return
     val dark = style.dark
     val glow = legibleColor(act.trip.color, dark)
@@ -1259,6 +1285,8 @@ private fun DrawScope.drawJourney(motion: GlobeMotion, proj: Ortho, style: Globe
     val span = max(0.0, motion.glowDist - motion.tailDist)
     // Fading as it shortens, so arriving reads as the light running on and going out, not a streak left behind.
     val left = min(1.0, span / max(trail, 1e-6)).toFloat()
+    // Where the head is, for the dots to ring as it reaches them: only a head on the near side counts.
+    if (motion.glowDist <= total && act.at(motion.glowDist, s) && proj.project(s[0], s[1])) motion.headSeen = true
 
     // Sampled head to tail; a sample off the route is dropped, so the ribbon slides on and off.
     var n = 0
@@ -1322,14 +1350,17 @@ private fun DrawScope.drawJourney(motion: GlobeMotion, proj: Ortho, style: Globe
         val delta = ((target - prev + PI.toFloat() * 3) % (PI.toFloat() * 2)) - PI.toFloat()
         prev + delta * (1 - 0.0001.pow(motion.dt)).toFloat()
     }
-    // Small at both gates, full size in the cruise, fading over the same stretch.
-    val ends = min(f, 1 - f).toFloat()
+    drawPlane(hx, hy, motion.planeAngle, min(f, 1 - f).toFloat(), dark, pens)
+}
+
+/** The small grey plane at [hx], [hy], nose along [angle]: small at both gates, full size in the cruise, fading over the same stretch ([ends] is how far it is from the nearer gate). */
+private fun DrawScope.drawPlane(hx: Float, hy: Float, angle: Float, ends: Float, dark: Boolean, pens: Pens) {
     val size = 8f * density * (0.5f + 0.5f * min(1f, ends / 0.2f))
     val alpha = min(1f, ends / 0.07f)
     if (alpha <= 0.01f) return
     val planeColor = if (dark) Color(0xFFCDD5DE) else Color(0xFF79838F)
     translate(hx, hy) {
-        rotateRad(motion.planeAngle, Offset.Zero) {
+        rotateRad(angle, Offset.Zero) {
             scale(size, size, Offset.Zero) {
                 // A soft shadow below lifts it off the map.
                 translate(0f, 1.2f * density / size) { drawPath(pens.plane, Color(10, 14, 20), alpha = 0.22f * alpha) }
@@ -1337,6 +1368,43 @@ private fun DrawScope.drawJourney(motion: GlobeMotion, proj: Ortho, style: Globe
             }
         }
     }
+}
+
+/**
+ * A plane finishing a flight nobody is watching any more: it lands where it was going with a stub of contrail behind
+ * it, so tapping another trip does not make it vanish over the sea (as on the web).
+ */
+private fun DrawScope.drawLanding(motion: GlobeMotion, proj: Ortho, style: GlobeStyle, pens: Pens) {
+    val l = motion.landing ?: return
+    val s = headScratch
+    val f = l.f
+    slerp(l.a, l.b, f, s)
+    if (!proj.project(s[0], s[1], bowLift(l.len, f))) return
+    val hx = proj.px
+    val hy = proj.py
+    val contrail = if (style.dark) Color(186, 195, 205) else Color(128, 137, 148)
+    for (i in 1..6) {
+        val back = f - 0.06 * i / 6
+        val next = f - 0.06 * (i - 1) / 6
+        if (back < 0) break
+        slerp(l.a, l.b, back, s)
+        if (!proj.project(s[0], s[1], bowLift(l.len, back))) continue
+        val x1 = proj.px
+        val y1 = proj.py
+        slerp(l.a, l.b, next, s)
+        if (!proj.project(s[0], s[1], bowLift(l.len, next))) continue
+        drawLine(contrail, Offset(x1, y1), Offset(proj.px, proj.py), 2.4f * density, StrokeCap.Round, alpha = 0.4f * (1 - i / 6f))
+    }
+    val fa = min(1.0, f + 0.01)
+    val fb = max(0.0, f - 0.01)
+    slerp(l.a, l.b, fa, s)
+    val okA = proj.project(s[0], s[1], bowLift(l.len, fa))
+    val ax = proj.px
+    val ay = proj.py
+    slerp(l.a, l.b, fb, s)
+    val okB = proj.project(s[0], s[1], bowLift(l.len, fb))
+    val angle = if (okA && okB) atan2(ay - proj.py, ax - proj.px) else 0f
+    drawPlane(hx, hy, angle, min(f, 1 - f).toFloat(), style.dark, pens)
 }
 
 /** A city trip: a breathing halo and two rings a beat apart. */

@@ -1481,9 +1481,10 @@ private fun FollowNowTrip(line: NowLine, onOpenTrip: (Trip) -> Unit, modifier: M
     }
 }
 
-/** The ring round faces and small photos on a card: a light tint of the cover's own colour, as the photo under them
- * is already shaded (Mark: the dark ring sank into it, and the light one has to belong to the cover). */
-private fun lightRing(c: Color): Color = androidx.compose.ui.graphics.lerp(c, Color.White, 0.62f)
+/** The ring round faces and small photos on a card: the cover's own colour as the globe draws a line in it on a dark
+ * sphere, light and full of colour (Mark: the dark ring sank into the photo, the pale tint was too light; it has to
+ * belong to the cover). Without a cover photo it is exactly the colour of the trip's line. */
+private fun lightRing(c: Color): Color = legibleColor(c, dark = true)
 
 /** The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces. */
 @Composable

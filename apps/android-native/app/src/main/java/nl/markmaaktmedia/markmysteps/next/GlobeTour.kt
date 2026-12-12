@@ -33,6 +33,13 @@ private const val AIR_ARRIVAL_MS = 2700.0
 private const val TAKEOFF_MS = 800.0
 private const val LAYOVER_MS = 450.0
 private const val END_MS = 1500.0
+/**
+ * A beat between wheels-down and the dot's first ring, so the ring reads as the place greeting the plane rather than
+ * as part of the landing. Only landings get it: on the ground a place answers the moment the light arrives.
+ */
+private const val FLARE_DELAY_MS = 420.0
+/** How long one ring out of a dot lasts, in seconds; two fit in the stand after a landing. */
+private const val RING_S = 0.95
 /** Shorter than this a journey is a city trip: rings instead of a light. */
 internal const val RIBBON_MIN_DEG = 1.2
 private const val PAUSE_DEG = 1.2
@@ -160,8 +167,23 @@ internal class TourTrip(val trip: Trip) {
         return c to points.maxOf { angle(c, it) }
     }
 
-    /** Path and flights chained by matching ends; the first leg is the one nothing ends at. */
+    /**
+     * The journey in the order it was travelled. When the server sent that order (Trip.journey) it is taken as it is,
+     * as on the web: it walked the stops in order and knows. Otherwise path and flights are chained by matching ends,
+     * the first leg being the one nothing ends at.
+     */
     val legs: List<JourneyLeg> by lazy {
+        if (trip.journey.isNotEmpty()) {
+            val ordered = ArrayList<JourneyLeg>()
+            for (part in trip.journey) {
+                val pts = part.points
+                if (part.flight) {
+                    // Each hop on its own: a layover is a place the plane touches down, not one it flies over.
+                    for (i in 1 until pts.size) ordered += FlightLeg(pts[i - 1], pts[i], angle(pts[i - 1], pts[i]), i < pts.size - 1)
+                } else if (pts.size >= 2) ordered += groundLeg(pts)
+            }
+            return@lazy stitch(ordered)
+        }
         val all = ArrayList<JourneyLeg>()
         for (seg in segments) if (seg.size >= 2) all += groundLeg(seg)
         for (it in flights) for (i in 1 until it.size) {
@@ -193,8 +215,15 @@ internal class TourTrip(val trip: Trip) {
     val total: Double by lazy { legs.sumOf { it.len } }
 
     /** Where the light waits between legs: a landing, a layover, a take-off. */
-    val arrivals: List<Arrival> by lazy {
+    val arrivals: List<Arrival> get() = stands.first
+
+    /** How far into the journey the places flown into sit (the last stop too, when a flight ends there). */
+    val airMarks: DoubleArray get() = stands.second
+
+    private val stands: Pair<List<Arrival>, DoubleArray> by lazy {
         val out = ArrayList<Arrival>()
+        val air = ArrayList<Double>()
+        if (legs.lastOrNull() is FlightLeg) air += total
         var walked = 0.0
         var carriedAir = false
         for (i in 0 until legs.size - 1) {
@@ -209,6 +238,7 @@ internal class TourTrip(val trip: Trip) {
             val byAir = (here is FlightLeg && !layover) || carriedAir
             carriedAir = false
             val takingOff = legs[i + 1] is FlightLeg
+            if (byAir) air += walked
             val ms = when {
                 layover -> LAYOVER_MS
                 byAir -> AIR_ARRIVAL_MS
@@ -217,7 +247,59 @@ internal class TourTrip(val trip: Trip) {
             }
             if (ms > 0) out += Arrival(walked, ms)
         }
-        out
+        out to air.toDoubleArray()
+    }
+
+    /**
+     * Points along the journey as unit vectors with how far into it each lies (x, y, z, distance), so a dot can be
+     * asked whether the light has reached it: along the journey, not across the map, or a city a flight merely passes
+     * over would ring before the plane got there (web: journeyMarks).
+     */
+    private val marks: DoubleArray by lazy {
+        val out = ArrayList<Double>()
+        fun add(p: LonLat, d: Double) {
+            val la = p.second * PI / 180
+            val lo = p.first * PI / 180
+            out += cos(la) * cos(lo); out += cos(la) * sin(lo); out += sin(la); out += d
+        }
+        var walked = 0.0
+        for (leg in legs) {
+            if (leg is GroundLeg) {
+                // A recorded route can be hundreds of points; one in every few is plenty to place a dot along it.
+                val step = max(1, (leg.pts.size + 119) / 120)
+                var i = 0
+                while (i < leg.pts.size) { add(leg.pts[i], walked + leg.cum[i]); i += step }
+                add(leg.pts.last(), walked + leg.len)
+            } else {
+                leg as FlightLeg
+                add(leg.a, walked)
+                add(leg.b, walked + leg.len)
+            }
+            walked += leg.len
+        }
+        out.toDoubleArray()
+    }
+
+    /**
+     * How far into the journey a dot at [lon], [lat] sits, or NaN when it is not on it. The earliest point that comes
+     * within 1.2 degrees, not the nearest: a flight leaving a city curves back over it, and that later point would
+     * have the ring come long after the plane had left.
+     */
+    fun distOf(lon: Double, lat: Double): Double {
+        val la = lat * PI / 180
+        val lo = lon * PI / 180
+        val x = cos(la) * cos(lo)
+        val y = cos(la) * sin(lo)
+        val z = sin(la)
+        val near = cos(1.2 * PI / 180)
+        var at = Double.NaN
+        val m = marks
+        var i = 0
+        while (i < m.size) {
+            if (m[i] * x + m[i + 1] * y + m[i + 2] * z >= near && (at.isNaN() || m[i + 3] < at)) at = m[i + 3]
+            i += 4
+        }
+        return at
     }
 
     /** One pass for anything that shows itself as it goes, two for a plain A to B. */
@@ -263,6 +345,29 @@ internal class TourTrip(val trip: Trip) {
         return false
     }
 }
+
+/** A dot's rings as the light reaches it: how far into its ring it is, or -1 once it has had one (NaN: not yet). */
+internal class Flare {
+    var ring = Float.NaN
+    /** After a landing: when its first ring may start. */
+    var wait = Double.NaN
+    /** The frame it was last stepped in, so drawing twice in one frame does not run it twice. */
+    var frame = -1.0
+    var shown = -1f
+}
+
+/** A flight under way: from [a] to [b], [f] of the way along, [rate] of it a second. */
+internal class Flight(val leg: FlightLeg) {
+    val a get() = leg.a
+    val b get() = leg.b
+    val len get() = leg.len
+    var f = 0.0
+    var rate = 0.0
+}
+
+/** A dot's key for its rings: where it is in the world, to about a kilometre, so the turning globe keeps it. */
+internal fun flareKey(lon: Double, lat: Double): Long =
+    (kotlin.math.round(lon * 100).toLong() shl 32) or (kotlin.math.round(lat * 100).toLong() and 0xffffffffL)
 
 /** Everything that moves on the home globe, stepped once per frame. */
 internal class GlobeMotion(startLon: Double) {
@@ -315,6 +420,20 @@ internal class GlobeMotion(startLon: Double) {
     val stopReveal = HashMap<String, Float>()
     /** The plane's heading in degrees, eased; NaN while on the ground. */
     var planeAngle = Float.NaN
+    /** The head of the light is on the near side (set by the drawing): only a light you can see makes dots ring. */
+    var headSeen = false
+    /** Where the light stands still right now (a landing, a layover, the end), while it does. */
+    private var holdPoint: LonLat? = null
+    /** Per dot (flareKey): its rings as the light reaches it. */
+    private val flares = HashMap<Long, Flare>()
+    /**
+     * A plane still in the air over a trip nobody is watching any more: tap another trip (or nothing) mid-flight and
+     * it finishes its leg and lands, on its own, while the light starts on the next journey (as on the web).
+     */
+    var landing: Flight? = null
+        private set
+    /** The flight under way this frame, ready to be handed over as a landing. */
+    private var inFlight: Flight? = null
 
     // The name card: one trip at a time, faded out before the next fades in.
     var cardTripId: String? = null
@@ -481,6 +600,10 @@ internal class GlobeMotion(startLon: Double) {
         if (focus < 0.002f) recedeId = null
 
         stepGlow(activeId, dt)
+        landing?.let { l ->
+            l.f = min(1.0, l.f + l.rate * dt)
+            if (l.f >= 1.0) landing = null
+        }
         stepStops(trips, activeId, dt)
         stepCard(activeId, dt)
     }
@@ -490,12 +613,20 @@ internal class GlobeMotion(startLon: Double) {
     private fun stepGlow(activeId: String?, dt: Double) {
         // Every highlight starts its trip over.
         if (activeId != glowTripId) {
+            // Whatever was in the air keeps flying, on its own, to the airport it was heading for.
+            inFlight?.let { landing = it }
+            inFlight = null
             glowDist = 0.0; tailDist = 0.0
             glowRuns = 0
             holdUntil = 0.0
+            holdPoint = null
+            // Every dot gets to answer again: a journey starting over has reached none of them yet.
+            flares.clear()
             glowTripId = activeId
             planeAngle = Float.NaN
         }
+        val wasFlying = inFlight
+        inFlight = null
         val act = active ?: return
         if (act.legs.isNotEmpty() && act.total > RIBBON_MIN_DEG) {
             val total = act.total
@@ -513,6 +644,7 @@ internal class GlobeMotion(startLon: Double) {
                     if (before < arrival.at && glowDist >= arrival.at) {
                         glowDist = arrival.at
                         holdUntil = now + arrival.ms
+                        holdPoint = if (act.at(arrival.at, scratch)) scratch[0] to scratch[1] else null
                         break
                     }
                 }
@@ -520,10 +652,23 @@ internal class GlobeMotion(startLon: Double) {
                 if (before < total && glowDist > total) {
                     glowDist = total
                     holdUntil = now + if (act.legs.last() is FlightLeg) AIR_ARRIVAL_MS else END_MS
+                    holdPoint = if (act.at(total, scratch)) scratch[0] to scratch[1] else null
                 }
                 if (glowDist > total + trail + PAUSE_DEG) {
-                    if (glowRuns + 1 < glowRunsNeeded) { glowDist = 0.0; tailDist = 0.0 }
+                    if (glowRuns + 1 < glowRunsNeeded) {
+                        glowDist = 0.0; tailDist = 0.0
+                        flares.clear()
+                    }
                     glowRuns += 1
+                }
+            }
+            if (now >= holdUntil) holdPoint = null
+            // The flight under way, ready to be handed over if the globe looks at something else next.
+            if (glowDist <= total && act.at(glowDist, scratch) && scratch[2] > 0.5) {
+                val leg = act.legs[scratch[4].toInt()] as FlightLeg
+                if (leg.len > 0) inFlight = (wasFlying?.takeIf { it.leg === leg } ?: Flight(leg)).also {
+                    it.f = scratch[3]
+                    it.rate = speed * 60 / leg.len
                 }
             }
             tailDist = TailRule.next(tailDist, glowDist, trail, waiting = now < holdUntil || glowRuns >= glowRunsNeeded, sweep = max(speed * 1.5, trail / 40.0) * (dt * 60))
@@ -535,6 +680,46 @@ internal class GlobeMotion(startLon: Double) {
     }
 
     fun trailOf(act: TourTrip): Double = min(6.0, act.total * 0.22)
+
+    /**
+     * The rings of the dot at [lon], [lat] this frame, as on the web: how far into its ring it is (0 to 1), or -1 for
+     * none. It rings once when the light reaches it (after a landing a beat later), and keeps ringing while the light
+     * stands still there; once the light moves on the ring under way finishes and that is the last.
+     */
+    fun flare(lon: Double, lat: Double): Float {
+        val f = flares.getOrPut(flareKey(lon, lat)) { Flare() }
+        if (f.frame == now) return f.shown
+        f.frame = now
+        f.shown = stepFlare(f, lon, lat)
+        return f.shown
+    }
+
+    private fun stepFlare(f: Flare, lon: Double, lat: Double): Float {
+        if (f.ring.isNaN()) {
+            // Reached along the journey, by a light you can see.
+            val act = active
+            val mark = if (headSeen && act != null) act.distOf(lon, lat) else Double.NaN
+            if (mark.isNaN() || glowDist < mark) return -1f
+            // Landed, but not greeted yet: the ring waits a beat.
+            if (act!!.airMarks.any { abs(it - mark) < 0.35 }) {
+                if (f.wait.isNaN()) {
+                    f.wait = now + FLARE_DELAY_MS
+                    return -1f
+                }
+                if (now < f.wait) return -1f
+            }
+            f.ring = 0f
+        }
+        val hold = holdPoint
+        val holding = hold != null && angle(hold, lon to lat) < 0.6
+        if (f.ring < 0f) {
+            // Done, but the light has since come to a stop here (an arc passes near a city before it lands there).
+            if (holding && now < holdUntil) f.ring = 0f else return -1f
+        }
+        f.ring += (dt / RING_S).toFloat()
+        if (f.ring >= 1f) f.ring = if (holding) f.ring - 1f else -1f
+        return f.ring
+    }
 
     private fun stepStops(trips: List<TourTrip>, activeId: String?, dt: Double) {
         for (t in trips) {

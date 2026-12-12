@@ -221,9 +221,12 @@ class TripMapState(val tripId: String?) {
  * Test switches for the trip map, only ever set in test mode (dryRun), from the start intent: "mapOngoing"
  * treats the opened trip as under way (your own dot, the locate button, the tracking question), "mapPoints"
  * opens its points editor straight away, and "mapLive" puts a companion on the map, so a screenshot can show
- * what only a trip under way would. They never write anything; test mode holds every write back anyway.
+ * what only a trip under way would. "globeTrip" picks the trip whose title holds that text on the home globe, as a
+ * tap would, so its journey can be watched from the start. They never write anything; test mode holds every write
+ * back anyway.
  */
 object MapDebug {
+    var globeTrip: String? = null
     var ongoing = false
     var openPoints = false
     var fakeLive = false

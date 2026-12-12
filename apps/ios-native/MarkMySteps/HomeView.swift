@@ -720,12 +720,11 @@ struct TripGroup<M: View>: View {
     }
 }
 
-/// The ring round faces on a card: a light tint of the cover's own colour, as the photo under them is already shaded
-/// (Mark: the dark ring sank into it, and the light one has to belong to the cover), as on Android.
+/// The ring round faces on a card: the cover's own colour as the globe draws a line in it on a dark sphere, light and
+/// full of colour (Mark: the dark ring sank into the photo, the pale tint was too light; it has to belong to the cover),
+/// as on Android. Without a cover photo it is exactly the colour of the trip's line.
 func lightRing(_ c: Color) -> Color {
-    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-    UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
-    return Color(red: r + (1 - r) * 0.62, green: g + (1 - g) * 0.62, blue: b + (1 - b) * 0.62)
+    Geo.legible(c, dark: true)
 }
 
 /// One followed trip that is on today: the trip, what is kept of it, where they are and which day it is.

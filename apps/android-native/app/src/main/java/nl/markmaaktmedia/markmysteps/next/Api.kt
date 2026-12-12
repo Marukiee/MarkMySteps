@@ -994,6 +994,9 @@ object Remote {
                 members = memberList,
                 marker = if (o.isNull("markerLng") || o.isNull("markerLat") || !o.has("markerLng")) null
                     else (o.optDouble("markerLng") to o.optDouble("markerLat")).takeIf { !it.first.isNaN() && !it.second.isNaN() },
+                journey = o.optJSONArray("journey")?.let { r ->
+                    (0 until r.length()).mapNotNull { k -> r.optJSONObject(k)?.let { JourneyPart(it.optBoolean("flight"), points(it.optJSONArray("points"))) } }
+                }.orEmpty(),
             )
         }.sortedByDescending { it.start }
     }

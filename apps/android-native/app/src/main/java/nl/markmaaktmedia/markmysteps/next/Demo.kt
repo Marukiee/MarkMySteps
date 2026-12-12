@@ -106,7 +106,16 @@ data class Trip(
     val stopPoints: List<LonLat> = emptyList(),
     /** A spot picked by hand in the trip's settings for its one dot on the globe (markerLng, markerLat). */
     val marker: LonLat? = null,
+    /**
+     * The route and the flights in the order they were travelled, as the server walked them (its "journey"). The
+     * globe runs its light along this; without it the order is guessed from matching ends, which goes wrong when a
+     * recording starts at the airport (Mark: the Afrikatrip flew to Morocco and then lit up a line from Schiphol).
+     */
+    val journey: List<JourneyPart> = emptyList(),
 )
+
+/** One leg of a trip in travel order: a line on the ground, or a flight as [departure, layovers..., arrival]. */
+data class JourneyPart(val flight: Boolean, val points: List<LonLat>)
 
 /** Someone on a trip: organiser, companion (counts it in their figures) or guest (only looks). */
 data class Member(
