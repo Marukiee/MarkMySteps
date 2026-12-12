@@ -87,17 +87,19 @@ Nieuwe builds komen als update binnen. Een build werkt 90 dagen.
 
 Het buildnummer is het nummer van de workflow-run; de versie staat in Xcode
 (`MARKETING_VERSION`). Het privacy-manifest dat Apple bij elke upload eist, is
-`App/PrivacyInfo.xcprivacy`.
+`MarkMySteps/PrivacyInfo.xcprivacy`.
 
 ### Uploaden vanaf de Mac, zonder API-sleutel
 
 Met het Apple ID in Xcode (Settings, Accounts) kan het ook met de hand:
 
 ```bash
-cd apps/web/ios/App
-xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath /tmp/App.xcarchive \
-  CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=<hoger dan de vorige>
+cd apps/ios-native
+xcodebuild archive -project MarkMySteps.xcodeproj -scheme MarkMySteps \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath /tmp/App.xcarchive CODE_SIGNING_ALLOWED=NO \
+  CURRENT_PROJECT_VERSION=<hoger dan de vorige> MARKETING_VERSION=2.0 \
+  PRODUCT_BUNDLE_IDENTIFIER=nl.markmaaktmedia.markmysteps
 xcodebuild -exportArchive -archivePath /tmp/App.xcarchive \
   -exportOptionsPlist ExportOptions.plist -exportPath /tmp/export -allowProvisioningUpdates
 ```
@@ -108,9 +110,10 @@ Het archief is ongetekend; Xcode ondertekent het pas bij de export voor de App
 Store. Ondertekenen bij het archiveren vraagt om een ontwikkelprofiel, en dat
 maakt Apple alleen voor een team met een geregistreerde iPhone.
 
-Build 1 en 2 zijn zo op 25 oktober 2026 geüpload (build 2 met de cameratekst
-voor de profielfoto). De workflow gebruikt hogere run-nummers; kies bij een
-handmatige upload een nummer boven de laatste build in TestFlight.
+Build 1 tot en met 14 waren de oude web-app (`apps/web/ios`), met de hand
+geüpload. Build 15 (12 december 2026) is de eerste native app, ook met de hand.
+De workflow gebruikt hogere run-nummers; kies bij een handmatige upload een
+nummer boven de laatste build in TestFlight.
 
 Zonder betaald account kan de app alleen op je eigen iPhone, via een kabel en
 Xcode, en dan werkt hij zeven dagen.
