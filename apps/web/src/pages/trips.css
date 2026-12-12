@@ -94,6 +94,17 @@
   min-height: 0;
 }
 
+/* Unfolded, it clips nothing: the calendar under When hangs out over the
+   sections below, which stay where they are. Above them, as it is earlier on
+   the page than they are. */
+.new-trip-wrap.settled > div {
+  overflow: visible;
+}
+
+.page.trips-page > .new-trip-wrap {
+  z-index: 2;
+}
+
 @keyframes newTripOpen {
   from {
     grid-template-rows: 0fr;

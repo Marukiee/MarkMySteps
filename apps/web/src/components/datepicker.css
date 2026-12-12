@@ -418,10 +418,21 @@
 /* The calendar drops open right under the field, and its room with it: the
    row grows from nothing, so the page below eases down instead of jumping.
    The negative margin takes back the field's gap while it is shut. */
+/* The calendar hangs under the field, over whatever is below it: the card the
+   field sits in keeps its size (Mark, 12 dec). It still folds open from the
+   field's edge. */
+.dr-field {
+  position: relative;
+}
+
 .dr-fold {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 40;
   display: grid;
   grid-template-rows: 0fr;
-  margin-top: -0.35rem;
   transition: grid-template-rows 0.32s var(--ease);
 }
 
@@ -434,8 +445,14 @@
   overflow: hidden;
 }
 
+/* A step lighter than the card under it, so it stands off it by tone rather
+   than a shadow. */
+.dr-drop.card {
+  background: var(--surface-high);
+}
+
 .dr-drop {
-  margin: 0.8rem 0 0.15rem;
+  margin: 0.5rem 0 0.15rem;
   padding: 0.2rem 0 0;
   overflow: hidden;
   opacity: 0;

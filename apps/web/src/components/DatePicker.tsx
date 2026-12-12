@@ -376,7 +376,7 @@ export function DateRangeField({ from, to, onChange, label, id }: DateRangeField
   };
 
   return (
-    <div className="field date-field" ref={fieldRef}>
+    <div className="field date-field dr-field" ref={fieldRef}>
       {label && <label htmlFor={id}>{label}</label>}
       <RangeSummary
         id={id}
@@ -391,8 +391,8 @@ export function DateRangeField({ from, to, onChange, label, id }: DateRangeField
           setPhase('opening');
         }}
       />
-      {/* Its room opens and closes with it, so what is under the field moves
-          down and back up instead of jumping when the calendar comes and goes. */}
+      {/* It hangs under the field, over what is below it: the card the field
+          sits in keeps its size while the calendar folds open and shut. */}
       <div className={`dr-fold ${unfolded ? 'open' : ''}`} ref={foldRef}>
         <div className="dr-fold-inner">
           {open && (

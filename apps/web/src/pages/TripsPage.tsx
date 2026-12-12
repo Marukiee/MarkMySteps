@@ -141,6 +141,9 @@ export function TripsPage() {
   const [trips, setTrips] = useState<Trip[] | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [newClosing, setNewClosing] = useState(false);
+  // Open and done unfolding: the form no longer clips what hangs out of it,
+  // like the calendar under When.
+  const [newSettled, setNewSettled] = useState(false);
   // The wordmark's compass follows the globe's zoom: in one way, out the
   // other, and back to north whenever the globe is back where it started.
   // Written straight to the element, because this arrives at frame rate and
@@ -161,6 +164,7 @@ export function TripsPage() {
   // The form collapses away instead of vanishing, so the sections below slide
   // back up rather than jumping.
   const closeNew = () => {
+    setNewSettled(false);
     setNewClosing(true);
     window.setTimeout(() => {
       setShowNew(false);
@@ -471,7 +475,12 @@ export function TripsPage() {
       </div>
 
       {showNew && (
-        <div className={`new-trip-wrap ${newClosing ? 'closing' : ''}`}>
+        <div
+          className={`new-trip-wrap ${newClosing ? 'closing' : ''} ${newSettled ? 'settled' : ''}`}
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget && e.animationName === 'newTripOpen') setNewSettled(true);
+          }}
+        >
           <div>
             <NewTripForm
               onCreated={() => {
