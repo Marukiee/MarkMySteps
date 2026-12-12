@@ -23,6 +23,29 @@ import kotlinx.coroutines.launch
  * and "trip" (an id from Demo.kt) opens that trip straight away.
  */
 class MainActivity : ComponentActivity() {
+    // A tap beside an open menu closes only the menu (see MenuGate); a swipe still scrolls the page.
+    private var tapBesideMenu = false
+    private var downX = 0f
+    private var downY = 0f
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                tapBesideMenu = MenuGate.open > 0 || android.os.SystemClock.uptimeMillis() - MenuGate.closedAt < 150
+                downX = ev.rawX; downY = ev.rawY
+            }
+            android.view.MotionEvent.ACTION_MOVE -> if (tapBesideMenu) {
+                val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+                if (kotlin.math.hypot(ev.rawX - downX, ev.rawY - downY) > slop) tapBesideMenu = false
+            }
+            android.view.MotionEvent.ACTION_UP -> if (tapBesideMenu) {
+                tapBesideMenu = false
+                ev.action = android.view.MotionEvent.ACTION_CANCEL
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     // Below Android 13 the chosen language is put on the screen's context here (Lang.kt).
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Lang.wrap(newBase))
 

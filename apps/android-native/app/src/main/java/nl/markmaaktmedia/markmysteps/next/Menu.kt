@@ -80,6 +80,13 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
     // The popup below takes no keys (see there), so Back is caught here: it closes the menu first. Composed only
     // while open, so it is the newest handler and wins over the page's own.
     if (expanded) androidx.activity.compose.BackHandler(onBack = onDismiss)
+    // The popup lets touches through so one swipe beside it closes it and scrolls the page at once. A plain tap
+    // beside it should only close it, not also open the trip underneath (Mark: back closes the top layer):
+    // MainActivity turns such a tap into a cancel while this says a menu is out (see MenuGate).
+    if (expanded) androidx.compose.runtime.DisposableEffect(Unit) {
+        MenuGate.open++
+        onDispose { MenuGate.open--; MenuGate.closedAt = android.os.SystemClock.uptimeMillis() }
+    }
     if (!showing) return
     // The button it came from, as the popup is placed on it.
     var anchor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -257,4 +264,13 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
       }
       }
     }
+}
+
+/**
+ * Whether an [AppMenu] is out, for MainActivity: a tap that starts while one is out (or the moment it closes)
+ * only closes it. A touch that moves past the touch slop is a swipe and goes through as before.
+ */
+object MenuGate {
+    var open = 0
+    var closedAt = 0L
 }
