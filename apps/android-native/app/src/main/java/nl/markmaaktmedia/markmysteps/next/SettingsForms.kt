@@ -209,13 +209,21 @@ fun AppSwitch(checked: Boolean, enabled: Boolean = true, dimmed: Boolean = false
     )
 }
 
-/** A block of its own for a form or a choice: the slab's tone, round corners, room inside. */
+/**
+ * A block of its own for a form or a choice: the slab's tone, round corners, room inside. [shape] joins it to
+ * rows below it, as a group does (slabShape).
+ */
 @Composable
-fun Panel(modifier: Modifier = Modifier, animate: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(
+    modifier: Modifier = Modifier,
+    animate: Boolean = false,
+    shape: Shape = RoundedCornerShape(26.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
     Column(
         // Growing inside its own background, so the tone follows the height instead of leaving a gap.
-        modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+        modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLow)
             .then(if (animate) Modifier.animateContentSize(spec) else Modifier).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,

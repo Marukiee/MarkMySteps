@@ -187,16 +187,19 @@ private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit, gues
 private fun DisplayPage(onBack: () -> Unit) {
     SettingsScaffold(stringResource(R.string.settings_display), onBack) {
         Header(stringResource(R.string.settings_theme), top = true)
-        Panel {
-            Choices(listOf(0 to stringResource(R.string.settings_theme_light), 1 to stringResource(R.string.settings_theme_dark), 2 to stringResource(R.string.settings_theme_system)), ThemePref.mode, { ThemePref.set(it) })
-            Hint(stringResource(R.string.settings_theme_hint))
+        // The wallpaper colour belongs with the theme (Mark): one group, joined like Uitloggen and Account verwijderen.
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Panel(shape = slabShape(0, 2)) {
+                Choices(listOf(0 to stringResource(R.string.settings_theme_light), 1 to stringResource(R.string.settings_theme_dark), 2 to stringResource(R.string.settings_theme_system)), ThemePref.mode, { ThemePref.set(it) })
+                Hint(stringResource(R.string.settings_theme_hint))
+            }
+            SettingRow(
+                Item(listOf(P("M12 3a9 9 0 0 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.2-4-7.5-9-7.5Z"), C(7.5f, 11f, 1f), C(10f, 7.5f, 1f), C(14.5f, 7.5f, 1f)), stringResource(R.string.settings_wallpaper_accent), stringResource(R.string.settings_wallpaper_accent_hint),
+                    toggle = UiPrefs.wallpaperAccent, action = { UiPrefs.changeWallpaperAccent(!UiPrefs.wallpaperAccent) }),
+                1, 2, 0,
+            )
         }
         LanguagePanel()
-        Spacer(Modifier.height(10.dp))
-        Group(null, listOf(
-            Item(listOf(P("M12 3a9 9 0 0 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.2-4-7.5-9-7.5Z"), C(7.5f, 11f, 1f), C(10f, 7.5f, 1f), C(14.5f, 7.5f, 1f)), stringResource(R.string.settings_wallpaper_accent), stringResource(R.string.settings_wallpaper_accent_hint),
-                toggle = UiPrefs.wallpaperAccent, action = { UiPrefs.changeWallpaperAccent(!UiPrefs.wallpaperAccent) }),
-        ))
         Header(stringResource(R.string.settings_cards))
         Panel {
             Choices(listOf(CardSizePref.AUTO to stringResource(R.string.settings_cards_auto), CardSizePref.LARGE to stringResource(R.string.settings_cards_large), CardSizePref.COMPACT to stringResource(R.string.settings_cards_small)), CardSizePref.standard, { CardSizePref.choose(it) })

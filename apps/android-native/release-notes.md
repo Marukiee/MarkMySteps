@@ -2,3 +2,4 @@
 - Deellinks openen ook op markmysteps.nl
 - Volgen blijft werken op vast adres
 - Tegels op de reispagina gelijk verdeeld
+- Accentkleur staat nu onder Thema
