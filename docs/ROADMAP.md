@@ -95,6 +95,19 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       plaats van te verspringen of te verdwijnen; een stad op de rand
       (Ulaanbaatar) bleef weg; de lijn draait naar een andere stad niet meer
       over de pool maar langs de cirkel over de kaart.
+- [x] Kilometers zonder vluchten (13 dec, Mark): de kilometers van een reis
+      zijn wat je over de grond aflegde. Een sprong in de gps-lijn telt niet
+      als hij past bij een geplande vlucht, sneller ging dan 250 km/u of
+      langer is dan 660 km. Server (reislijst, reispagina, statistieken) en
+      de lokale webmodus. IJsland rondom in de demo: 2.596 km.
+- [x] Steden op de cirkel dichterbij (13 dec, Mark: 170 km ernaast is bij
+      een korte reis te veel): hooguit 2,5% van de afstand, 15 tot 150 km.
+      De lijst bekende steden van 161 naar 413, op alle drie gelijk.
+- [ ] Citytrip toont km van huis (13 dec): alle stops binnen 60 km van de
+      hoofdstad en thuis (eerste thuisvliegveld) minstens 100 km weg. De
+      tegel zegt dan bijvoorbeeld "1.852 km van huis" en de km-pagina trekt
+      de lijn van de stad naar huis, met de steden die even ver van huis
+      liggen. Android klaar, iPhone en web in de maak.
 - [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
       Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
       eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar

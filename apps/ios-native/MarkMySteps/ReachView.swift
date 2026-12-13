@@ -297,6 +297,34 @@ nonisolated struct ReachSpot: Sendable {
     let sub: String?
 }
 
+/// A city trip: every place slept at lies within `spreadKm` of the main one (the one with the most nights), and home,
+/// the first home airport, at least `homeKm` away. What it is worth then is how far it is from home, not the few
+/// kilometres walked there (Mark, 13 Dec 2026): the km tile says "km van huis" and the page draws the line from home.
+/// The way there and back are no stops and a day trip sits inside its stop, so neither breaks a city trip. As CityTrip on Android.
+enum CityTrip {
+    static let spreadKm = 60.0
+    static let homeKm = 100.0
+
+    nonisolated struct City: Sendable {
+        let name: String
+        let at: ReachPt
+        let home: ReachPt
+        let km: Int
+    }
+
+    static func of(_ trip: Trip) -> City? {
+        // First on a tie, like maxByOrNull on Android (max(by:) alone would keep the last).
+        guard var main = trip.stops.first else { return nil }
+        for s in trip.stops.dropFirst() where s.nights > main.nights { main = s }
+        func pt(_ p: LonLat) -> ReachPt { ReachPt(lon: p.lon, lat: p.lat) }
+        let at = pt(main.at)
+        if trip.stops.contains(where: { ReachGeoMath.km(at, pt($0.at)) > spreadKm }) { return nil }
+        let home = pt(HomeAirports.points.first ?? Demo.homeAirport)
+        let km = ReachGeoMath.km(home, at)
+        return km < homeKm ? nil : City(name: main.name, at: at, home: home, km: Int(km.rounded()))
+    }
+}
+
 /// What the straight line works out to, for one trip.
 nonisolated struct ReachPlan: Sendable {
     let km: Int
@@ -316,6 +344,8 @@ nonisolated struct ReachPlan: Sendable {
     let endCode: String?
     /// Well-known cities about as far from the start as the line is long, on the circle in their direction.
     let cities: [ReachSpot]
+    /// A city trip: the line runs from home to the city, as long as it is from home (see `CityTrip`).
+    var fromHome = false
 
     /// Where the line ends first, then the cities: tapping one turns the line to it.
     var spots: [ReachSpot] { [ReachSpot(name: endTitle, at: end, bearing: bearing, code: endCode, sub: endSub)] + cities }
@@ -330,7 +360,7 @@ nonisolated struct ReachPlan: Sendable {
     var length: Double { endAt + 0.8 + 0.12 * Double(cities.count) }
 
     /// The plan for a route of `km` kilometres, or nil without kilometres or a route to start from.
-    static func make(km: Int, raw: [ReachPt], airports: [FlightAirports.Airport]) -> ReachPlan? {
+    static func make(km: Int, raw: [ReachPt], airports: [FlightAirports.Airport], city: CityTrip.City? = nil) -> ReachPlan? {
         typealias M = ReachGeoMath
         guard km > 0, let first = raw.first else { return nil }
         // The route at even steps along its own length, so each point lands an even step along the line.
@@ -338,7 +368,9 @@ nonisolated struct ReachPlan: Sendable {
         for i in raw.indices.dropFirst() { cum[i] = cum[i - 1] + M.angle(raw[i - 1], raw[i]) }
         let total = cum.last ?? 0
         let n = 400
+        // A city trip starts on the city and the line grows from there back home; otherwise the route straightens out.
         let from: [ReachPt] = (0..<n).map { k in
+            if let city { return city.at }
             guard total > 0, raw.count > 1 else { return first }
             let at = total * Double(k) / Double(n - 1)
             var lo = 0, hi = raw.count - 1
@@ -381,7 +413,7 @@ nonisolated struct ReachPlan: Sendable {
             return pick
         }
         // A city people know first, in whatever direction; only without one a big airport's town, then a smaller one.
-        let target = best(known) ?? best(fields.filter(\.large)) ?? best(fields)
+        let target = city.map { Place(name: $0.name, at: $0.at, country: nil, large: true) } ?? best(known) ?? best(fields.filter(\.large)) ?? best(fields)
         let bearing = target.map { M.bearing(start, $0.at) + (back ? 180 : 0) } ?? tripBearing
         let to = (0..<n).map { k in M.destination(start, bearing, theta * Double(k) / Double(n - 1)) }
         let end = M.destination(start, bearing, theta)
@@ -416,7 +448,7 @@ nonisolated struct ReachPlan: Sendable {
             }
         }
         return ReachPlan(km: km, start: start, bearing: bearing, theta: theta, from: from, to: to, end: end, startName: startName,
-                         endTitle: title, endSub: sub, endCode: country, cities: cities)
+                         endTitle: title, endSub: sub, endCode: country, cities: cities, fromHome: city != nil)
     }
 }
 
@@ -693,18 +725,22 @@ struct ReachView: View {
         return (segments.isEmpty ? (trip.route.isEmpty ? trip.stopDots : trip.route) : segments).map { ReachPt(lon: $0.lon, lat: $0.lat) }
     }
 
-    private static func km(_ trip: Trip) -> Int { Launch.reachKm ?? trip.km ?? 0 }
+    /// A city trip goes from home to the city (a test's own kilometres still go the trip's way).
+    private static func city(_ trip: Trip) -> CityTrip.City? { Launch.reachKm == nil ? CityTrip.of(trip) : nil }
 
-    private static func key(_ trip: Trip) -> String { "\(trip.id)|\(km(trip))|\(raw(trip).count)" }
+    private static func km(_ trip: Trip) -> Int { city(trip)?.km ?? Launch.reachKm ?? trip.km ?? 0 }
+
+    private static func key(_ trip: Trip) -> String { "\(trip.id)|\(km(trip))|\(raw(trip).count)|\(city(trip) != nil)" }
 
     /// Works the page out ahead, from the trip page, so opening it is instant. Nil when there is no line to draw.
     @discardableResult
     static func prepare(_ trip: Trip, priority: TaskPriority = .utility) async -> ReachReady? {
         let id = Self.key(trip)
         if let ready = reachReady[id] { return ready }
-        let points = Self.raw(trip), length = Self.km(trip)
+        let city = Self.city(trip)
+        let points = city.map { [$0.home, $0.at] } ?? Self.raw(trip), length = Self.km(trip)
         let airports = await FlightAirports.shared.all("LM")
-        guard let made = await Task.detached(priority: priority, operation: { ReachPlan.make(km: length, raw: points, airports: airports) }).value
+        guard let made = await Task.detached(priority: priority, operation: { ReachPlan.make(km: length, raw: points, airports: airports, city: city) }).value
         else { return nil }
         let built = await Task.detached(priority: priority, operation: { ReachShapes(made) }).value
         let ready = ReachReady(plan: made, shapes: built)
@@ -1147,7 +1183,7 @@ private struct ReachSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             Capsule().fill(Brand.line).frame(width: 36, height: 4).frame(maxWidth: .infinity).padding(.top, 10)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(Format.number(plan.km)) km in één rechte lijn")
+                Text("\(Format.number(plan.km)) " + (plan.fromHome ? "km van huis" : "km in één rechte lijn"))
                     .font(.outfit(28, 700))
                     .tracking(-0.5)
                     .foregroundStyle(Brand.ink)

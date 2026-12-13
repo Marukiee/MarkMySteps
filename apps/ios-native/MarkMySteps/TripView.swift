@@ -769,6 +769,9 @@ struct FactsRow: View {
         TripFigures.countryCount(codes: trip.stops.flatMap { [TripFigures.code(ofFlag: $0.flag)] + $0.dayTrips.map { TripFigures.code(ofFlag: $0.flag) } })
     }
 
+    /// The km tile's label on a city trip (see CityTrip).
+    static let kmHome = "km van huis"
+
     static func facts(_ trip: Trip, photos: Int?, stopsKnown: Bool) -> [(String?, String)] {
         let stops = stopCount(trip)
         // The figures picked in the trip's settings, in their order; one still unknown waits as a quiet shape.
@@ -777,7 +780,10 @@ struct FactsRow: View {
             return chosen.map { f in
                 switch f {
                 // No "0 kilometer": a trip without a measured distance leaves the number empty.
-                case "km": return (trip.km.flatMap { $0 > 0 ? Format.number($0) : nil }, "kilometer")
+                // A city trip says how far it is from home rather than the few kilometres walked there (CityTrip).
+                case "km":
+                    if let city = CityTrip.of(trip) { return (Format.number(city.km), kmHome) }
+                    return (trip.km.flatMap { $0 > 0 ? Format.number($0) : nil }, "kilometer")
                 case "days": return ("\(trip.days)", trip.days == 1 ? "dag" : "dagen")
                 case "stops": return (stopsKnown ? "\(stops)" : FactsMemory.stops(trip.id).map { "\($0)" }, stops == 1 ? "stop" : "stops")
                 case "photos": return (photos.map { Format.number($0) } ?? FactsMemory.photos(trip.id).map { Format.number($0) } ?? (trip.remoteId == nil ? "\(trip.photos)" : nil), "foto's")
@@ -806,11 +812,12 @@ struct FactsRow: View {
         // label, filled from what the trip list knows; only a number nobody knows yet waits as empty space.
         // Best of all, what this page itself counted the last time it was open, so the figures stand right at once.
         let photosWaiting = trip.remoteId != nil && photos == nil
+        let cityTrip = CityTrip.of(trip)
         let shots = photos ?? trip.photos
         let guessPhotos = FactsMemory.photos(trip.id) ?? trip.photos
         let rememberedStops = FactsMemory.stops(trip.id)
         let list: [(String?, String)?] = [
-            trip.km.flatMap { $0 > 0 ? (Format.number($0), "kilometer") : nil },
+            cityTrip.map { (Format.number($0.km), kmHome) } ?? trip.km.flatMap { $0 > 0 ? (Format.number($0), "kilometer") : nil },
             trip.days > 0 ? ("\(trip.days)", trip.days == 1 ? "dag" : "dagen") : nil,
             !stopsKnown ? (rememberedStops.flatMap { $0 > 1 ? "\($0)" : nil }, "stops") : (stops > 1 ? ("\(stops)", "stops") : nil),
             photosWaiting ? (guessPhotos > 0 ? Format.number(guessPhotos) : nil, guessPhotos == 1 ? "foto" : "foto's")
@@ -835,7 +842,7 @@ struct FactsRow: View {
         }
         // Lively, not darker (Mark): the page's light tint of the cover with a deep ink of the same hue.
         let tile = buttonPair.tint
-        return HStack(spacing: 4) {
+        return TileRow(spacing: 4) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                 VStack(alignment: .leading, spacing: 2) {
                     // Waiting for the server: empty space of the number's exact height, no grey block and never a
@@ -852,13 +859,15 @@ struct FactsRow: View {
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                // A longer label gets a wider tile, so it reads whole: days to go, or how far from home.
+                .layoutValue(key: TileWeight.self, value: item.1 == FactsRow.kmHome ? 1.3 : 1)
                 .padding(12)
                 .background(tile)
                 .clipShape(UnevenRoundedRectangle(
                     topLeadingRadius: 6, bottomLeadingRadius: i == 0 ? 24 : 6,
                     bottomTrailingRadius: i == items.count - 1 ? 24 : 6, topTrailingRadius: 6
                 ))
-                .modifier(KmTile(on: item.1 == "kilometer" && item.0 != nil ? onKm : nil, ns: ns))
+                .modifier(KmTile(on: (item.1 == "kilometer" || item.1 == FactsRow.kmHome) && item.0 != nil ? onKm : nil, ns: ns))
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -878,6 +887,36 @@ struct FactsRow: View {
                 return
             }
             withAnimation(.smooth(duration: 0.42)) { held = values }
+        }
+    }
+}
+
+private nonisolated struct TileWeight: LayoutValueKey { static let defaultValue = 1.0 }
+
+/// The figure tiles side by side, each as wide as its weight says (the km-from-home tile 1.3, the others 1), all as
+/// tall as the tallest, as on Android.
+private struct TileRow: Layout {
+    var spacing: CGFloat
+
+    private func widths(_ subviews: Subviews, in total: CGFloat) -> [CGFloat] {
+        let weights = subviews.map { $0[TileWeight.self] }
+        let room = max(0, total - spacing * CGFloat(max(0, subviews.count - 1)))
+        let sum = weights.reduce(0, +)
+        return weights.map { sum > 0 ? room * $0 / sum : 0 }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let total = proposal.width ?? 320
+        let w = widths(subviews, in: total)
+        let h = zip(subviews, w).map { $0.sizeThatFits(.init(width: $1, height: nil)).height }.max() ?? 0
+        return CGSize(width: total, height: h)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (view, w) in zip(subviews, widths(subviews, in: bounds.width)) {
+            view.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: .init(width: w, height: bounds.height))
+            x += w + spacing
         }
     }
 }

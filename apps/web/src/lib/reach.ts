@@ -123,6 +123,38 @@ export function kmBetween(a: LonLat, b: LonLat): number {
   return angleDeg(a, b) * DEG * EARTH_KM;
 }
 
+/** Way-out and way-back legs are no places slept at (as LEG_NAMES elsewhere). */
+const LEG_NAMES = new Set(['Heenreis', 'Terugreis', 'Heenvlucht', 'Terugvlucht']);
+const CITY_SPREAD_KM = 60;
+const CITY_HOME_KM = 100;
+
+export interface CityTrip {
+  name: string;
+  at: LonLat;
+  km: number;
+}
+
+/**
+ * A city trip: every place slept at lies within 60 km of the main one (the one with the most nights, the first on a
+ * tie), and home at least 100 km away. What it is worth then is how far it is from home, not the few kilometres
+ * walked there (Mark, 13 Dec 2026). Day trips are no stop of their own, so they keep a city trip one. As CityTrip on Android.
+ */
+export function cityTrip(
+  stops: { name?: string; latitude: number | null; longitude: number | null; nights: number; parentStopId?: string | null }[],
+  home: LonLat,
+): CityTrip | null {
+  const places = stops.filter(
+    (s) => s.latitude != null && s.longitude != null && !s.parentStopId && !(s.name !== undefined && LEG_NAMES.has(s.name)),
+  );
+  let main: (typeof places)[number] | undefined;
+  for (const p of places) if (!main || p.nights > main.nights) main = p;
+  if (!main) return null;
+  const at: LonLat = [main.longitude!, main.latitude!];
+  if (places.some((p) => kmBetween(at, [p.longitude!, p.latitude!]) > CITY_SPREAD_KM)) return null;
+  const km = kmBetween(home, at);
+  return km < CITY_HOME_KM ? null : { name: main.name ?? '', at, km: Math.round(km) };
+}
+
 type Vec3 = [number, number, number];
 
 function unit(p: LonLat): Vec3 {
@@ -347,6 +379,8 @@ export interface ReachPlan {
   endCode: string | null;
   /** Well-known cities about as far from the start as the line is long, on the circle in their direction. */
   cities: ReachSpot[];
+  /** A city trip: the line runs from home to the city, as long as it is from home (see cityTrip). */
+  fromHome: boolean;
   /** Where the line ends first, then the cities: tapping one turns the line to it. */
   spots: ReachSpot[];
   /** Past half the earth round, the circle is everything: no circle, the line goes round instead. */
@@ -368,7 +402,13 @@ interface Place {
 }
 
 /** The plan for a route of km kilometres, or null without kilometres or a route to start from. */
-export function makeReachPlan(km: number, raw: LonLat[], airports: ReachAirport[], env: ReachEnv): ReachPlan | null {
+export function makeReachPlan(
+  km: number,
+  raw: LonLat[],
+  airports: ReachAirport[],
+  env: ReachEnv,
+  city?: { name: string; at: LonLat },
+): ReachPlan | null {
   if (!(km > 0) || raw.length === 0) return null;
   const start = raw[0]!;
   // The route at even steps along its own length, so each point lands an even step along the line.
@@ -378,6 +418,11 @@ export function makeReachPlan(km: number, raw: LonLat[], airports: ReachAirport[
   const n = 400;
   const from: LonLat[] = [];
   for (let k = 0; k < n; k++) {
+    // A city trip starts on the city and the line grows from there back home; otherwise the route straightens out.
+    if (city) {
+      from.push(city.at);
+      continue;
+    }
     if (total <= 0 || raw.length < 2) {
       from.push(start);
       continue;
@@ -451,8 +496,9 @@ export function makeReachPlan(km: number, raw: LonLat[], airports: ReachAirport[
     return pick;
   };
   // A city people know first, in whatever direction; only without one a big airport's town, then a smaller one.
-  const target =
-    best(known) ?? best((airports.filter((a) => a.size === 'L')).map((a) => ({ name: a.city, at: [a.lon, a.lat] as LonLat, country: a.country, known: false }))) ?? best(fields);
+  const target: Place | null = city
+    ? { name: city.name, at: city.at, country: null, known: true }
+    : best(known) ?? best((airports.filter((a) => a.size === 'L')).map((a) => ({ name: a.city, at: [a.lon, a.lat] as LonLat, country: a.country, known: false }))) ?? best(fields);
   const bearing = target ? bearingTo(start, target.at) + (back ? 180 : 0) : tripBearing;
   const to: LonLat[] = [];
   for (let k = 0; k < n; k++) to.push(destination(start, bearing, (theta * k) / (n - 1)));
@@ -513,6 +559,7 @@ export function makeReachPlan(km: number, raw: LonLat[], airports: ReachAirport[
     endSub: sub,
     endCode: country,
     cities,
+    fromHome: !!city,
     spots: [{ name: title, at: end, bearing, code: country, sub }, ...cities],
     everywhere,
     laps,

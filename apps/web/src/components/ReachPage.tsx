@@ -723,12 +723,15 @@ export default function ReachPage({
   trip,
   coords,
   km,
+  city,
   onClose,
 }: {
   trip: Trip;
   /** The trip's route as [lng, lat], or its stops when there is no route. */
   coords: [number, number][];
   km: number;
+  /** A city trip (cityTrip in lib/reach.ts) with its home as first point: the line runs from home to the city. */
+  city?: { name: string; at: [number, number]; home: [number, number]; km: number };
   onClose: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -743,7 +746,8 @@ export default function ReachPage({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   // What the page was opened with: it does not follow later changes of the trip underneath.
-  const input = useRef({ coords, km: DEV_KM ?? Math.round(km), color: trip.color ?? colorForUser(trip.ownerId) });
+  // A city trip goes from home to the city (a test's own kilometres still go the trip's way).
+  const input = useRef({ coords, km: DEV_KM ?? Math.round(km), city: DEV_KM === null ? city : undefined, color: trip.color ?? colorForUser(trip.ownerId) });
 
   const live = useRef<Live>({
     ctx: null,
@@ -859,7 +863,10 @@ export default function ReachPage({
       const base = await loadBase();
       if (!alive) return;
       const airports = AIRPORTS.filter((a) => a.size === 'L' || a.size === 'M');
-      const made = makeReachPlan(input.current.km, input.current.coords, airports, makeEnv(base));
+      const c = input.current.city;
+      const made = c
+        ? makeReachPlan(c.km, [c.home, c.at], airports, makeEnv(base), c)
+        : makeReachPlan(input.current.km, input.current.coords, airports, makeEnv(base));
       if (!made) {
         goBack();
         return;
@@ -1067,7 +1074,9 @@ export default function ReachPage({
         <div className="reach-sheet" ref={sheetRef}>
           <span className="reach-grip" aria-hidden="true" />
           <div className="reach-head">
-            <h2 className="reach-title">{t('trip.reach.title', { km: plan.km.toLocaleString(locale) })}</h2>
+            <h2 className="reach-title">{plan.fromHome
+                ? t('trip.reach.titleHome', { km: plan.km.toLocaleString(locale) })
+                : t('trip.reach.title', { km: plan.km.toLocaleString(locale) })}</h2>
             {plan.startName && <p className="reach-from">{t('trip.reach.from', { city: plan.startName })}</p>}
           </div>
           <div className="reach-end" aria-live="polite">

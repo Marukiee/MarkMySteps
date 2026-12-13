@@ -5,6 +5,7 @@
  */
 
 import { AIRPORT_DATA } from './airportData';
+import { getDefaultAirports } from './prefs';
 
 export interface Airport {
   iata: string;
@@ -96,4 +97,10 @@ export function searchAirports(query: string, limit = 6): Airport[] {
     .sort((x, y) => y.score - x.score || x.i - y.i)
     .slice(0, limit)
     .map((hit) => AIRPORTS[hit.i]!);
+}
+
+/** Home as [lng, lat]: the first home airport (Schiphol by default), as on the apps. */
+export function homePoint(): [number, number] | null {
+  const a = airportByCode(getDefaultAirports()[0]);
+  return a ? [a.lon, a.lat] : null;
 }

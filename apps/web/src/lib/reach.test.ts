@@ -4,6 +4,7 @@ import {
   KNOWN,
   STANDARD,
   bearingTo,
+  cityTrip,
   circleFill,
   destination,
   kmBetween,
@@ -180,5 +181,44 @@ describe('landRing', () => {
     const xs = pts.filter((_, i) => i % 2 === 0);
     expect(Math.min(...xs)).toBeGreaterThan(-0.5);
     expect(Math.max(...xs)).toBeLessThan(1);
+  });
+});
+
+describe('cityTrip', () => {
+  const schiphol: LonLat = [4.76, 52.31];
+  const stop = (name: string, lng: number, lat: number, nights: number, extra: object = {}) => ({
+    name,
+    longitude: lng,
+    latitude: lat,
+    nights,
+    ...extra,
+  });
+
+  it('is one city far from home, worth the distance from home', () => {
+    const c = cityTrip([stop('Lissabon', -9.14, 38.72, 3)], schiphol)!;
+    expect(c.name).toBe('Lissabon');
+    expect(Math.abs(c.km - 1852)).toBeLessThan(15);
+  });
+
+  it('is not a trip with stops far apart', () => {
+    expect(cityTrip([stop('Marrakech', -7.99, 31.63, 3), stop('Aït Benhaddou', -7.13, 31.05, 2)], schiphol)).toBeNull();
+  });
+
+  it('is not a city near home', () => {
+    expect(cityTrip([stop('Utrecht', 5.12, 52.09, 2)], schiphol)).toBeNull();
+    expect(cityTrip([], schiphol)).toBeNull();
+  });
+
+  it('ignores way-out legs and day trips', () => {
+    const c = cityTrip(
+      [
+        stop('Heenvlucht', 4.76, 52.31, 0),
+        stop('Lissabon', -9.14, 38.72, 3),
+        stop('Sintra', -9.38, 38.8, 0, { parentStopId: 'x' }),
+        stop('Zonder', 0, 0, 9, { latitude: null, longitude: null }),
+      ],
+      schiphol,
+    );
+    expect(c?.name).toBe('Lissabon');
   });
 });

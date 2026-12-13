@@ -25,6 +25,8 @@ export interface FactSource {
   photoCount: number;
   travellers: number;
   countries: number;
+  /** A city trip (cityTrip in reach.ts): how far it is from home, shown instead of the kilometres walked. */
+  cityKm?: number;
 }
 
 export interface Fact {
@@ -33,6 +35,8 @@ export interface Fact {
   /** Preferred label, and a shorter fallback for when four chips don't fit. */
   label: string;
   shortLabel: string;
+  /** A longer label gets a wider tile, so it reads whole. */
+  wide?: boolean;
 }
 
 /** Priority order used by "auto". */
@@ -53,6 +57,10 @@ export const MAX_FACTS = 4;
 function build(id: FactId, src: FactSource): Fact | null {
   switch (id) {
     case 'km':
+      if (src.cityKm) {
+        const label = t('trip.facts.kmHome');
+        return { id, value: src.cityKm.toLocaleString(intlLocale()), label, shortLabel: label, wide: true };
+      }
       return src.distanceKm > 0
         ? {
             id,

@@ -23,6 +23,9 @@ import { isLocalMode } from '../lib/localMode';
 import { canEditTrip, canTrackTrip } from '../lib/perm';
 import { tripGlyph, tripGlyphSize, tripGlyphStroke } from '../lib/tripGlyph';
 import { getTripFacts, setTripFacts } from '../lib/prefs';
+import { homePoint } from '../lib/airports';
+import { cityTrip } from '../lib/reach';
+import type { PlannedStop } from '../lib/arc';
 import {
   countTravellers,
   FACT_NAMES,
@@ -769,14 +772,19 @@ interface FactStats {
 function FactPicker({ tripId, trip }: { tripId: string; trip: Trip | null }) {
   const [stats, setStats] = useState<FactStats | null>(null);
   const [stopCount, setStopCount] = useState(0);
+  const [cityKm, setCityKm] = useState<number | undefined>();
   const [chosen, setChosen] = useState<FactId[] | null>(
     () => (getTripFacts(tripId) as FactId[] | null) ?? null,
   );
 
   useEffect(() => {
     api<FactStats>(`/trips/${tripId}/stats`).then(setStats).catch(() => undefined);
-    api<{ latitude: number | null }[]>(`/trips/${tripId}/stops`)
-      .then((rows) => setStopCount(rows.filter((r) => r.latitude !== null).length))
+    api<PlannedStop[]>(`/trips/${tripId}/stops`)
+      .then((rows) => {
+        setStopCount(rows.filter((r) => r.latitude !== null).length);
+        const home = homePoint();
+        setCityKm((home && cityTrip(rows, home)?.km) || undefined);
+      })
       .catch(() => undefined);
   }, [tripId]);
 
@@ -787,6 +795,7 @@ function FactPicker({ tripId, trip }: { tripId: string; trip: Trip | null }) {
     photoCount: stats?.photoCount ?? 0,
     travellers: countTravellers(trip?.members ?? []),
     countries: stats?.countries.length ?? 0,
+    cityKm,
   };
 
   const toggle = (id: FactId) => {

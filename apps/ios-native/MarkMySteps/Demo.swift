@@ -27,7 +27,7 @@ enum Demo {
 
     static let past: [Trip] = [
         Trip(
-            id: "iceland", title: "IJsland rondom", month: "augustus", year: "2026", dates: "7 t/m 26 aug 2026", days: 19, km: 6616,
+            id: "iceland", title: "IJsland rondom", month: "augustus", year: "2026", dates: "7 t/m 26 aug 2026", days: 19, km: 2596,
             color: Color(hex: 0x2BB6A8),
             route: [LonLat(-21.94, 64.15), LonLat(-19.0, 63.42), LonLat(-15.2, 64.25), LonLat(-14.4, 65.26), LonLat(-18.1, 65.68), LonLat(-21.94, 64.15)],
             flights: [.init(from: homeAirport, to: LonLat(-22.6, 63.98)), .init(from: LonLat(-22.6, 63.98), to: homeAirport)],

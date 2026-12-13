@@ -155,6 +155,7 @@ interface Shown {
   id: string;
   value: string | null;
   label: string;
+  wide?: boolean;
 }
 
 const MEMORY = 'mms.tripFactTiles.';
@@ -174,7 +175,7 @@ function keep(tripId: string, facts: Fact[]): void {
   try {
     localStorage.setItem(
       MEMORY + tripId,
-      JSON.stringify(facts.map((f) => ({ id: f.id, value: f.value, label: f.label }))),
+      JSON.stringify(facts.map((f) => ({ id: f.id, value: f.value, label: f.label, wide: f.wide }))),
     );
   } catch {
     // Not kept: the next visit counts again, as it did before.
@@ -213,10 +214,14 @@ function FactTiles({
   // While the page counts again (after a change in the planner), what it
   // showed a moment ago stays, rather than last visit's figures.
   const lastRef = useRef<Shown[] | null>(null);
-  if (facts) lastRef.current = facts.map((f) => ({ id: f.id, value: f.value, label: f.label }));
+  if (facts) lastRef.current = facts.map((f) => ({ id: f.id, value: f.value, label: f.label, wide: f.wide }));
   const list: Shown[] = lastRef.current ?? memory ?? GUESS;
   if (facts && facts.length === 0) return null;
-  const style = tone ? ({ '--td-tone': tone } as CSSProperties) : undefined;
+  // A tile with a longer label (how far from home) is a bit wider, as days to go on the apps.
+  const style = {
+    ...(tone ? { '--td-tone': tone } : null),
+    ...(list.some((f) => f.wide) ? { gridAutoColumns: list.map((f) => (f.wide ? 'minmax(0, 1.3fr)' : 'minmax(0, 1fr)')).join(' ') } : null),
+  } as CSSProperties;
   const signature = list.map((f) => f.id).join(',');
   return (
     <div className={`td-facts ${tone ? 'toned' : ''}`} style={style} key={signature}>

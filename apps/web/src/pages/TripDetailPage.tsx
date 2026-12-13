@@ -27,6 +27,8 @@ import { latestOnly } from '../lib/latest';
 import { coverVars, toneOf } from '../lib/vibe';
 import { TripPlanner } from '../components/TripPlanner';
 import type { TripNote } from '../components/DayNote';
+import { homePoint } from '../lib/airports';
+import { cityTrip } from '../lib/reach';
 import { countStopPlaces, haversineKm, STOP_NEAR_KM, type PlannedStop } from '../lib/arc';
 import { popWasOurs, useBackToClose } from '../lib/backStack';
 import { useExit } from '../lib/useExit';
@@ -191,6 +193,12 @@ export function TripDetailPage() {
     }
     return dots;
   }, [routes, stops, trip]);
+  // A city trip is worth how far it is from home (cityTrip), not the few kilometres walked there.
+  const city = useMemo(() => {
+    const home = homePoint();
+    const found = home && stopsLoaded ? cityTrip(stops, home) : null;
+    return found && home ? { ...found, home } : null;
+  }, [stops, stopsLoaded]);
   const [notes, setNotes] = useState<TripNote[]>([]);
   const [comments, setComments] = useState<PhotoComment[]>([]);
   const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
@@ -1449,6 +1457,7 @@ export function TripDetailPage() {
                       photoCount: stats.photoCount,
                       travellers: countTravellers(trip.members),
                       countries: stats.countries.length,
+                      cityKm: city?.km,
                     },
                     (getTripFacts(tripId ?? '') as FactId[] | null) ?? null,
                   )
@@ -1600,6 +1609,7 @@ export function TripDetailPage() {
             trip={trip}
             coords={reachCoords}
             km={stats.distanceKm}
+            city={city ?? undefined}
             onClose={() => setReachOpen(false)}
           />
         </Suspense>
