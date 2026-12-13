@@ -125,7 +125,10 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       als "wo 8 apr"; de knop naar boven zoals de kaartknop ernaast. Ook de
       reispagina op het web en het datumlabel op een breed scherm. Daarna
       (Mark): het rondje precies als de knop naar boven, zonder rand en zonder
-      oranje tijdens het slepen, op het web en op Android.
+      oranje tijdens het slepen, op het web en op Android. Op het web hebben
+      het rondje, het datumlabel en de datumknop op een breed scherm nu
+      dezelfde zachte schaduw als de knop naar boven; op Android alle drie
+      geen, zoals de rest van de app.
 - [x] Inloggen (13 dec, Mark): een tik op een veld zet de hele kaart boven
       het toetsenbord, de knop en "Account maken" erbij, op Android en iPhone.
       Bij de code staat nu kort "Herstelcode gebruiken" en "Code uit de app

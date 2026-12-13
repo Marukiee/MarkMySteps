@@ -14,6 +14,13 @@
   /* Only ever a transform from here on, so the browser can leave it on the
      compositor and never lay the page out for it. */
   will-change: transform;
+  /* The lift of the button back to the top, for everything here: the grip, the date beside it and the chip on a
+     wide screen float over the photos together, so they carry the same shadow (Mark). */
+  --fast-lift: 0 2px 4px rgb(70 45 20 / 0.12), 0 8px 22px rgb(70 45 20 / 0.18);
+}
+
+:root[data-theme='dark'] .fast-scroll {
+  --fast-lift: 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 6px rgb(0 0 0 / 0.35);
 }
 
 .fast-scroll-body {
@@ -55,16 +62,12 @@
   border: 0;
   border-radius: 50%;
   background: var(--button);
-  box-shadow: 0 2px 4px rgb(70 45 20 / 0.12), 0 8px 22px rgb(70 45 20 / 0.18);
+  box-shadow: var(--fast-lift);
   color: var(--on-button);
   cursor: grab;
   /* The browser must not take the drag for a scroll of the page behind it. */
   touch-action: none;
   transition: transform 0.16s var(--ease);
-}
-
-:root[data-theme='dark'] .fast-scroll-grip {
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 6px rgb(0 0 0 / 0.35);
 }
 
 .fast-scroll-grip svg {
@@ -77,14 +80,15 @@
   cursor: grabbing;
 }
 
-/* The date you are passing, beside the grip where your thumb is not: the same tint as the grip, the day in the
-   brand type and the place under it, as on Android. No shadow and no inverted chip, in light or dark. */
+/* The date you are passing, beside the grip where your thumb is not: the same tint and the same lift as the grip,
+   the day in the brand type and the place under it, as on Android. No inverted chip, in light or dark. */
 .fast-scroll-label {
   display: grid;
   justify-items: end;
   padding: 8px 14px;
   border-radius: 18px;
   background: var(--button);
+  box-shadow: var(--fast-lift);
   color: var(--on-button);
   white-space: nowrap;
   transform-origin: right center;
@@ -130,6 +134,7 @@
   border: 0;
   border-radius: 14px;
   background: var(--button);
+  box-shadow: var(--fast-lift);
   color: var(--on-button);
   font: 700 0.78rem/1.25 var(--font-body);
   white-space: nowrap;
