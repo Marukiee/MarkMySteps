@@ -127,7 +127,6 @@
   "trip.reach.circumference": "van de omtrek\nvan de aarde",
   "trip.reach.surface": "van de oppervlakte\nvan de aarde",
   "trip.reach.around": "rond de aarde",
-  "trip.reach.underOne": "<1%",
   "trip.reach.back": "Terug",
   "trip.reach.map": "Kaart met de rechte lijn van {km} km en de cirkel van alle plekken even ver weg",
   "trip.reach.choose": "Richt de lijn op {place}",

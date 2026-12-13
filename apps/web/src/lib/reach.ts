@@ -892,3 +892,21 @@ export function borderLine(line: LonLat[], lon0: number): number[][] {
   if (cur.length >= 4) out.push(cur);
   return out;
 }
+
+/**
+ * Whole per cents from 1% up; below that one figure that counts, so a short trip reads 0,5% or 0,02% rather than
+ * "<1%" (Mark: that is just the fun of it). As on Android and the iPhone.
+ */
+export function reachPercent(f: number, locale: string): string {
+  const pc = f * 100;
+  const fmt = (v: number, decimals: number) =>
+    v.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  if (pc >= 0.995) return `${Math.round(pc)}%`;
+  if (pc <= 0) return '0%';
+  if (pc < 0.0005) return `<${fmt(0.001, 3)}%`;
+  const step = 10 ** Math.floor(Math.log10(pc));
+  const one = Math.round(pc / step) * step;
+  if (one >= 0.995) return '1%';
+  const decimals = Math.min(Math.max(-Math.floor(Math.log10(one) + 1e-9), 1), 3);
+  return `${fmt(one, decimals)}%`;
+}

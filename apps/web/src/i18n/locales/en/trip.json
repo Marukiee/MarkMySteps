@@ -127,7 +127,6 @@
   "trip.reach.circumference": "of the earth's\ncircumference",
   "trip.reach.surface": "of the earth's\nsurface",
   "trip.reach.around": "around the earth",
-  "trip.reach.underOne": "<1%",
   "trip.reach.back": "Back",
   "trip.reach.map": "Map with the straight line of {km} km and the circle of every place as far away",
   "trip.reach.choose": "Aim the line at {place}",

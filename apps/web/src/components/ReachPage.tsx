@@ -21,6 +21,7 @@ import {
   mercY,
   pieces,
   popOut,
+  reachPercent,
   straightening,
   wrap180,
   type FillShape,
@@ -300,8 +301,14 @@ interface Live {
   aimAt: number;
   /** Swiped sideways the map goes on round the world, so the whole circle can be seen; in world widths. */
   panBase: number;
+  /** And up and down, as far as the world goes (Mark: the map would not move up or down); in world widths too. */
+  panYBase: number;
   flingSpeed: number;
+  flingSpeedY: number;
   flingAt: number;
+  /** How far down and up the map may be moved, as the drawing works it out: as far as the world goes. */
+  downTo: number;
+  upTo: number;
   /** Once swiped, labels stay on the side they have and may run off the edges. */
   panned: boolean;
   /** Which side of its dot each label went to (-1: no room), worked out once on the settled map and kept. */
@@ -339,10 +346,12 @@ const aimOf = (s: Live, now: number): number => {
   return s.aimFrom + (s.aimTo - s.aimFrom) * EMPHASIZED(k);
 };
 
-const flingOffset = (s: Live, now: number): number => {
+const flingOffset = (s: Live, now: number, speed = s.flingSpeed): number => {
   const dt = Math.max(0, (now - s.flingAt) / 1000);
-  return s.flingSpeed * FLING_TAU * (1 - Math.exp(-dt / FLING_TAU));
+  return speed * FLING_TAU * (1 - Math.exp(-dt / FLING_TAU));
 };
+
+const clampY = (s: Live, y: number): number => Math.min(Math.max(y, s.downTo), Math.max(s.downTo, s.upTo));
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -427,7 +436,11 @@ function drawReach(s: Live, now: number): void {
   // The centre moves with the zoom, so what is in view stays put on the way out.
   const wt = Math.abs(a.s - b.s) < 1e-6 ? camera : (1 / a.s - 1 / sc) / (1 / a.s - 1 / b.s);
   const camX = a.x + (b.x - a.x) * wt + pan;
-  const camY = a.y + (b.y - a.y) * wt;
+  // Up and down only as far as the world goes, as in fit: no grey above the top of the map or below its foot.
+  const baseY = a.y + (b.y - a.y) * wt;
+  s.downTo = -TOP_Y + (mapBottom - fy) / sc - baseY;
+  s.upTo = Math.max(s.downTo, TOP_Y - fy / sc - baseY);
+  const camY = baseY + clampY(s, s.panYBase + flingOffset(s, now, s.flingSpeedY));
   s.scale = sc;
   const sx = (x: number) => (x - camX) * sc + fx;
   const sy = (y: number) => (camY - y) * sc + fy;
@@ -552,7 +565,7 @@ function drawReach(s: Live, now: number): void {
     const out: { x: number; y: number }[] = [];
     for (let k = -2; k <= 2; k++) {
       const pt = { x: sx(x + k), y: sy(y) };
-      if (pt.x < bounds.l - margin || pt.x > bounds.r + margin || pt.y < bounds.t || pt.y > bounds.b) continue;
+      if (pt.x < bounds.l - margin || pt.x > bounds.r + margin || pt.y < bounds.t - margin || pt.y > bounds.b + margin) continue;
       out.push(pt);
     }
     return out.sort((a, b) => Math.abs(a.x - boundsMid) - Math.abs(b.x - boundsMid));
@@ -582,6 +595,9 @@ function drawReach(s: Live, now: number): void {
     if (grow <= 0) return;
     const kept = s.sides.get(text);
     if (kept === -1) return;
+    // Above or below the map, swiped up or down: its side is worked out once it comes into view, and one that has its
+    // side slides out with the map.
+    if (kept === undefined && (at.y < bounds.t || at.y > bounds.b)) return;
     // Decided once, as soon as it is fully there, swiped or not; after that every label keeps its side.
     const decide = kept === undefined && grow >= 1 && p >= 1.8;
     // A city only where there is room for it: not on top of another dot or under a label.
@@ -710,9 +726,6 @@ const CLOSE_MS = 380;
 /** A movement under this many pixels is still a tap. */
 const TAP_SLOP = 8;
 
-function percent(f: number): string {
-  return f < 0.01 ? t('trip.reach.underOne') : `${Math.round(f * 100)}%`;
-}
 
 /**
  * The km page as an overlay on the trip page. It animates itself in and out and tells the trip page when it is gone
@@ -759,8 +772,12 @@ export default function ReachPage({
     aimTo: 0,
     aimAt: 0,
     panBase: 0,
+    panYBase: 0,
     flingSpeed: 0,
+    flingSpeedY: 0,
     flingAt: 0,
+    downTo: 0,
+    upTo: 0,
     panned: false,
     sides: new Map(),
     hits: [],
@@ -962,20 +979,38 @@ export default function ReachPage({
     s.kick(aimMs(s) / 1000 + 0.05);
   }, []);
 
-  const drag = useRef<{ id: number; x0: number; lastX: number; moved: boolean; samples: { t: number; x: number }[] } | null>(null);
+  const drag = useRef<{
+    id: number;
+    x0: number;
+    y0: number;
+    lastX: number;
+    lastY: number;
+    moved: boolean;
+    samples: { t: number; x: number; y: number }[];
+  } | null>(null);
 
   const beginPan = () => {
     const s = live.current;
     const now = performance.now();
     const raw = s.panBase + flingOffset(s, now);
     s.panBase = raw - Math.round(raw);
+    s.panYBase = clampY(s, s.panYBase + flingOffset(s, now, s.flingSpeedY));
     s.flingSpeed = 0;
+    s.flingSpeedY = 0;
     s.panned = true;
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    drag.current = { id: e.pointerId, x0: e.clientX, lastX: e.clientX, moved: false, samples: [{ t: performance.now(), x: e.clientX }] };
+    drag.current = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: false,
+      samples: [{ t: performance.now(), x: e.clientX, y: e.clientY }],
+    };
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -983,17 +1018,21 @@ export default function ReachPage({
     const s = live.current;
     if (!d || d.id !== e.pointerId) return;
     if (!d.moved) {
-      if (Math.abs(e.clientX - d.x0) < TAP_SLOP) return;
+      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < TAP_SLOP) return;
       d.moved = true;
       d.lastX = e.clientX;
+      d.lastY = e.clientY;
       e.currentTarget.setPointerCapture(e.pointerId);
       beginPan();
     }
     const dx = e.clientX - d.lastX;
+    const dy = e.clientY - d.lastY;
     d.lastX = e.clientX;
+    d.lastY = e.clientY;
     s.panBase -= dx / s.scale;
+    s.panYBase = clampY(s, s.panYBase + dy / s.scale);
     const now = performance.now();
-    d.samples.push({ t: now, x: e.clientX });
+    d.samples.push({ t: now, x: e.clientX, y: e.clientY });
     while (d.samples.length > 2 && now - d.samples[0]!.t > 100) d.samples.shift();
     s.kick(0.05);
   };
@@ -1008,8 +1047,12 @@ export default function ReachPage({
       const first = d.samples[0]!;
       const last = d.samples[d.samples.length - 1]!;
       const span = (last.t - first.t) / 1000;
-      const v = cancelled || span < 0.016 || performance.now() - last.t > 80 ? 0 : (last.x - first.x) / span;
+      const still = cancelled || span < 0.016 || performance.now() - last.t > 80;
+      const v = still ? 0 : (last.x - first.x) / span;
+      const vy = still ? 0 : (last.y - first.y) / span;
+      // Sideways and up or down alike.
       s.flingSpeed = -Math.max(-6000, Math.min(6000, v)) / s.scale;
+      s.flingSpeedY = Math.max(-6000, Math.min(6000, vy)) / s.scale;
       s.flingAt = performance.now();
       s.kick(FLING_TAU * 6);
       return;
@@ -1028,12 +1071,12 @@ export default function ReachPage({
     }
   };
 
-  // A trackpad's sideways scroll turns the world too.
+  // A trackpad's scroll moves the map too: sideways round the world, up and down as far as it goes.
   const onWheel = (e: ReactWheelEvent<HTMLCanvasElement>) => {
-    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
     const s = live.current;
     beginPan();
     s.panBase += e.deltaX / s.scale;
+    s.panYBase = clampY(s, s.panYBase - e.deltaY / s.scale);
     s.kick(0.05);
   };
 
@@ -1094,12 +1137,12 @@ export default function ReachPage({
               </div>
             ) : (
               <div className="reach-fact">
-                <strong>{percent(round)}</strong>
+                <strong>{reachPercent(round, locale)}</strong>
                 <span>{t('trip.reach.circumference')}</span>
               </div>
             )}
             <div className="reach-fact">
-              <strong>{percent(area)}</strong>
+              <strong>{reachPercent(area, locale)}</strong>
               <span>{t('trip.reach.surface')}</span>
             </div>
           </div>

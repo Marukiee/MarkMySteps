@@ -114,6 +114,12 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       De 413 bekendste gaan voor, ook aan het eind van de lijn (Riga, niet
       Tartu); de rest vult de gaten (Lofoten, Joensuu, Smolensk). Op alle
       drie gelijk.
+- [x] Km-kaart ook omhoog en omlaag (13 dec, Mark): slepen en doorglijden
+      gaat nu alle kanten op, zo ver als de wereld gaat. Op de iPhone sluit
+      omlaag slepen over de kaart de pagina niet meer; de terugknop, de
+      veeg vanaf de rand en trekken aan het paneel wel.
+- [x] Preciezere procenten (13 dec, Mark): onder 1% staat er een cijfer dat
+      telt, zoals 0,5% of 0,009%, in plaats van "<1%".
 - [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
       Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
       eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar

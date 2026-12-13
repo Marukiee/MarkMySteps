@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPHASIZED,
   KNOWN,
+  reachPercent,
   STANDARD,
   bearingTo,
   cityTrip,
@@ -226,5 +227,23 @@ describe('cityTrip', () => {
       schiphol,
     );
     expect(c?.name).toBe('Lissabon');
+  });
+});
+
+describe('reachPercent', () => {
+  it('gives whole per cents from 1% up', () => {
+    expect(reachPercent(0.0462, 'nl-NL')).toBe('5%');
+    expect(reachPercent(0.00996, 'nl-NL')).toBe('1%');
+    expect(reachPercent(0.2093, 'nl-NL')).toBe('21%');
+  });
+
+  it('gives one figure that counts below it (Mark)', () => {
+    expect(reachPercent(0.0046, 'nl-NL')).toBe('0,5%');
+    expect(reachPercent(0.000986, 'nl-NL')).toBe('0,1%');
+    expect(reachPercent(0.0002, 'nl-NL')).toBe('0,02%');
+    expect(reachPercent(0.0000154, 'nl-NL')).toBe('0,002%');
+    expect(reachPercent(0.0000001, 'nl-NL')).toBe('<0,001%');
+    expect(reachPercent(0, 'nl-NL')).toBe('0%');
+    expect(reachPercent(0.0046, 'en-GB')).toBe('0.5%');
   });
 });
