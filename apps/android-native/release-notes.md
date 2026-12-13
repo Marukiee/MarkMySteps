@@ -1,3 +1,6 @@
+- Hele inlogkaart boven het toetsenbord
+- Scrollrondje zoals de knop naar boven
+- Kortere tekst voor de herstelcode
 - Km-tegel opent kaart met rechte lijn
 - Citytrip toont kilometers van huis
 - Vluchten tellen niet mee in kilometers
