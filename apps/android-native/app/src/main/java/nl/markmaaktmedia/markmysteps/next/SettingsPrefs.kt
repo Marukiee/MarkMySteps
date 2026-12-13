@@ -76,8 +76,11 @@ object Airports {
 object AirportPref {
     private var prefs: android.content.SharedPreferences? = null
     val codes = mutableStateListOf("AMS", "EIN")
-    /** Where the first one lies, kept with it so the globe needs no airport list at start. */
-    var home by mutableStateOf<LonLat>(4.76 to 52.31)
+    /**
+     * Where the first one lies, kept with it so the globe needs no airport list at start. Until then Schiphol, at
+     * its spot in the airport list, as on the iPhone (a rounded one put Lisbon a kilometre nearer).
+     */
+    var home by mutableStateOf<LonLat>(4.7683 to 52.3105)
         private set
 
     /**
@@ -85,7 +88,7 @@ object AirportPref {
      * flight from Eindhoven gets no trip dot (nor the trip's name) there either. Kept so the globe needs no
      * airport list at start.
      */
-    val homes = mutableStateListOf<LonLat>(4.76 to 52.31, 5.37 to 51.45)
+    val homes = mutableStateListOf<LonLat>(4.7683 to 52.3105, 5.3745 to 51.4501)
 
     /** Is this point one of your home airports? */
     fun isHome(p: LonLat, within: Double = 0.4): Boolean = homes.any { angle(it, p) < within }

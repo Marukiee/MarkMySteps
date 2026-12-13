@@ -103,11 +103,17 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 - [x] Steden op de cirkel dichterbij (13 dec, Mark: 170 km ernaast is bij
       een korte reis te veel): hooguit 2,5% van de afstand, 15 tot 150 km.
       De lijst bekende steden van 161 naar 413, op alle drie gelijk.
-- [ ] Citytrip toont km van huis (13 dec): alle stops binnen 60 km van de
-      hoofdstad en thuis (eerste thuisvliegveld) minstens 100 km weg. De
-      tegel zegt dan bijvoorbeeld "1.852 km van huis" en de km-pagina trekt
-      de lijn van de stad naar huis, met de steden die even ver van huis
-      liggen. Android klaar, iPhone en web in de maak.
+- [x] Citytrip toont km van huis (13 dec): alle stops binnen 60 km van de
+      stop met de meeste nachten en thuis (eerste thuisvliegveld) minstens
+      100 km weg. De tegel zegt dan bijvoorbeeld "1.853 km van huis" en de
+      km-pagina trekt de lijn van de stad naar huis, met de steden die even
+      ver van huis liggen. Op alle drie.
+- [x] Meer steden op de cirkel (13 dec, Mark: bij Noorwegen, Finland en
+      Rusland stond het leeg): 1.024 steden, elk met zijn land (Aken kreeg
+      eerst een Belgische vlag). Tot tien op de cirkel, 26 graden uit elkaar.
+      De 413 bekendste gaan voor, ook aan het eind van de lijn (Riga, niet
+      Tartu); de rest vult de gaten (Lofoten, Joensuu, Smolensk). Op alle
+      drie gelijk.
 - [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
       Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
       eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar

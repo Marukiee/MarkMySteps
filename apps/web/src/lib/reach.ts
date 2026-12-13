@@ -271,110 +271,110 @@ Kingston|17.971|-76.793|JM;Santo Domingo|18.486|-69.931|DO;San Juan|18.466|-66.1
 Trinidad|10.660|-61.508|TT;Martinique|14.616|-61.059|MQ;Medellín|6.244|-75.581|CO;Cartagena|10.391|-75.479|CO;Guayaquil|-2.170|-79.922|EC;Galápagos|-0.743|-90.313|EC
 Cusco|-13.532|-71.967|PE;Asunción|-25.264|-57.576|PY;Mendoza|-32.889|-68.845|AR;Bariloche|-41.133|-71.310|AR;Punta Arenas|-53.164|-70.917|CL;Brasília|-15.794|-47.882|BR
 Belo Horizonte|-19.917|-43.935|BR;Fortaleza|-3.732|-38.527|BR;Belém|-1.456|-48.490|BR;Porto Alegre|-30.035|-51.218|BR;Florianópolis|-27.595|-48.548|BR;Georgetown|6.801|-58.155|GY
-Cayenne|4.922|-52.313|GF;Stanley|-51.697|-57.852|FK;Ilulissat|69.217|-51.100|GL;Sint-Helena|-15.965|-5.711|SH;Tristan da Cunha|-37.067|-12.311|SH;Duinkerken|51.034|2.377|FR
-Brest|48.390|-4.486|FR;Saint-Malo|48.649|-2.026|FR;Quimper|47.996|-4.102|FR;Caen|49.183|-0.370|FR;Le Havre|49.494|0.108|FR;Amiens|49.894|2.296|FR
-Metz|49.120|6.176|FR;Nancy|48.693|6.184|FR;Mulhouse|47.750|7.336|FR;Besançon|47.238|6.024|FR;Troyes|48.297|4.074|FR;Orléans|47.903|1.909|FR
-Le Mans|48.006|0.199|FR;Angers|47.478|-0.563|FR;Poitiers|46.580|0.340|FR;La Rochelle|46.160|-1.151|FR;Limoges|45.833|1.262|FR;Clermont-Ferrand|45.778|3.087|FR
-Saint-Étienne|45.440|4.387|FR;Annecy|45.899|6.129|FR;Chamonix|45.924|6.869|FR;Avignon|43.949|4.806|FR;Nîmes|43.837|4.360|FR;Carcassonne|43.213|2.351|FR
-Pau|43.295|-0.370|FR;Lourdes|43.095|-0.046|FR;Toulon|43.124|5.928|FR;Cannes|43.552|7.017|FR;Bastia|42.697|9.450|FR;Bourges|47.081|2.399|FR
-Vannes|47.658|-2.760|FR;Charleroi|50.411|4.444|BE;Namen|50.467|4.872|BE;Hasselt|50.930|5.338|BE;Oostende|51.230|2.920|BE;Groningen|53.219|6.567|NL
-Leeuwarden|53.201|5.800|NL;Zwolle|52.517|6.083|NL;Enschede|52.221|6.894|NL;Utrecht|52.091|5.122|NL;Den Haag|52.070|4.300|NL;Nijmegen|51.842|5.853|NL
-Eindhoven|51.441|5.470|NL;Maastricht|50.851|5.691|NL;Middelburg|51.499|3.610|NL;Münster|51.961|7.626|DE;Dortmund|51.514|7.468|DE;Essen|51.456|7.012|DE
-Bonn|50.737|7.098|DE;Kassel|51.312|9.479|DE;Erfurt|50.978|11.029|DE;Magdeburg|52.120|11.628|DE;Osnabrück|52.279|8.047|DE;Bielefeld|52.022|8.532|DE
-Göttingen|51.541|9.916|DE;Würzburg|49.792|9.954|DE;Mannheim|49.488|8.466|DE;Heidelberg|49.398|8.672|DE;Karlsruhe|49.007|8.404|DE;Saarbrücken|49.240|6.997|DE
-Trier|49.750|6.637|DE;Koblenz|50.356|7.594|DE;Regensburg|49.013|12.102|DE;Passau|48.574|13.461|DE;Augsburg|48.371|10.898|DE;Ulm|48.401|9.988|DE
-Konstanz|47.660|9.175|DE;Chemnitz|50.833|12.921|DE;Cottbus|51.756|14.333|DE;Potsdam|52.391|13.065|DE;Schwerin|53.635|11.401|DE;Lübeck|53.866|10.687|DE
-Flensburg|54.794|9.436|DE;Sylt|54.907|8.310|DE;Emden|53.367|7.207|DE;Oldenburg|53.143|8.214|DE;Braunschweig|52.269|10.521|DE;Stralsund|54.309|13.082|DE
-Görlitz|51.153|14.987|DE;Szczecin|53.429|14.553|PL;Łódź|51.759|19.456|PL;Lublin|51.246|22.568|PL;Białystok|53.133|23.168|PL;Katowice|50.264|19.024|PL
-Rzeszów|50.041|21.999|PL;Olsztyn|53.778|20.480|PL;Toruń|53.013|18.598|PL;Zakopane|49.299|19.950|PL;Pilsen|49.738|13.373|CZ;Ostrava|49.820|18.262|CZ
-Český Krumlov|48.811|14.315|CZ;Karlsbad|50.231|12.872|CZ;Košice|48.717|21.261|SK;Debrecen|47.532|21.627|HU;Szeged|46.253|20.141|HU;Pécs|46.073|18.233|HU
-Győr|47.687|17.650|HU;Klagenfurt|46.624|14.308|AT;Bregenz|47.503|9.747|AT;Lausanne|46.520|6.633|CH;Luzern|47.050|8.309|CH;Lugano|46.004|8.951|CH
-Sankt Moritz|46.498|9.838|CH;Zermatt|46.020|7.749|CH;Interlaken|46.686|7.863|CH;Sankt Gallen|47.424|9.377|CH;Chur|46.850|9.532|CH;Como|45.810|9.085|IT
-Bergamo|45.698|9.677|IT;Brescia|45.541|10.212|IT;Trento|46.067|11.121|IT;Bolzano|46.498|11.354|IT;Udine|46.063|13.236|IT;Padua|45.406|11.877|IT
-Parma|44.801|10.328|IT;Modena|44.647|10.925|IT;Ravenna|44.418|12.204|IT;Rimini|44.060|12.566|IT;Ancona|43.617|13.519|IT;Perugia|43.111|12.389|IT
-Siena|43.318|11.331|IT;Livorno|43.548|10.311|IT;La Spezia|44.102|9.824|IT;Sanremo|43.816|7.776|IT;Aosta|45.737|7.320|IT;Pescara|42.461|14.214|IT
-Foggia|41.462|15.544|IT;Lecce|40.352|18.170|IT;Brindisi|40.632|17.936|IT;Taranto|40.464|17.247|IT;Salerno|40.683|14.768|IT;Cosenza|39.298|16.254|IT
-Reggio Calabria|38.111|15.650|IT;Messina|38.193|15.554|IT;Siracusa|37.075|15.287|IT;Trapani|38.017|12.514|IT;Sassari|40.727|8.560|IT;Olbia|40.923|9.498|IT
-A Coruña|43.362|-8.411|ES;Vigo|42.240|-8.721|ES;Oviedo|43.362|-5.849|ES;Santander|43.462|-3.810|ES;San Sebastián|43.318|-1.981|ES;Pamplona|42.812|-1.645|ES
-Burgos|42.344|-3.697|ES;León|42.599|-5.567|ES;Valladolid|41.652|-4.725|ES;Salamanca|40.970|-5.664|ES;Toledo|39.863|-4.027|ES;Cáceres|39.476|-6.372|ES
-Badajoz|38.879|-6.970|ES;Córdoba|37.888|-4.779|ES;Cádiz|36.527|-6.289|ES;Almería|36.834|-2.464|ES;Murcia|37.992|-1.131|ES;Tarragona|41.119|1.245|ES
-Girona|41.979|2.821|ES;Lleida|41.618|0.620|ES;Castellón|39.986|-0.051|ES;Benidorm|38.541|-0.123|ES;Menorca|39.889|4.265|ES;Lanzarote|28.963|-13.548|ES
-Fuerteventura|28.500|-13.862|ES;Braga|41.545|-8.427|PT;Coimbra|40.203|-8.410|PT;Aveiro|40.641|-8.654|PT;Évora|38.571|-7.909|PT;Aberdeen|57.150|-2.094|GB
-Dundee|56.462|-2.971|GB;Leeds|53.801|-1.549|GB;Sheffield|53.381|-1.470|GB;Nottingham|52.954|-1.158|GB;Bristol|51.455|-2.588|GB;Southampton|50.910|-1.404|GB
-Brighton|50.823|-0.138|GB;Plymouth|50.376|-4.143|GB;Penzance|50.119|-5.537|GB;Norwich|52.630|1.297|GB;Cambridge|52.205|0.122|GB;Oxford|51.752|-1.258|GB
-York|53.960|-1.081|GB;Swansea|51.621|-3.944|GB;Isle of Man|54.150|-4.482|GB;Stornoway|58.209|-6.389|GB;Kirkwall|58.981|-2.960|GB;Lerwick|60.155|-1.145|GB
-Derry|54.997|-7.309|GB;Limerick|52.664|-8.627|IE;Killarney|52.059|-9.504|IE;Kristiansand|58.146|7.996|NO;Ålesund|62.472|6.150|NO;Lillehammer|61.115|10.466|NO
-Narvik|68.438|17.427|NO;Hammerfest|70.663|23.682|NO;Kirkenes|69.727|30.045|NO;Noordkaap|70.982|25.971|NO;Alta|69.969|23.272|NO;Mo i Rana|66.313|14.142|NO
-Uppsala|59.858|17.639|SE;Västerås|59.611|16.545|SE;Örebro|59.275|15.213|SE;Linköping|58.411|15.622|SE;Jönköping|57.783|14.161|SE;Karlstad|59.402|13.511|SE
-Gävle|60.675|17.141|SE;Sundsvall|62.391|17.307|SE;Östersund|63.179|14.636|SE;Umeå|63.826|20.263|SE;Luleå|65.584|22.155|SE;Visby|57.634|18.294|SE
-Helsingborg|56.047|12.694|SE;Falun|60.607|15.627|SE;Aalborg|57.048|9.919|DK;Esbjerg|55.476|8.459|DK;Bornholm|55.100|14.706|DK;Skagen|57.721|10.583|DK
-Oulu|65.012|25.465|FI;Kuopio|62.892|27.678|FI;Jyväskylä|62.242|25.747|FI;Joensuu|62.601|29.763|FI;Vaasa|63.096|21.616|FI;Kajaani|64.227|27.729|FI
-Savonlinna|61.869|28.879|FI;Ivalo|68.659|27.540|FI;Lappeenranta|61.058|28.188|FI;Mariehamn|60.097|19.935|FI;Akureyri|65.683|-18.091|IS;Egilsstaðir|65.265|-14.395|IS
-Höfn|64.254|-15.212|IS;Vík|63.419|-19.006|IS;Ísafjörður|66.075|-23.124|IS;Kangerlussuaq|67.010|-50.689|GL;Tasiilaq|65.614|-37.636|GL;Qaanaaq|77.467|-69.230|GL
-Ittoqqortoormiit|70.485|-21.962|GL;Tartu|58.378|26.729|EE;Pärnu|58.385|24.497|EE;Klaipėda|55.703|21.144|LT;Kaunas|54.899|23.904|LT;Daugavpils|55.875|26.536|LV
-Liepāja|56.505|21.011|LV;Kaliningrad|54.710|20.452|RU;Pskov|57.819|28.332|RU;Veliki Novgorod|58.522|31.270|RU;Petrozavodsk|61.785|34.346|RU;Vologda|59.220|39.891|RU
-Jaroslavl|57.626|39.894|RU;Tver|56.858|35.900|RU;Smolensk|54.782|32.045|RU;Brjansk|53.243|34.364|RU;Koersk|51.730|36.193|RU;Orjol|52.970|36.063|RU
-Toela|54.193|37.618|RU;Rjazan|54.629|39.736|RU;Voronezj|51.672|39.184|RU;Rostov aan de Don|47.236|39.714|RU;Krasnodar|45.035|38.975|RU;Wolgograd|48.708|44.513|RU
-Saratov|51.533|46.034|RU;Samara|53.195|50.101|RU;Nizjni Novgorod|56.296|43.936|RU;Kirov|58.604|49.668|RU;Perm|58.010|56.229|RU;Oefa|54.735|55.958|RU
-Orenburg|51.768|55.097|RU;Syktyvkar|61.669|50.836|RU;Vorkoeta|67.498|64.053|RU;Salechard|66.530|66.603|RU;Tsjeljabinsk|55.160|61.403|RU;Tjoemen|57.153|65.534|RU
-Astrachan|46.350|48.040|RU;Machatsjkala|42.983|47.504|RU;Vitebsk|55.191|30.205|BY;Homel|52.441|30.988|BY;Mahiljow|53.900|30.331|BY;Hrodna|53.678|23.830|BY
-Tsjernihiv|51.498|31.289|UA;Poltava|49.589|34.551|UA;Dnipro|48.465|35.046|UA;Zaporizja|47.839|35.139|UA;Vinnytsja|49.233|28.468|UA;Oezjhorod|48.621|22.288|UA
-Tsjernivtsi|48.292|25.936|UA;Mykolajiv|46.975|31.995|UA;Marioepol|47.097|37.543|UA;Donetsk|48.016|37.803|UA;Cluj-Napoca|46.771|23.624|RO;Timișoara|45.749|21.209|RO
-Iași|47.159|27.602|RO;Brașov|45.657|25.601|RO;Constanța|44.160|28.635|RO;Sibiu|45.793|24.152|RO;Craiova|44.330|23.795|RO;Varna|43.214|27.915|BG
-Burgas|42.504|27.462|BG;Plovdiv|42.136|24.743|BG;Patras|38.246|21.735|GR;Ioannina|39.665|20.854|GR;Kavala|40.937|24.413|GR;Santorini|36.417|25.432|GR
-Mykonos|37.446|25.329|GR;Chania|35.513|24.018|GR;Kos|36.893|27.288|GR;Zakynthos|37.787|20.899|GR;Larissa|39.639|22.419|GR;Volos|39.362|22.942|GR
-Bursa|40.188|29.061|TR;Edirne|41.677|26.556|TR;Çanakkale|40.155|26.414|TR;Bodrum|37.034|27.430|TR;Konya|37.874|32.493|TR;Kayseri|38.734|35.467|TR
-Samsun|41.287|36.330|TR;Trabzon|41.003|39.717|TR;Erzurum|39.904|41.268|TR;Van|38.501|43.372|TR;Diyarbakır|37.914|40.230|TR;Gaziantep|37.066|37.383|TR
-Adana|37.000|35.321|TR;Alanya|36.544|31.999|TR;Göreme|38.643|34.828|TR;Limassol|34.685|33.044|CY;Novi Sad|45.267|19.833|RS;Niš|43.321|21.896|RS
-Mostar|43.343|17.808|BA;Banja Luka|44.772|17.191|BA;Zadar|44.119|15.231|HR;Pula|44.867|13.850|HR;Rijeka|45.327|14.442|HR;Kotor|42.424|18.771|ME
-Ohrid|41.117|20.802|MK;Pristina|42.663|21.165|XK;Batoemi|41.643|41.634|GE;Atyrau|47.094|51.924|KZ;Aqtau|43.651|51.198|KZ;Aktobe|50.283|57.167|KZ
-Astana|51.169|71.449|KZ;Karaganda|49.807|73.088|KZ;Pavlodar|52.287|76.967|KZ;Semey|50.411|80.227|KZ;Shymkent|42.342|69.590|KZ;Kyzylorda|44.853|65.509|KZ
-Nukus|42.460|59.603|UZ;Buchara|39.768|64.421|UZ;Chiva|41.378|60.364|UZ;Doesjanbe|38.559|68.787|TJ;Osj|40.514|72.809|KG;Turkmenbashi|40.022|52.955|TM
-Barnaul|53.348|83.780|RU;Tomsk|56.484|84.948|RU;Kemerovo|55.355|86.087|RU;Oelan-Oede|51.834|107.584|RU;Tsjita|52.034|113.500|RU;Chabarovsk|48.480|135.072|RU
-Blagovesjtsjensk|50.290|127.527|RU;Joezjno-Sachalinsk|46.959|142.738|RU;Norilsk|69.349|88.201|RU;Tiksi|71.638|128.866|RU;Anadyr|64.734|177.514|RU;Soergoet|61.254|73.396|RU
-Chanty-Mansiejsk|61.003|69.019|RU;Bratsk|56.152|101.634|RU;Mirny|62.535|113.961|RU;Tianjin|39.343|117.362|CN;Shenyang|41.806|123.432|CN;Dalian|38.914|121.615|CN
-Changchun|43.817|125.324|CN;Qingdao|36.067|120.383|CN;Nanjing|32.060|118.797|CN;Hangzhou|30.274|120.155|CN;Wuhan|30.593|114.305|CN;Changsha|28.228|112.939|CN
-Chongqing|29.563|106.551|CN;Guiyang|26.647|106.630|CN;Nanning|22.817|108.366|CN;Xiamen|24.480|118.089|CN;Fuzhou|26.074|119.296|CN;Shenzhen|22.543|114.058|CN
-Haikou|20.044|110.199|CN;Sanya|18.253|109.512|CN;Zhengzhou|34.747|113.625|CN;Taiyuan|37.871|112.549|CN;Lanzhou|36.061|103.834|CN;Xining|36.617|101.778|CN
-Yinchuan|38.487|106.231|CN;Hohhot|40.842|111.749|CN;Dunhuang|40.142|94.662|CN;Kashgar|39.470|75.990|CN;Hovd|48.005|91.642|MN;Pyongyang|39.039|125.762|KP
-Jeju|33.500|126.531|KR;Nagoya|35.181|136.906|JP;Hiroshima|34.385|132.455|JP;Fukuoka|33.590|130.402|JP;Sendai|38.268|140.870|JP;Kagoshima|31.597|130.557|JP
-Kaohsiung|22.627|120.301|TW;Peshawar|34.015|71.524|PK;Quetta|30.183|66.996|PK;Amritsar|31.634|74.873|IN;Srinagar|34.084|74.797|IN;Leh|34.153|77.577|IN
-Agra|27.177|78.008|IN;Varanasi|25.318|82.974|IN;Lucknow|26.847|80.947|IN;Patna|25.594|85.138|IN;Ahmedabad|23.023|72.571|IN;Udaipur|24.585|73.712|IN
-Jodhpur|26.238|73.024|IN;Pune|18.520|73.857|IN;Nagpur|21.146|79.088|IN;Bhopal|23.260|77.413|IN;Visakhapatnam|17.687|83.218|IN;Bhubaneswar|20.296|85.825|IN
-Kochi|9.931|76.267|IN;Madurai|9.925|78.120|IN;Guwahati|26.144|91.736|IN;Darjeeling|27.036|88.263|IN;Pokhara|28.210|83.986|NP;Thimphu|27.472|89.639|BT
-Chittagong|22.357|91.784|BD;Mandalay|21.958|96.089|MM;Luang Prabang|19.886|102.135|LA;Hué|16.464|107.596|VN;Da Nang|16.054|108.202|VN;Nha Trang|12.239|109.197|VN
-Siem Reap|13.362|103.860|KH;Krabi|8.086|98.906|TH;Medan|3.595|98.672|ID;Kuching|1.553|110.359|MY;Kota Kinabalu|5.980|116.073|MY;Brunei|4.903|114.940|BN
-Makassar|-5.147|119.432|ID;Surabaya|-7.257|112.752|ID;Lombok|-8.583|116.117|ID;Davao|7.190|125.455|PH;Palawan|9.740|118.735|PH;Ambon|-3.695|128.181|ID
-Jayapura|-2.533|140.718|ID;Dili|-8.556|125.560|TL;Basra|30.508|47.783|IQ;Mosoel|36.341|43.130|IQ;Erbil|36.191|44.009|IQ;Aleppo|36.202|37.134|SY
-Tabriz|38.080|46.292|IR;Isfahan|32.655|51.668|IR;Shiraz|29.592|52.584|IR;Masjhad|36.297|59.606|IR;Bandar Abbas|27.183|56.267|IR;Medina|24.524|39.569|SA
-Mekka|21.389|39.858|SA;Dammam|26.392|49.978|SA;Tabuk|28.383|36.567|SA;Bahrein|26.229|50.586|BH;Salalah|17.019|54.090|OM;Sanaa|15.369|44.191|YE
-Aden|12.785|45.019|YE;Eilat|29.558|34.952|IL;Petra|30.320|35.479|JO;Oran|35.697|-0.633|DZ;Constantine|36.365|6.615|DZ;Ghardaïa|32.491|3.673|DZ
-Tamanrasset|22.785|5.523|DZ;Béchar|31.617|-2.217|DZ;Sfax|34.740|10.760|TN;Djerba|33.876|10.857|TN;Benghazi|32.117|20.067|LY;Sebha|27.038|14.426|LY
-Aswan|24.089|32.899|EG;Sharm-el-Sheikh|27.915|34.330|EG;Siwa|29.203|25.519|EG;Port Soedan|19.616|37.216|SD;Ouarzazate|30.920|-6.893|MA;Rabat|34.021|-6.841|MA
-Nouadhibou|20.942|-17.038|MR;Saint-Louis|16.026|-16.489|SN;Banjul|13.454|-16.579|GM;Bissau|11.864|-15.598|GW;Conakry|9.641|-13.578|GN;Freetown|8.484|-13.234|SL
-Monrovia|6.300|-10.797|LR;Kumasi|6.688|-1.624|GH;Lomé|6.131|1.223|TG;Cotonou|6.366|2.418|BJ;Ouagadougou|12.371|-1.520|BF;Niamey|13.512|2.112|NE
-Agadez|16.974|7.991|NE;Kano|12.002|8.592|NG;Port Harcourt|4.816|7.049|NG;Douala|4.051|9.768|CM;Yaoundé|3.848|11.502|CM;N'Djamena|12.134|15.056|TD
-Bangui|4.394|18.558|CF;Libreville|0.416|9.468|GA;Brazzaville|-4.263|15.242|CG;Kisangani|0.515|25.191|CD;Lubumbashi|-11.661|27.479|CD;Goma|-1.679|29.222|CD
-Juba|4.859|31.571|SS;Asmara|15.322|38.925|ER;Bujumbura|-3.383|29.364|BI;Arusha|-3.387|36.683|TZ;Lilongwe|-13.963|33.787|MW;Victoria Falls|-17.932|25.831|ZW
-Gaborone|-24.628|25.923|BW;Maun|-19.983|23.417|BW;Walvisbaai|-22.957|14.505|NA;Bloemfontein|-29.087|26.160|ZA;Pretoria|-25.747|28.229|ZA;Port Elizabeth|-33.961|25.602|ZA
-Maseru|-29.310|27.478|LS;Beira|-19.844|34.839|MZ;Toliara|-23.351|43.669|MG;Moroni|-11.704|43.240|KM;Hargeisa|9.560|44.065|SO;Lubango|-14.917|13.492|AO
-São Tomé|0.336|6.731|ST;Malabo|3.750|8.783|GQ;Goose Bay|53.302|-60.326|CA;Kuujjuaq|58.104|-68.399|CA;Thunder Bay|48.381|-89.247|CA;Regina|50.445|-104.619|CA
-Saskatoon|52.131|-106.660|CA;Churchill|58.768|-94.165|CA;Inuvik|68.360|-133.723|CA;Banff|51.178|-115.571|CA;Pittsburgh|40.441|-79.996|US;Cleveland|41.499|-81.694|US
-Buffalo|42.886|-78.878|US;Indianapolis|39.768|-86.158|US;St. Louis|38.627|-90.199|US;Kansas City|39.100|-94.579|US;Omaha|41.257|-95.935|US;Memphis|35.150|-90.049|US
-Charlotte|35.227|-80.843|US;Jacksonville|30.332|-81.656|US;Tampa|27.951|-82.458|US;Key West|24.556|-81.780|US;San Antonio|29.425|-98.495|US;El Paso|31.762|-106.485|US
-Albuquerque|35.084|-106.651|US;Oklahoma City|35.468|-97.516|US;Fargo|46.877|-96.790|US;Mount Rushmore|44.080|-103.231|US;Boise|43.615|-116.202|US;Reno|39.530|-119.814|US
-Sacramento|38.582|-121.494|US;Flagstaff|35.198|-111.651|US;Juneau|58.302|-134.420|US;Nome|64.501|-165.406|US;Utqiaġvik|71.290|-156.789|US;Chihuahua|28.632|-106.069|MX
-Cabo San Lucas|22.890|-109.912|MX;Mazatlán|23.249|-106.411|MX;Puerto Vallarta|20.653|-105.225|MX;Acapulco|16.853|-99.823|MX;Oaxaca|17.073|-96.726|MX;Veracruz|19.173|-96.134|MX
-Mérida|20.968|-89.623|MX;Belize|17.505|-88.197|BZ;San Salvador|13.692|-89.218|SV;Tegucigalpa|14.072|-87.192|HN;Managua|12.114|-86.236|NI;Port-au-Prince|18.594|-72.307|HT
-Punta Cana|18.582|-68.405|DO;Guadeloupe|16.241|-61.533|GP;Sint Maarten|18.026|-63.046|SX;Bonaire|12.150|-68.277|BQ;Maracaibo|10.654|-71.650|VE;Cali|3.452|-76.532|CO
-Iquitos|-3.749|-73.254|PE;Arequipa|-16.409|-71.537|PE;Santa Cruz|-17.784|-63.182|BO;Sucre|-19.048|-65.260|BO;Uyuni|-20.460|-66.825|BO;Antofagasta|-23.650|-70.400|CL
-Valparaíso|-33.047|-71.613|CL;Puerto Montt|-41.469|-72.942|CL;Rosario|-32.947|-60.639|AR;Salta|-24.783|-65.412|AR;Mar del Plata|-38.005|-57.543|AR;Comodoro Rivadavia|-45.864|-67.497|AR
-El Calafate|-50.338|-72.265|AR;Iguazú|-25.598|-54.578|AR;Campo Grande|-20.469|-54.620|BR;Cuiabá|-15.601|-56.097|BR;Porto Velho|-8.762|-63.904|BR;Santarém|-2.443|-54.708|BR
-São Luís|-2.530|-44.303|BR;Natal|-5.795|-35.209|BR;Curitiba|-25.429|-49.271|BR;Boa Vista|2.820|-60.672|BR;Townsville|-19.259|146.817|AU;Gold Coast|-28.017|153.400|AU
-Broome|-17.961|122.236|AU;Kalgoorlie|-30.749|121.466|AU;Uluru|-25.240|130.985|AU;Mount Isa|-20.725|139.497|AU;Dunedin|-45.879|170.503|NZ;Port Vila|-17.734|168.322|VU
-Honiara|-9.433|159.950|SB;Tonga|-21.139|-175.204|TO;Palau|7.341|134.479|PW;Saipan|15.185|145.745|MP
-Lofoten|68.234|14.568|NO;Skellefteå|64.750|20.950|SE;Kuusamo|65.966|29.188|FI
-Hammamet|36.400|10.616|TN;Sousse|35.826|10.637|TN;Batna|35.556|6.174|DZ
+Cayenne|4.922|-52.313|GF;Stanley|-51.697|-57.852|FK;Ilulissat|69.217|-51.100|GL;Sint-Helena|-15.965|-5.711|SH;Tristan da Cunha|-37.067|-12.311|SH
+# Less known: they fill the circle, and the line ends on one only when no better known city fits
+Duinkerken|51.034|2.377|FR;Brest|48.390|-4.486|FR;Saint-Malo|48.649|-2.026|FR;Quimper|47.996|-4.102|FR;Caen|49.183|-0.370|FR;Le Havre|49.494|0.108|FR
+Amiens|49.894|2.296|FR;Metz|49.120|6.176|FR;Nancy|48.693|6.184|FR;Mulhouse|47.750|7.336|FR;Besançon|47.238|6.024|FR;Troyes|48.297|4.074|FR
+Orléans|47.903|1.909|FR;Le Mans|48.006|0.199|FR;Angers|47.478|-0.563|FR;Poitiers|46.580|0.340|FR;La Rochelle|46.160|-1.151|FR;Limoges|45.833|1.262|FR
+Clermont-Ferrand|45.778|3.087|FR;Saint-Étienne|45.440|4.387|FR;Annecy|45.899|6.129|FR;Chamonix|45.924|6.869|FR;Avignon|43.949|4.806|FR;Nîmes|43.837|4.360|FR
+Carcassonne|43.213|2.351|FR;Pau|43.295|-0.370|FR;Lourdes|43.095|-0.046|FR;Toulon|43.124|5.928|FR;Cannes|43.552|7.017|FR;Bastia|42.697|9.450|FR
+Bourges|47.081|2.399|FR;Vannes|47.658|-2.760|FR;Charleroi|50.411|4.444|BE;Namen|50.467|4.872|BE;Hasselt|50.930|5.338|BE;Oostende|51.230|2.920|BE
+Groningen|53.219|6.567|NL;Leeuwarden|53.201|5.800|NL;Zwolle|52.517|6.083|NL;Enschede|52.221|6.894|NL;Utrecht|52.091|5.122|NL;Den Haag|52.070|4.300|NL
+Nijmegen|51.842|5.853|NL;Eindhoven|51.441|5.470|NL;Maastricht|50.851|5.691|NL;Middelburg|51.499|3.610|NL;Münster|51.961|7.626|DE;Dortmund|51.514|7.468|DE
+Essen|51.456|7.012|DE;Bonn|50.737|7.098|DE;Kassel|51.312|9.479|DE;Erfurt|50.978|11.029|DE;Magdeburg|52.120|11.628|DE;Osnabrück|52.279|8.047|DE
+Bielefeld|52.022|8.532|DE;Göttingen|51.541|9.916|DE;Würzburg|49.792|9.954|DE;Mannheim|49.488|8.466|DE;Heidelberg|49.398|8.672|DE;Karlsruhe|49.007|8.404|DE
+Saarbrücken|49.240|6.997|DE;Trier|49.750|6.637|DE;Koblenz|50.356|7.594|DE;Regensburg|49.013|12.102|DE;Passau|48.574|13.461|DE;Augsburg|48.371|10.898|DE
+Ulm|48.401|9.988|DE;Konstanz|47.660|9.175|DE;Chemnitz|50.833|12.921|DE;Cottbus|51.756|14.333|DE;Potsdam|52.391|13.065|DE;Schwerin|53.635|11.401|DE
+Lübeck|53.866|10.687|DE;Flensburg|54.794|9.436|DE;Sylt|54.907|8.310|DE;Emden|53.367|7.207|DE;Oldenburg|53.143|8.214|DE;Braunschweig|52.269|10.521|DE
+Stralsund|54.309|13.082|DE;Görlitz|51.153|14.987|DE;Szczecin|53.429|14.553|PL;Łódź|51.759|19.456|PL;Lublin|51.246|22.568|PL;Białystok|53.133|23.168|PL
+Katowice|50.264|19.024|PL;Rzeszów|50.041|21.999|PL;Olsztyn|53.778|20.480|PL;Toruń|53.013|18.598|PL;Zakopane|49.299|19.950|PL;Pilsen|49.738|13.373|CZ
+Ostrava|49.820|18.262|CZ;Český Krumlov|48.811|14.315|CZ;Karlsbad|50.231|12.872|CZ;Košice|48.717|21.261|SK;Debrecen|47.532|21.627|HU;Szeged|46.253|20.141|HU
+Pécs|46.073|18.233|HU;Győr|47.687|17.650|HU;Klagenfurt|46.624|14.308|AT;Bregenz|47.503|9.747|AT;Lausanne|46.520|6.633|CH;Luzern|47.050|8.309|CH
+Lugano|46.004|8.951|CH;Sankt Moritz|46.498|9.838|CH;Zermatt|46.020|7.749|CH;Interlaken|46.686|7.863|CH;Sankt Gallen|47.424|9.377|CH;Chur|46.850|9.532|CH
+Como|45.810|9.085|IT;Bergamo|45.698|9.677|IT;Brescia|45.541|10.212|IT;Trento|46.067|11.121|IT;Bolzano|46.498|11.354|IT;Udine|46.063|13.236|IT
+Padua|45.406|11.877|IT;Parma|44.801|10.328|IT;Modena|44.647|10.925|IT;Ravenna|44.418|12.204|IT;Rimini|44.060|12.566|IT;Ancona|43.617|13.519|IT
+Perugia|43.111|12.389|IT;Siena|43.318|11.331|IT;Livorno|43.548|10.311|IT;La Spezia|44.102|9.824|IT;Sanremo|43.816|7.776|IT;Aosta|45.737|7.320|IT
+Pescara|42.461|14.214|IT;Foggia|41.462|15.544|IT;Lecce|40.352|18.170|IT;Brindisi|40.632|17.936|IT;Taranto|40.464|17.247|IT;Salerno|40.683|14.768|IT
+Cosenza|39.298|16.254|IT;Reggio Calabria|38.111|15.650|IT;Messina|38.193|15.554|IT;Siracusa|37.075|15.287|IT;Trapani|38.017|12.514|IT;Sassari|40.727|8.560|IT
+Olbia|40.923|9.498|IT;A Coruña|43.362|-8.411|ES;Vigo|42.240|-8.721|ES;Oviedo|43.362|-5.849|ES;Santander|43.462|-3.810|ES;San Sebastián|43.318|-1.981|ES
+Pamplona|42.812|-1.645|ES;Burgos|42.344|-3.697|ES;León|42.599|-5.567|ES;Valladolid|41.652|-4.725|ES;Salamanca|40.970|-5.664|ES;Toledo|39.863|-4.027|ES
+Cáceres|39.476|-6.372|ES;Badajoz|38.879|-6.970|ES;Córdoba|37.888|-4.779|ES;Cádiz|36.527|-6.289|ES;Almería|36.834|-2.464|ES;Murcia|37.992|-1.131|ES
+Tarragona|41.119|1.245|ES;Girona|41.979|2.821|ES;Lleida|41.618|0.620|ES;Castellón|39.986|-0.051|ES;Benidorm|38.541|-0.123|ES;Menorca|39.889|4.265|ES
+Lanzarote|28.963|-13.548|ES;Fuerteventura|28.500|-13.862|ES;Braga|41.545|-8.427|PT;Coimbra|40.203|-8.410|PT;Aveiro|40.641|-8.654|PT;Évora|38.571|-7.909|PT
+Aberdeen|57.150|-2.094|GB;Dundee|56.462|-2.971|GB;Leeds|53.801|-1.549|GB;Sheffield|53.381|-1.470|GB;Nottingham|52.954|-1.158|GB;Bristol|51.455|-2.588|GB
+Southampton|50.910|-1.404|GB;Brighton|50.823|-0.138|GB;Plymouth|50.376|-4.143|GB;Penzance|50.119|-5.537|GB;Norwich|52.630|1.297|GB;Cambridge|52.205|0.122|GB
+Oxford|51.752|-1.258|GB;York|53.960|-1.081|GB;Swansea|51.621|-3.944|GB;Isle of Man|54.150|-4.482|GB;Stornoway|58.209|-6.389|GB;Kirkwall|58.981|-2.960|GB
+Lerwick|60.155|-1.145|GB;Derry|54.997|-7.309|GB;Limerick|52.664|-8.627|IE;Killarney|52.059|-9.504|IE;Kristiansand|58.146|7.996|NO;Ålesund|62.472|6.150|NO
+Lillehammer|61.115|10.466|NO;Narvik|68.438|17.427|NO;Hammerfest|70.663|23.682|NO;Kirkenes|69.727|30.045|NO;Noordkaap|70.982|25.971|NO;Alta|69.969|23.272|NO
+Mo i Rana|66.313|14.142|NO;Uppsala|59.858|17.639|SE;Västerås|59.611|16.545|SE;Örebro|59.275|15.213|SE;Linköping|58.411|15.622|SE;Jönköping|57.783|14.161|SE
+Karlstad|59.402|13.511|SE;Gävle|60.675|17.141|SE;Sundsvall|62.391|17.307|SE;Östersund|63.179|14.636|SE;Umeå|63.826|20.263|SE;Luleå|65.584|22.155|SE
+Visby|57.634|18.294|SE;Helsingborg|56.047|12.694|SE;Falun|60.607|15.627|SE;Aalborg|57.048|9.919|DK;Esbjerg|55.476|8.459|DK;Bornholm|55.100|14.706|DK
+Skagen|57.721|10.583|DK;Oulu|65.012|25.465|FI;Kuopio|62.892|27.678|FI;Jyväskylä|62.242|25.747|FI;Joensuu|62.601|29.763|FI;Vaasa|63.096|21.616|FI
+Kajaani|64.227|27.729|FI;Savonlinna|61.869|28.879|FI;Ivalo|68.659|27.540|FI;Lappeenranta|61.058|28.188|FI;Mariehamn|60.097|19.935|FI;Akureyri|65.683|-18.091|IS
+Egilsstaðir|65.265|-14.395|IS;Höfn|64.254|-15.212|IS;Vík|63.419|-19.006|IS;Ísafjörður|66.075|-23.124|IS;Kangerlussuaq|67.010|-50.689|GL;Tasiilaq|65.614|-37.636|GL
+Qaanaaq|77.467|-69.230|GL;Ittoqqortoormiit|70.485|-21.962|GL;Tartu|58.378|26.729|EE;Pärnu|58.385|24.497|EE;Klaipėda|55.703|21.144|LT;Kaunas|54.899|23.904|LT
+Daugavpils|55.875|26.536|LV;Liepāja|56.505|21.011|LV;Kaliningrad|54.710|20.452|RU;Pskov|57.819|28.332|RU;Veliki Novgorod|58.522|31.270|RU;Petrozavodsk|61.785|34.346|RU
+Vologda|59.220|39.891|RU;Jaroslavl|57.626|39.894|RU;Tver|56.858|35.900|RU;Smolensk|54.782|32.045|RU;Brjansk|53.243|34.364|RU;Koersk|51.730|36.193|RU
+Orjol|52.970|36.063|RU;Toela|54.193|37.618|RU;Rjazan|54.629|39.736|RU;Voronezj|51.672|39.184|RU;Rostov aan de Don|47.236|39.714|RU;Krasnodar|45.035|38.975|RU
+Wolgograd|48.708|44.513|RU;Saratov|51.533|46.034|RU;Samara|53.195|50.101|RU;Nizjni Novgorod|56.296|43.936|RU;Kirov|58.604|49.668|RU;Perm|58.010|56.229|RU
+Oefa|54.735|55.958|RU;Orenburg|51.768|55.097|RU;Syktyvkar|61.669|50.836|RU;Vorkoeta|67.498|64.053|RU;Salechard|66.530|66.603|RU;Tsjeljabinsk|55.160|61.403|RU
+Tjoemen|57.153|65.534|RU;Astrachan|46.350|48.040|RU;Machatsjkala|42.983|47.504|RU;Vitebsk|55.191|30.205|BY;Homel|52.441|30.988|BY;Mahiljow|53.900|30.331|BY
+Hrodna|53.678|23.830|BY;Tsjernihiv|51.498|31.289|UA;Poltava|49.589|34.551|UA;Dnipro|48.465|35.046|UA;Zaporizja|47.839|35.139|UA;Vinnytsja|49.233|28.468|UA
+Oezjhorod|48.621|22.288|UA;Tsjernivtsi|48.292|25.936|UA;Mykolajiv|46.975|31.995|UA;Marioepol|47.097|37.543|UA;Donetsk|48.016|37.803|UA;Cluj-Napoca|46.771|23.624|RO
+Timișoara|45.749|21.209|RO;Iași|47.159|27.602|RO;Brașov|45.657|25.601|RO;Constanța|44.160|28.635|RO;Sibiu|45.793|24.152|RO;Craiova|44.330|23.795|RO
+Varna|43.214|27.915|BG;Burgas|42.504|27.462|BG;Plovdiv|42.136|24.743|BG;Patras|38.246|21.735|GR;Ioannina|39.665|20.854|GR;Kavala|40.937|24.413|GR
+Santorini|36.417|25.432|GR;Mykonos|37.446|25.329|GR;Chania|35.513|24.018|GR;Kos|36.893|27.288|GR;Zakynthos|37.787|20.899|GR;Larissa|39.639|22.419|GR
+Volos|39.362|22.942|GR;Bursa|40.188|29.061|TR;Edirne|41.677|26.556|TR;Çanakkale|40.155|26.414|TR;Bodrum|37.034|27.430|TR;Konya|37.874|32.493|TR
+Kayseri|38.734|35.467|TR;Samsun|41.287|36.330|TR;Trabzon|41.003|39.717|TR;Erzurum|39.904|41.268|TR;Van|38.501|43.372|TR;Diyarbakır|37.914|40.230|TR
+Gaziantep|37.066|37.383|TR;Adana|37.000|35.321|TR;Alanya|36.544|31.999|TR;Göreme|38.643|34.828|TR;Limassol|34.685|33.044|CY;Novi Sad|45.267|19.833|RS
+Niš|43.321|21.896|RS;Mostar|43.343|17.808|BA;Banja Luka|44.772|17.191|BA;Zadar|44.119|15.231|HR;Pula|44.867|13.850|HR;Rijeka|45.327|14.442|HR
+Kotor|42.424|18.771|ME;Ohrid|41.117|20.802|MK;Pristina|42.663|21.165|XK;Batoemi|41.643|41.634|GE;Atyrau|47.094|51.924|KZ;Aqtau|43.651|51.198|KZ
+Aktobe|50.283|57.167|KZ;Astana|51.169|71.449|KZ;Karaganda|49.807|73.088|KZ;Pavlodar|52.287|76.967|KZ;Semey|50.411|80.227|KZ;Shymkent|42.342|69.590|KZ
+Kyzylorda|44.853|65.509|KZ;Nukus|42.460|59.603|UZ;Buchara|39.768|64.421|UZ;Chiva|41.378|60.364|UZ;Doesjanbe|38.559|68.787|TJ;Osj|40.514|72.809|KG
+Turkmenbashi|40.022|52.955|TM;Barnaul|53.348|83.780|RU;Tomsk|56.484|84.948|RU;Kemerovo|55.355|86.087|RU;Oelan-Oede|51.834|107.584|RU;Tsjita|52.034|113.500|RU
+Chabarovsk|48.480|135.072|RU;Blagovesjtsjensk|50.290|127.527|RU;Joezjno-Sachalinsk|46.959|142.738|RU;Norilsk|69.349|88.201|RU;Tiksi|71.638|128.866|RU;Anadyr|64.734|177.514|RU
+Soergoet|61.254|73.396|RU;Chanty-Mansiejsk|61.003|69.019|RU;Bratsk|56.152|101.634|RU;Mirny|62.535|113.961|RU;Tianjin|39.343|117.362|CN;Shenyang|41.806|123.432|CN
+Dalian|38.914|121.615|CN;Changchun|43.817|125.324|CN;Qingdao|36.067|120.383|CN;Nanjing|32.060|118.797|CN;Hangzhou|30.274|120.155|CN;Wuhan|30.593|114.305|CN
+Changsha|28.228|112.939|CN;Chongqing|29.563|106.551|CN;Guiyang|26.647|106.630|CN;Nanning|22.817|108.366|CN;Xiamen|24.480|118.089|CN;Fuzhou|26.074|119.296|CN
+Shenzhen|22.543|114.058|CN;Haikou|20.044|110.199|CN;Sanya|18.253|109.512|CN;Zhengzhou|34.747|113.625|CN;Taiyuan|37.871|112.549|CN;Lanzhou|36.061|103.834|CN
+Xining|36.617|101.778|CN;Yinchuan|38.487|106.231|CN;Hohhot|40.842|111.749|CN;Dunhuang|40.142|94.662|CN;Kashgar|39.470|75.990|CN;Hovd|48.005|91.642|MN
+Pyongyang|39.039|125.762|KP;Jeju|33.500|126.531|KR;Nagoya|35.181|136.906|JP;Hiroshima|34.385|132.455|JP;Fukuoka|33.590|130.402|JP;Sendai|38.268|140.870|JP
+Kagoshima|31.597|130.557|JP;Kaohsiung|22.627|120.301|TW;Peshawar|34.015|71.524|PK;Quetta|30.183|66.996|PK;Amritsar|31.634|74.873|IN;Srinagar|34.084|74.797|IN
+Leh|34.153|77.577|IN;Agra|27.177|78.008|IN;Varanasi|25.318|82.974|IN;Lucknow|26.847|80.947|IN;Patna|25.594|85.138|IN;Ahmedabad|23.023|72.571|IN
+Udaipur|24.585|73.712|IN;Jodhpur|26.238|73.024|IN;Pune|18.520|73.857|IN;Nagpur|21.146|79.088|IN;Bhopal|23.260|77.413|IN;Visakhapatnam|17.687|83.218|IN
+Bhubaneswar|20.296|85.825|IN;Kochi|9.931|76.267|IN;Madurai|9.925|78.120|IN;Guwahati|26.144|91.736|IN;Darjeeling|27.036|88.263|IN;Pokhara|28.210|83.986|NP
+Thimphu|27.472|89.639|BT;Chittagong|22.357|91.784|BD;Mandalay|21.958|96.089|MM;Luang Prabang|19.886|102.135|LA;Hué|16.464|107.596|VN;Da Nang|16.054|108.202|VN
+Nha Trang|12.239|109.197|VN;Siem Reap|13.362|103.860|KH;Krabi|8.086|98.906|TH;Medan|3.595|98.672|ID;Kuching|1.553|110.359|MY;Kota Kinabalu|5.980|116.073|MY
+Brunei|4.903|114.940|BN;Makassar|-5.147|119.432|ID;Surabaya|-7.257|112.752|ID;Lombok|-8.583|116.117|ID;Davao|7.190|125.455|PH;Palawan|9.740|118.735|PH
+Ambon|-3.695|128.181|ID;Jayapura|-2.533|140.718|ID;Dili|-8.556|125.560|TL;Basra|30.508|47.783|IQ;Mosoel|36.341|43.130|IQ;Erbil|36.191|44.009|IQ
+Aleppo|36.202|37.134|SY;Tabriz|38.080|46.292|IR;Isfahan|32.655|51.668|IR;Shiraz|29.592|52.584|IR;Masjhad|36.297|59.606|IR;Bandar Abbas|27.183|56.267|IR
+Medina|24.524|39.569|SA;Mekka|21.389|39.858|SA;Dammam|26.392|49.978|SA;Tabuk|28.383|36.567|SA;Bahrein|26.229|50.586|BH;Salalah|17.019|54.090|OM
+Sanaa|15.369|44.191|YE;Aden|12.785|45.019|YE;Eilat|29.558|34.952|IL;Petra|30.320|35.479|JO;Oran|35.697|-0.633|DZ;Constantine|36.365|6.615|DZ
+Ghardaïa|32.491|3.673|DZ;Tamanrasset|22.785|5.523|DZ;Béchar|31.617|-2.217|DZ;Sfax|34.740|10.760|TN;Djerba|33.876|10.857|TN;Benghazi|32.117|20.067|LY
+Sebha|27.038|14.426|LY;Aswan|24.089|32.899|EG;Sharm-el-Sheikh|27.915|34.330|EG;Siwa|29.203|25.519|EG;Port Soedan|19.616|37.216|SD;Ouarzazate|30.920|-6.893|MA
+Rabat|34.021|-6.841|MA;Nouadhibou|20.942|-17.038|MR;Saint-Louis|16.026|-16.489|SN;Banjul|13.454|-16.579|GM;Bissau|11.864|-15.598|GW;Conakry|9.641|-13.578|GN
+Freetown|8.484|-13.234|SL;Monrovia|6.300|-10.797|LR;Kumasi|6.688|-1.624|GH;Lomé|6.131|1.223|TG;Cotonou|6.366|2.418|BJ;Ouagadougou|12.371|-1.520|BF
+Niamey|13.512|2.112|NE;Agadez|16.974|7.991|NE;Kano|12.002|8.592|NG;Port Harcourt|4.816|7.049|NG;Douala|4.051|9.768|CM;Yaoundé|3.848|11.502|CM
+N'Djamena|12.134|15.056|TD;Bangui|4.394|18.558|CF;Libreville|0.416|9.468|GA;Brazzaville|-4.263|15.242|CG;Kisangani|0.515|25.191|CD;Lubumbashi|-11.661|27.479|CD
+Goma|-1.679|29.222|CD;Juba|4.859|31.571|SS;Asmara|15.322|38.925|ER;Bujumbura|-3.383|29.364|BI;Arusha|-3.387|36.683|TZ;Lilongwe|-13.963|33.787|MW
+Victoria Falls|-17.932|25.831|ZW;Gaborone|-24.628|25.923|BW;Maun|-19.983|23.417|BW;Walvisbaai|-22.957|14.505|NA;Bloemfontein|-29.087|26.160|ZA;Pretoria|-25.747|28.229|ZA
+Port Elizabeth|-33.961|25.602|ZA;Maseru|-29.310|27.478|LS;Beira|-19.844|34.839|MZ;Toliara|-23.351|43.669|MG;Moroni|-11.704|43.240|KM;Hargeisa|9.560|44.065|SO
+Lubango|-14.917|13.492|AO;São Tomé|0.336|6.731|ST;Malabo|3.750|8.783|GQ;Goose Bay|53.302|-60.326|CA;Kuujjuaq|58.104|-68.399|CA;Thunder Bay|48.381|-89.247|CA
+Regina|50.445|-104.619|CA;Saskatoon|52.131|-106.660|CA;Churchill|58.768|-94.165|CA;Inuvik|68.360|-133.723|CA;Banff|51.178|-115.571|CA;Pittsburgh|40.441|-79.996|US
+Cleveland|41.499|-81.694|US;Buffalo|42.886|-78.878|US;Indianapolis|39.768|-86.158|US;St. Louis|38.627|-90.199|US;Kansas City|39.100|-94.579|US;Omaha|41.257|-95.935|US
+Memphis|35.150|-90.049|US;Charlotte|35.227|-80.843|US;Jacksonville|30.332|-81.656|US;Tampa|27.951|-82.458|US;Key West|24.556|-81.780|US;San Antonio|29.425|-98.495|US
+El Paso|31.762|-106.485|US;Albuquerque|35.084|-106.651|US;Oklahoma City|35.468|-97.516|US;Fargo|46.877|-96.790|US;Mount Rushmore|44.080|-103.231|US;Boise|43.615|-116.202|US
+Reno|39.530|-119.814|US;Sacramento|38.582|-121.494|US;Flagstaff|35.198|-111.651|US;Juneau|58.302|-134.420|US;Nome|64.501|-165.406|US;Utqiaġvik|71.290|-156.789|US
+Chihuahua|28.632|-106.069|MX;Cabo San Lucas|22.890|-109.912|MX;Mazatlán|23.249|-106.411|MX;Puerto Vallarta|20.653|-105.225|MX;Acapulco|16.853|-99.823|MX;Oaxaca|17.073|-96.726|MX
+Veracruz|19.173|-96.134|MX;Mérida|20.968|-89.623|MX;Belize|17.505|-88.197|BZ;San Salvador|13.692|-89.218|SV;Tegucigalpa|14.072|-87.192|HN;Managua|12.114|-86.236|NI
+Port-au-Prince|18.594|-72.307|HT;Punta Cana|18.582|-68.405|DO;Guadeloupe|16.241|-61.533|GP;Sint Maarten|18.026|-63.046|SX;Bonaire|12.150|-68.277|BQ;Maracaibo|10.654|-71.650|VE
+Cali|3.452|-76.532|CO;Iquitos|-3.749|-73.254|PE;Arequipa|-16.409|-71.537|PE;Santa Cruz|-17.784|-63.182|BO;Sucre|-19.048|-65.260|BO;Uyuni|-20.460|-66.825|BO
+Antofagasta|-23.650|-70.400|CL;Valparaíso|-33.047|-71.613|CL;Puerto Montt|-41.469|-72.942|CL;Rosario|-32.947|-60.639|AR;Salta|-24.783|-65.412|AR;Mar del Plata|-38.005|-57.543|AR
+Comodoro Rivadavia|-45.864|-67.497|AR;El Calafate|-50.338|-72.265|AR;Iguazú|-25.598|-54.578|AR;Campo Grande|-20.469|-54.620|BR;Cuiabá|-15.601|-56.097|BR;Porto Velho|-8.762|-63.904|BR
+Santarém|-2.443|-54.708|BR;São Luís|-2.530|-44.303|BR;Natal|-5.795|-35.209|BR;Curitiba|-25.429|-49.271|BR;Boa Vista|2.820|-60.672|BR;Townsville|-19.259|146.817|AU
+Gold Coast|-28.017|153.400|AU;Broome|-17.961|122.236|AU;Kalgoorlie|-30.749|121.466|AU;Uluru|-25.240|130.985|AU;Mount Isa|-20.725|139.497|AU;Dunedin|-45.879|170.503|NZ
+Port Vila|-17.734|168.322|VU;Honiara|-9.433|159.950|SB;Tonga|-21.139|-175.204|TO;Palau|7.341|134.479|PW;Saipan|15.185|145.745|MP;Lofoten|68.234|14.568|NO
+Skellefteå|64.750|20.950|SE;Kuusamo|65.966|29.188|FI;Hammamet|36.400|10.616|TN;Sousse|35.826|10.637|TN;Batna|35.556|6.174|DZ
 `;
 
 export interface KnownCity {
@@ -382,14 +382,19 @@ export interface KnownCity {
   at: LonLat;
   /** Its country, lowercase, as written with it: the rough borders gave Aachen a Belgian flag. */
   code: string | null;
+  /** One most people know (above the # line): first at the end of the line and on the circle. */
+  big: boolean;
 }
 
+let big = true;
 export const KNOWN: KnownCity[] = KNOWN_TEXT.split(/[;\n]/).flatMap((entry) => {
   const f = entry.trim().split('|');
+  // The cities after the # line are less known: they fill the circle, after the ones above.
+  if (f[0]!.startsWith('#')) big = false;
   if (f.length < 3) return [];
   const lat = Number(f[1]);
   const lon = Number(f[2]);
-  return [{ name: f[0]!, at: [lon, lat] as LonLat, code: f[3]?.toLowerCase() ?? null }];
+  return [{ name: f[0]!, at: [lon, lat] as LonLat, code: f[3]?.toLowerCase() ?? null, big }];
 });
 
 /** The seas and oceans a line can end in, as ids; the words come from the dictionary (trip.reach.sea.*). */
@@ -501,6 +506,7 @@ interface Place {
   at: LonLat;
   country: string | null;
   known: boolean;
+  big?: boolean;
 }
 
 /** The plan for a route of km kilometres, or null without kilometres or a route to start from. */
@@ -579,7 +585,7 @@ export function makeReachPlan(
   const back = lap > Math.PI;
   const reachKm = (back ? 2 * Math.PI - lap : lap) * EARTH_KM;
   const tol = reachTol(reachKm);
-  const known: Place[] = KNOWN.map((c) => ({ name: c.name, at: c.at, country: c.code, known: true }));
+  const known: Place[] = KNOWN.map((c) => ({ name: c.name, at: c.at, country: c.code, known: true, big: c.big }));
   const fields: Place[] = airports.map((a) => ({ name: a.city, at: [a.lon, a.lat] as LonLat, country: a.country, known: false }));
   const best = (list: Place[]): Place | null => {
     let pick: Place | null = null;
@@ -597,10 +603,11 @@ export function makeReachPlan(
     }
     return pick;
   };
-  // A city people know first, in whatever direction; only without one a big airport's town, then a smaller one.
+  // A city people know first, in whatever direction, the best known of all first (Riga before Tartu); only
+  // without one a big airport's town, then a smaller one.
   const target: Place | null = city
     ? { name: city.name, at: city.at, country: null, known: true }
-    : best(known) ?? best((airports.filter((a) => a.size === 'L')).map((a) => ({ name: a.city, at: [a.lon, a.lat] as LonLat, country: a.country, known: false }))) ?? best(fields);
+    : best(known.filter((p) => p.big)) ?? best(known) ?? best((airports.filter((a) => a.size === 'L')).map((a) => ({ name: a.city, at: [a.lon, a.lat] as LonLat, country: a.country, known: false }))) ?? best(fields);
   const bearing = target ? bearingTo(start, target.at) + (back ? 180 : 0) : tripBearing;
   const to: LonLat[] = [];
   for (let k = 0; k < n; k++) to.push(destination(start, bearing, (theta * k) / (n - 1)));
@@ -625,13 +632,13 @@ export function makeReachPlan(
     }
   }
 
-  // Cities close to the circle, spread round it: the nearest first, none in nearly the same direction.
+  // Cities close to the circle, spread round it: the best known and nearest first, none in nearly the same direction.
   const cities: ReachSpot[] = [];
   if (theta < Math.PI) {
     const circleTol = reachTol(km);
     const near = KNOWN.map((c) => ({ c, d: kmBetween(start, c.at) }))
       .filter((e) => Math.abs(e.d - km) < circleTol && e.c.name !== startName && e.c.name !== title)
-      .sort((a, b) => Math.abs(a.d - km) - Math.abs(b.d - km));
+      .sort((a, b) => Number(b.c.big) - Number(a.c.big) || Math.abs(a.d - km) - Math.abs(b.d - km));
     const used = [bearing];
     for (const { c } of near) {
       // Up to ten, a little over a quarter of a right angle apart: with fewer the north stood empty (Mark).
