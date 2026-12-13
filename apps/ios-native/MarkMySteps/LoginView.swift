@@ -72,6 +72,7 @@ struct LoginView: View {
                                     .padding(.top, 4)
                             }
                         }
+                        .id("account")
                         .transition(accountEntry)
                     case .register:
                         VStack(spacing: 0) {
@@ -91,13 +92,14 @@ struct LoginView: View {
                 .animation(.calm, value: mode)
             }
         }
-        // The focused field, and the button under it, scroll up above the keyboard.
+        // A tap on a field lifts the whole card above the keyboard, the button and the line under it included, not
+        // only that field (Mark). The server field, when open, makes the card too tall for that: it centres itself.
         .onChange(of: focus) { _, field in
             guard let field else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 withAnimation(.smooth) {
-                    if field == .password || field == .code { proxy.scrollTo("submit", anchor: .bottom) }
-                    else { proxy.scrollTo(field, anchor: .center) }
+                    if field == .server { proxy.scrollTo(field, anchor: .center) }
+                    else { proxy.scrollTo("account", anchor: .bottom) }
                 }
             }
         }

@@ -203,7 +203,8 @@ fun LoginPage(
                         2 -> GuestCard(onGuest, onLocal)
                         else -> Column {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(16.dp),
+                    // A tap on a field lifts the whole card above the keyboard, not only that field (Mark).
+                    Modifier.fillMaxWidth().wholeClearOfKeyboard().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     AnimatedContent(

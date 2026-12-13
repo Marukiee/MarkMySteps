@@ -317,8 +317,8 @@
     <string name="book_per_page">Foto\'s per pagina</string>
     <string name="book_per_page_hint">De PDF volgt dezelfde pagina\'s.</string>
     <string name="cache_custom_short">Eigen</string>
-    <string name="auth_use_app_code">Toch een code uit de app gebruiken</string>
-    <string name="auth_use_recovery">Ik heb mijn telefoon niet: herstelcode gebruiken</string>
+    <string name="auth_use_app_code">Code uit de app gebruiken</string>
+    <string name="auth_use_recovery">Herstelcode gebruiken</string>
     <string name="login_preview_note">Voorbeeld: er wordt niets verstuurd</string>
     <string name="login_wrong">Naam of wachtwoord klopt niet</string>
     <string name="login_code_wrong">Die code klopt niet</string>

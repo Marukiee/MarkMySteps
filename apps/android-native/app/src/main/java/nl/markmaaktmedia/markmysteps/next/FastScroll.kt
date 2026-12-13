@@ -1,7 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,7 +11,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -123,12 +121,12 @@ fun FastScroll(scroll: ScrollState, marks: TimelineMarks, enabled: Boolean, topI
                         }
                     }
                 }
+                // Exactly the button back to the top beside it: the tint with its deep ink, no edge, and no accent while
+                // held (Mark); it only grows a little under the thumb.
                 val grow by animateFloatAsState(if (dragging) 1.08f else 1f, motion.fastSpatialSpec(), label = "grow")
-                val edge by animateColorAsState(if (dragging) cs.primary else cs.button, motion.defaultEffectsSpec(), label = "edge")
-                val ink by animateColorAsState(if (dragging) cs.primary else cs.onButton, motion.defaultEffectsSpec(), label = "ink")
                 Box(
                     Modifier.size(46.dp).graphicsLayer { scaleX = grow; scaleY = grow }
-                        .clip(CircleShape).background(cs.button).border(1.5.dp, edge, CircleShape)
+                        .clip(CircleShape).background(cs.button)
                         .pointerInput(scroll.maxValue, track) {
                             fun moveTo(fingerY: Float) {
                                 // The finger is on the grip's middle: where it is on the track sets where the page is.
@@ -151,8 +149,8 @@ fun FastScroll(scroll: ScrollState, marks: TimelineMarks, enabled: Boolean, topI
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        LineIcon(listOf(P("m7 14 5-5 5 5")), ink, size = 15.dp, stroke = 2.2f, modifier = Modifier.offset(y = 3.dp))
-                        LineIcon(listOf(P("m7 10 5 5 5-5")), ink, size = 15.dp, stroke = 2.2f, modifier = Modifier.offset(y = (-3).dp))
+                        LineIcon(listOf(P("m7 14 5-5 5 5")), cs.onButton, size = 15.dp, stroke = 2.2f, modifier = Modifier.offset(y = 3.dp))
+                        LineIcon(listOf(P("m7 10 5 5 5-5")), cs.onButton, size = 15.dp, stroke = 2.2f, modifier = Modifier.offset(y = (-3).dp))
                     }
                 }
             }

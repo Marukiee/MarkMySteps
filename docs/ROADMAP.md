@@ -123,7 +123,13 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 - [x] Deellink in de nieuwe stijl (13 dec, Mark): het scrollrondje en het
       datumlabel ernaast in de tint van de reis, zoals op Android, met de dag
       als "wo 8 apr"; de knop naar boven zoals de kaartknop ernaast. Ook de
-      reispagina op het web en het datumlabel op een breed scherm.
+      reispagina op het web en het datumlabel op een breed scherm. Daarna
+      (Mark): het rondje precies als de knop naar boven, zonder rand en zonder
+      oranje tijdens het slepen, op het web en op Android.
+- [x] Inloggen (13 dec, Mark): een tik op een veld zet de hele kaart boven
+      het toetsenbord, de knop en "Account maken" erbij, op Android en iPhone.
+      Bij de code staat nu kort "Herstelcode gebruiken" en "Code uit de app
+      gebruiken".
 - [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
       Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
       eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar

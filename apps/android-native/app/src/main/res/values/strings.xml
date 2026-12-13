@@ -318,8 +318,8 @@
     <string name="book_per_page">Photos per page</string>
     <string name="book_per_page_hint">The PDF follows the same pages.</string>
     <string name="cache_custom_short">Custom</string>
-    <string name="auth_use_app_code">Use a code from the app after all</string>
-    <string name="auth_use_recovery">I do not have my phone: use a recovery code</string>
+    <string name="auth_use_app_code">Use a code from the app</string>
+    <string name="auth_use_recovery">Use a recovery code</string>
     <string name="login_preview_note">Preview: nothing is sent</string>
     <string name="login_wrong">Name or password is wrong</string>
     <string name="login_code_wrong">That code is wrong</string>
