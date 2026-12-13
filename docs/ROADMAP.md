@@ -120,6 +120,10 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       veeg vanaf de rand en trekken aan het paneel wel.
 - [x] Preciezere procenten (13 dec, Mark): onder 1% staat er een cijfer dat
       telt, zoals 0,5% of 0,009%, in plaats van "<1%".
+- [x] Deellink in de nieuwe stijl (13 dec, Mark): het scrollrondje en het
+      datumlabel ernaast in de tint van de reis, zoals op Android, met de dag
+      als "wo 8 apr"; de knop naar boven zoals de kaartknop ernaast. Ook de
+      reispagina op het web en het datumlabel op een breed scherm.
 - [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
       Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
       eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar

@@ -552,16 +552,25 @@
   place-content: center;
   width: 40px;
   height: 40px;
+  border: 0;
   border-radius: 50%;
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
-  /* The same grey as the fast-scroll grip's chevrons: full ink made the arrow
-     a bright white disc in dark mode next to a grip that stayed quiet. */
-  color: var(--ink-soft);
-  box-shadow: var(--shadow-m);
+  /* The trip page's own button back to the top, and the map's corner button here: the cover's tint with a deep
+     ink of the same hue, lifted by the same warm, soft shadow (cream on a page without a cover). */
+  background: var(--button, var(--paper));
+  color: var(--on-button, var(--ink));
+  box-shadow: 0 2px 4px rgb(70 45 20 / 0.12), 0 8px 22px rgb(70 45 20 / 0.18);
   cursor: pointer;
   transform: translateX(-50%);
   animation: shareBackTopIn 0.28s var(--ease);
+  transition: background-color 0.18s var(--ease);
+}
+
+:root[data-theme='dark'] .share-backtop {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 6px rgb(0 0 0 / 0.35);
+}
+
+.share-backtop:hover {
+  background: color-mix(in srgb, var(--button, var(--paper)) 88%, var(--on-button, var(--ink)));
 }
 
 .share-backtop:active {

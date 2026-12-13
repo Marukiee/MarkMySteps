@@ -2,7 +2,7 @@
    scrolls under it.
 
    Two elements, not one: the outer box is moved down the screen by script, on a
-   transform, and the inner one carries the entrance and exit — an animation
+   transform, and the inner one carries the entrance and exit: an animation
    outranks an inline style, so one element could not do both, and the grip
    would jump back to the top for the length of its own arrival. */
 .fast-scroll {
@@ -19,7 +19,7 @@
 .fast-scroll-body {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 10px;
   animation: fastScrollIn 0.2s var(--ease);
 }
 
@@ -44,17 +44,19 @@
   }
 }
 
+/* In the trip's own tint with a deep ink of the same hue, as the app's grip (Android: the button colour, no
+   shadow). The edge is the fill until you hold it; then the edge and the arrows turn the accent. */
 .fast-scroll-grip {
   display: grid;
   place-items: center;
   gap: 1px;
   width: 46px;
   height: 46px;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--button);
   border-radius: 50%;
-  background: var(--glass);
-  box-shadow: var(--shadow-s);
-  color: var(--ink-soft);
+  background: var(--button);
+  box-shadow: none;
+  color: var(--on-button);
   cursor: grab;
   /* The browser must not take the drag for a scroll of the page behind it. */
   touch-action: none;
@@ -70,39 +72,26 @@
 .fast-scroll-body.dragging .fast-scroll-grip {
   transform: scale(1.08);
   border-color: var(--accent);
-  color: var(--accent-ink);
+  color: var(--accent);
   cursor: grabbing;
 }
 
-/* The date you are passing, beside the grip where your thumb is not. */
+/* The date you are passing, beside the grip where your thumb is not: the same tint as the grip, the day in the
+   brand type and the place under it, as on Android. No shadow and no inverted chip, in light or dark. */
 .fast-scroll-label {
   display: grid;
   justify-items: end;
-  gap: 0.08rem;
-  /* Two lines now, so a pill radius would bow around them. */
-  padding: 0.35rem 0.7rem;
-  border-radius: var(--radius-m);
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 0.8rem;
-  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--button);
+  color: var(--on-button);
   white-space: nowrap;
-  box-shadow: var(--shadow-s);
-  animation: fastLabelIn 0.16s var(--ease);
+  transform-origin: right center;
+  animation: fastLabelIn 0.16s var(--ease-emph);
 }
 
-/*
- * In the dark the bubble is a dark card, not an inverted one.
- *
- * Ink on paper inverts with the theme, so the chip that reads as a dark label
- * on a light page becomes a bright white slab on a dark one — the one light
- * thing on the screen, right under your thumb, and brighter than the grip it
- * belongs to.
- */
-:root[data-theme='dark'] .fast-scroll-label {
-  background: var(--paper-raised);
-  color: var(--ink);
-  border: 1px solid var(--line);
+.fast-scroll-label .fast-scroll-date {
+  font: 650 16px/1.25 var(--font-brand);
 }
 
 /* The city under the date, quieter than it: the date is what the grip is
@@ -116,15 +105,20 @@
   opacity: 0.72;
 }
 
+.fast-scroll-label .fast-scroll-place {
+  font: 500 12.5px/1.3 var(--font-body);
+  opacity: 0.8;
+}
+
 @keyframes fastLabelIn {
   from {
     opacity: 0;
-    transform: translateX(8px);
+    transform: scale(0.85);
   }
 }
 
 /* Wide, with a mouse: the date itself by the scroll bar, small, instead of the round grip (Mark). It is the grip:
-   dragging it moves the list. Ink on paper as the bubble on a phone, the place under the date. */
+   dragging it moves the list. In the trip's tint as the bubble on a phone, the place under the date. */
 .fast-scroll.wide .fast-scroll-chip {
   display: grid;
   justify-items: end;
@@ -134,8 +128,8 @@
   padding: 0.35rem 0.75rem;
   border: 0;
   border-radius: 14px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--button);
+  color: var(--on-button);
   font: 700 0.78rem/1.25 var(--font-body);
   white-space: nowrap;
   cursor: grab;
@@ -146,10 +140,4 @@
 .fast-scroll.wide .fast-scroll-body.dragging .fast-scroll-chip {
   cursor: grabbing;
   transform: scale(1.04);
-}
-
-:root[data-theme='dark'] .fast-scroll.wide .fast-scroll-chip {
-  background: var(--paper-raised);
-  color: var(--ink);
-  border: 1px solid var(--line);
 }

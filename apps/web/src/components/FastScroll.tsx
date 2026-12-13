@@ -455,15 +455,15 @@ function fractionOf(el: HTMLElement): number {
   return max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0;
 }
 
-/** "12 aug 2026" — enough to aim with, short enough for a bubble. */
+/** "wo 12 aug", as the app's bubble: enough to aim with, short enough for a bubble. */
 function formatDay(day: string | null): string | null {
   if (!day) return null;
   const date = new Date(`${day}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return null;
   return date.toLocaleDateString(intlLocale(), {
+    weekday: 'short',
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
     timeZone: 'UTC',
   });
 }
