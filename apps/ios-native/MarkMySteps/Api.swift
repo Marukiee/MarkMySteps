@@ -444,7 +444,7 @@ enum Remote {
 
     /// A country code as its Dutch name: "IS" becomes "IJsland".
     static func countryName(_ code: String) -> String {
-        Format.dutch.localizedString(forRegionCode: code) ?? code
+        Format.country(code)
     }
 
     private static let palette: [UInt32] = [0xE8613C, 0x2BB6A8, 0xD08A2A, 0x7A5BD6, 0xE34B8A, 0x5B8DEF, 0xC9772E, 0x7DA7D9]

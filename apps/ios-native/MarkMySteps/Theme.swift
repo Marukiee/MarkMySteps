@@ -188,6 +188,17 @@ enum Haptic {
 
 enum Format {
     static let dutch = Locale(identifier: "nl_NL")
+
+    /// A country code as its Dutch name, as Android and the web say it: Apple's "China, vasteland" is plain China.
+    nonisolated static func country(_ code: String) -> String {
+        knownCountry(code) ?? code.uppercased()
+    }
+
+    /// The same, or nil for a code no country has.
+    nonisolated static func knownCountry(_ code: String) -> String? {
+        let upper = code.uppercased()
+        return upper == "CN" ? "China" : Locale(identifier: "nl_NL").localizedString(forRegionCode: upper)
+    }
     static let monthsShort = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
     static let monthsLong = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"]
 

@@ -88,7 +88,7 @@ nonisolated enum ReachGeoMath {
     }
 
     static func countryName(_ code: String) -> String {
-        Locale(identifier: "nl_NL").localizedString(forRegionCode: code.uppercased()) ?? code.uppercased()
+        Format.country(code)
     }
 }
 
@@ -559,6 +559,15 @@ nonisolated struct ReachShapes: @unchecked Sendable {
 /// The built worlds, kept for the app's life: opening the page again draws at once.
 @MainActor private var reachWorlds: [Double: ReachWorld] = [:]
 
+/// A trip's plan and shapes, worked out while its page is open (ReachView.prepare), so the km page draws its map
+/// from the first frame of the zoom instead of a grey page for half a second.
+struct ReachReady {
+    let plan: ReachPlan
+    let shapes: ReachShapes
+}
+
+@MainActor private var reachReady: [String: ReachReady] = [:]
+
 /// What the drawing hands back to the page: where the labels are (to tap) and which side each one took.
 final class ReachMarks {
     var hits: [(rect: CGRect, spot: Int)] = []
@@ -596,6 +605,51 @@ struct ReachView: View {
 
     private static let flingTau = 0.35
 
+    init(trip: Trip) {
+        self.trip = trip
+        if let ready = reachReady[Self.key(trip)] {
+            _plan = State(initialValue: ready.plan)
+            _shapes = State(initialValue: ready.shapes)
+            _world = State(initialValue: reachWorlds[ready.plan.start.lon])
+            _aimFrom = State(initialValue: ready.plan.bearing)
+            _aimTo = State(initialValue: ready.plan.bearing)
+        }
+    }
+
+    private static func raw(_ trip: Trip) -> [ReachPt] {
+        let segments = trip.segments.flatMap { $0 }
+        return (segments.isEmpty ? (trip.route.isEmpty ? trip.stopDots : trip.route) : segments).map { ReachPt(lon: $0.lon, lat: $0.lat) }
+    }
+
+    private static func km(_ trip: Trip) -> Int { Launch.reachKm ?? trip.km ?? 0 }
+
+    private static func key(_ trip: Trip) -> String { "\(trip.id)|\(km(trip))|\(raw(trip).count)" }
+
+    /// Works the page out ahead, from the trip page, so opening it is instant. Nil when there is no line to draw.
+    @discardableResult
+    static func prepare(_ trip: Trip, priority: TaskPriority = .utility) async -> ReachReady? {
+        let id = Self.key(trip)
+        if let ready = reachReady[id] { return ready }
+        let points = Self.raw(trip), length = Self.km(trip)
+        let airports = await FlightAirports.shared.all("LM")
+        guard let made = await Task.detached(priority: priority, operation: { ReachPlan.make(km: length, raw: points, airports: airports) }).value
+        else { return nil }
+        let built = await Task.detached(priority: priority, operation: { ReachShapes(made) }).value
+        let ready = ReachReady(plan: made, shapes: built)
+        reachReady[id] = ready
+        _ = await Self.world(made.start.lon, priority: priority)
+        return ready
+    }
+
+    /// The land and borders around a start, kept for the app's life; at most a few, they are not small.
+    private static func world(_ lon0: Double, priority: TaskPriority) async -> ReachWorld {
+        if let ready = reachWorlds[lon0] { return ready }
+        let built = await Task.detached(priority: priority, operation: { ReachWorld.build(lon0: lon0) }).value
+        if reachWorlds.count >= 3, let old = reachWorlds.keys.first(where: { $0 != lon0 }) { reachWorlds[old] = nil }
+        reachWorlds[lon0] = built
+        return built
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             TimelineView(.animation(paused: !ticking)) { tl in
@@ -625,31 +679,29 @@ struct ReachView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        // The whole screen is the map and its panel, as on Android: the tab bar steps aside while it is open.
+        .toolbar(.hidden, for: .tabBar)
         .task { await load() }
     }
 
     private func load() async {
-        guard plan == nil else { return }
-        let segments = trip.segments.flatMap { $0 }
-        let raw = (segments.isEmpty ? (trip.route.isEmpty ? trip.stopDots : trip.route) : segments).map { ReachPt(lon: $0.lon, lat: $0.lat) }
-        let km = Launch.reachKm ?? trip.km ?? 0
-        let airports = await FlightAirports.shared.all("LM")
-        guard let made = await Task.detached(priority: .userInitiated, operation: { ReachPlan.make(km: km, raw: raw, airports: airports) }).value else {
-            dismiss()
-            return
+        if plan == nil {
+            // Not worked out ahead (opened straight away, or a debug start): now, at full speed.
+            guard let ready = await Self.prepare(trip, priority: .userInitiated) else {
+                dismiss()
+                return
+            }
+            plan = ready.plan
+            shapes = ready.shapes
+            aimFrom = ready.plan.bearing
+            aimTo = ready.plan.bearing
         }
-        let built = await Task.detached(priority: .userInitiated, operation: { ReachShapes(made) }).value
-        plan = made
-        shapes = built
-        aimFrom = made.bearing
-        aimTo = made.bearing
-        started = .now
-        keepTicking(for: made.length + 0.2)
-        let lon0 = made.start.lon
-        if let ready = reachWorlds[lon0] { world = ready; return }
-        let w = await Task.detached(priority: .userInitiated, operation: { ReachWorld.build(lon0: lon0) }).value
-        reachWorlds[lon0] = w
-        world = w
+        guard let plan else { return }
+        if started == nil {
+            started = .now
+            keepTicking(for: plan.length + 0.2)
+        }
+        if world == nil { world = await Self.world(plan.start.lon, priority: .userInitiated) }
     }
 
     /// The timeline runs while something moves, and rests once everything stands still.

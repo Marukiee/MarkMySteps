@@ -49,7 +49,7 @@ import './reach.css';
 
 type Topo = Parameters<typeof topojson.feature>[0];
 type LandTopology = Topo & { objects: { land: Parameters<typeof topojson.feature>[1] } };
-type CountriesTopology = Topo & { objects: { countries: Parameters<typeof topojson.feature>[1] } };
+type CountriesTopology = Topo & { objects: { countries: NonNullable<Parameters<typeof topojson.mesh>[1]> } };
 
 interface CountryFeature {
   id?: string | number;

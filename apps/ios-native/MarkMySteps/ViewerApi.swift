@@ -128,7 +128,7 @@ enum ViewerApi {
         func s(_ k: String) -> String? { (p[k] as? String).flatMap { $0.isEmpty ? nil : $0 } }
         let city = s("city") ?? s("district") ?? s("locality") ?? s("name") ?? s("county") ?? s("state")
         // The country in Dutch from its code ("Marokko", not "Morocco"); Photon itself has no Dutch.
-        let country = s("countrycode").flatMap { Format.dutch.localizedString(forRegionCode: $0.uppercased()) } ?? s("country")
+        let country = s("countrycode").flatMap { Format.knownCountry($0) } ?? s("country")
         return [city, country].compactMap { $0 }.joined(separator: ", ")
     }
 

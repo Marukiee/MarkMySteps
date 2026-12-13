@@ -226,6 +226,13 @@ struct TripView: View {
         .navigationDestination(isPresented: $showReach) {
             ReachView(trip: trip).navigationTransition(.zoom(sourceID: "reach", in: ns))
         }
+        // The km page worked out ahead, once this page has settled, so it opens with its map already drawn.
+        .task(id: trip.km) {
+            guard (trip.km ?? 0) > 0 else { return }
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            await ReachView.prepare(trip)
+        }
         .toolbar {
             // The name comes into the bar only once the map has scrolled away.
             ToolbarItem(placement: .principal) {
