@@ -61,8 +61,8 @@ export function PrivacyPage() {
           <p>
             De app legt je locatie alleen vast als je zelf tracking aanzet voor een reis. Geef je de
             toestemming &ldquo;Altijd&rdquo;, dan neemt de app ook met het scherm uit één meting per
-            interval, tot je tracking weer uitzet. Je locatie gaat naar de server van MarkMySteps en
-            nergens anders heen.
+            interval, tot je tracking weer uitzet. Je locatie gaat naar de server waarmee je bent
+            verbonden en nergens anders heen.
           </p>
         </section>
 
@@ -142,7 +142,7 @@ export function PrivacyPage() {
             MarkMySteps stores your account (name, username, e-mail, profile photo, hashed
             password), the location points recorded while you track a trip, your trips, stories,
             comments and likes, and an encrypted link to your Immich server. Location is only
-            recorded when you start tracking, and goes to the MarkMySteps server only. Photos from
+            recorded when you start tracking, and goes only to the server you are connected to. Photos from
             your phone stay on your phone. Data is shared with the trip members you add and with
             anyone you give a share link. Maps, place search, weather, place photos and routing are
             fetched from OpenFreeMap, Esri, Photon, Open-Meteo, Wikipedia, OSRM and signal.eu.org.

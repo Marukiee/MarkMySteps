@@ -443,7 +443,7 @@ private struct PrivacyPage: View {
             ("Plaatsen zoeken", "Photon van Komoot: wat je intypt, en voor de plaats onder een foto de coördinaten."),
             ("Weer", "Open-Meteo: de coördinaten van een plaats."),
         ]),
-        ("Waar het staat en hoe lang", [(nil, "Alles staat op de server van MarkMySteps en gaat er versleuteld (https) naartoe. Je gegevens blijven bewaard zolang je account bestaat.")]),
+        ("Waar het staat en hoe lang", [(nil, "Alles staat op de server waarmee je bent verbonden en gaat er versleuteld (https) naartoe. Je gegevens blijven bewaard zolang je account bestaat.")]),
         ("Je rechten", [(nil, "Je mag je gegevens inzien en laten verbeteren: mail daarvoor, het is binnen een maand geregeld. Je account met alles erop verwijder je zelf, onderaan Instellingen › Account.")]),
     ]
 
@@ -472,7 +472,18 @@ private struct PrivacyPage: View {
                     }
                 }
             }
-            .listRowBackground(Brand.raised)
+            if !Api.shared.base.isEmpty, let url = URL(string: Api.shared.base + "/privacy") {
+                Section {
+                    Link(destination: url) {
+                        HStack {
+                            Label("Privacyverklaring op het web", systemImage: "safari").foregroundStyle(Brand.ink)
+                            Spacer()
+                            Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Brand.inkSoft)
+                        }
+                    }
+                }
+                .listRowBackground(Brand.raised)
+            }
         }
         .settingsPage("Privacy")
     }

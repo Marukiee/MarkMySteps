@@ -4,8 +4,11 @@
   What the app declares to Apple. Required for every upload to App Store Connect.
 
   Collected: the route (precise location), the account (name, e-mail, user id),
-  the profile photo and what people write (comments, day stories). All of it to
-  make the app work, tied to the account, never for tracking.
+  the profile photo and what people write (comments, day stories), and the text
+  typed in place search (search history; it goes through the connected server to
+  Photon). Coordinates of a trip's places for the weather (Open-Meteo) fall under
+  the location already declared. All of it to make the app work, tied to the
+  account, never for tracking.
 
   Reasoned APIs: UserDefaults for the app's own settings and queue (CA92.1), and
   file dates of the app's own photo cache, to trim the oldest files (C617.1).
@@ -81,6 +84,18 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeSearchHistory</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

@@ -453,7 +453,7 @@ struct TrackingSettings: View {
             Button("Niet nu", role: .cancel) {}
             Button("Verder") { startTracking() }
         } message: {
-            Text("Om je route bij te houden heeft de app je locatie nodig, ook als het scherm uit is. iOS vraagt je zo om toestemming: kies eerst Tijdens gebruik en daarna Altijd. Je locatie gaat alleen naar je eigen server.")
+            Text("Om je route bij te houden heeft de app je locatie nodig, ook als het scherm uit is. iOS vraagt je zo om toestemming: kies eerst Tijdens gebruik en daarna Altijd. Je locatie gaat naar de server waarmee je bent verbonden.")
         }
         .alert("Meldingen toestaan?", isPresented: $explainNotify) {
             Button("Niet nu", role: .cancel) {}

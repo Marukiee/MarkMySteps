@@ -221,7 +221,11 @@ final class Api {
 
     /// Test mode: started with `-dryRun YES`, every write is answered here and never leaves the phone, so a
     /// test can tap delete, rename or answer a request on real data without changing anything. Like Android's `Api.dryRun`.
+    #if DEBUG
     static let dryRun: Bool = UserDefaults.standard.bool(forKey: "dryRun")
+    #else
+    static let dryRun = false
+    #endif
 
     /// A change on the server, only ever from something the person tapped.
     @discardableResult
