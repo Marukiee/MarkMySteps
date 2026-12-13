@@ -156,7 +156,7 @@ val DemoUpcoming = Trip(
 
 val DemoPast = listOf(
     Trip(
-        "iceland", "IJsland rondom", "augustus", "2026", "7 t/m 26 aug 2026", 19, 6616, Color(0xFF2BB6A8),
+        "iceland", "IJsland rondom", "augustus", "2026", "7 t/m 26 aug 2026", 19, 2596, Color(0xFF2BB6A8),
         route = listOf(-21.94 to 64.15, -19.0 to 63.42, -15.2 to 64.25, -14.4 to 65.26, -18.1 to 65.68, -21.94 to 64.15),
         flights = listOf(HomeAirport to (-22.6 to 63.98), (-22.6 to 63.98) to HomeAirport),
         stops = listOf(

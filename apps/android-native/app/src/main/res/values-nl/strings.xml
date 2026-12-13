@@ -492,6 +492,7 @@
     <string name="trip_days_to_go">dagen tot vertrek</string>
     <string name="trip_fact_country">land</string>
     <string name="trip_fact_photo">foto</string>
+    <string name="trip_fact_km_home">km van huis</string>
     <string name="trip_fact_travellers">reizigers</string>
 
     <!-- Tracking -->

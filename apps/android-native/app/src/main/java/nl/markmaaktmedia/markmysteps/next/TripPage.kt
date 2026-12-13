@@ -363,7 +363,9 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                     trip, Modifier.padding(top = 4.dp), photos = media?.size, stopsKnown = base.remoteId == null || trip !== base,
                     // The kilometres open how far that would have been in one straight line (Reach.kt).
                     // From the home page it is a page of its own, opened and closed the way a trip is.
-                    onFact = { label -> if (label == Lang.text(R.string.summary_fact_km)) onReach?.invoke() ?: run { extra = "reach" } },
+                    onFact = { label ->
+                        if (label == Lang.text(R.string.summary_fact_km) || label == Lang.text(R.string.trip_fact_km_home)) onReach?.invoke() ?: run { extra = "reach" }
+                    },
                 )
 
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -680,7 +682,10 @@ private fun factsOf(trip: Trip, photos: Int?, stopsKnown: Boolean): List<Pair<St
     val photosWaiting = trip.remoteId != null && photos == null
     // Each figure that has something to say, by its id.
     val facts = linkedMapOf<String, Pair<String?, String>>()
-    if (!beforeStart) trip.km?.takeIf { it > 0 }?.let { facts["km"] = "%,d".format(Lang.locale, it) to Lang.text(R.string.summary_fact_km) }
+    // A city trip says how far it is from home rather than the few kilometres walked there (CityTrip).
+    val city = CityTrip.of(trip)
+    if (!beforeStart && city != null) facts["km"] = "%,d".format(Lang.locale, city.km) to Lang.text(R.string.trip_fact_km_home)
+    else if (!beforeStart) trip.km?.takeIf { it > 0 }?.let { facts["km"] = "%,d".format(Lang.locale, it) to Lang.text(R.string.summary_fact_km) }
     trip.days.takeIf { it > 0 }?.let { facts["days"] = "$it" to (if (it == 1) Lang.text(R.string.home_day) else Lang.text(R.string.home_days)) }
     // While the page's own stops and photos are on their way, the numbers the trip list already has stand in, so
     // the tiles are filled from the first frame (only a number the list does not know waits).
@@ -774,7 +779,8 @@ private fun Facts(
                 bottomStart = if (i == 0) 24.dp else 6.dp, bottomEnd = if (i == lastIndex) 24.dp else 6.dp,
             )
             Column(
-                Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f)
+                // A longer label gets a wider tile, so it reads whole: days to go, or how far from home.
+                Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else if (label == Lang.text(R.string.trip_fact_km_home)) 1.3f else 1f)
                     .clip(shape).background(tile)
                     .then(if (onFact != null && value != null) Modifier.dip { onFact(label) } else Modifier)
                     .padding(horizontal = 12.dp, vertical = 12.dp),

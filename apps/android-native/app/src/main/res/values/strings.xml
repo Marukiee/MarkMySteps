@@ -493,6 +493,7 @@
     <string name="trip_days_to_go">days to go</string>
     <string name="trip_fact_country">country</string>
     <string name="trip_fact_photo">photo</string>
+    <string name="trip_fact_km_home">km from home</string>
     <string name="trip_fact_travellers">travellers</string>
 
     <!-- Tracking -->

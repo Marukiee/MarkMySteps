@@ -699,7 +699,8 @@ fun chosenFacts(trip: Trip, photos: Int?, stopsKnown: Boolean): List<Pair<String
     val ids = TripFactsPref.chosen[trip.id] ?: return null
     return ids.map { f ->
         when (f) {
-            "km" -> (trip.km?.let { "%,d".format(Lang.locale, it) } ?: "0") to Lang.text(R.string.tripsettings_fact_km)
+            "km" -> CityTrip.of(trip)?.let { "%,d".format(Lang.locale, it.km) to Lang.text(R.string.trip_fact_km_home) }
+                ?: ((trip.km?.let { "%,d".format(Lang.locale, it) } ?: "0") to Lang.text(R.string.tripsettings_fact_km))
             "days" -> "${trip.days}" to (if (trip.days == 1) Lang.text(R.string.tripsettings_fact_day) else Lang.text(R.string.tripsettings_fact_days))
             "stops" -> TripFigures.stopPlaceCount(trip.stops).let { n -> (if (stopsKnown) "$n" else null) to (if (n == 1) Lang.text(R.string.tripsettings_fact_stop) else Lang.text(R.string.tripsettings_fact_stops)) }
             "photos" -> (photos?.toString() ?: if (trip.remoteId != null) null else "${trip.photos}") to Lang.text(R.string.tripsettings_fact_photos)

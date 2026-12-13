@@ -33,6 +33,10 @@ nonisolated enum ReachGeoMath {
 
     static func wrap180(_ d: Double) -> Double { (d.truncatingRemainder(dividingBy: 360) + 540).truncatingRemainder(dividingBy: 360) - 180 }
 
+    /// How far off a place may lie and still count as where the line ends or as on the circle: 2.5% of the
+    /// distance, at least 15 km and at most 150 (Mark: 170 km off on a 500 km trip is too much). As reachTol on Android.
+    static func tol(_ km: Double) -> Double { min(150, max(15, km * 0.025)) }
+
     /// How far the line turns from one place to the next, in degrees. The short way round, unless that swings it over
     /// the pole on the start's side while it reaches up there: the flat map stretches that without end, so the line
     /// seemed to grow and its tip left the map (Mark). Then it goes the other way, along the circle past the places.
@@ -166,6 +170,48 @@ nonisolated enum ReachKnown {
         Salvador|-12.978|-38.501;Recife|-8.048|-34.877;Manaus|-3.119|-60.022;Paramaribo|5.852|-55.204;Nuuk|64.181|-51.694
         Ushuaia|-54.801|-68.303;Paaseiland|-27.113|-109.350;Bermuda|32.299|-64.790;Azoren|37.741|-25.676;Longyearbyen|78.223|15.627
         Iqaluit|63.749|-68.522;New Orleans|29.951|-90.072;Halifax|44.649|-63.575;St. John's|47.562|-52.713;Kaapverdië|16.000|-24.000
+        Rotterdam|51.922|4.479;Antwerpen|51.219|4.402;Gent|51.054|3.717;Brugge|51.209|3.225;Luik|50.633|5.567;Luxemburg|49.612|6.130
+        Keulen|50.938|6.960;Düsseldorf|51.227|6.773;Aken|50.776|6.084;Hamburg|53.551|9.994;Bremen|53.079|8.802;Hannover|52.376|9.732
+        Frankfurt|50.110|8.682;Stuttgart|48.776|9.183;München|48.137|11.576;Neurenberg|49.452|11.077;Dresden|51.050|13.738;Leipzig|51.340|12.375
+        Kiel|54.323|10.123;Rostock|54.092|12.099;Freiburg|47.999|7.842;Straatsburg|48.573|7.752;Lille|50.629|3.057;Calais|50.951|1.858
+        Reims|49.258|4.032;Rouen|49.443|1.099;Rennes|48.117|-1.678;Nantes|47.218|-1.554;Tours|47.394|0.685;Dijon|47.322|5.041
+        Lyon|45.764|4.836;Grenoble|45.188|5.724;Bordeaux|44.838|-0.579;Toulouse|43.605|1.444;Montpellier|43.611|3.877;Marseille|43.296|5.370
+        Nice|43.710|7.262;Monaco|43.738|7.425;Biarritz|43.483|-1.559;Perpignan|42.699|2.895;Andorra|42.507|1.522;Ajaccio|41.919|8.739
+        Genève|46.204|6.143;Bern|46.948|7.447;Bazel|47.560|7.589;Innsbruck|47.269|11.404;Salzburg|47.810|13.055;Graz|47.071|15.440
+        Linz|48.306|14.286;Turijn|45.070|7.687;Genua|44.405|8.946;Verona|45.438|10.992;Venetië|45.441|12.316;Bologna|44.494|11.343
+        Florence|43.770|11.256;Pisa|43.723|10.402;Napels|40.852|14.268;Bari|41.117|16.872;Palermo|38.116|13.361;Catania|37.502|15.087
+        Cagliari|39.223|9.122;Valletta|35.899|14.514;Valencia|39.470|-0.376;Málaga|36.721|-4.421;Granada|37.177|-3.599;Bilbao|43.263|-2.935
+        Zaragoza|41.649|-0.889;Alicante|38.345|-0.481;Palma|39.570|2.650;Ibiza|38.907|1.421;Santiago de Compostela|42.878|-8.545;Porto|41.158|-8.629
+        Faro|37.019|-7.930;Gibraltar|36.140|-5.354;Tenerife|28.469|-16.255;Funchal|32.650|-16.908;Manchester|53.481|-2.243;Liverpool|53.408|-2.991
+        Birmingham|52.486|-1.890;Newcastle|54.978|-1.618;Glasgow|55.864|-4.252;Inverness|57.478|-4.225;Cardiff|51.481|-3.179;Belfast|54.597|-5.930
+        Cork|51.898|-8.470;Galway|53.271|-9.057;Tórshavn|62.009|-6.772;Bergen|60.391|5.322;Stavanger|58.970|5.733;Trondheim|63.430|10.395
+        Bodø|67.280|14.405;Göteborg|57.709|11.975;Malmö|55.605|13.004;Kiruna|67.856|20.225;Aarhus|56.163|10.204;Odense|55.403|10.402
+        Turku|60.452|22.267;Tampere|61.498|23.761;Rovaniemi|66.503|25.729;Tallinn|59.437|24.754;Riga|56.950|24.105;Vilnius|54.687|25.280
+        Gdańsk|54.352|18.647;Poznań|52.406|16.925;Wrocław|51.108|17.039;Krakau|50.065|19.945;Brno|49.195|16.607;Bratislava|48.149|17.107
+        Ljubljana|46.056|14.506;Zagreb|45.815|15.982;Split|43.508|16.440;Dubrovnik|42.650|18.094;Sarajevo|43.856|18.413;Belgrado|44.787|20.457
+        Podgorica|42.441|19.263;Tirana|41.328|19.819;Skopje|41.998|21.425;Sofia|42.698|23.322;Thessaloniki|40.640|22.944;Heraklion|35.339|25.144
+        Rhodos|36.434|28.217;Korfoe|39.624|19.922;Nicosia|35.186|33.382;Antalya|36.897|30.713;Izmir|38.424|27.143;Ankara|39.934|32.860
+        Lviv|49.839|24.030;Odesa|46.482|30.723;Charkiv|49.994|36.230;Chisinau|47.011|28.864;Minsk|53.904|27.562;Kazan|55.796|49.106
+        Sotsji|43.585|39.723;Archangelsk|64.540|40.540;Jerevan|40.179|44.499;Samarkand|39.654|66.975;Bisjkek|42.875|74.570;Asjchabad|37.960|58.326
+        Tanger|35.759|-5.834;Fez|34.033|-5.000;Agadir|30.427|-9.598;Tripoli|32.887|13.191;Alexandrië|31.200|29.918;Luxor|25.687|32.640
+        Hurghada|27.258|33.812;Abuja|9.077|7.399;Bamako|12.639|-8.003;Abidjan|5.360|-4.008;Nouakchott|18.079|-15.965;Kigali|-1.950|30.059
+        Mombasa|-4.043|39.668;Lusaka|-15.387|28.322;Durban|-29.858|31.022;Mogadishu|2.047|45.318;Djibouti|11.589|43.145;Victoria|-4.620|55.455
+        Saint-Denis|-20.882|55.450;Amman|31.954|35.911;Damascus|33.514|36.277;Tel Aviv|32.085|34.782;Muscat|23.588|58.383;Abu Dhabi|24.454|54.377
+        Koeweit|29.376|47.977;Jeddah|21.486|39.193;Islamabad|33.684|73.048;Lahore|31.520|74.359;Jaipur|26.912|75.787;Goa|15.491|73.828
+        Hyderabad|17.385|78.487;Yangon|16.840|96.173;Phnom Penh|11.556|104.928;Vientiane|17.975|102.633;Chiang Mai|18.788|98.985;Phuket|7.880|98.392
+        Penang|5.414|100.330;Cebu|10.316|123.885;Yogyakarta|-7.796|110.369;Guangzhou|23.129|113.264;Xi'an|34.341|108.940;Kunming|25.039|102.718
+        Harbin|45.803|126.535;Busan|35.180|129.076;Osaka|34.694|135.502;Kyoto|35.012|135.768;Sapporo|43.062|141.354;Okinawa|26.212|127.681
+        Macau|22.199|113.544;Ürümqi|43.825|87.617;Omsk|54.989|73.368;Krasnojarsk|56.015|92.893;Petropavlovsk|53.025|158.650;Magadan|59.568|150.808
+        Adelaide|-34.929|138.601;Canberra|-35.281|149.129;Hobart|-42.882|147.327;Cairns|-16.919|145.771;Alice Springs|-23.698|133.881;Wellington|-41.286|174.776
+        Queenstown|-45.031|168.663;Nouméa|-22.276|166.458;Apia|-13.834|-171.770;Rarotonga|-21.237|-159.778;Philadelphia|39.953|-75.165;Detroit|42.331|-83.046
+        Minneapolis|44.978|-93.265;Nashville|36.163|-86.781;Orlando|28.538|-81.379;Austin|30.267|-97.743;Phoenix|33.448|-112.074;Salt Lake City|40.761|-111.891
+        San Diego|32.716|-117.161;Portland|45.515|-122.679;Ottawa|45.421|-75.697;Quebec|46.813|-71.208;Winnipeg|49.895|-97.138;Edmonton|53.546|-113.494
+        Yellowknife|62.454|-114.372;Whitehorse|60.721|-135.057;Fairbanks|64.838|-147.716;Guadalajara|20.659|-103.349;Monterrey|25.686|-100.316;Guatemala-Stad|14.634|-90.507
+        San José|9.928|-84.091;Kingston|17.971|-76.793;Santo Domingo|18.486|-69.931;San Juan|18.466|-66.106;Nassau|25.048|-77.355;Aruba|12.520|-70.035
+        Barbados|13.098|-59.616;Trinidad|10.660|-61.508;Martinique|14.616|-61.059;Medellín|6.244|-75.581;Cartagena|10.391|-75.479;Guayaquil|-2.170|-79.922
+        Galápagos|-0.743|-90.313;Cusco|-13.532|-71.967;Asunción|-25.264|-57.576;Mendoza|-32.889|-68.845;Bariloche|-41.133|-71.310;Punta Arenas|-53.164|-70.917
+        Brasília|-15.794|-47.882;Belo Horizonte|-19.917|-43.935;Fortaleza|-3.732|-38.527;Belém|-1.456|-48.490;Porto Alegre|-30.035|-51.218;Florianópolis|-27.595|-48.548
+        Georgetown|6.801|-58.155;Cayenne|4.922|-52.313;Stanley|-51.697|-57.852;Ilulissat|69.217|-51.100;Sint-Helena|-15.965|-5.711;Tristan da Cunha|-37.067|-12.311
         """
         .split(whereSeparator: { $0 == ";" || $0 == "\n" })
         .compactMap { entry in
@@ -318,7 +364,7 @@ nonisolated struct ReachPlan: Sendable {
         let lap = theta.truncatingRemainder(dividingBy: 2 * .pi)
         let back = lap > .pi
         let reachKm = (back ? 2 * .pi - lap : lap) * M.earthKm
-        let tol = reachKm * 0.06 + 15
+        let tol = ReachGeoMath.tol(reachKm)
         struct Place { let name: String; let at: ReachPt; let country: String?; let large: Bool }
         let known = ReachKnown.all.map { Place(name: $0.name, at: $0.at, country: nil, large: true) }
         let fields = airports.map { Place(name: $0.city, at: ReachPt(lon: $0.lon, lat: $0.lat), country: $0.country, large: $0.size == "L") }
@@ -356,7 +402,7 @@ nonisolated struct ReachPlan: Sendable {
         var cities: [ReachSpot] = []
         if theta < .pi {
             let near = ReachKnown.all.map { ($0, M.km(start, $0.at)) }
-                .filter { abs($0.1 - Double(km)) < Double(km) * 0.05 + 25 && $0.0.name != startName && $0.0.name != title }
+                .filter { abs($0.1 - Double(km)) < ReachGeoMath.tol(Double(km)) && $0.0.name != startName && $0.0.name != title }
                 .sorted { abs($0.1 - Double(km)) < abs($1.1 - Double(km)) }
             var used = [bearing]
             for (c, _) in near {
