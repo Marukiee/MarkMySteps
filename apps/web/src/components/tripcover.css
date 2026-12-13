@@ -179,6 +179,33 @@
   gap: 1px;
 }
 
+.td-fact-tap {
+  /* A button that looks like its neighbours: the tile's own box, text left as in the other tiles. */
+  appearance: none;
+  border: 0;
+  margin: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* A tonal step, no shadow and no scale: the tile itself stays put. */
+@media (hover: hover) {
+  .td-fact-tap:hover {
+    background: color-mix(in srgb, var(--hover-ink) 8%, var(--td-tile));
+  }
+}
+
+.td-fact-tap:active {
+  background: color-mix(in srgb, var(--hover-ink) 14%, var(--td-tile));
+}
+
+.td-fact-tap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .td-fact:first-child {
   border-bottom-left-radius: 24px;
 }

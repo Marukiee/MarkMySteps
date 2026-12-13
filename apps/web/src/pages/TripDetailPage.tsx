@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
@@ -45,6 +45,10 @@ import { legTitle } from '../lib/legs';
 import './tripdetail.css';
 import { photoDay } from '../lib/photoDay';
 import { endOfLastDay, localToday } from '../lib/tripDays';
+
+// The page of the straight line (km tile): drawn by hand with the world's land and borders, so it stays out of the
+// trip page's own bundle until somebody taps the kilometres.
+const ReachPage = lazy(() => import('../components/ReachPage'));
 
 /** The legs to and from home: not places the trip was at. */
 const LEG_STOP_NAMES = new Set(['Heenreis', 'Terugreis', 'Heenvlucht', 'Terugvlucht']);
@@ -169,6 +173,24 @@ export function TripDetailPage() {
   const planPushedRef = useRef(false);
   const [planPick, setPlanPick] = useState<{ lat: number; lng: number } | null>(null);
   const [stats, setStats] = useState<TripStats | null>(null);
+  const [reachOpen, setReachOpen] = useState(false);
+  // Where the straight line starts from: the owner's own route, else the longest one, else the stops in order.
+  const reachCoords = useMemo((): [number, number][] => {
+    const features = routes?.features ?? [];
+    const own = trip ? features.find((f) => f.properties.userId === trip.ownerId) : undefined;
+    let best = own && own.geometry.coordinates.length > 0 ? own : undefined;
+    if (!best) {
+      for (const f of features) {
+        if (!best || f.geometry.coordinates.length > best.geometry.coordinates.length) best = f;
+      }
+    }
+    if (best && best.geometry.coordinates.length > 0) return best.geometry.coordinates;
+    const dots: [number, number][] = [];
+    for (const stop of stops) {
+      if (stop.longitude !== null && stop.latitude !== null) dots.push([stop.longitude, stop.latitude]);
+    }
+    return dots;
+  }, [routes, stops, trip]);
   const [notes, setNotes] = useState<TripNote[]>([]);
   const [comments, setComments] = useState<PhotoComment[]>([]);
   const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
@@ -1432,6 +1454,7 @@ export function TripDetailPage() {
                   )
             }
             onPeople={() => setPeopleOpen(true)}
+            onKm={() => setReachOpen(true)}
           />
         )}
         {trip?.description && <p>{trip.description}</p>}
@@ -1567,6 +1590,19 @@ export function TripDetailPage() {
           onClose={() => setTrainOpen(false)}
           closing={trainClosing}
         />
+      )}
+
+      {/* How far the trip would have gone in one straight line. It brings its own history entry and slides itself
+          out, and tells this page when it is gone; the trip page stays mounted underneath. */}
+      {reachOpen && trip && stats && (
+        <Suspense fallback={null}>
+          <ReachPage
+            trip={trip}
+            coords={reachCoords}
+            km={stats.distanceKm}
+            onClose={() => setReachOpen(false)}
+          />
+        </Suspense>
       )}
 
       {peopleOpen && trip && (

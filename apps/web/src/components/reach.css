@@ -1,0 +1,311 @@
+/* The km page: how far the trip would have gone in one straight line. A full-screen overlay on the trip page, which
+   stays mounted underneath. The map is one canvas; everything else here is the panel and the round back button.
+   No shadows (docs/STIJLGIDS.md): the panel and its tiles stand apart by tone. */
+
+.reach {
+  --reach-sea: #c8cbc8;
+  position: fixed;
+  inset: 0;
+  /* Above the trip page, its corner buttons (45) and the floating bar (50); the sheets that open from the trip
+     page itself (60) cannot be open at the same time. */
+  z-index: 100;
+  overflow: hidden;
+  background: var(--reach-sea);
+  user-select: none;
+  -webkit-user-select: none;
+  animation: reachIn var(--dur-sheet-in, 450ms) var(--ease-emph) both;
+}
+
+[data-theme='dark'] .reach {
+  --reach-sea: #14181c;
+}
+
+.reach.closing {
+  pointer-events: none;
+  animation: reachOut var(--dur-sheet-out, 380ms) var(--ease-std) both;
+}
+
+/* In from a third of the width with a fade; out to the right with a fade. */
+@keyframes reachIn {
+  from {
+    opacity: 0;
+    transform: translateX(33.333%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes reachOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reach,
+  .reach.closing {
+    animation: none;
+  }
+}
+
+.reach-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.reach-canvas:active {
+  cursor: grabbing;
+}
+
+/* Measured by the page: how far the status bar reaches over it. */
+.reach-safe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: var(--safe-top);
+  pointer-events: none;
+}
+
+/* Where the trip page's own corner button sits, and the same size. Cream, not the map's colour and not glass:
+   over the tinted circle the tint melted into the map. */
+.reach-back {
+  position: absolute;
+  top: calc(0.9rem + var(--safe-top));
+  left: 1rem;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.18s var(--ease);
+}
+
+.reach-back:hover {
+  background: color-mix(in srgb, var(--hover-ink) 8%, var(--paper));
+}
+
+.reach-back:active svg {
+  transform: scale(0.86);
+}
+
+.reach-back svg {
+  transition: transform 0.16s var(--ease);
+}
+
+.ios-app .reach-back {
+  top: var(--safe-top);
+}
+
+/* The places round the circle as buttons for the keyboard and screen readers; the map itself has no way to tab. */
+.reach-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.reach-sr:focus-within {
+  z-index: 4;
+  top: 0.9rem;
+  left: 4.5rem;
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 6rem);
+  overflow: auto;
+  clip-path: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--paper);
+}
+
+.reach-sr button {
+  border: 0;
+  border-radius: 14px;
+  padding: 6px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 13px var(--font-body);
+}
+
+.reach-sr button[aria-pressed='true'] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+/* ---- The panel: along the bottom on a phone ---- */
+
+.reach-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 0 16px calc(16px + var(--safe-bottom));
+  border-radius: 32px 32px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  /* The panel is no part of the map: a tap or a swipe on it does nothing there (it is not on the canvas). */
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.reach-grip {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 10px auto 0;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.reach-head {
+  padding: 16px 0;
+}
+
+.reach-title {
+  margin: 0;
+  font-family: var(--font-brand);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.reach-from {
+  margin: 2px 0 0;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+/* Where the line ends. */
+.reach-end {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 33px;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.reach-end-text {
+  min-width: 0;
+  display: grid;
+}
+
+.reach-end-text strong {
+  font-family: var(--font-brand);
+  font-weight: 650;
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reach-end-text span {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reach-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  padding-bottom: 16px;
+}
+
+.reach-fact {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.reach-fact strong {
+  display: block;
+  font-family: var(--font-brand);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Two lines each (the text has its own break), so the tiles stand the same height. */
+.reach-fact span {
+  display: block;
+  min-height: 2.6em;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-soft);
+  white-space: pre-line;
+}
+
+/* ---- Wide: the panel on the right, as wide as the trip page's own side panel ---- */
+
+@media (min-width: 901px) {
+  .reach-back {
+    top: 1.25rem;
+    left: 1.25rem;
+  }
+
+  .reach-sheet {
+    top: 0;
+    left: auto;
+    width: var(--side-width, 400px);
+    padding: 28px 20px 20px;
+    border-radius: 32px 0 0 32px;
+    overflow-y: auto;
+  }
+
+  .reach-grip {
+    display: none;
+  }
+
+  .reach-head {
+    padding-top: 0;
+  }
+
+  .reach-facts {
+    padding-bottom: 0;
+  }
+}

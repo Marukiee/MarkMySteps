@@ -21,11 +21,14 @@ export function TripCover({
   trip,
   facts,
   onPeople,
+  onKm,
 }: {
   trip: Trip;
   /** The figures, or null while the page is still counting them. */
   facts: Fact[] | null;
   onPeople?: () => void;
+  /** Tapping the kilometres opens the page of how far that would have been in a straight line. */
+  onKm?: () => void;
 }) {
   const coverId = trip.resolvedCoverId;
   // As the apps: the cover's tone, else the trip's own colour, else a calm tone of its own, so the figures
@@ -63,7 +66,7 @@ export function TripCover({
           <p>{t('common.dateRange', { from: formatDate(trip.startDate), to: formatDate(trip.endDate) })}</p>
         </div>
       </div>
-      <FactTiles tripId={trip.id} facts={facts} tone={tone} />
+      <FactTiles tripId={trip.id} facts={facts} tone={tone} onKm={onKm} />
     </div>
   );
 }
@@ -190,7 +193,17 @@ const SETTLE_MS = 900;
 /** How long after opening a change of a figure still just takes its place, as the apps. */
 const OPENING_MS = 4000;
 
-function FactTiles({ tripId, facts, tone }: { tripId: string; facts: Fact[] | null; tone: string | null }) {
+function FactTiles({
+  tripId,
+  facts,
+  tone,
+  onKm,
+}: {
+  tripId: string;
+  facts: Fact[] | null;
+  tone: string | null;
+  onKm?: () => void;
+}) {
   // What this page counted last time stands from the first frame.
   const [memory] = useState(() => recall(tripId));
   const opened = useRef(performance.now());
@@ -207,12 +220,24 @@ function FactTiles({ tripId, facts, tone }: { tripId: string; facts: Fact[] | nu
   const signature = list.map((f) => f.id).join(',');
   return (
     <div className={`td-facts ${tone ? 'toned' : ''}`} style={style} key={signature}>
-      {list.map((f) => (
-        <div className="td-fact" key={f.id}>
-          <RollingNumber value={f.value} opened={opened.current} />
-          <span className="td-fact-label">{f.label}</span>
-        </div>
-      ))}
+      {list.map((f) => {
+        const content = (
+          <>
+            <RollingNumber value={f.value} opened={opened.current} />
+            <span className="td-fact-label">{f.label}</span>
+          </>
+        );
+        // The kilometres open the page of the straight line; the other figures are only figures.
+        return onKm && f.id === 'km' && f.value !== null ? (
+          <button type="button" className="td-fact td-fact-tap" key={f.id} onClick={onKm}>
+            {content}
+          </button>
+        ) : (
+          <div className="td-fact" key={f.id}>
+            {content}
+          </div>
+        );
+      })}
     </div>
   );
 }

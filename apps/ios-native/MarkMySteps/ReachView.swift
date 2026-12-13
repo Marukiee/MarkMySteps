@@ -371,7 +371,7 @@ nonisolated struct ReachBox2: Sendable {
 
 /// The land and the borders between countries, as one flat world with the start's meridian in the middle. The
 /// detailed coast for a close view, the light one once zoomed out (the same look, far less to draw).
-nonisolated struct ReachWorld: Sendable {
+nonisolated struct ReachWorld: @unchecked Sendable {
     let land50: Path
     let land110: Path
     let borders: Path
@@ -478,7 +478,7 @@ nonisolated private func reachBounds(_ ps: [[CGPoint]]) -> ReachBox2? {
 }
 
 /// Everything worked out once for a plan: the route and the circle in map coordinates, and what each camera shows.
-nonisolated struct ReachShapes: Sendable {
+nonisolated struct ReachShapes: @unchecked Sendable {
     let route: [[CGPoint]]
     let rimPieces: [[CGPoint]]
     /// The filled circle for the copies one world left, here and one world right; nil round the world.
