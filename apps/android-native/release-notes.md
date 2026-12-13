@@ -1,3 +1,6 @@
+- Km-tegel opent kaart met rechte lijn
+- Citytrip toont kilometers van huis
+- Vluchten tellen niet mee in kilometers
 - Account helemaal verwijderen onder Account
 - Deellinks openen ook op markmysteps.nl
 - Volgen blijft werken op vast adres
