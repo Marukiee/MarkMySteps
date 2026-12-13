@@ -224,7 +224,7 @@
     <string name="settings_privacy_notices">Meldingen</string>
     <string name="settings_privacy_notices_text">een versleuteld kenmerk van je telefoon, zodat die nieuwe meldingen kan ophalen.</string>
     <string name="settings_privacy_location">Je locatie</string>
-    <string name="settings_privacy_location_text">De app legt je locatie alleen vast als je zelf tracking aanzet voor een reis. Zolang dat loopt neemt de app ook met het scherm uit één meting per interval, tot je tracking weer uitzet. Je locatie gaat naar de server van MarkMySteps en nergens anders heen.</string>
+    <string name="settings_privacy_location_text">De app legt je locatie alleen vast als je zelf tracking aanzet voor een reis. Zolang dat loopt neemt de app ook met het scherm uit één meting per interval, tot je tracking weer uitzet. Je locatie gaat naar de server waarmee je bent verbonden en nergens anders heen.</string>
     <string name="settings_privacy_who">Wie het ziet</string>
     <string name="settings_privacy_who_companions">De reisgenoten die je aan een reis toevoegt.</string>
     <string name="settings_privacy_who_links">Iedereen met een deellink die je zelf maakt, eventueel met een wachtwoord. Wie daar reageert, geeft een naam op; likes van bezoekers worden onthouden met een willekeurige code in hun eigen browser.</string>
@@ -243,10 +243,11 @@
     <string name="settings_privacy_routes_text">OSRM voor de auto en signal.eu.org voor de trein: de coördinaten van je stops.</string>
     <string name="settings_privacy_no_ads">Geen advertenties, geen analytics en geen tracking. Er wordt niets verkocht of gedeeld met adverteerders.</string>
     <string name="settings_privacy_where">Waar het staat en hoe lang</string>
-    <string name="settings_privacy_where_text">Alles staat op de server van MarkMySteps en gaat er versleuteld (https) naartoe. Je gegevens blijven bewaard zolang je account bestaat.</string>
+    <string name="settings_privacy_where_text">Alles staat op de server waarmee je bent verbonden en gaat er versleuteld (https) naartoe. Je gegevens blijven bewaard zolang je account bestaat.</string>
     <string name="settings_privacy_rights">Je rechten</string>
     <string name="settings_privacy_rights_text">Je mag je gegevens inzien en laten verbeteren: mail daarvoor, het is binnen een maand geregeld. Je account met alles erop verwijder je zelf, onderaan Instellingen › Account. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij de Autoriteit Persoonsgegevens.</string>
     <string name="settings_privacy_mail">Mail Mark Maakt Media</string>
+    <string name="settings_privacy_web">Privacyverklaring op het web</string>
     <plurals name="settings_tracking_buffered">
         <item quantity="one">%1$d punt wacht op netwerk</item>
         <item quantity="other">%1$d punten wachten op netwerk</item>

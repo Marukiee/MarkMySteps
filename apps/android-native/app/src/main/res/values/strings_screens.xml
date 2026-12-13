@@ -224,7 +224,7 @@
     <string name="settings_privacy_notices">Notifications</string>
     <string name="settings_privacy_notices_text">an encrypted identifier of your phone, so it can fetch new notifications.</string>
     <string name="settings_privacy_location">Your location</string>
-    <string name="settings_privacy_location_text">The app only records your location when you turn on tracking for a trip yourself. While that runs, the app takes one reading per interval, even with the screen off, until you turn tracking off again. Your location goes to the MarkMySteps server and nowhere else.</string>
+    <string name="settings_privacy_location_text">The app only records your location when you turn on tracking for a trip yourself. While that runs, the app takes one reading per interval, even with the screen off, until you turn tracking off again. Your location goes to the server you are connected to and nowhere else.</string>
     <string name="settings_privacy_who">Who sees it</string>
     <string name="settings_privacy_who_companions">The travel companions you add to a trip.</string>
     <string name="settings_privacy_who_links">Anyone with a share link you make yourself, optionally with a password. Whoever comments there gives a name; likes from visitors are remembered with a random code in their own browser.</string>
@@ -243,10 +243,11 @@
     <string name="settings_privacy_routes_text">OSRM for the car and signal.eu.org for the train: the coordinates of your stops.</string>
     <string name="settings_privacy_no_ads">No ads, no analytics and no tracking. Nothing is sold or shared with advertisers.</string>
     <string name="settings_privacy_where">Where it\'s kept and for how long</string>
-    <string name="settings_privacy_where_text">Everything is on the MarkMySteps server and travels there encrypted (https). Your data is kept as long as your account exists.</string>
+    <string name="settings_privacy_where_text">Everything is on the server you are connected to and travels there encrypted (https). Your data is kept as long as your account exists.</string>
     <string name="settings_privacy_rights">Your rights</string>
     <string name="settings_privacy_rights_text">You may view your data and have it corrected: send an email for that, it\'s sorted within a month. You remove your account with everything on it yourself, at the bottom of Settings › Account. If you disagree with something, you can file a complaint with the Dutch Data Protection Authority (Autoriteit Persoonsgegevens).</string>
     <string name="settings_privacy_mail">Email Mark Maakt Media</string>
+    <string name="settings_privacy_web">Privacy policy on the web</string>
     <plurals name="settings_tracking_buffered">
         <item quantity="one">%1$d point waiting for network</item>
         <item quantity="other">%1$d points waiting for network</item>

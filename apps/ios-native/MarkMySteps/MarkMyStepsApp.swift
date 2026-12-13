@@ -37,28 +37,42 @@ struct MarkMyStepsApp: App {
 /// Launch arguments for tests and screenshots, e.g. `-page planner -trip georgia -theme dark -shot YES`.
 /// They land in UserDefaults' argument domain, so they never stick.
 enum Launch {
-    private static let defaults = UserDefaults.standard
+    /// Release builds never read launch arguments: every hook below is nil or false there.
+    private static func string(_ key: String) -> String? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: key)
+        #else
+        nil
+        #endif
+    }
+    private static func bool(_ key: String) -> Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: key)
+        #else
+        false
+        #endif
+    }
     /// trips, trip, planner, travellers, settings, login
-    static let page = defaults.string(forKey: "page")
-    static let trip = defaults.string(forKey: "trip")
+    static let page = string("page")
+    static let trip = string("trip")
     /// A settings page to open, by its title in lower case, e.g. "weergave".
-    static let section = defaults.string(forKey: "section")
+    static let section = string("section")
     /// An anchor to scroll to once the page shows: days, planner, add, years.
-    static let scroll = defaults.string(forKey: "scroll")
+    static let scroll = string("scroll")
     /// The login step to show: "code" for the authenticator step.
-    static let step = defaults.string(forKey: "step")
+    static let step = string("step")
     /// Skip entrance animations, so screenshots are stable.
-    static let shot = defaults.bool(forKey: "shot")
+    static let shot = bool("shot")
     /// Open the photo viewer or the full map on the trip page.
-    static let photo = defaults.bool(forKey: "photo")
-    static let map = defaults.bool(forKey: "map")
+    static let photo = bool("photo")
+    static let map = bool("map")
     /// Open a friend's page on Reizigers.
-    static let friend = defaults.string(forKey: "friend")
+    static let friend = string("friend")
     /// Screenshots only: the trip menu acts as on your own server trip (Hernoemen, Verwijderen) on a demo trip.
     /// Nothing can be sent: a demo trip has no server id, and every trip call stops on that.
-    static let menuPreview = defaults.bool(forKey: "menuPreview")
+    static let menuPreview = bool("menuPreview")
     /// Screenshots only: the invitations sheet with your own trips on it. Nothing is sent from it.
-    static let invitePreview = defaults.bool(forKey: "invitePreview")
+    static let invitePreview = bool("invitePreview")
 }
 
 enum AppTab: Hashable {
@@ -173,8 +187,10 @@ struct RootView: View {
             if expired { withAnimation(.smooth(duration: 0.45)) { signedOut = true } }
         }
         .task {
+            #if DEBUG
             if let host = UserDefaults.standard.string(forKey: "nettest") { await Api.netTest(host) }
             if UserDefaults.standard.bool(forKey: "keychaintest") { Keychain.selfTest() }
+            #endif
             // Test mode proves itself at launch: one write that only ever reaches the log, never the server.
             if Api.dryRun { _ = try? await Api.shared.send("POST", "/api/dryrun-probe", body: ["probe": true]) }
         }

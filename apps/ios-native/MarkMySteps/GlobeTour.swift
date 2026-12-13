@@ -502,7 +502,11 @@ final class GlobeMotion {
     private var queue: [String] = []
     var selectedId: String?
     /// Test mode: a trip to pick at start, from the launch argument "globeTrip".
+    #if DEBUG
     static var testPick: String? = UserDefaults.standard.string(forKey: "globeTrip")
+    #else
+    static var testPick: String? { get { nil } set {} }
+    #endif
 
     var glowDist = 0.0
     /// Where the light's tail is, behind the head. When the head waits at a stop the tail keeps going and slides into

@@ -1202,5 +1202,13 @@ private fun PrivacyPage(onBack: () -> Unit) {
             below = Item(Glyphs.send, stringResource(R.string.settings_privacy_mail), "mark@markmaaktmedia.nl", external = true, action = {
                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:mark@markmaaktmedia.nl"))) }; Unit
             }))
+        if (Api.base.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Group(null, listOf(
+                Item(Glyphs.globe, stringResource(R.string.settings_privacy_web), Api.base.trimEnd('/').removePrefix("https://").removePrefix("http://") + "/privacy", external = true, action = {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(Api.base.trimEnd('/') + "/privacy"))) }; Unit
+                }),
+            ))
+        }
     }
 }
