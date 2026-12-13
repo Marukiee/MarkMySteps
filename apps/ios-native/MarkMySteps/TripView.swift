@@ -19,6 +19,8 @@ struct TripView: View {
     @State private var showPeople = Launch.page == "people"
     @State private var showMapStyle = Launch.page == "mapstyle"
     @State private var showSettings = Launch.page == "tripsettings"
+    /// The km page, opened from the kilometres under the cover the way a trip opens from its card (ReachView).
+    @State private var showReach = Launch.page == "reach"
     @State private var viewer: ViewerItem?
     /// The photo the viewer is on, so closing flies back into that one.
     @State private var viewerCurrent = ""
@@ -87,7 +89,7 @@ struct TripView: View {
                 CoverTone(trip: trip) { tone in
                     VStack(spacing: 4) {
                         CoverCard(trip: trip, onPeople: { showPeople = true }, tappable: !trip.isFollowed)
-                        FactsRow(trip: trip, photos: media?.count, tone: tone, stopsKnown: stopsKnown)
+                        FactsRow(trip: trip, photos: media?.count, tone: tone, stopsKnown: stopsKnown, ns: ns, onKm: { showReach = true })
                     }
                 }
                 .plainRow(top: 0)
@@ -221,6 +223,9 @@ struct TripView: View {
         }
         .navigationTitle(trip.title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showReach) {
+            ReachView(trip: trip).navigationTransition(.zoom(sourceID: "reach", in: ns))
+        }
         .toolbar {
             // The name comes into the bar only once the map has scrolled away.
             ToolbarItem(placement: .principal) {
@@ -736,6 +741,9 @@ struct FactsRow: View {
     var photos: Int?
     var tone: Color? = nil
     var stopsKnown = true
+    /// Where the km page grows out of, and what a tap on the kilometres does (the km page, ReachView).
+    var ns: Namespace.ID? = nil
+    var onKm: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.buttonPair) private var buttonPair
     /// The figures picked in trip settings; read here so a new pick shows at once.
@@ -843,6 +851,7 @@ struct FactsRow: View {
                     topLeadingRadius: 6, bottomLeadingRadius: i == 0 ? 24 : 6,
                     bottomTrailingRadius: i == items.count - 1 ? 24 : 6, topTrailingRadius: 6
                 ))
+                .modifier(KmTile(on: item.1 == "kilometer" && item.0 != nil ? onKm : nil, ns: ns))
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -862,6 +871,25 @@ struct FactsRow: View {
                 return
             }
             withAnimation(.smooth(duration: 0.42)) { held = values }
+        }
+    }
+}
+
+/// The kilometres tile opens the km page, growing out of the tile as a trip grows out of its card.
+private struct KmTile: ViewModifier {
+    let on: (() -> Void)?
+    let ns: Namespace.ID?
+
+    func body(content: Content) -> some View {
+        if let on, let ns {
+            content
+                .matchedTransitionSource(id: "reach", in: ns)
+                .contentShape(.rect)
+                .onTapGesture { Haptic.tap(); on() }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Hoe ver dat in één rechte lijn is")
+        } else {
+            content
         }
     }
 }

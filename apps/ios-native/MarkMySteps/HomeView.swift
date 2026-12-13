@@ -14,7 +14,7 @@ struct HomeView: View {
     @State private var inviteBatch: InviteBatch?
     @State private var askedInvites = false
     @State private var path: [String] = {
-        guard let page = Launch.page, ["trip", "planner", "people", "mapstyle", "tripsettings"].contains(page) else { return [] }
+        guard let page = Launch.page, ["trip", "planner", "people", "mapstyle", "tripsettings", "reach"].contains(page) else { return [] }
         let fallback = page == "planner" ? "georgia" : "iceland"
         return [Store.shared.trip(for: Launch.trip ?? fallback, upcoming: page == "planner")?.id].compactMap { $0 }
     }()

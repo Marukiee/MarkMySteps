@@ -52,6 +52,8 @@ enum Launch {
     /// Open the photo viewer or the full map on the trip page.
     static let photo = defaults.bool(forKey: "photo")
     static let map = defaults.bool(forKey: "map")
+    /// The km page (ReachView): `-page reach` opens it on the trip; `-reachKm 100000` pretends the trip was that long.
+    static var reachKm: Int? { let km = defaults.integer(forKey: "reachKm"); return km > 0 ? km : nil }
     /// Open a friend's page on Reizigers.
     static let friend = defaults.string(forKey: "friend")
     /// Screenshots only: the trip menu acts as on your own server trip (Hernoemen, Verwijderen) on a demo trip.

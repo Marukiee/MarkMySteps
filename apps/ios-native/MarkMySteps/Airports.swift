@@ -61,6 +61,12 @@ actor FlightAirports {
         return scored.sorted { $0.1 > $1.1 }.prefix(limit).map(\.0)
     }
 
+    /// Every airport of the given sizes (L large, M medium, S small), for the km page's places.
+    func all(_ sizes: String = "LM") async -> [Airport] {
+        await load()
+        return list.filter { sizes.contains($0.size) }
+    }
+
     /// The airport for a city within about 250 km, a hub counting as closer than it is (web nearestAirport).
     func nearest(_ at: LonLat?) async -> Airport? {
         await load()
