@@ -12,6 +12,7 @@ import { revokeAllSessions } from '../auth/sessions';
 import { coded } from '../common/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { addDays, type FlightEnd, isoDay, LEG_NAMES, PLAN_STOP_SELECT, planTrip } from '../trips/trip-schedule';
+import { trackedLine, type TrackedLineRow, trackedLinesSql, travellerKm } from '../trips/ground-km';
 import { deleteAccount } from './delete-account';
 import { USERNAME_PATTERN } from './dto/profile.dto';
 
@@ -432,24 +433,21 @@ export class UsersService {
       const flown = plan.flights.filter((f) => inside(f.day));
       flights += flown.length;
       for (const flight of flown) {
-        lists.flights.push({ tripId: trip.id, tripTitle: trip.title, ...flight });
+        const { day, stopId, from: out, to: into } = flight;
+        lists.flights.push({ tripId: trip.id, tripTitle: trip.title, day, stopId, from: out, to: into });
       }
       const tripStart = km;
       km += plan.extras.filter((e) => inside(e.day)).reduce((sum, e) => sum + e.km, 0);
 
       // One traveller's line, as on the trip itself (TripsService.getStats):
       // everyone's points in one line zigzag between phones and count double.
-      const [tracked] = await this.prisma.$queryRaw<{ meters: number | null }[]>`
-        SELECT ST_Length(ST_MakeLine(geom ORDER BY "recordedAt")::geography) AS meters
-        FROM location_points
-        WHERE "tripId" = ${trip.id}::uuid
+      // On the ground only, flights left out (ground-km.ts).
+      const lines = await this.prisma.$queryRaw<TrackedLineRow[]>(
+        trackedLinesSql(Prisma.sql`"tripId" = ${trip.id}::uuid
           AND "recordedAt" >= ${new Date(`${from}T00:00:00Z`)}
-          AND "recordedAt" < ${new Date(`${addDays(to, 1)}T00:00:00Z`)}
-        GROUP BY "userId"
-        ORDER BY meters DESC NULLS LAST, "userId"
-        LIMIT 1
-      `;
-      km += (tracked?.meters ?? 0) / 1000;
+          AND "recordedAt" < ${new Date(`${addDays(to, 1)}T00:00:00Z`)}`),
+      );
+      km += travellerKm(lines.map(trackedLine), plan.flights.map((f) => f.path));
       // Often one person takes the pictures for everyone.
       const photos = await this.prisma.mediaRef.count({
         where: {

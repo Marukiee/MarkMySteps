@@ -4,11 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Trip, TripRole } from '@prisma/client';
+import { Prisma, Trip, TripRole } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { airportCoord } from '../common/airports';
 import { isoDay, kmLngLat, LEG_NAMES, PLAN_STOP_SELECT, type PlanStop, planTrip } from './trip-schedule';
+import { type TrackedLine, trackedLine, type TrackedLineRow, trackedLinesSql, travellerKm } from './ground-km';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
 import { coded } from '../common/i18n';
@@ -148,7 +149,7 @@ type RawStop = {
 };
 
 /**
- * A trip's distance as every screen shows it: what was tracked, plus what
+ * A trip's distance as every screen shows it: what was tracked on the ground, plus what
  * tracking never sees, added from the plan (day trips there and back, and a
  * ground leg from or to home typed in by hand, see trip-schedule.ts).
  *
@@ -156,9 +157,12 @@ type RawStop = {
  * trip's distance: a trip nobody tracked, or one that has not started, would
  * read "17 km" for a single day trip.
  */
-export function tripDistanceKm(trackedKm: number, stops: PlanStop[], tripStart: Date): number {
+export function tripDistanceKm(lines: TrackedLine[], stops: PlanStop[], tripStart: Date): number {
+  const plan = planTrip(stops, tripStart);
+  // On the ground only: a flight's jump in the recorded line is left out (ground-km.ts).
+  const trackedKm = travellerKm(lines, plan.flights.map((f) => f.path));
   if (trackedKm <= 0) return 0;
-  const extraKm = planTrip(stops, tripStart).extras.reduce((sum, e) => sum + e.km, 0);
+  const extraKm = plan.extras.reduce((sum, e) => sum + e.km, 0);
   return Math.round(trackedKm + extraKm);
 }
 
@@ -424,17 +428,17 @@ export class TripsService {
     // (Afrikatrip: Marrakesh to Rabat and straight back, twice), which drew a
     // stray line on the globe and counted the stretch double (Mark). The trip
     // page draws each traveller apart and was right all along.
-    const distances = await this.prisma.$queryRaw<{ tripId: string; meters: number | null }[]>`
-      SELECT DISTINCT ON ("tripId") "tripId",
-             ST_Length(ST_MakeLine(geom ORDER BY "recordedAt")::geography) AS meters
-      FROM location_points
-      WHERE "tripId" = ANY(${trips.map((t) => t.id)}::uuid[])
-      GROUP BY "tripId", "userId"
-      ORDER BY "tripId", meters DESC NULLS LAST, "userId"
-    `;
+    const distances = await this.prisma.$queryRaw<TrackedLineRow[]>(
+      trackedLinesSql(Prisma.sql`"tripId" = ANY(${trips.map((t) => t.id)}::uuid[])`),
+    );
     // Tracked kilometres only; the plan's own extras are added once the stops
     // are read below, so the card says what the trip's page says (getStats).
-    const trackedKm = new Map(distances.map((d) => [d.tripId, (d.meters ?? 0) / 1000]));
+    const linesByTrip = new Map<string, TrackedLine[]>();
+    for (const row of distances) {
+      const list = linesByTrip.get(row.tripId) ?? [];
+      list.push(trackedLine(row));
+      linesByTrip.set(row.tripId, list);
+    }
 
     // Simplified tracked route per trip, as GeoJSON, for the globe overview.
     // The tolerance is in degrees: 0.05 is roughly 5 km, between the 0.08 this
@@ -589,7 +593,7 @@ export class TripsService {
     const kmByTrip = new Map(
       trips.map((t) => [
         t.id,
-        tripDistanceKm(trackedKm.get(t.id) ?? 0, rawByTrip.get(t.id) ?? [], t.startDate),
+        tripDistanceKm(linesByTrip.get(t.id) ?? [], rawByTrip.get(t.id) ?? [], t.startDate),
       ]),
     );
 
@@ -728,16 +732,9 @@ export class TripsService {
     const trip = await this.prisma.trip.findUniqueOrThrow({ where: { id: tripId } });
 
     // The same traveller as the trips list and the globe (listForUser).
-    const [distanceRow] = await this.prisma.$queryRaw<{ meters: number | null }[]>`
-      SELECT ST_Length(
-        ST_MakeLine(geom ORDER BY "recordedAt")::geography
-      ) AS meters
-      FROM location_points
-      WHERE "tripId" = ${tripId}::uuid
-      GROUP BY "userId"
-      ORDER BY meters DESC NULLS LAST, "userId"
-      LIMIT 1
-    `;
+    const lines = (
+      await this.prisma.$queryRaw<TrackedLineRow[]>(trackedLinesSql(Prisma.sql`"tripId" = ${tripId}::uuid`))
+    ).map(trackedLine);
 
     const [photoCount, stopCountries, orderedStops] = await Promise.all([
       this.prisma.mediaRef.count({ where: { tripId } }),
@@ -756,7 +753,7 @@ export class TripsService {
       ) + 1;
 
     return {
-      distanceKm: tripDistanceKm((distanceRow?.meters ?? 0) / 1000, orderedStops, trip.startDate),
+      distanceKm: tripDistanceKm(lines, orderedStops, trip.startDate),
       // Home country doesn't count as a "country visited" — a trip that starts
       // and ends in NL isn't a trip to the Netherlands.
       countries: stopCountries

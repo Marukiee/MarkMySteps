@@ -1,5 +1,6 @@
 import type { MediaItem, RouteCollection, Trip, TripMember } from '../api/types';
 import { PlannedStop, haversineKm } from './arc';
+import { groundKm } from './groundKm';
 import { mediaSrc, queryGallery, requestGalleryPermission } from './gallery';
 import { dbAll, dbByTrip, dbDelete, dbDeleteMany, dbGet, dbPut, dbPutMany } from './localDb';
 import { LOCAL_USER, localUser, setLocalName } from './localMode';
@@ -204,18 +205,16 @@ async function trackLine(tripId: string, includePhotos = true): Promise<[number,
   return rows.map((r) => r.c);
 }
 
-async function routeKm(tripId: string): Promise<number> {
+/** The recorded line's kilometres on the ground: a flight's jump is left out (groundKm.ts). */
+async function routeKm(tripId: string, stops: PlannedStop[]): Promise<number> {
   const points = (await dbByTrip<StoredPoint>('points', tripId)).sort((a, b) =>
     a.recordedAt.localeCompare(b.recordedAt),
   );
-  let km = 0;
-  for (let i = 1; i < points.length; i++) {
-    km += haversineKm(
-      [points[i - 1]!.longitude, points[i - 1]!.latitude],
-      [points[i]!.longitude, points[i]!.latitude],
-    );
-  }
-  return km;
+  const fixes = points.map((p) => ({
+    at: new Date(p.recordedAt).getTime(),
+    c: [p.longitude, p.latitude] as [number, number],
+  }));
+  return groundKm(fixes, plannedSegments(stops).flights);
 }
 
 /** Trip dates come from the plan: start plus every night, day trips excluded. */
@@ -294,7 +293,7 @@ async function tripView(trip: StoredTrip, withRoute: boolean): Promise<Trip> {
   return {
     ...base,
     // The plan's extras too, as /stats adds them: card and page say the same.
-    distanceKm: tripKm(await routeKm(trip.id), stops),
+    distanceKm: tripKm(await routeKm(trip.id, stops), stops),
     routePath:
       tracked.length >= 2 ? [tracked] : planned.ground.length > 0 ? planned.ground : undefined,
     flightPath: planned.flights.length > 0 ? planned.flights : undefined,
@@ -395,7 +394,8 @@ route('GET', '/users/:id/stats', async () => {
   const today = new Date().toISOString().slice(0, 10);
 
   for (const trip of trips) {
-    for (const stop of await stopsOf(trip.id)) {
+    const stops = await stopsOf(trip.id);
+    for (const stop of stops) {
       const code = stop.countryCode?.toUpperCase();
       if (code && code !== HOME_COUNTRY) countries.add(code);
       places.add(`${code ?? ''}/${stop.name.trim().toLowerCase()}`);
@@ -406,7 +406,7 @@ route('GET', '/users/:id/stats', async () => {
         (new Date(trip.endDate).getTime() - new Date(trip.startDate).getTime()) / DAY_MS,
       ) + 1;
     if (trip.startDate.slice(0, 10) <= today && trip.endDate.slice(0, 10) >= today) ongoing += 1;
-    distanceKm += await routeKm(trip.id);
+    distanceKm += await routeKm(trip.id, stops);
   }
 
   const media = await dbAll<StoredMedia>('media');
@@ -566,7 +566,7 @@ route('GET', '/trips/:id/stats', async (_req, [id]) => {
     ) + 1;
 
   return {
-    distanceKm: tripKm(await routeKm(trip.id), stops),
+    distanceKm: tripKm(await routeKm(trip.id, stops), stops),
     countries: [
       ...new Set(
         stops

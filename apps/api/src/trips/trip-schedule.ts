@@ -57,6 +57,8 @@ export interface PlanFlight {
   stopId: string;
   from: FlightEnd;
   to: FlightEnd;
+  /** Where it took off and landed, [lng, lat]: a jump in the recorded line between these two was flown. */
+  path: [[number, number], [number, number]];
 }
 
 export interface TripPlan {
@@ -88,6 +90,9 @@ export function addDays(day: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return isoDay(date);
 }
+
+/** An airport as [lng, lat], like a stop: the airport list has them [lat, lng]. */
+const lngLat = (c: [number, number] | null): [number, number] | null => (c ? [c[1], c[0]] : null);
 
 const point = (s: PlanStop): [number, number] | null =>
   s.latitude != null && s.longitude != null ? [s.longitude, s.latitude] : null;
@@ -125,8 +130,8 @@ export function planTrip(stops: PlanStop[], tripStart: Date): TripPlan {
   let prev: [number, number] | null = null;
   let prevEnd: FlightEnd | null = null;
   for (const stop of route) {
-    const dep = airportCoord(stop.fromAirport);
-    const arr = airportCoord(stop.toAirport);
+    const dep = lngLat(airportCoord(stop.fromAirport));
+    const arr = lngLat(airportCoord(stop.toAirport));
     const city = point(stop);
     const from = dep ?? prev;
     const to = arr ?? city;
@@ -143,6 +148,7 @@ export function planTrip(stops: PlanStop[], tripStart: Date): TripPlan {
           ? { name: null, airport: stop.fromAirport, countryCode: null }
           : prevEnd ?? { name: null, airport: null, countryCode: null },
         to: here,
+        path: [from, to],
       });
     }
     prev = to ?? city ?? prev;
