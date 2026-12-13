@@ -82,8 +82,13 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       de cirkel van alles op die afstand. Vlag in het paneel, steden op de
       cirkel aantikken, de kaart rond de wereld vegen, Amsterdam altijd boven
       zijn bolletje, labels houden hun kant. Terug zonder haperen (99e
-      percentiel 34 ms). Android gebouwd en nagelopen; iPhone en web
-      geschreven, nog bouwen en nalopen na de modeltest van de lokale AI.
+      percentiel 34 ms). Android, iPhone en web gebouwd en nagelopen
+      (openen, stad aantikken, vegen, terug, donker, 100.000 km). iPhone:
+      tabbalk weg op de km-pagina, kaart staat er meteen bij het inzoomen.
+- [x] Vlaggen op de iPhone (13 dec): zo'n honderd vlaggen tekenden
+      verkeerd of leeg (China zonder sterren, Tanzania, Japan,
+      Zuid-Afrika, EU). tools/ios-svg-fix.py zet ze om naar gewone vormen.
+      China heet nu overal China, niet "China, vasteland".
 - [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
       Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
       eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar
