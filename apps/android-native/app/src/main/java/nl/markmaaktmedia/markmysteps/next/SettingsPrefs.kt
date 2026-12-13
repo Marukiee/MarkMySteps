@@ -35,6 +35,11 @@ object Airports {
         android.os.Handler(android.os.Looper.getMainLooper()).post { ready = true; AirportPref.refresh() }
     }
 
+    /** The nearest airport of the sizes given (L, M, S) to a place, with its distance in km. */
+    fun nearest(lon: Double, lat: Double, sizes: String = "LM"): Pair<Airport, Double>? =
+        list.filter { it.size in sizes }.minByOrNull { angle(lon to lat, it.lon to it.lat) }
+            ?.let { it to angle(lon to lat, it.lon to it.lat) * Math.PI / 180.0 * 6371.0 }
+
     /** On the main thread: reads the list if it is not there yet and marks it ready at once. */
     @Synchronized fun loadNow(context: android.content.Context) { load(context); ready = true; AirportPref.refresh() }
 

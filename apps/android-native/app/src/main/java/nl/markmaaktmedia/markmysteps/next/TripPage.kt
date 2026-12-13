@@ -1,5 +1,7 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
@@ -142,6 +144,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     androidx.compose.runtime.LaunchedEffect(Unit) { if (Data.peopleFor == base.id) Data.peopleFor = null }
     // The photo book or the summary over the page (PhotoBook.kt, Summary.kt), from the people sheet.
     var extra by remember { androidx.compose.runtime.mutableStateOf(startExtra?.takeIf { it == "book" || it == "summary" || it == "posters" }) }
+    // The kilometre tile opened into the straight line round the globe (Reach.kt).
+    var reach by remember { androidx.compose.runtime.mutableStateOf<ReachOpen?>(null) }
     var fromPeople by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var bigMap by remember { androidx.compose.runtime.mutableStateOf(false) }
     // The big map is full screen: the navigation bar on "Altijd" stays away from it (AppCore.kt).
@@ -359,7 +363,15 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(cs.outlineVariant))
                 CoverCard(trip, photos = media?.size, modifier = Modifier.padding(top = 14.dp), onPeople = if (trip.remoteId != null && !following) ({ people = true }) else null)
-                Facts(trip, Modifier.padding(top = 4.dp), photos = media?.size, stopsKnown = base.remoteId == null || trip !== base)
+                Facts(
+                    trip, Modifier.padding(top = 4.dp), photos = media?.size, stopsKnown = base.remoteId == null || trip !== base,
+                    onFact = { label, value, at, tile, ink ->
+                        if (label == Lang.text(R.string.summary_fact_km)) {
+                            Airports.loadNow(context)
+                            reachPlan(trip)?.let { reach = ReachOpen(it, at, tile, ink, value) }
+                        }
+                    },
+                )
 
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                     listOf(stringResource(R.string.trip_tab_timeline), stringResource(R.string.trip_tab_planner)).forEachIndexed { i, label ->
@@ -616,6 +628,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
         }
 
         TripExtras(trip, dark, extra, onClose = { extra = null })
+        reach?.let { r -> ReachView(trip, r.plan, r.at, r.tile, r.ink, r.value, dark, onClose = { reach = null }) }
     }
     }) {
         TripSettingsPage(
@@ -731,7 +744,11 @@ private fun CoverCard(trip: Trip, photos: Int?, modifier: Modifier = Modifier, o
 
 /** Days, distance, stops and photos as one connected slab. */
 @Composable
-private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null, stopsKnown: Boolean = true) {
+private fun Facts(
+    trip: Trip, modifier: Modifier = Modifier, photos: Int? = null, stopsKnown: Boolean = true,
+    /** A tap on a figure: its label, its number, where the tile is (root coordinates) and its colours. */
+    onFact: ((label: String, value: String, at: androidx.compose.ui.geometry.Rect, tile: Color, ink: Color) -> Unit)? = null,
+) {
     val items = chosenFacts(trip, photos, stopsKnown) ?: factsOf(trip, photos, stopsKnown)
     // What this page counted, kept for the next time it opens, so its figures stand right from the first frame.
     androidx.compose.runtime.LaunchedEffect(trip.id, stopsKnown, trip.stops, photos) {
@@ -764,8 +781,13 @@ private fun Facts(trip: Trip, modifier: Modifier = Modifier, photos: Int? = null
                 topStart = 6.dp, topEnd = 6.dp,
                 bottomStart = if (i == 0) 24.dp else 6.dp, bottomEnd = if (i == lastIndex) 24.dp else 6.dp,
             )
+            var at by remember(label) { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
             Column(
-                Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f).clip(shape).background(tile).padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f)
+                    .onGloballyPositioned { at = it.boundsInRoot() }
+                    .clip(shape).background(tile)
+                    .then(if (onFact != null && value != null) Modifier.dip { onFact(label, value, at, tile, ink) } else Modifier)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 // A value not known yet is simply empty space of the number's exact height (no grey block for a
                 // split second), so the tile keeps its size; the number is there the moment it is known.
@@ -848,3 +870,6 @@ object FactsMemory {
         e.apply()
     }
 }
+
+/** An opened kilometre tile: the plan, where the tile was and how it looked. */
+private class ReachOpen(val plan: ReachPlan, val at: androidx.compose.ui.geometry.Rect, val tile: Color, val ink: Color, val value: String)

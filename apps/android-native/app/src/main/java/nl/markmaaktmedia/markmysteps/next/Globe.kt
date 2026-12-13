@@ -109,12 +109,12 @@ import kotlin.math.sqrt
  */
 
 /** A land ring with the cap around it, so rings on the far side are skipped unprojected. */
-private class LandRing(val pts: DoubleArray, val vx: Double, val vy: Double, val vz: Double, val minDot: Double, val reach: Double, val xyz: FloatArray)
+internal class LandRing(val pts: DoubleArray, val vx: Double, val vy: Double, val vz: Double, val minDot: Double, val reach: Double, val xyz: FloatArray)
 
 private val landCache = HashMap<String, List<LandRing>>()
 
 // Read from a background thread too (the fine coast of a close look), so one at a time.
-private fun land(context: Context, file: String): List<LandRing> = synchronized(landCache) { landCache.getOrPut(file) {
+internal fun land(context: Context, file: String): List<LandRing> = synchronized(landCache) { landCache.getOrPut(file) {
     val text = context.assets.open(file).bufferedReader().use { it.readText() }
     val rings = JSONArray(text)
     List(rings.length()) { i -> landRing(rings.getJSONArray(i)) }
@@ -506,7 +506,7 @@ private fun buildScene(trips: List<Trip>, dark: Boolean): GlobeScene {
 }
 
 /** Strokes and paths made once per density, reused every frame. */
-private class Pens(d: Float, routeWidth: Float) {
+internal class Pens(d: Float, routeWidth: Float) {
     val land = Path().apply { fillType = PathFillType.EvenOdd }
     val path = Path()
     var scratch = FloatArray(4096)
@@ -1105,7 +1105,7 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
     }
 }
 
-private fun DrawScope.drawLand(rings: List<LandRing>, proj: Ortho, color: Color, pens: Pens) {
+internal fun DrawScope.drawLand(rings: List<LandRing>, proj: Ortho, color: Color, pens: Pens) {
     val path = pens.land
     path.rewind()
     path.fillType = PathFillType.EvenOdd
