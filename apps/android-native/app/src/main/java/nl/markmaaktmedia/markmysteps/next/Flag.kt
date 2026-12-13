@@ -49,6 +49,8 @@ fun FlagIcon(flag: String?, height: Dp, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { height.roundToPx() }.coerceAtLeast(8)
     val key = "$code/$px"
     val bitmap by produceState(cache.get(key), key) {
+        // A new flag in the same place: the state still held the old one, so it never loaded (the km page's places).
+        value = cache.get(key)
         if (value == null && code != null) value = withContext(Dispatchers.IO) {
             runCatching {
                 val svg = SVG.getFromAsset(context.assets, "flags/$code.svg")

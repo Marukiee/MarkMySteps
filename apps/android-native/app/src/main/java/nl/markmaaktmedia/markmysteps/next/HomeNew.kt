@@ -235,6 +235,11 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         var page by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(when (startPage) { "settings" -> 2; "travellers" -> 1; else -> 0 }) }
         // A trip you are not on (ask to look along), or a share link that is not one of your trips: pages of their own.
         var outside by remember { mutableStateOf(if (previews.access) "access:preview" else null) }
+        // How far a trip went in one straight line (Reach.kt): a page over that trip, opened and closed like a trip. A layer
+        // over the trip rather than a page of its own: as its own page, closing it built the trip again and stuttered (Mark).
+        var reachOf by remember { mutableStateOf<String?>(null) }
+        val startReach = remember { mutableStateOf(startPage == "reach") }
+        LaunchedEffect(open?.id) { if (startReach.value && open != null) { reachOf = open?.id; startReach.value = false } }
         /** A trip by its id: yours opens, anyone else's asks to look along. */
         fun openTripId(id: String) {
             val mine = Data.all.firstOrNull { it.id == id || it.remoteId == id } ?: Data.find(id)
@@ -364,7 +369,11 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                     holder.SaveableStateProvider(key) {
                         val trip = Data.find(key)
                         when {
-                            trip != null -> TripPage(trip, dark, onBack = { open = null }, startExtra = startPage)
+                            trip != null -> SharedAxisOver(
+                                open = reachOf == key, onClose = { reachOf = null },
+                                under = { TripPage(trip, dark, onBack = { open = null }, startExtra = startPage, onReach = { reachOf = key }) },
+                                over = { ReachPage(trip, dark, onBack = { reachOf = null }) },
+                            )
                             key.startsWith("access:") -> TripAccessPage(key.removePrefix("access:"), onBack = { outside = null }, onOpenTrip = { id -> openTripId(id) })
                             key.startsWith("follow:") -> FollowLink.parse(key.removePrefix("follow:"))?.let { link ->
                                 FollowFlowPage(link, onBack = { outside = null }, onOpenTrip = { t -> outside = null; open = t })
@@ -388,7 +397,8 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                 // Weergave it stays on the trip page too, but never over something full screen (AppCore.kt).
                 visible = if (AppPrefs.navBarAlways) Chrome.immersive == 0 else Data.find(pages.targetState) == null && Data.find(pages.currentState) == null &&
                     !pages.targetState.startsWith("access:") && !pages.currentState.startsWith("access:") &&
-                    !pages.targetState.startsWith("follow:") && !pages.currentState.startsWith("follow:"),
+                    !pages.targetState.startsWith("follow:") && !pages.currentState.startsWith("follow:") &&
+                    reachOf == null,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec()),
                 exit = slideOutVertically(motion.fastSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec()),
@@ -440,6 +450,49 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
 
 private const val SharedAxisMillis = 350
 private val Emphasized = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/**
+ * A page over another one, opened and closed exactly as the pages above (the same shared axis, the same predictive
+ * back), while the page under it stays as it was: no rebuilding it on the way back. One seekable transition, as there.
+ */
+@Composable
+private fun SharedAxisOver(open: Boolean, onClose: () -> Unit, under: @Composable () -> Unit, over: @Composable () -> Unit) {
+    val state = remember { androidx.compose.animation.core.SeekableTransitionState(open) }
+    LaunchedEffect(open) { if (state.targetState != open) state.animateTo(open) }
+    androidx.activity.compose.PredictiveBackHandler(enabled = open) { events ->
+        try {
+            events.collect { e -> state.seekTo(e.progress, false) }
+            state.animateTo(false)
+            onClose()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { state.snapTo(true) }
+            throw e
+        }
+    }
+    val transition = androidx.compose.animation.core.rememberTransition(state, label = "over")
+    // 0 the page under, 1 the page over it; linear, so seeking and playing map one to one onto the curves below.
+    val t by transition.animateFloat({ androidx.compose.animation.core.tween(SharedAxisMillis, easing = androidx.compose.animation.core.LinearEasing) }, label = "t") { if (it) 1f else 0f }
+    val back = transition.currentState && !transition.targetState
+    val e = Emphasized.transform(t)
+    val b = 1f - t
+    val eb = Emphasized.transform(b)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                if (back) { translationX = -size.width / 3f * (1f - eb); alpha = eb }
+                else { translationX = -size.width / 3f * e; scaleX = 1f - 0.08f * e; scaleY = scaleX; alpha = if (t >= 1f) 0f else 1f }
+            },
+        ) { under() }
+        if (t > 0f || transition.targetState) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    if (back) { translationX = size.width * b * b * b; scaleX = 1f - 0.15f * eb; scaleY = scaleX }
+                    else { translationX = size.width / 3f * (1f - e); alpha = e }
+                }.background(MaterialTheme.colorScheme.background),
+            ) { over() }
+        }
+    }
+}
 
 @Composable
 private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -> Unit, onProfile: () -> Unit = {}, onPeople: (Trip) -> Unit = {}, tempPassword: Boolean = false, onFollow: (FollowLink) -> Unit = {}) {

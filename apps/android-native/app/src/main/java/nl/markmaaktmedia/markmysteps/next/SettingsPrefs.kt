@@ -36,6 +36,9 @@ object Airports {
     }
 
     /** The nearest airport of the sizes given (L, M, S) to a place, with its distance in km. */
+    /** The airports of these sizes (L, M, S), for places to name. */
+    fun all(sizes: String = "LM"): List<Airport> = list.filter { it.size in sizes }
+
     fun nearest(lon: Double, lat: Double, sizes: String = "LM"): Pair<Airport, Double>? =
         list.filter { it.size in sizes }.minByOrNull { angle(lon to lat, it.lon to it.lat) }
             ?.let { it to angle(lon to lat, it.lon to it.lat) * Math.PI / 180.0 * 6371.0 }

@@ -1,7 +1,5 @@
 package nl.markmaaktmedia.markmysteps.next
 
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
@@ -101,7 +99,7 @@ private fun Modifier.press(onClick: () -> Unit = {}): Modifier = composed {
  * a deep ink of the same hue, so its bar, buttons, figures and chips all belong to the photo.
  */
 @Composable
-fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? = null) {
+fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? = null, onReach: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val (t, i) = Vibe.pair(Vibe.toneOf(coverTone(base), base.color), cs.background.luminance() < 0.5f)
     val tint by androidx.compose.animation.animateColorAsState(t, MaterialTheme.motionScheme.slowEffectsSpec(), label = "coverTint")
@@ -109,11 +107,11 @@ fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? 
     MaterialTheme(
         colorScheme = cs.copy(primaryContainer = tint, onPrimaryContainer = ink),
         typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = MaterialTheme.motionScheme,
-    ) { TripPageBody(base, dark, onBack, startExtra) }
+    ) { TripPageBody(base, dark, onBack, startExtra, onReach) }
 }
 
 @Composable
-private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? = null) {
+private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? = null, onReach: (() -> Unit)? = null) {
     val haptics = rememberHaptics()
     val cs = MaterialTheme.colorScheme
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -144,8 +142,6 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     androidx.compose.runtime.LaunchedEffect(Unit) { if (Data.peopleFor == base.id) Data.peopleFor = null }
     // The photo book or the summary over the page (PhotoBook.kt, Summary.kt), from the people sheet.
     var extra by remember { androidx.compose.runtime.mutableStateOf(startExtra?.takeIf { it == "book" || it == "summary" || it == "posters" }) }
-    // The kilometre tile opened into the straight line round the globe (Reach.kt).
-    var reach by remember { androidx.compose.runtime.mutableStateOf<ReachOpen?>(null) }
     var fromPeople by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var bigMap by remember { androidx.compose.runtime.mutableStateOf(false) }
     // The big map is full screen: the navigation bar on "Altijd" stays away from it (AppCore.kt).
@@ -365,12 +361,9 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 CoverCard(trip, photos = media?.size, modifier = Modifier.padding(top = 14.dp), onPeople = if (trip.remoteId != null && !following) ({ people = true }) else null)
                 Facts(
                     trip, Modifier.padding(top = 4.dp), photos = media?.size, stopsKnown = base.remoteId == null || trip !== base,
-                    onFact = { label, value, at, tile, ink ->
-                        if (label == Lang.text(R.string.summary_fact_km)) {
-                            Airports.loadNow(context)
-                            reachPlan(trip)?.let { reach = ReachOpen(it, at, tile, ink, value) }
-                        }
-                    },
+                    // The kilometres open how far that would have been in one straight line (Reach.kt).
+                    // From the home page it is a page of its own, opened and closed the way a trip is.
+                    onFact = { label -> if (label == Lang.text(R.string.summary_fact_km)) onReach?.invoke() ?: run { extra = "reach" } },
                 )
 
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -628,7 +621,6 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
         }
 
         TripExtras(trip, dark, extra, onClose = { extra = null })
-        reach?.let { r -> ReachView(trip, r.plan, r.at, r.tile, r.ink, r.value, dark, onClose = { reach = null }) }
     }
     }) {
         TripSettingsPage(
@@ -746,8 +738,8 @@ private fun CoverCard(trip: Trip, photos: Int?, modifier: Modifier = Modifier, o
 @Composable
 private fun Facts(
     trip: Trip, modifier: Modifier = Modifier, photos: Int? = null, stopsKnown: Boolean = true,
-    /** A tap on a figure: its label, its number, where the tile is (root coordinates) and its colours. */
-    onFact: ((label: String, value: String, at: androidx.compose.ui.geometry.Rect, tile: Color, ink: Color) -> Unit)? = null,
+    /** A tap on a figure, by its label. */
+    onFact: ((label: String) -> Unit)? = null,
 ) {
     val items = chosenFacts(trip, photos, stopsKnown) ?: factsOf(trip, photos, stopsKnown)
     // What this page counted, kept for the next time it opens, so its figures stand right from the first frame.
@@ -781,12 +773,10 @@ private fun Facts(
                 topStart = 6.dp, topEnd = 6.dp,
                 bottomStart = if (i == 0) 24.dp else 6.dp, bottomEnd = if (i == lastIndex) 24.dp else 6.dp,
             )
-            var at by remember(label) { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
             Column(
                 Modifier.weight(if (i == 0 && trip.startsInDays != null) 1.5f else 1f)
-                    .onGloballyPositioned { at = it.boundsInRoot() }
                     .clip(shape).background(tile)
-                    .then(if (onFact != null && value != null) Modifier.dip { onFact(label, value, at, tile, ink) } else Modifier)
+                    .then(if (onFact != null && value != null) Modifier.dip { onFact(label) } else Modifier)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 // A value not known yet is simply empty space of the number's exact height (no grey block for a
@@ -870,6 +860,3 @@ object FactsMemory {
         e.apply()
     }
 }
-
-/** An opened kilometre tile: the plan, where the tile was and how it looked. */
-private class ReachOpen(val plan: ReachPlan, val at: androidx.compose.ui.geometry.Rect, val tile: Color, val ink: Color, val value: String)

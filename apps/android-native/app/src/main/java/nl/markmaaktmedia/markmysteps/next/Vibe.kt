@@ -49,9 +49,12 @@ object Vibe {
     }
 }
 
-/** The warm, soft shadow that lifts a cream button off the map (Mark's choice D, as on the web). */
+/**
+ * The warm, soft shadow that lifts a cream button off the map (Mark's choice D, as on the web). Lighter since
+ * December 2026: at 7 dp it was heavy, and round the single back button it read as a darker colour (Mark).
+ */
 fun Modifier.mapLift(shape: Shape, dark: Boolean = false, lift: Float = 1f): Modifier =
-    if (dark || lift <= 0.01f) this else shadow(7.dp * lift, shape, clip = false, ambientColor = Color(0xFF46301A), spotColor = Color(0xFF46301A))
+    if (dark || lift <= 0.01f) this else shadow(4.dp * lift, shape, clip = false, ambientColor = Color(0xA646301A), spotColor = Color(0xA646301A))
 
 /**
  * Round icon buttons and the chips beside them (back, close, bell, edit, a page's own actions): the app's lively

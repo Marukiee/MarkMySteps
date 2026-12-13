@@ -1,18 +1,24 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,8 +26,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -37,24 +44,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -65,36 +70,53 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 
 /*
- * How far the trip would have taken you in one straight line (Mark, December 2026): a tap on the kilometres
- * under the cover opens the tile into a globe. The trip's own route straightens out, point by point, into one
- * great circle from where it started, heading for the place furthest from there, exactly as long as the number on
- * the tile. Then that line sweeps round once, like the hand of a clock, and its tip draws the circle of every
- * place the same distance could have reached; where the line ends gets its name.
+ * How far the trip would have taken you in one straight line (Mark, December 2026). A tap on the kilometres under
+ * the cover opens this page the way any page opens. The trip's own route straightens out into one great circle from
+ * where it started, toward the place furthest from there and exactly as long as the trip; the map zooms out; then
+ * the line sweeps round once like the leg of a pair of compasses and its tip draws the circle of every place the
+ * same distance could have reached. Well-known cities close to that circle get a label.
  *
- * Drawn on the app's own globe (Globe.kt), not on the map: MapLibre has no globe on Android, and a circle of
- * thousands of kilometres does not close on a flat map. Centred on the start, a great circle through it is a
- * straight line and the circle round it a true circle, so the picture reads at a glance.
+ * On a flat map, like the trip's own: on a globe a circle of thousands of kilometres hugs the edge and looks like
+ * nearly the whole earth (Mark). Drawn here rather than with MapLibre, so line, circle and camera move as one.
+ * Longer than half the earth round, every place is in reach: then the line simply goes round, lap after lap.
  */
 
 private const val EARTH_KM = 6371.0
+private const val ROUND_KM = 40075.0
 private const val DEG = PI / 180.0
+private const val MAX_LAT = 85.0
+/** Lines stop short of the poles, where a flat map stretches them out of all proportion. */
+private val PEN_Y = mercY(84.0)
+private val TOP_Y = mercY(MAX_LAT)
 private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val Standard = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+
+/** Test only (dry run): pretend the trip was this many kilometres, to see a long or short one. */
+internal object ReachDebug { var km: Int? = null }
+
+/** A place on the circle: its name, where the line would end there, the way to it, its flag and the line under it. */
+internal class ReachSpot(val name: String, val at: LonLat, val bearing: Double, val code: String?, val sub: String?)
 
 /** What the straight line works out to, for one trip. */
 internal class ReachPlan(
@@ -104,18 +126,29 @@ internal class ReachPlan(
     val bearing: Double,
     /** The line's length as an angle on the globe, in radians. */
     val theta: Double,
-    val route: List<LonLat>,
-    /** For each route point, how far along the trip it lies (0 to 1): where it lands on the straight line. */
-    val along: DoubleArray,
+    /** The route, evenly spaced, and where each of its points lands on the straight line. */
+    val from: List<LonLat>,
+    val to: List<LonLat>,
     val end: LonLat,
     val startName: String?,
-    /** The city the line ends at, or null out at sea. */
-    val endName: String?,
-    val endCountry: String?,
-    /** Out at sea: the nearest city and how far it is. */
-    val nearCity: String?,
-    val nearKm: Int?,
-)
+    /** Where the line ends: a city, a country or a sea, and under it how far that is from a city people know. */
+    val endTitle: String,
+    val endSub: String?,
+    /** The country the line ends in, for its flag. */
+    val endCode: String?,
+    /** Well-known cities about as far from the start as the line is long, on the circle in their direction. */
+    val cities: List<ReachSpot>,
+) {
+    /** Where the line ends first, then the cities: tapping one turns the line to it. */
+    val spots: List<ReachSpot> get() = listOf(ReachSpot(endTitle, end, bearing, endCode, endSub)) + cities
+    /** Past half the earth round, the circle is everything: no circle, the line goes round instead. */
+    val everywhere get() = theta >= PI
+    val laps get() = km / ROUND_KM
+    /** Round the world: a dot runs the line, a little longer for more laps. */
+    val runSeconds get() = (laps * 1.2).coerceIn(1.5, 4.0).toFloat()
+    /** When the map gets to where the line ends (seconds into the story). */
+    val endAt get() = if (everywhere) 1.95f + runSeconds else 3.45f
+}
 
 internal fun destination(from: LonLat, bearingDeg: Double, theta: Double): LonLat {
     val l1 = from.first * DEG
@@ -123,7 +156,7 @@ internal fun destination(from: LonLat, bearingDeg: Double, theta: Double): LonLa
     val b = bearingDeg * DEG
     val p2 = asin((sin(p1) * cos(theta) + cos(p1) * sin(theta) * cos(b)).coerceIn(-1.0, 1.0))
     val l2 = l1 + atan2(sin(b) * sin(theta) * cos(p1), cos(theta) - sin(p1) * sin(p2))
-    return ((l2 / DEG + 540.0) % 360.0 - 180.0) to p2 / DEG
+    return wrap180(l2 / DEG) to p2 / DEG
 }
 
 internal fun bearingTo(a: LonLat, b: LonLat): Double {
@@ -131,6 +164,13 @@ internal fun bearingTo(a: LonLat, b: LonLat): Double {
     val p2 = b.second * DEG
     val dl = (b.first - a.first) * DEG
     return atan2(sin(dl) * cos(p2), cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)) / DEG
+}
+
+private fun wrap180(d: Double): Double = ((d % 360.0) + 540.0) % 360.0 - 180.0
+
+private fun mercY(lat: Double): Double {
+    val f = lat.coerceIn(-MAX_LAT, MAX_LAT) * DEG
+    return ln(tan(PI / 4 + f / 2)) / (2 * PI)
 }
 
 private fun unit(p: LonLat): DoubleArray {
@@ -158,281 +198,636 @@ private fun slerp(a: DoubleArray, b: DoubleArray, t: Double): DoubleArray {
     return doubleArrayOf(k1 * a[0] + k2 * b[0], k1 * a[1] + k2 * b[1], k1 * a[2] + k2 * b[2])
 }
 
-private fun countryOf(code: String): String = java.util.Locale("", code.uppercase()).getDisplayCountry(Lang.locale).ifBlank { code.uppercase() }
+private fun kmBetween(a: LonLat, b: LonLat) = angle(a, b) * DEG * EARTH_KM
+
+private fun groupKm(km: Double) = "%,d".format(Lang.locale, ((km / 10).roundToInt() * 10))
+
+/*
+ * Cities people know, to name the places near the circle and where the line ends. Airports are too many and too
+ * small for that ("Cat Hill"), so a short list by hand: name, latitude, longitude.
+ */
+private val Known: List<Pair<String, LonLat>> by lazy {
+    """
+    Londen|51.507|-0.128;Parijs|48.857|2.352;Madrid|40.417|-3.704;Lissabon|38.722|-9.139;Rome|41.902|12.496;Berlijn|52.520|13.405
+    Wenen|48.208|16.373;Praag|50.075|14.438;Warschau|52.230|21.012;Stockholm|59.329|18.069;Oslo|59.914|10.752;Kopenhagen|55.676|12.568
+    Helsinki|60.170|24.938;Dublin|53.350|-6.260;Edinburgh|55.953|-3.189;Reykjavik|64.147|-21.943;Athene|37.984|23.728;Istanbul|41.008|28.978
+    Boedapest|47.498|19.040;Boekarest|44.427|26.103;Kyiv|50.450|30.523;Moskou|55.756|37.617;Sint-Petersburg|59.931|30.360;Barcelona|41.385|2.173
+    Milaan|45.464|9.190;Amsterdam|52.370|4.895;Brussel|50.850|4.352;Zürich|47.377|8.541;Sevilla|37.389|-5.984;Murmansk|68.970|33.075
+    Tromsø|69.649|18.956;Marrakesh|31.630|-7.990;Casablanca|33.573|-7.590;Tunis|36.806|10.181;Algiers|36.754|3.059;Caïro|30.044|31.236
+    Dakar|14.716|-17.467;Accra|5.604|-0.187;Lagos|6.524|3.379;Kinshasa|-4.441|15.266;Luanda|-8.839|13.289;Nairobi|-1.292|36.822
+    Addis Abeba|9.030|38.740;Kampala|0.348|32.582;Dar es Salaam|-6.792|39.208;Zanzibar|-6.165|39.199;Johannesburg|-26.204|28.047
+    Kaapstad|-33.925|18.424;Windhoek|-22.560|17.066;Antananarivo|-18.879|47.508;Khartoem|15.501|32.560;Timboektoe|16.766|-3.003
+    Praia|14.933|-23.513;Las Palmas|28.124|-15.430;Port Louis|-20.161|57.499;Harare|-17.829|31.052;Maputo|-25.969|32.573
+    Jeruzalem|31.769|35.216;Beiroet|33.894|35.502;Riyad|24.713|46.675;Dubai|25.205|55.271;Doha|25.285|51.531;Teheran|35.689|51.389
+    Bagdad|33.315|44.366;Bakoe|40.409|49.867;Tbilisi|41.715|44.827;Tasjkent|41.299|69.240;Almaty|43.222|76.851;Kabul|34.555|69.207
+    Karachi|24.861|67.010;Delhi|28.614|77.209;Mumbai|19.076|72.878;Bangalore|12.972|77.595;Chennai|13.083|80.270;Kolkata|22.573|88.364
+    Colombo|6.927|79.861;Malé|4.175|73.509;Kathmandu|27.717|85.324;Dhaka|23.810|90.413;Bangkok|13.756|100.502;Hanoi|21.028|105.854
+    Ho Chi Minhstad|10.823|106.630;Kuala Lumpur|3.139|101.687;Singapore|1.352|103.820;Jakarta|-6.209|106.846;Bali|-8.650|115.217
+    Manilla|14.600|120.984;Hongkong|22.320|114.170;Taipei|25.033|121.565;Shanghai|31.230|121.474;Peking|39.904|116.407;Seoul|37.567|126.978
+    Tokio|35.676|139.650;Ulaanbaatar|47.886|106.906;Novosibirsk|55.008|82.935;Irkoetsk|52.287|104.305;Jakoetsk|62.035|129.676
+    Vladivostok|43.115|131.886;Jekaterinenburg|56.838|60.597;Lhasa|29.652|91.172;Chengdu|30.573|104.066;Perth|-31.950|115.860
+    Darwin|-12.463|130.842;Sydney|-33.869|151.209;Melbourne|-37.814|144.963;Brisbane|-27.470|153.026;Auckland|-36.848|174.763
+    Christchurch|-43.532|172.636;Port Moresby|-9.443|147.180;Fiji|-18.124|178.450;Tahiti|-17.535|-149.570;Honolulu|21.307|-157.858
+    Guam|13.444|144.794;New York|40.713|-74.006;Washington|38.907|-77.037;Boston|42.360|-71.059;Chicago|41.878|-87.630
+    Toronto|43.653|-79.383;Montreal|45.502|-73.567;Atlanta|33.749|-84.388;Miami|25.762|-80.192;Houston|29.760|-95.370
+    Dallas|32.777|-96.797;Denver|39.739|-104.990;Las Vegas|36.170|-115.140;Los Angeles|34.052|-118.244;San Francisco|37.775|-122.419
+    Seattle|47.606|-122.332;Vancouver|49.283|-123.121;Calgary|51.045|-114.072;Anchorage|61.218|-149.900;Mexico-Stad|19.433|-99.133
+    Cancún|21.162|-86.851;Havana|23.114|-82.367;Curaçao|12.110|-68.932;Panama-Stad|8.983|-79.517;Bogotá|4.711|-74.072
+    Caracas|10.481|-66.904;Quito|-0.180|-78.468;Lima|-12.046|-77.043;La Paz|-16.490|-68.119;Santiago|-33.449|-70.669
+    Buenos Aires|-34.604|-58.382;Montevideo|-34.901|-56.164;São Paulo|-23.551|-46.633;Rio de Janeiro|-22.907|-43.173
+    Salvador|-12.978|-38.501;Recife|-8.048|-34.877;Manaus|-3.119|-60.022;Paramaribo|5.852|-55.204;Nuuk|64.181|-51.694
+    Ushuaia|-54.801|-68.303;Paaseiland|-27.113|-109.350;Bermuda|32.299|-64.790;Azoren|37.741|-25.676;Longyearbyen|78.223|15.627
+    Iqaluit|63.749|-68.522;New Orleans|29.951|-90.072;Halifax|44.649|-63.575;St. John's|47.562|-52.713;Kaapverdië|16.000|-24.000
+    """.trimIndent().split(';', '\n').mapNotNull { e ->
+        val f = e.trim().split('|')
+        if (f.size != 3) null else f[0] to (f[2].toDouble() to f[1].toDouble())
+    }
+}
+
+/** Seas by rough boxes: enough to say where out on the water a line ends. */
+private fun seaAt(lon: Double, lat: Double): String {
+    val atlanticWest = when { lat < -55 -> -65.0; lat < 8 -> -70.0; lat < 18 -> -84.0; lat < 31 -> -98.0; else -> -100.0 }
+    return when {
+        lat > 66 -> "Noordelijke IJszee"
+        lat < -60 -> "Zuidelijke Oceaan"
+        lat in 30.0..46.0 && lon in -6.0..36.5 -> "Middellandse Zee"
+        lat in 40.5..47.0 && lon in 27.0..42.0 -> "Zwarte Zee"
+        lat in 53.5..66.0 && lon in 9.5..30.5 -> "Oostzee"
+        lat in 51.0..61.0 && lon in -4.0..9.5 -> "Noordzee"
+        lat in 18.0..31.0 && lon in -98.0..-81.0 -> "Golf van Mexico"
+        lat in 8.0..18.0 && lon in atlanticWest..-60.0 -> "Caribische Zee"
+        lat in 12.0..30.0 && lon in 32.0..43.5 -> "Rode Zee"
+        lat in 24.0..30.5 && lon in 47.5..56.5 -> "Perzische Golf"
+        lon in atlanticWest..20.0 -> "Atlantische Oceaan"
+        lat in 0.0..23.0 && lon in 105.0..121.0 -> "Zuid-Chinese Zee"
+        lat < 30 && lon in 20.0..120.0 -> "Indische Oceaan"
+        lat < -10 && lon in 120.0..147.0 -> "Indische Oceaan"
+        else -> "Stille Oceaan"
+    }
+}
+
+private class ReachCountry(val code: String, val polys: List<List<DoubleArray>>)
+
+private var reachCountries: List<ReachCountry>? = null
+
+private fun countries(context: Context): List<ReachCountry> = reachCountries ?: run {
+    val all = JSONArray(context.assets.open("countries110.json").bufferedReader().use { it.readText() })
+    List(all.length()) { i ->
+        val o = all.getJSONObject(i)
+        val p = o.getJSONArray("p")
+        ReachCountry(o.getString("c"), List(p.length()) { j ->
+            val poly = p.getJSONArray(j)
+            List(poly.length()) { r ->
+                val ring = poly.getJSONArray(r)
+                DoubleArray(ring.length() * 2) { k -> ring.getJSONArray(k / 2).getDouble(k % 2) }
+            }
+        })
+    }.also { reachCountries = it }
+}
+
+private fun inRing(r: DoubleArray, x: Double, y: Double): Boolean {
+    var inside = false
+    var j = r.size / 2 - 1
+    for (i in 0 until r.size / 2) {
+        val xi = r[2 * i]; val yi = r[2 * i + 1]; val xj = r[2 * j]; val yj = r[2 * j + 1]
+        if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside
+        j = i
+    }
+    return inside
+}
+
+private fun countryAt(context: Context, p: LonLat): String? = countries(context).firstOrNull { c ->
+    c.polys.any { poly -> inRing(poly[0], p.first, p.second) && poly.drop(1).none { inRing(it, p.first, p.second) } }
+}?.code
+
+private fun countryName(code: String): String = java.util.Locale("", code.uppercase()).getDisplayCountry(Lang.locale).ifBlank { code.uppercase() }
 
 /** The plan for [trip], or null when it has no kilometres or no route to start from. */
-internal fun reachPlan(trip: Trip): ReachPlan? {
-    val km = trip.km?.takeIf { it > 0 } ?: return null
+internal fun reachPlan(context: Context, trip: Trip, kmOverride: Int? = null): ReachPlan? {
+    val km = (kmOverride ?: trip.km)?.takeIf { it > 0 } ?: return null
     val raw = trip.segments.flatten().ifEmpty { trip.route }.ifEmpty { trip.stopDots }
     if (raw.isEmpty()) return null
-    // A few hundred points are plenty for a line on a globe this size.
-    val step = max(1, raw.size / 320)
-    val route = raw.filterIndexed { i, _ -> i % step == 0 || i == raw.lastIndex }
-    val start = route.first()
-    val far = route.maxBy { angle(start, it) }
-    val bearing = if (angle(start, far) < 0.01) 90.0 else bearingTo(start, far)
-    val cum = DoubleArray(route.size)
-    for (i in 1 until route.size) cum[i] = cum[i - 1] + angle(route[i - 1], route[i])
+    // The route at even steps along its own length, so each point lands an even step along the line.
+    val cum = DoubleArray(raw.size)
+    for (i in 1 until raw.size) cum[i] = cum[i - 1] + angle(raw[i - 1], raw[i])
     val total = cum.last()
-    val along = DoubleArray(route.size) { i -> if (total > 0) cum[i] / total else i.toDouble() / max(1, route.lastIndex) }
+    val n = 400
+    val from = List(n) { k ->
+        if (total <= 0) raw.first() else {
+            val at = total * k / (n - 1)
+            var i = cum.binarySearch(at).let { if (it >= 0) it else -it - 2 }.coerceIn(0, raw.lastIndex - 1)
+            if (raw.size == 1) i = 0
+            val j = min(i + 1, raw.lastIndex)
+            val span = cum[j] - cum[i]
+            val t = if (span > 0) (at - cum[i]) / span else 0.0
+            lonLatOf(slerp(unit(raw[i]), unit(raw[j]), t))
+        }
+    }
+    val start = raw.first()
+    val far = raw.maxBy { angle(start, it) }
+    val tripBearing = if (angle(start, far) < 0.01) 90.0 else bearingTo(start, far)
     val theta = km / EARTH_KM
+    val nearestKnown = { p: LonLat -> Known.minBy { angle(p, it.second) }.let { it to kmBetween(p, it.second) } }
+    val startKnown = nearestKnown(start).takeIf { it.second < 50 }?.first?.first
+    val startName = startKnown ?: Airports.nearest(start.first, start.second)?.takeIf { it.second < 120 }?.first?.city
+
+    // The line ends at a real place (Mark: an ocean is no place): a city about as far away as the trip was long,
+    // as close as can be to the way the trip went. Round the world, it is where the laps leave off.
+    val lap = theta % (2 * PI)
+    val back = lap > PI
+    val reachKm = (if (back) 2 * PI - lap else lap) * EARTH_KM
+    val tol = reachKm * 0.06 + 15
+    class Place(val name: String, val at: LonLat, val country: String?, val known: Boolean)
+    val places = Known.map { Place(it.first, it.second, null, true) } +
+        Airports.all().map { Place(it.city, it.lon to it.lat, it.country, false) }
+    fun best(from: List<Place>) = from.asSequence()
+        .filter { it.name != startName }
+        .map { it to kmBetween(start, it.at) }
+        .filter { abs(it.second - reachKm) <= tol && it.second > 0.5 }
+        .minByOrNull { (pl, dist) ->
+            val way = bearingTo(start, pl.at) + if (back) 180.0 else 0.0
+            abs(wrap180(way - tripBearing)) / 30.0 + abs(dist - reachKm) / tol
+        }?.first
+    // A city people know first, in whatever direction; only without one a big airport's town, then a smaller one.
+    val target = best(places.filter { it.known }) ?: best(Airports.all("L").map { Place(it.city, it.lon to it.lat, it.country, false) })
+        ?: best(places.filter { !it.known })
+    val bearing = target?.let { bearingTo(start, it.at) + if (back) 180.0 else 0.0 } ?: tripBearing
+    val to = List(n) { k -> destination(start, bearing, theta * k / (n - 1)) }
     val end = destination(start, bearing, theta)
-    val startNear = Airports.nearest(start.first, start.second)?.takeIf { it.second < 120 }?.first
-    val endNear = Airports.nearest(end.first, end.second)
-    val onLand = endNear != null && endNear.second < 160
-    // Out at sea, the nearest big airport names a place people know (a small one gave "Cat Hill").
-    val seaNear = if (onLand) null else Airports.nearest(end.first, end.second, "L")
-    return ReachPlan(
-        km, start, bearing, theta, route, along, end,
-        startName = startNear?.city,
-        endName = if (onLand) endNear?.first?.city else null,
-        endCountry = if (onLand) endNear?.first?.country?.let(::countryOf) else null,
-        nearCity = seaNear?.first?.city,
-        nearKm = seaNear?.second?.let { (it / 10).roundToInt() * 10 },
-    )
-}
-
-/**
- * The kilometre tile opened up: [from] is the tile on screen (in root coordinates), [tile] and [ink] its colours,
- * [value] the number it shows. The tile grows into the page and its number into the headline; Back folds it back.
- */
-@Composable
-internal fun ReachView(trip: Trip, plan: ReachPlan, from: Rect, tile: Color, ink: Color, value: String, dark: Boolean, onClose: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    val d = density.density
-    val scope = rememberCoroutineScope()
-    val open = remember { Animatable(0f) }
-    val story = remember { Animatable(0f) }
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    var closing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        open.animateTo(1f, tween(520, easing = Emphasized))
-    }
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(380)
-        story.animateTo(3f, tween(4600, easing = LinearEasing))
-    }
-    fun close() {
-        if (closing) return
-        closing = true
-        scope.launch {
-            open.animateTo(0f, tween(420, easing = Emphasized))
-            onClose()
+    val country = target?.country ?: countryAt(context, target?.at ?: end)
+    val (title, sub) = if (target != null) target.name to country?.let(::countryName) else {
+        val (city, cityKm) = nearestKnown(end)
+        when {
+            cityKm < 60 -> city.first to country?.let(::countryName)
+            country != null -> countryName(country) to "${groupKm(cityKm)} km van ${city.first}"
+            else -> seaAt(end.first, end.second) to "${groupKm(cityKm)} km van ${city.first}"
         }
     }
-    androidx.activity.compose.BackHandler(onBack = ::close)
 
-    val page = cs.background
-    val e = open.value
-    // Everything new on the page comes in once the tile is mostly open, and goes first when it folds back.
-    val reveal = ((e - 0.45f) / 0.45f).coerceIn(0f, 1f)
-    var numberH by remember { mutableFloatStateOf(0f) }
-    val top = with(density) { WindowInsets.statusBars.getTop(this).toFloat() }
-    val headX = 24f * d
-    val headY = top + 70f * d
+    // Cities close to the circle, spread round it: the nearest first, none in nearly the same direction.
+    val cities = if (theta >= PI) emptyList() else {
+        val endBearing = bearing
+        val tol = km * 0.05 + 25
+        val near = Known.map { it to kmBetween(start, it.second) }.filter { abs(it.second - km) < tol && it.first.first != startName && it.first.first != title }
+            .sortedBy { abs(it.second - km) }
+        val picked = mutableListOf<ReachSpot>()
+        val used = mutableListOf(endBearing)
+        for ((c, _) in near) {
+            if (picked.size >= 8) break
+            val b = bearingTo(start, c.second)
+            if (used.any { abs(wrap180(it - b)) < 32 }) continue
+            // On the circle itself, in the city's direction: a few per cent off, it read as a dot beside the line (Mark).
+            val code = countryAt(context, c.second)?.lowercase()
+            picked += ReachSpot(c.first, destination(start, b, theta), b, code, code?.let(::countryName))
+            used += b
+        }
+        picked
+    }
+    return ReachPlan(km, start, bearing, theta, from, to, end, startName, title, sub, country?.lowercase(), cities)
+}
 
-    Box(
-        Modifier.fillMaxSize()
-            .onGloballyPositioned { origin = it.positionInRoot() }
-            .pointerInput(Unit) { detectTapGestures { } }
-            .drawWithContent {
-                val tileRect = from.translate(-origin.x, -origin.y)
-                val r = Rect(
-                    androidx.compose.ui.util.lerp(tileRect.left, 0f, e), androidx.compose.ui.util.lerp(tileRect.top, 0f, e),
-                    androidx.compose.ui.util.lerp(tileRect.right, size.width, e), androidx.compose.ui.util.lerp(tileRect.bottom, size.height, e),
-                )
-                val corner = androidx.compose.ui.util.lerp(24f * d, 0f, e)
-                val shape = Path().apply { addRoundRect(RoundRect(r, CornerRadius(corner))) }
-                clipPath(shape) {
-                    drawRect(lerp(tile, page, e))
-                    this@drawWithContent.drawContent()
-                }
-            },
-    ) {
-        Column(Modifier.fillMaxSize().graphicsLayer { alpha = reveal }) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            Row(Modifier.padding(start = 16.dp, top = 8.dp)) {
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).background(cs.surfaceContainerHigh).pointerInput(Unit) { detectTapGestures { close() } },
-                    contentAlignment = Alignment.Center,
-                ) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onSurface, size = 22.dp, stroke = 2.2f) }
+/** The land and the borders between countries, as one flat world with the start's meridian in the middle. */
+private class World(val land: Path, val borders: Path)
+
+private fun buildWorld(context: Context, lon0: Double): World {
+    val land = Path().apply { fillType = PathFillType.NonZero }
+    for (ring in land(context, "land50.json")) {
+        val pts = ring.pts
+        val n = pts.size / 2
+        if (n < 3) continue
+        var x = wrap180(pts[0] - lon0) / 360.0
+        val x0 = x
+        land.moveTo(x.toFloat(), mercY(pts[1]).toFloat())
+        var meanLat = pts[1]
+        for (i in 1 until n) {
+            x += wrap180(pts[2 * i] - pts[2 * i - 2]) / 360.0
+            land.lineTo(x.toFloat(), mercY(pts[2 * i + 1]).toFloat())
+            meanLat += pts[2 * i + 1]
+        }
+        // A ring all the way round (Antarctica) closes over its pole, not straight back across the map.
+        if (abs(x - x0) > 0.5) {
+            val py = if (meanLat > 0) 3f else -3f
+            land.lineTo(x.toFloat(), py)
+            land.lineTo(x0.toFloat(), py)
+        }
+        land.close()
+    }
+    // Borders: the edges two countries share (the coast is the land's own edge already).
+    val seen = HashMap<Long, Int>()
+    val edges = ArrayList<DoubleArray>()
+    fun key(a: Double, b: Double) = ((a * 100).roundToInt().toLong() + 20000) * 40000 + ((b * 100).roundToInt() + 20000)
+    countries(context).forEachIndexed { ci, c ->
+        for (poly in c.polys) for (r in poly) {
+            val m = r.size / 2
+            for (i in 0 until m - 1) {
+                val ka = key(r[2 * i], r[2 * i + 1]); val kb = key(r[2 * i + 2], r[2 * i + 3])
+                val k = if (ka < kb) ka * 31 + kb else kb * 31 + ka
+                val other = seen[k]
+                if (other == null) seen[k] = ci
+                else if (other != ci) edges += doubleArrayOf(r[2 * i], r[2 * i + 1], r[2 * i + 2], r[2 * i + 3])
             }
-            // Room for the number and its two lines, drawn below on their own so they can grow out of the tile.
-            Spacer(Modifier.height(118.dp))
-            ReachGlobe(trip, plan, dark, story.value, onReplay = {
-                scope.launch { story.snapTo(0f); story.animateTo(3f, tween(4600, easing = LinearEasing)) }
-            })
-            Spacer(Modifier.weight(1f))
-            ReachCard(plan, story.value)
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-            Spacer(Modifier.height(16.dp))
         }
-        // The tile's own number grows into the headline, its label into the line under it.
-        val tileRect = from.translate(-origin.x, -origin.y)
-        val numStyle = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 60.sp, letterSpacing = (-0.03).em, color = lerp(ink, cs.onBackground, e))
-        val small = 21f / 60f
-        val nx = androidx.compose.ui.util.lerp(tileRect.left + 12f * d, headX, e)
-        val ny = androidx.compose.ui.util.lerp(tileRect.top + 12f * d, headY, e)
-        val ns = androidx.compose.ui.util.lerp(small, 1f, e)
-        Text(
-            value, maxLines = 1, style = numStyle,
-            modifier = Modifier.onSizeChanged { numberH = it.height.toFloat() }.graphicsLayer {
-                transformOrigin = TransformOrigin(0f, 0f)
-                translationX = nx; translationY = ny; scaleX = ns; scaleY = ns
-            },
-        )
-        val labelStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 17.sp, color = lerp(ink.copy(alpha = 0.78f), cs.onSurfaceVariant, e))
-        val ls = androidx.compose.ui.util.lerp(12f / 17f, 1f, e)
-        val lx = androidx.compose.ui.util.lerp(tileRect.left + 12f * d, headX + 2f * d, e)
-        val ly = androidx.compose.ui.util.lerp(tileRect.top + 12f * d + numberH * small, headY + numberH - 6f * d, e)
-        Text(
-            Lang.text(R.string.summary_fact_km), maxLines = 1, style = labelStyle,
-            modifier = Modifier.graphicsLayer {
-                transformOrigin = TransformOrigin(0f, 0f)
-                translationX = lx; translationY = ly; scaleX = ls; scaleY = ls
-            },
-        )
-        val from = plan.startName?.let { "in één rechte lijn, vanaf $it" } ?: "in één rechte lijn"
-        Text(
-            from, maxLines = 1, style = labelStyle.copy(color = cs.onSurfaceVariant),
-            modifier = Modifier.graphicsLayer {
-                translationX = headX + 2f * d; translationY = headY + numberH + 18f * d; alpha = reveal
-            },
-        )
+    }
+    val borders = Path()
+    for (e in edges) {
+        if (abs(e[2] - e[0]) > 180) continue
+        val xa = wrap180(e[0] - lon0) / 360.0
+        val xb = xa + (e[2] - e[0]) / 360.0
+        borders.moveTo(xa.toFloat(), mercY(e[1]).toFloat())
+        borders.lineTo(xb.toFloat(), mercY(e[3]).toFloat())
+    }
+    return World(land, borders)
+}
+
+/** A view of the flat world: its centre and pixels per world width. */
+private class Cam(val x: Double, val y: Double, val s: Double)
+
+private class Box2(val x0: Double, val y0: Double, val x1: Double, val y1: Double)
+
+/** Map coordinates of a line, in pieces: x stays within reach of the middle copy, and the poles are left out. */
+private fun pieces(n: Int, lon0: Double, at: (Int) -> LonLat): List<FloatArray> {
+    val out = ArrayList<FloatArray>()
+    var cur = ArrayList<Float>()
+    var x = 0.0
+    var prevLon = 0.0
+    var px = Double.NaN; var py = Double.NaN
+    fun flush() { if (cur.size >= 4) out += cur.toFloatArray(); cur = ArrayList() }
+    for (i in 0 until n) {
+        val p = at(i)
+        x = if (i == 0) wrap180(p.first - lon0) / 360.0 else x + wrap180(p.first - prevLon) / 360.0
+        prevLon = p.first
+        val y = mercY(p.second)
+        if (abs(y) > PEN_Y) { flush(); px = Double.NaN; continue }
+        if (x > 0.75 || x < -0.75) {
+            // Past the edge of the map: carry on from the other side, the last point with it so nothing breaks.
+            val shift = if (x > 0.75) -1.0 else 1.0
+            cur.add(x.toFloat()); cur.add(y.toFloat())
+            flush()
+            if (!px.isNaN()) { cur.add((px + shift).toFloat()); cur.add(py.toFloat()) }
+            x += shift
+        }
+        cur.add(x.toFloat()); cur.add(y.toFloat())
+        px = x; py = y
+    }
+    flush()
+    return out
+}
+
+private fun boundsOf(ps: List<FloatArray>): Box2? {
+    var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
+    for (p in ps) for (i in 0 until p.size / 2) {
+        x0 = min(x0, p[2 * i].toDouble()); x1 = max(x1, p[2 * i].toDouble())
+        y0 = min(y0, p[2 * i + 1].toDouble()); y1 = max(y1, p[2 * i + 1].toDouble())
+    }
+    return if (x0 > x1) null else Box2(x0, y0, x1, y1)
+}
+
+/** The rim as one continuous ring (x unbroken), for the filled circle. */
+private fun rimRing(plan: ReachPlan, n: Int): DoubleArray {
+    val out = DoubleArray((n + 1) * 2)
+    var x = 0.0
+    var prev = 0.0
+    for (k in 0..n) {
+        val p = destination(plan.start, plan.bearing + 360.0 * k / n, plan.theta)
+        x = if (k == 0) wrap180(p.first - plan.start.first) / 360.0 else x + wrap180(p.first - prev) / 360.0
+        prev = p.first
+        out[2 * k] = x; out[2 * k + 1] = mercY(p.second)
+    }
+    return out
+}
+
+/** Everything the circle covers, as a path in map coordinates, for the copy [k] worlds over. */
+private fun circleFill(plan: ReachPlan, ring: DoubleArray, k: Int): Path {
+    val deg = plan.theta / DEG
+    val capN = 90 - plan.start.second < deg
+    val capS = 90 + plan.start.second < deg
+    val n = ring.size / 2
+    val wraps = abs(ring[2 * n - 2] - ring[0]) > 0.5
+    fun Path.ring(pole: Float?) {
+        moveTo((ring[0] + k).toFloat(), ring[1].toFloat())
+        for (i in 1 until n) lineTo((ring[2 * i] + k).toFloat(), ring[2 * i + 1].toFloat())
+        if (wraps && pole != null) { lineTo((ring[2 * n - 2] + k).toFloat(), pole); lineTo((ring[0] + k).toFloat(), pole) }
+        close()
+    }
+    return Path().apply {
+        if (deg <= 90) ring(if (capN) 3f else if (capS) -3f else null)
+        else {
+            // More than half the earth: all of it, less the cap round the far side.
+            fillType = PathFillType.EvenOdd
+            addRect(Rect(k - 0.5f, -3f, k + 0.5f, 3f))
+            ring(if (!capN) 3f else if (!capS) -3f else null)
+        }
     }
 }
 
+private fun lerpD(a: Double, b: Double, t: Double) = a + (b - a) * t
+
 @Composable
-private fun ReachGlobe(trip: Trip, plan: ReachPlan, dark: Boolean, p: Float, onReplay: () -> Unit) {
+internal fun ReachPage(trip: Trip, dark: Boolean, onBack: () -> Unit, ownBack: Boolean = false) {
+    // The trip's own tint on its buttons, exactly as on the trip page (TripPage).
+    val base = MaterialTheme.colorScheme
+    val (tint, ink) = Vibe.pair(Vibe.toneOf(coverTone(trip), trip.color), base.background.luminance() < 0.5f)
+    MaterialTheme(
+        colorScheme = base.copy(primaryContainer = tint, onPrimaryContainer = ink),
+        typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = MaterialTheme.motionScheme,
+    ) { ReachPageBody(trip, dark, onBack, ownBack) }
+}
+
+@Composable
+private fun ReachPageBody(trip: Trip, dark: Boolean, onBack: () -> Unit, ownBack: Boolean) {
     val context = LocalContext.current
-    val density = LocalDensity.current.density
-    val rings = remember { land(context, "land50.json") }
-    val pens = remember(density) { Pens(density, 3f) }
-    val proj = remember { Ortho() }
-    val measurer = rememberTextMeasurer()
-    val style = GlobeStyle(
-        sphere = if (dark) Color(0xFF101418) else Color(0xFFEADFCE),
-        land = if (dark) Color(0xFF29313A) else Color(0xFFD8C9AD),
-        dark = dark,
-    )
-    val line = legibleColor(trip.color, dark)
-    val ring = if (dark) Color(0xFF101418) else Color.White
-    val labelInk = if (dark) Color(0xFFF2EDE4) else Color(0xFF1E2A33)
-    val labelBg = if (dark) Color(0xFF1E262E) else Color(0xFFFFFBF5)
-
-    // Where each route point starts and where it lands on the straight line, worked out once.
-    val geo = remember(plan) {
-        val from = plan.route.map(::unit)
-        val to = plan.along.map { unit(destination(plan.start, plan.bearing, it * plan.theta)) }
-        // Before: the middle of the route, close enough that it fills most of the globe.
-        val mid = from.fold(DoubleArray(3)) { acc, v -> acc[0] += v[0]; acc[1] += v[1]; acc[2] += v[2]; acc }
-            .let { v -> val n = max(1e-9, sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])); doubleArrayOf(v[0] / n, v[1] / n, v[2] / n) }
-        val midLL = lonLatOf(mid)
-        val spread = plan.route.maxOf { angle(midLL, it) }.coerceAtLeast(0.4) * DEG
-        val zoomA = (0.8 / sin(spread)).coerceIn(1.0, 40.0)
-        // After: centred on the start, so the line runs straight out and the circle is round. A line too long for
-        // the near side moves the centre along it, so where it ends still shows.
-        val turn = (plan.theta - 78 * DEG).coerceAtLeast(0.0)
-        val centreB = if (turn > 0) unit(destination(plan.start, plan.bearing, turn)) else unit(plan.start)
-        val zoomB = if (plan.theta <= 78 * DEG) (0.86 / sin(plan.theta)).coerceIn(1.0, 40.0) else 1.0
-        arrayOf(from, to, listOf(mid, centreB), listOf(doubleArrayOf(zoomA, zoomB)))
+    val cs = MaterialTheme.colorScheme
+    // From the home page the page goes back the way a trip does (HomeNew's predictive back); elsewhere on its own.
+    if (ownBack) androidx.activity.compose.BackHandler(onBack = onBack)
+    val plan = remember(trip) { Airports.loadNow(context); reachPlan(context, trip, ReachDebug.km) }
+    if (plan == null) {
+        LaunchedEffect(Unit) { onBack() }
+        return
     }
-    @Suppress("UNCHECKED_CAST") val from = geo[0] as List<DoubleArray>
-    @Suppress("UNCHECKED_CAST") val to = geo[1] as List<DoubleArray>
-    @Suppress("UNCHECKED_CAST") val centres = geo[2] as List<DoubleArray>
-    @Suppress("UNCHECKED_CAST") val zooms = (geo[3] as List<DoubleArray>)[0]
+    val story = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val length = plan.endAt + 0.8f + 0.12f * plan.cities.size
+    LaunchedEffect(Unit) { story.animateTo(length, tween((length * 1000).toInt(), easing = LinearEasing)) }
+    var sheetTop by remember { mutableFloatStateOf(0f) }
+    val sea = if (dark) Color(0xFF14181C) else Color(0xFFC8CBC8)
+    // Swiped sideways the map goes on round the world, so the whole circle can be seen (Mark); in map widths.
+    var pan by remember { mutableFloatStateOf(0f) }
+    // The place the line points at: where it ended at first, or a city tapped on the map (Mark).
+    var chosen by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val aim = remember { Animatable(plan.bearing.toFloat()) }
+    val hits = remember { ArrayList<Pair<Rect, Int>>() }
+    fun choose(i: Int) {
+        if (i == chosen || i !in plan.spots.indices) return
+        chosen = i
+        scope.launch { aim.animateTo(aim.value + wrap180(plan.spots[i].bearing - aim.value).toFloat(), tween(650, easing = Emphasized)) }
+    }
+    val scale = remember { floatArrayOf(1000f) }
+    val decay = androidx.compose.animation.rememberSplineBasedDecay<Float>()
+    fun move(dx: Float) { pan = (pan - dx / scale[0]).let { it - kotlin.math.round(it) } }
+    Box(Modifier.fillMaxSize().background(sea)) {
+        ReachMap(
+            trip, plan, dark, story.value, sheetTop, pan, scale, chosen, aim.value, hits,
+            Modifier.fillMaxSize()
+                .draggable(
+                    rememberDraggableState { move(it) },
+                    Orientation.Horizontal,
+                    onDragStopped = { v: Float ->
+                        var last = 0f
+                        AnimationState(0f, v).animateDecay(decay) { move(value - last); last = value }
+                    },
+                )
+                .pointerInput(Unit) {
+                    detectTapGestures { at -> hits.lastOrNull { it.first.contains(at) }?.let { choose(it.second) } }
+                },
+        )
+        Box(
+            Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, top = 8.dp)
+                // Cream, not the trip's tint: over the tinted circle the tint melted into the map (Mark).
+                .size(48.dp).mapLift(CircleShape, dark).clip(CircleShape).background(cs.background).dip { onBack() }
+                .a11y(Lang.text(R.string.a11y_back)),
+            contentAlignment = Alignment.Center,
+        ) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onPrimaryContainer, size = 22.dp, stroke = 2.2f) }
+        ReachSheet(plan, plan.spots[chosen], Modifier.align(Alignment.BottomCenter).onGloballyPositioned { sheetTop = it.positionInRoot().y })
+    }
+}
 
-    fun phase(start: Float, length: Float) = Standard.transform(((p - start) / length).coerceIn(0f, 1f))
-    val straighten = phase(0.2f, 1.0f)
-    val camera = phase(0.55f, 1.0f)
-    val sweep = phase(1.35f, 1.2f)
-    val pop = ((p - 2.5f) / 0.35f).coerceIn(0f, 1f)
+@Composable
+private fun ReachMap(
+    trip: Trip, plan: ReachPlan, dark: Boolean, p: Float, sheetTop: Float, pan: Float, scale: FloatArray,
+    chosen: Int, aim: Float, hits: MutableList<Pair<Rect, Int>>, modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
+    val lon0 = plan.start.first
+    var world by remember { mutableStateOf<World?>(null) }
+    LaunchedEffect(lon0) { world = withContext(Dispatchers.Default) { buildWorld(context, lon0) } }
+    val measurer = rememberTextMeasurer()
 
-    Canvas(
-        Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 12.dp)
-            .pointerInput(Unit) { detectTapGestures { onReplay() } },
-    ) {
+    val landColor = if (dark) Color(0xFF262C33) else Color(0xFFF0EFE8)
+    val borderColor = if (dark) Color(0xFF353D46) else Color(0xFFD9D5CA)
+    val line = legibleColor(trip.color, dark)
+    val ring = if (dark) Color(0xFF14181C) else Color.White
+    val pillBg = if (dark) Color(0xFF232A31) else Color.White
+    val pillInk = if (dark) Color(0xFFF2EDE4) else Color(0xFF1E2A33)
+    val pillStyle = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.sp, color = pillInk)
+
+    // Worked out once: the route and the circle in map coordinates, and what each camera has to show.
+    val geo = remember(plan) {
+        val route = pieces(plan.from.size, lon0) { plan.from[it] }
+        val rim = if (plan.everywhere) null else rimRing(plan, 360)
+        val rimPieces = if (plan.everywhere) emptyList() else pieces(361, lon0) { k -> destination(plan.start, plan.bearing + k.toDouble(), plan.theta) }
+        val wraps = rim != null && abs(rim[rim.size - 2] - rim[0]) > 0.5
+        val before = boundsOf(route) ?: Box2(-0.01, -0.01, 0.01, 0.01)
+        val after = when {
+            plan.everywhere -> {
+                // Everything is in reach: as tall as the map, wide enough for where it starts and where it ends.
+                val xe = wrap180(plan.end.first - lon0) / 360.0
+                Box2(min(0.0, xe) - 0.15, -TOP_Y, max(0.0, xe) + 0.15, TOP_Y)
+            }
+            wraps || plan.theta > PI / 2 -> {
+                // Round a pole or more than half the earth: the whole width, as much height as the circle needs.
+                val ys = rimPieces.flatMap { pc -> List(pc.size / 2) { pc[2 * it + 1].toDouble() } }
+                val deg = plan.theta / DEG
+                val north = plan.everywhere || 90 - plan.start.second < deg
+                val south = plan.everywhere || 90 + plan.start.second < deg
+                Box2(-0.5, if (south) -TOP_Y else ys.minOrNull() ?: -TOP_Y, 0.5, if (north) TOP_Y else ys.maxOrNull() ?: TOP_Y)
+            }
+            else -> boundsOf(rimPieces)!!
+        }
+        val fills = rim?.let { r -> List(3) { k -> circleFill(plan, r, k - 1) } }
+        // The sweep's own wedge only where the circle does not go round a pole; there it fills once closed.
+        Triple(Triple(route, rimPieces, fills), Pair(before, after), wraps)
+    }
+    val (shapes, frames, wraps) = geo
+    val (route, rimPieces, fills) = shapes
+
+    fun phase(start: Float, length: Float, easing: CubicBezierEasing = Standard) = easing.transform(((p - start) / length).coerceIn(0f, 1f))
+    // Out to the whole circle while the route straightens (most of the way together), then the compasses go round.
+    val camera = phase(0.4f, 1.2f, Emphasized)
+    val straighten = phase(0.7f, 1.1f)
+    val sweepAt = 1.95f
+    val sweep = if (plan.everywhere) 0f else phase(sweepAt, 1.5f)
+    val fill = ((p - (sweepAt + 1.35f)) / 0.45f).coerceIn(0f, 1f)
+    val endAt = plan.endAt
+    val endPop = ((p - endAt) / 0.35f).coerceIn(0f, 1f)
+    val run = if (plan.everywhere) ((p - sweepAt) / plan.runSeconds).coerceIn(0f, 1f) else 0f
+
+    // Drawn once into a layer of its own: sliding or shrinking the page then moves a picture instead of drawing every coast again.
+    Canvas(modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
         val d = density
-        val base = size.minDimension / 2f - 4f * d
-        val zoom = exp(ln(zooms[0]) + (ln(zooms[1]) - ln(zooms[0])) * camera).toFloat()
-        val c = lonLatOf(slerp(centres[0], centres[1], camera.toDouble()))
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        proj.set(c.first, c.second, cx, cy, base * zoom)
-        val disc = Path().apply { addOval(Rect(Offset(cx, cy), base)) }
-        clipPath(disc) {
-            drawCircle(style.sphere, base * zoom, Offset(cx, cy))
-            drawLand(rings, proj, style.land, pens)
+        val w = size.width
+        val mapBottom = if (sheetTop > 0f) sheetTop else size.height * 0.6f
+        val focus = Rect(28f * d, statusTop + 72f * d, w - 28f * d, mapBottom - 28f * d)
+        val fx = focus.center.x
+        val fy = focus.center.y
 
-            // The circle: a wedge that fills as the hand goes round, and the rim its tip draws.
-            val bearingNow = plan.bearing + 360.0 * sweep
-            if (sweep > 0f) {
-                val steps = max(2, ceil(240 * sweep).toInt())
-                val rim = Path()
-                val wedge = Path()
-                proj.project(plan.start.first, plan.start.second)
-                wedge.moveTo(proj.px, proj.py)
-                for (k in 0..steps) {
-                    val b = plan.bearing + 360.0 * sweep * k / steps
-                    val q = destination(plan.start, b, plan.theta)
-                    val near = proj.project(q.first, q.second)
-                    if (k == 0) rim.moveTo(proj.px, proj.py) else rim.lineTo(proj.px, proj.py)
-                    wedge.lineTo(proj.px, proj.py)
-                    if (!near) continue
-                }
-                wedge.close()
-                drawPath(wedge, line.copy(alpha = 0.10f + 0.06f * sweep))
-                drawPath(rim, line.copy(alpha = 0.9f), style = Stroke(2.2f * d, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
+        fun fit(b: Box2, maxS: Double): Cam {
+            val bw = max(b.x1 - b.x0, 1e-6)
+            val bh = max(b.y1 - b.y0, 1e-6)
+            // At least as tall as the map, so the world never ends above or below it.
+            val s = min(min(focus.width / bw, focus.height / bh), maxS).coerceAtLeast(mapBottom / (2 * TOP_Y))
+            var cy = (b.y0 + b.y1) / 2
+            val top = cy + fy / s
+            val bottom = cy - (mapBottom - fy) / s
+            if (top > TOP_Y) cy -= top - TOP_Y else if (bottom < -TOP_Y) cy += -TOP_Y - bottom
+            return Cam((b.x0 + b.x1) / 2, cy, s)
+        }
+        val a = fit(frames.first, focus.width / 0.004)
+        val b = fit(frames.second, focus.width / 0.004)
+        val s = exp(lerpD(ln(a.s), ln(b.s), camera.toDouble()))
+        // The centre moves with the zoom, so what is in view stays put on the way out.
+        val wt = if (abs(a.s - b.s) < 1e-6) camera.toDouble() else (1 / a.s - 1 / s) / (1 / a.s - 1 / b.s)
+        val cam = Cam(lerpD(a.x, b.x, wt) + pan, lerpD(a.y, b.y, wt), s)
+        scale[0] = s.toFloat()
+        fun sx(x: Double) = ((x - cam.x) * cam.s + fx).toFloat()
+        fun sy(y: Double) = ((cam.y - y) * cam.s + fy).toFloat()
+        val left = cam.x - fx / cam.s
+        val right = cam.x + (w - fx) / cam.s
+        val copies = (-2..2).filter { k -> k + 0.75 > left && k - 0.75 < right }
 
-            // The line: the route straightening, then the same line as the hand going round.
-            val path = Path()
-            var pen = false
-            if (sweep <= 0f) {
-                for (i in from.indices) {
-                    val v = slerp(from[i], to[i], straighten.toDouble())
-                    val q = lonLatOf(v)
-                    val near = proj.project(q.first, q.second)
-                    if (!near) { pen = false; continue }
-                    if (!pen) { path.moveTo(proj.px, proj.py); pen = true } else path.lineTo(proj.px, proj.py)
-                }
-            } else {
-                for (k in 0..64) {
-                    val q = destination(plan.start, bearingNow, plan.theta * k / 64)
-                    val near = proj.project(q.first, q.second)
-                    if (!near) { pen = false; continue }
-                    if (!pen) { path.moveTo(proj.px, proj.py); pen = true } else path.lineTo(proj.px, proj.py)
-                }
-            }
-            drawPath(path, line, style = Stroke(3.2f * d, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        fun inWorld(k: Int, block: DrawScope.() -> Unit) = withTransform({
+            translate(sx(k.toDouble()), sy(0.0))
+            scale(cam.s.toFloat(), -cam.s.toFloat(), Offset.Zero)
+        }, block)
 
-            // Where it started, and where the line ends once the hand is back.
-            if (proj.project(plan.start.first, plan.start.second)) {
-                drawCircle(ring, 6.5f * d, Offset(proj.px, proj.py))
-                drawCircle(line, 4.5f * d, Offset(proj.px, proj.py))
-            }
-            if (pop > 0f && proj.project(plan.end.first, plan.end.second)) {
-                val grow = popOut(pop)
-                val at = Offset(proj.px, proj.py)
-                drawCircle(line.copy(alpha = 0.22f * (1f - pop)), (8f + 18f * pop) * d, at)
-                drawCircle(ring, 8f * d * grow, at)
-                drawCircle(line, 6f * d * grow, at)
-                val name = plan.endName ?: "op zee"
-                val text = measurer.measure(name, TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 14.sp, color = labelInk))
-                val w = text.size.width + 20f * d
-                val h = text.size.height + 10f * d
-                // The label goes on the side away from the start, so it never sits on the line.
-                // Toward the middle of the globe, so it never runs off its edge.
-                val right = at.x < cx
-                val lx = if (right) at.x + 12f * d else at.x - 12f * d - w
-                val ly = at.y - h / 2f
-                val a = pop
-                drawRoundRect(labelBg.copy(alpha = a), Offset(lx, ly), Size(w, h), CornerRadius(h / 2f))
-                drawText(text, topLeft = Offset(lx + 10f * d, ly + 5f * d), alpha = a)
+        world?.let { wd ->
+            for (k in copies) inWorld(k) {
+                drawPath(wd.land, landColor)
+                drawPath(wd.borders, borderColor, style = Stroke((0.8f * d / cam.s).toFloat()))
             }
         }
-        drawCircle(line.copy(alpha = 0.18f), base, Offset(cx, cy), style = Stroke(1.2f * d))
+
+        fun stroke(ps: List<FloatArray>, color: Color, width: Float) {
+            for (k in copies) for (pc in ps) {
+                val path = Path()
+                for (i in 0 until pc.size / 2) {
+                    val x = sx(pc[2 * i] + k.toDouble()); val y = sy(pc[2 * i + 1].toDouble())
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+
+        // The circle: filled as the leg goes round (or once closed, round a pole), the rim its tip draws.
+        if (fills != null && sweep > 0f) {
+            if (!wraps && sweep < 1f) {
+                val steps = max(2, ceil(360 * sweep).toInt())
+                val wedge = pieces(steps + 1 + 2 * 48, lon0) { i ->
+                    when {
+                        i < 48 -> destination(plan.start, plan.bearing, plan.theta * i / 48)
+                        i <= 48 + steps -> destination(plan.start, plan.bearing + 360.0 * sweep * (i - 48) / steps, plan.theta)
+                        else -> destination(plan.start, plan.bearing + 360.0 * sweep, plan.theta * (1 - (i - 48 - steps).toDouble() / 48))
+                    }
+                }
+                for (k in copies) for (pc in wedge) {
+                    val path = Path()
+                    for (i in 0 until pc.size / 2) {
+                        val x = sx(pc[2 * i] + k.toDouble()); val y = sy(pc[2 * i + 1].toDouble())
+                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    path.close()
+                    drawPath(path, line.copy(alpha = 0.16f))
+                }
+            }
+            val f = if (wraps) fill else if (sweep >= 1f) 1f else 0f
+            if (f > 0f) for (k in copies) if (k in -1..1) inWorld(0) { drawPath(fills[k + 1], line.copy(alpha = 0.16f * f)) }
+            val drawn = (360 * sweep).toInt().coerceIn(1, 360)
+            val rimNow = pieces(drawn + 1, lon0) { i -> destination(plan.start, plan.bearing + 360.0 * sweep * i / drawn, plan.theta) }
+            stroke(rimNow, line.copy(alpha = 0.95f), 2.4f * d)
+        }
+        if (plan.everywhere && run > 0f) drawRect(line.copy(alpha = 0.12f * min(1f, run * 3f)))
+
+        // The line: the route straightening, then the leg of the compasses going round.
+        val n = plan.from.size
+        val lineNow = if (sweep >= 1f && !plan.everywhere) {
+            val steps = max(48, min(600, (plan.theta / DEG / 1.5).toInt()))
+            pieces(steps + 1, lon0) { i -> destination(plan.start, aim.toDouble(), plan.theta * i / steps) }
+        } else if (sweep <= 0f) {
+            val us = plan.from.map(::unit)
+            val vs = plan.to.map(::unit)
+            pieces(n, lon0) { i -> if (straighten >= 1f) plan.to[i] else lonLatOf(slerp(us[i], vs[i], straighten.toDouble())) }
+        } else {
+            val bNow = plan.bearing + 360.0 * sweep
+            val steps = max(48, min(600, (plan.theta / DEG / 1.5).toInt()))
+            pieces(steps + 1, lon0) { i -> destination(plan.start, bNow, plan.theta * i / steps) }
+        }
+        stroke(lineNow, line, 3.4f * d)
+
+        // Labels: kept apart, on the map's free side of their dot, nothing over another.
+        val placed = ArrayList<Rect>()
+        // The dots themselves: no label over one, but a label may sit right beside it.
+        val dots = ArrayList<Rect>()
+        val bounds = Rect(8f * d, statusTop + 64f * d, w - 8f * d, mapBottom - 10f * d)
+        fun screenOf(ll: LonLat): Offset? {
+            val x = wrap180(ll.first - lon0) / 360.0
+            val y = mercY(ll.second)
+            return (-2..2).map { Offset(sx(x + it), sy(y)) }.firstOrNull { it.x in bounds.left..bounds.right && it.y in bounds.top..bounds.bottom }
+        }
+        val startAt = screenOf(plan.start)
+        fun label(text: String, at: Offset, grow: Float, outward: Boolean, dot: Float, crowd: Boolean = false, home: Boolean = false, place: Int? = null) {
+            if (grow <= 0f) return
+            // A city only where there is room for it: not on top of another dot or under a label.
+            if (crowd && (dots.any { (it.center - at).getDistance() < 44f * d } || placed.any { it.inflate(dot).contains(at) })) return
+            // Home, where the line starts, in the trip's own colour: not one of the places round the circle (Mark).
+            val homeInk = if (contrast(line, Color.White) >= contrast(line, Color(0xFF1E2A33))) Color.White else Color(0xFF1E2A33)
+            val m = measurer.measure(text, if (home) pillStyle.copy(color = homeInk, fontWeight = FontWeight(700)) else pillStyle)
+            val pw = m.size.width + 20f * d
+            val ph = m.size.height + 10f * d
+            val gap = 10f * d
+            val rightFirst = if (startAt == null) at.x < w / 2 else (at.x >= startAt.x) == outward
+            val tries = listOf(
+                Offset(at.x + gap, at.y - ph / 2), Offset(at.x - gap - pw, at.y - ph / 2),
+                Offset(at.x - pw / 2, at.y - gap - ph), Offset(at.x - pw / 2, at.y + gap),
+            ).let { if (home) listOf(it[2], it[3], it[1], it[0]) else if (rightFirst) it else listOf(it[1], it[0], it[2], it[3]) }
+            val spot = tries.firstOrNull { o ->
+                val r = Rect(o, Size(pw, ph))
+                r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom &&
+                    placed.none { it.inflate(4f * d).overlaps(r) } && dots.none { it.overlaps(r) }
+            } ?: return
+            val r = Rect(spot, Size(pw, ph))
+            placed += r
+            if (dot > 0f) dots += Rect(at, dot)
+            if (place != null && grow >= 1f) hits.add(Pair(Rect(min(r.left, at.x - dot), min(r.top, at.y - dot), max(r.right, at.x + dot), max(r.bottom, at.y + dot)).inflate(6f * d), place))
+            val g = popOut(grow)
+            if (dot > 0f) {
+                drawCircle(ring, dot * g, at)
+                drawCircle(line, (dot - 2f * d) * g, at)
+            }
+            withTransform({ scale(0.7f + 0.3f * g, 0.7f + 0.3f * g, Offset(if (r.center.x > at.x) r.left else r.right, r.center.y)) }) {
+                drawRoundRect((if (home) line else pillBg).copy(alpha = min(1f, grow * 1.6f)), r.topLeft, r.size, CornerRadius(ph / 2))
+                drawText(m, topLeft = Offset(r.left + 10f * d, r.top + 5f * d), alpha = min(1f, grow * 1.6f))
+            }
+        }
+        // The start, where the line begins.
+        startAt?.let {
+            drawCircle(ring, 7f * d, it)
+            drawCircle(line, 5f * d, it)
+            dots += Rect(it, 7f * d)
+            plan.startName?.let { name -> label(name, it, 1f, outward = false, dot = 0f, home = true) }
+        }
+        // Round the world: a dot runs the line, lap after lap, to where it ends.
+        if (plan.everywhere && run > 0f && run < 1f) screenOf(destination(plan.start, plan.bearing, plan.theta * Standard.transform(run)))?.let {
+            drawCircle(ring, 8f * d, it)
+            drawCircle(line, 6f * d, it)
+        }
+        hits.clear()
+        // Where the line ends: the place it points at, its tip on the way there when another is tapped.
+        val spots = plan.spots
+        val target = spots[chosen]
+        if (endPop > 0f) {
+            val tip = if (plan.everywhere) plan.end else destination(plan.start, aim.toDouble(), plan.theta)
+            screenOf(tip)?.let { at ->
+                drawCircle(line.copy(alpha = 0.25f * (1f - endPop)), (8f + 20f * endPop) * d, at)
+                if (abs(wrap180(aim - target.bearing)) > 0.5 && !plan.everywhere) { drawCircle(ring, 8f * d, at); drawCircle(line, 6f * d, at) }
+            }
+            screenOf(target.at)?.let { at -> label(target.name, at, endPop, outward = true, dot = 8f * d, place = chosen) }
+        }
+        // The other places round the circle, one after the other, each one to tap.
+        spots.forEachIndexed { i, sp ->
+            if (i == chosen) return@forEachIndexed
+            val g = if (i == 0) endPop else ((p - (endAt + 0.25f + 0.12f * (i - 1))) / 0.35f).coerceIn(0f, 1f)
+            screenOf(sp.at)?.let { at -> label(sp.name, at, g, outward = true, dot = 6f * d, crowd = true, place = i) }
+        }
     }
 }
 
@@ -443,27 +838,70 @@ private fun popOut(t: Float): Float {
     return 1f + (c + 1f) * x * x * x + c * x * x
 }
 
+
 @Composable
-private fun ReachCard(plan: ReachPlan, p: Float) {
+private fun ReachSheet(plan: ReachPlan, spot: ReachSpot, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
-    val show = ((p - 2.55f) / 0.45f).coerceIn(0f, 1f)
-    val earth = plan.km / 40075.0
-    val share = if (earth >= 1.0) "%.1f keer rond de aarde".format(Lang.locale, earth) else "${(earth * 100).roundToInt()}% van de omtrek van de aarde"
+    val number = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 26.sp, letterSpacing = (-0.02).em, color = cs.onSurface)
+    val small = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant)
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-            .graphicsLayer { alpha = show; translationY = (1f - show) * 24f * density }
-            .clip(RoundedCornerShape(26.dp)).background(cs.surfaceContainer).padding(horizontal = 20.dp, vertical = 18.dp),
+        modifier.fillMaxWidth()
+            .background(cs.background, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(horizontal = 16.dp),
     ) {
-        Text(
-            plan.endName?.let { "Tot $it" } ?: "Midden op zee",
-            style = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight(600), fontSize = 30.sp, color = cs.onSurface),
-        )
-        val second = plan.endCountry ?: plan.nearCity?.let { c -> "Zo'n ${"%,d".format(Lang.locale, plan.nearKm ?: 0)} km van $c" }
-        if (second != null) Text(second, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant))
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "De cirkel is alles wat je met dezelfde kilometers had kunnen halen. Dat is $share.",
-            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(450), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant),
-        )
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(cs.outlineVariant))
+        Column(Modifier.padding(top = 16.dp, bottom = 16.dp)) {
+            Text(
+                "${"%,d".format(Lang.locale, plan.km)} km in één rechte lijn",
+                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 28.sp, letterSpacing = (-0.02).em, color = cs.onSurface),
+            )
+            plan.startName?.let { Text("Vanaf $it", style = small.copy(fontSize = 15.sp)) }
+        }
+        // Where the line ends.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(cs.surfaceContainer).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            spot.code?.let {
+                FlagIcon(it, 33.dp)
+                Spacer(Modifier.width(14.dp))
+            }
+            Column {
+                Text(spot.name, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface), maxLines = 1)
+                spot.sub?.let { Text(it, style = small, maxLines = 1) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val round = plan.km / ROUND_KM
+            val area = if (plan.everywhere) 1.0 else (1 - cos(plan.theta)) / 2
+            if (round >= 1) Fact("%.1f×".format(Lang.locale, round), "rond de aarde", number, small, Modifier.weight(1f))
+            // One a distance, the other an area: said so, or the two read as the same (Mark).
+            else Fact(percent(round), "van de omtrek\nvan de aarde", number, small, Modifier.weight(1f))
+            Fact(percent(area), "van de oppervlakte\nvan de aarde", number, small, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}
+
+private fun contrast(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return max(la, lb) / min(la, lb)
+}
+
+private fun percent(f: Double): String = when {
+    f < 0.01 -> "<1%"
+    else -> "${(f * 100).roundToInt()}%"
+}
+
+@Composable
+private fun Fact(value: String, label: String, number: TextStyle, small: TextStyle, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)) {
+        Text(value, style = number, maxLines = 1)
+        // Two lines each, so the tiles stand the same height.
+        Text(label, style = small, maxLines = 2, minLines = 2)
     }
 }

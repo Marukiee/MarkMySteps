@@ -136,6 +136,7 @@ fun TripExtras(trip: Trip, dark: Boolean, open: String?, onClose: () -> Unit) {
             "book" -> PhotoBook(trip, dark, onBack = onClose)
             "summary" -> SummaryScreen(trip, dark, onBack = onClose)
             "posters" -> SummaryScreen(trip, dark, onBack = onClose, exportAll = true)
+            "reach" -> ReachPage(trip, dark, onBack = onClose, ownBack = true)
             else -> Box(Modifier.size(0.dp))
         }
     }
