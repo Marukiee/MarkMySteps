@@ -77,6 +77,13 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de
+      kilometers, de route wordt een rechte lijn naar een echte stad, daarna
+      de cirkel van alles op die afstand. Vlag in het paneel, steden op de
+      cirkel aantikken, de kaart rond de wereld vegen, Amsterdam altijd boven
+      zijn bolletje, labels houden hun kant. Terug zonder haperen (99e
+      percentiel 34 ms). Android gebouwd en nagelopen; iPhone en web
+      geschreven, nog bouwen en nalopen na de modeltest van de lokale AI.
 - [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
       Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
       eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar
