@@ -106,17 +106,23 @@ describe('a plan from Amsterdam', () => {
 });
 
 describe('places round the circle', () => {
-  it('are at most eight, in directions at least 32 degrees apart', () => {
+  it('are at most ten, in directions at least 26 degrees apart', () => {
     const plan = makeReachPlan(5000, [AMSTERDAM, destination(AMSTERDAM, 80, 2000 / 6371)], [], env)!;
-    expect(plan.cities.length).toBeLessThanOrEqual(8);
+    expect(plan.cities.length).toBeLessThanOrEqual(10);
     const bearings = [plan.bearing, ...plan.cities.map((c) => c.bearing)];
     for (let i = 0; i < bearings.length; i++) {
       for (let j = i + 1; j < bearings.length; j++) {
-        expect(Math.abs(wrap180(bearings[i]! - bearings[j]!))).toBeGreaterThanOrEqual(32);
+        expect(Math.abs(wrap180(bearings[i]! - bearings[j]!))).toBeGreaterThanOrEqual(26);
       }
     }
     // Each sits on the circle itself, in its own direction.
     for (const c of plan.cities) expect(kmBetween(AMSTERDAM, c.at)).toBeCloseTo(5000, 3);
+  });
+
+  it('fill the north from Amsterdam at 1852 km, where it stood empty (Mark)', () => {
+    const plan = makeReachPlan(1852, [AMSTERDAM, destination(AMSTERDAM, 220, 1852 / 6371)], [], env)!;
+    const names = plan.cities.map((c) => c.name);
+    expect(names).toEqual(expect.arrayContaining(['Lofoten', 'Joensuu']));
   });
 });
 
