@@ -89,6 +89,12 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       verkeerd of leeg (China zonder sterren, Tanzania, Japan,
       Zuid-Afrika, EU). tools/ios-svg-fix.py zet ze om naar gewone vormen.
       China heet nu overal China, niet "China, vasteland".
+- [x] Km-pagina na Marks eerste test (13 dec), op alle drie: land van
+      Europa, Azie en Afrika viel weg na een veeg (vanaf Reykjavik lag die
+      vorm een wereld te ver); pillen houden hun kant en schuiven mee in
+      plaats van te verspringen of te verdwijnen; een stad op de rand
+      (Ulaanbaatar) bleef weg; de lijn draait naar een andere stad niet meer
+      over de pool maar langs de cirkel over de kaart.
 - [x] Account helemaal verwijderen (12 dec, Apple-eis): onderaan Account op
       Android en iPhone, onderaan Profiel op het web. Vraagt je wachtwoord;
       eigen reizen, routes en reacties gaan weg, een gedeelde reis gaat naar

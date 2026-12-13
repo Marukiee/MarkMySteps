@@ -65,6 +65,20 @@ export function wrap180(d: number): number {
   return ((((d % 360) + 540) % 360) + 360) % 360 - 180;
 }
 
+/**
+ * How far the line turns from one place to the next, in degrees. The short way round, unless that swings it over the
+ * pole on the start's side while it reaches up there: the flat map stretches that without end, so the line seemed to
+ * grow and its tip left the map (Mark). Then it goes the other way, along the circle past the places on the map.
+ */
+export function reachTurn(plan: Pick<ReachPlan, 'start' | 'theta'>, from: number, to: number): number {
+  const turn = wrap180(to - from);
+  const lat = plan.start[1];
+  if (plan.theta / DEG + Math.abs(lat) < 75) return turn;
+  const pole = wrap180((lat >= 0 ? 0 : 180) - from);
+  const crosses = turn > 0 ? pole > 0 && pole < turn : pole < 0 && pole > turn;
+  return crosses ? turn - 360 * Math.sign(turn) : turn;
+}
+
 export function mercY(lat: number): number {
   const f = Math.min(MAX_LAT, Math.max(-MAX_LAT, lat)) * DEG;
   return Math.log(Math.tan(Math.PI / 4 + f / 2)) / (2 * Math.PI);
@@ -637,6 +651,16 @@ export function landRing(ring: LonLat[], lon0: number): number[] | null {
     const py = meanLat > 0 ? 3 : -3;
     out.push(x, py, x0, py);
   }
+  // Moved by whole worlds so its middle is on this one: Eurasia started past the far edge from Reykjavik, sat a world
+  // off and only showed with the next copy in view (Mark).
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < out.length; i += 2) {
+    lo = Math.min(lo, out[i]!);
+    hi = Math.max(hi, out[i]!);
+  }
+  const shift = -Math.round((lo + hi) / 2);
+  if (shift !== 0) for (let i = 0; i < out.length; i += 2) out[i] = out[i]! + shift;
   return out;
 }
 

@@ -16,6 +16,7 @@ import {
   buildReachShapes,
   destination,
   landRing,
+  reachTurn,
   makeReachPlan,
   mercY,
   pieces,
@@ -125,22 +126,35 @@ function loadLand50(): Promise<LonLat[][]> {
 /** Zoomed in past this many pixels per world width the detailed land is worth its weight. */
 const FINE_ABOVE = 2600;
 
+/** Land as one path, and how far it reaches either side of its world (in map widths): which copies are in view. */
+interface Land {
+  path: Path2D;
+  minX: number;
+  maxX: number;
+}
+
 interface World {
-  land110: Path2D;
-  land50: Path2D | null;
+  land110: Land;
+  land50: Land | null;
   borders: Path2D;
 }
 
-function landPath(rings: LonLat[][], lon0: number): Path2D {
+function landPath(rings: LonLat[][], lon0: number): Land {
   const path = new Path2D();
+  let minX = -0.51;
+  let maxX = 0.51;
   for (const ring of rings) {
     const pts = landRing(ring, lon0);
     if (!pts) continue;
     path.moveTo(pts[0]!, pts[1]!);
     for (let i = 1; i < pts.length / 2; i++) path.lineTo(pts[2 * i]!, pts[2 * i + 1]!);
     path.closePath();
+    for (let i = 0; i < pts.length; i += 2) {
+      minX = Math.min(minX, pts[i]!);
+      maxX = Math.max(maxX, pts[i]!);
+    }
   }
-  return path;
+  return { path, minX, maxX };
 }
 
 function buildWorld(base: Base, lon0: number): World {
@@ -317,8 +331,11 @@ interface Live {
 const FLING_TAU = 0.35;
 const AIM_MS = 650;
 
+/** How long the line takes to turn: as before up to half a circle, longer the further it goes round. */
+const aimMs = (s: Live): number => AIM_MS * Math.max(1, Math.abs(s.aimTo - s.aimFrom) / 180);
+
 const aimOf = (s: Live, now: number): number => {
-  const k = Math.min(1, Math.max(0, (now - s.aimAt) / AIM_MS));
+  const k = Math.min(1, Math.max(0, (now - s.aimAt) / aimMs(s)));
   return s.aimFrom + (s.aimTo - s.aimFrom) * EMPHASIZED(k);
 };
 
@@ -427,11 +444,12 @@ function drawReach(s: Live, now: number): void {
   ctx.fillStyle = landColor;
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 0.8 / sc;
-  for (const k of copies) {
+  for (const k of [-2, -1, 0, 1, 2]) {
+    if (k + land.minX >= right || k + land.maxX <= left) continue;
     ctx.save();
     ctx.translate(sx(k), sy(0));
     ctx.scale(sc, -sc);
-    ctx.fill(land);
+    ctx.fill(land.path);
     ctx.stroke(world.borders);
     ctx.restore();
   }
@@ -525,20 +543,23 @@ function drawReach(s: Live, now: number): void {
   const dots: Rect[] = [];
   const bounds: Rect = { l: 8, t: s.safeTop + 64, r: mapW - 8, b: mapBottom - 10 };
   const boundsMid = (bounds.l + bounds.r) / 2;
-  const screenOf = (ll: LonLat): { x: number; y: number } | null => {
+  // Every copy of the world in view, nearest the middle first; a little past the edges too, so a label slides out
+  // with the map. Only the nearest one, and a label jumped to the next copy or went as a dot neared the seam (Mark).
+  const screensOf = (ll: LonLat): { x: number; y: number }[] => {
     const x = wrap180(ll[0] - lon0) / 360;
     const y = mercY(ll[1]);
-    // The copy of the world nearest the middle; a little past the edges too, so a label slides out with the map.
     const margin = 220;
-    let best: { x: number; y: number } | null = null;
+    const out: { x: number; y: number }[] = [];
     for (let k = -2; k <= 2; k++) {
       const pt = { x: sx(x + k), y: sy(y) };
       if (pt.x < bounds.l - margin || pt.x > bounds.r + margin || pt.y < bounds.t || pt.y > bounds.b) continue;
-      if (!best || Math.abs(pt.x - boundsMid) < Math.abs(best.x - boundsMid)) best = pt;
+      out.push(pt);
     }
-    return best;
+    return out.sort((a, b) => Math.abs(a.x - boundsMid) - Math.abs(b.x - boundsMid));
   };
-  const startAt = screenOf(plan.start);
+  const screenOf = (ll: LonLat): { x: number; y: number } | null => screensOf(ll)[0] ?? null;
+  // East or west of the start on the map with the start in the middle, wherever the map is swiped to.
+  const eastOf = (ll: LonLat): boolean => wrap180(ll[0] - lon0) >= 0;
   const white: [number, number, number] = [255, 255, 255];
   const ink: [number, number, number] = [0x1e, 0x2a, 0x33];
   // Home, where the line starts, in the trip's own colour: not one of the places round the circle.
@@ -556,12 +577,13 @@ function drawReach(s: Live, now: number): void {
     crowd: boolean,
     home: boolean,
     place: number | null,
+    east: boolean,
   ) => {
     if (grow <= 0) return;
     const kept = s.sides.get(text);
     if (kept === -1) return;
-    // Decided only on the settled map as it first stands; after that every label keeps its side.
-    const decide = kept === undefined && grow >= 1 && p >= 1.8 && !s.panned;
+    // Decided once, as soon as it is fully there, swiped or not; after that every label keeps its side.
+    const decide = kept === undefined && grow >= 1 && p >= 1.8;
     // A city only where there is room for it: not on top of another dot or under a label.
     if (
       kept === undefined &&
@@ -576,7 +598,7 @@ function drawReach(s: Live, now: number): void {
     const pw = ctx.measureText(text).width + 20;
     const ph = lineH + 10;
     const gap = 10;
-    const rightFirst = startAt === null ? at.x < mapW / 2 : (at.x >= startAt.x) === outward;
+    const rightFirst = east === outward;
     const tries = [
       { x: at.x + gap, y: at.y - ph / 2 },
       { x: at.x - gap - pw, y: at.y - ph / 2 },
@@ -588,17 +610,21 @@ function drawReach(s: Live, now: number): void {
     const rectFor = (i: number) => rectOf(tries[i]!.x, tries[i]!.y, pw, ph);
     let side: number | null | undefined = kept;
     if (side === undefined) {
-      side =
-        order.find((i) => {
-          const r = rectFor(i);
-          return (
-            (s.panned || (r.l >= bounds.l && r.r <= bounds.r)) &&
-            r.t >= bounds.t &&
-            r.b <= bounds.b &&
-            !placed.some((o) => overlaps(inflate(o, 4), r)) &&
-            !dots.some((o) => overlaps(o, r))
-          );
-        }) ?? (home ? 2 : null);
+      // Within the screen's sides first, if the dot is on screen; with no room there, the usual side anyway, to
+      // slide in with the map. Only nothing free at all keeps a label away: a dot at the edge was given no room and
+      // so stayed hidden once swiped into view (Ulaanbaatar).
+      const onScreen = at.x >= bounds.l && at.x <= bounds.r;
+      const fits = (i: number, edges: boolean): boolean => {
+        const r = rectFor(i);
+        return (
+          (!edges || s.panned || !onScreen || (r.l >= bounds.l && r.r <= bounds.r)) &&
+          r.t >= bounds.t &&
+          r.b <= bounds.b &&
+          !placed.some((o) => overlaps(inflate(o, 4), r)) &&
+          !dots.some((o) => overlaps(o, r))
+        );
+      };
+      side = order.find((i) => fits(i, true)) ?? order.find((i) => fits(i, false)) ?? (home ? 2 : null);
     }
     if (decide) s.sides.set(text, side ?? -1);
     if (side === null) return;
@@ -635,11 +661,11 @@ function drawReach(s: Live, now: number): void {
   };
 
   // The start, where the line begins.
-  if (startAt) {
+  for (const startAt of screensOf(plan.start)) {
     dotAt(ctx, startAt.x, startAt.y, 7, ring);
     dotAt(ctx, startAt.x, startAt.y, 5, line);
     dots.push(rectOf(startAt.x - 7, startAt.y - 7, 14, 14));
-    if (plan.startName) label(plan.startName, startAt, 1, false, 0, false, true, null);
+    if (plan.startName) label(plan.startName, startAt, 1, false, 0, false, true, null, false);
   }
   // Round the world: a dot runs the line, lap after lap, to where it ends.
   if (plan.everywhere && run > 0 && run < 1) {
@@ -660,15 +686,13 @@ function drawReach(s: Live, now: number): void {
       dotAt(ctx, tip.x, tip.y, 8 + 20 * endPop, line);
       ctx.globalAlpha = 1;
     }
-    const at = screenOf(target.at);
-    if (at) label(target.name, at, endPop, true, 8, false, false, s.chosen);
+    for (const at of screensOf(target.at)) label(target.name, at, endPop, true, 8, false, false, s.chosen, eastOf(target.at));
   }
   // The other places round the circle, one after the other, each one to tap.
   spots.forEach((sp, i) => {
     if (i === s.chosen) return;
     const g = i === 0 ? endPop : clamp01((p - (endAt + 0.25 + 0.12 * (i - 1))) / 0.35);
-    const at = screenOf(sp.at);
-    if (at) label(sp.name, at, g, true, 6, true, false, i);
+    for (const at of screensOf(sp.at)) label(sp.name, at, g, true, 6, true, false, i, eastOf(sp.at));
   });
   s.hits = hits;
 }
@@ -925,10 +949,10 @@ export default function ReachPage({
     const from = aimOf(s, now);
     s.chosen = i;
     s.aimFrom = from;
-    s.aimTo = from + wrap180(spot.bearing - from);
+    s.aimTo = from + reachTurn(ready.plan, from, spot.bearing);
     s.aimAt = now;
     setChosen(i);
-    s.kick(AIM_MS / 1000 + 0.05);
+    s.kick(aimMs(s) / 1000 + 0.05);
   }, []);
 
   const drag = useRef<{ id: number; x0: number; lastX: number; moved: boolean; samples: { t: number; x: number }[] } | null>(null);

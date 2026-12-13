@@ -9,7 +9,9 @@ import {
   kmBetween,
   makeReachPlan,
   mercY,
+  landRing,
   pieces,
+  reachTurn,
   rimRing,
   sea,
   wrap180,
@@ -148,5 +150,35 @@ describe('the filled circle', () => {
     const bigFill = circleFill(big, rimRing(big, 360), 0);
     expect(bigFill.evenOdd).toBe(true);
     expect(bigFill.subpaths.length).toBe(2);
+  });
+});
+
+describe('reachTurn', () => {
+  // Reykjavik, 6,616 km: the circle runs round the north pole.
+  const far = { start: [-21.94, 64.15] as LonLat, theta: 6616 / 6371 };
+  it('goes round the south, past the places on the map, not over the pole', () => {
+    // Kabul lies east-north-east, Las Vegas west-north-west: the short way is over the pole.
+    const turn = reachTurn(far, 70, -60);
+    expect(turn).toBeCloseTo(230);
+  });
+  it('takes the short way when that stays away from the pole', () => {
+    expect(reachTurn(far, 120, 200)).toBeCloseTo(80);
+  });
+  it('takes the short way for a short line', () => {
+    expect(reachTurn({ start: [-9.14, 38.72], theta: 312 / 6371 }, 70, -60)).toBeCloseTo(-130);
+  });
+  it('avoids the south pole from the southern half', () => {
+    expect(reachTurn({ start: [151.2, -33.9], theta: 9000 / 6371 }, 150, -150)).toBeCloseTo(-300);
+  });
+});
+
+describe('landRing', () => {
+  it('puts a ring that starts past the far edge back on this world', () => {
+    // A ring from Kamchatka round to Africa, seen from Reykjavik: it used to land a whole world to the left.
+    const ring: LonLat[] = [[170, 60], [100, 70], [30, 0], [10, 20], [100, 40], [170, 60]];
+    const pts = landRing(ring, -21.94)!;
+    const xs = pts.filter((_, i) => i % 2 === 0);
+    expect(Math.min(...xs)).toBeGreaterThan(-0.5);
+    expect(Math.max(...xs)).toBeLessThan(1);
   });
 });

@@ -33,6 +33,18 @@ nonisolated enum ReachGeoMath {
 
     static func wrap180(_ d: Double) -> Double { (d.truncatingRemainder(dividingBy: 360) + 540).truncatingRemainder(dividingBy: 360) - 180 }
 
+    /// How far the line turns from one place to the next, in degrees. The short way round, unless that swings it over
+    /// the pole on the start's side while it reaches up there: the flat map stretches that without end, so the line
+    /// seemed to grow and its tip left the map (Mark). Then it goes the other way, along the circle past the places.
+    static func turn(_ plan: ReachPlan, from: Double, to: Double) -> Double {
+        let turn = wrap180(to - from)
+        let lat = plan.start.lat
+        guard plan.theta / deg + abs(lat) >= 75 else { return turn }
+        let pole = wrap180((lat >= 0 ? 0 : 180) - from)
+        let crosses = turn > 0 ? (pole > 0 && pole < turn) : (pole < 0 && pole > turn)
+        return crosses ? turn - 360 * (turn > 0 ? 1 : -1) : turn
+    }
+
     static func mercY(_ lat: Double) -> Double {
         let f = min(max(lat, -maxLat), maxLat) * deg
         return log(tan(Double.pi / 4 + f / 2)) / (2 * Double.pi)
@@ -375,6 +387,9 @@ nonisolated struct ReachWorld: @unchecked Sendable {
     let land50: Path
     let land110: Path
     let borders: Path
+    /// How far the land reaches either side of this world, in map widths: which copies of it are in view.
+    let minX: Double
+    let maxX: Double
 
     private static func rings(_ name: String) -> [[Double]] {
         guard let url = Bundle.main.url(forResource: name, withExtension: "json"),
@@ -383,19 +398,29 @@ nonisolated struct ReachWorld: @unchecked Sendable {
         return raw.map { ring in ring.flatMap { $0 } }
     }
 
-    private static func land(_ name: String, lon0: Double) -> Path {
+    private static func land(_ name: String, lon0: Double) -> (path: Path, minX: Double, maxX: Double) {
         typealias M = ReachGeoMath
         var path = Path()
+        var minX = -0.51, maxX = 0.51
         for pts in rings(name) {
             let n = pts.count / 2
             guard n >= 3 else { continue }
-            var x = M.wrap180(pts[0] - lon0) / 360
-            let x0 = x
-            path.move(to: CGPoint(x: x, y: M.mercY(pts[1])))
+            // Unrolled from its first point, then moved by whole worlds so its middle is on this one: Eurasia started
+            // past the far edge from Reykjavik, sat a world off and only showed with the next copy in view (Mark).
+            var xs = [Double](repeating: 0, count: n)
+            xs[0] = M.wrap180(pts[0] - lon0) / 360
+            var lo = xs[0], hi = xs[0]
+            for i in 1..<n {
+                xs[i] = xs[i - 1] + M.wrap180(pts[2 * i] - pts[2 * i - 2]) / 360
+                lo = min(lo, xs[i]); hi = max(hi, xs[i])
+            }
+            let shift = -((lo + hi) / 2).rounded()
+            minX = min(minX, lo + shift); maxX = max(maxX, hi + shift)
+            let x0 = xs[0] + shift, x = xs[n - 1] + shift
+            path.move(to: CGPoint(x: x0, y: M.mercY(pts[1])))
             var meanLat = pts[1]
             for i in 1..<n {
-                x += M.wrap180(pts[2 * i] - pts[2 * i - 2]) / 360
-                path.addLine(to: CGPoint(x: x, y: M.mercY(pts[2 * i + 1])))
+                path.addLine(to: CGPoint(x: xs[i] + shift, y: M.mercY(pts[2 * i + 1])))
                 meanLat += pts[2 * i + 1]
             }
             // A ring all the way round (Antarctica) closes over its pole, not straight back across the map.
@@ -406,7 +431,7 @@ nonisolated struct ReachWorld: @unchecked Sendable {
             }
             path.closeSubpath()
         }
-        return path
+        return (path, minX, maxX)
     }
 
     static func build(lon0: Double) -> ReachWorld {
@@ -437,7 +462,8 @@ nonisolated struct ReachWorld: @unchecked Sendable {
             borders.move(to: CGPoint(x: xa, y: M.mercY(e.1)))
             borders.addLine(to: CGPoint(x: xb, y: M.mercY(e.3)))
         }
-        return ReachWorld(land50: land("land50", lon0: lon0), land110: land("land110", lon0: lon0), borders: borders)
+        let l50 = land("land50", lon0: lon0), l110 = land("land110", lon0: lon0)
+        return ReachWorld(land50: l50.path, land110: l110.path, borders: borders, minX: min(l50.minX, l110.minX), maxX: max(l50.maxX, l110.maxX))
     }
 }
 
@@ -715,8 +741,11 @@ struct ReachView: View {
         }
     }
 
+    /// How long the line takes to turn: as before up to half a circle, longer the further it goes round.
+    private var aimSeconds: Double { 0.65 * max(1, abs(aimTo - aimFrom) / 180) }
+
     private func aim(_ now: Date) -> Double {
-        let t = min(max(now.timeIntervalSince(aimAt) / 0.65, 0), 1)
+        let t = min(max(now.timeIntervalSince(aimAt) / aimSeconds, 0), 1)
         return aimFrom + (aimTo - aimFrom) * ReachEase.emphasized(t)
     }
 
@@ -732,9 +761,9 @@ struct ReachView: View {
         let from = aim(now)
         chosen = i
         aimFrom = from
-        aimTo = from + ReachGeoMath.wrap180(plan.spots[i].bearing - from)
+        aimTo = from + ReachGeoMath.turn(plan, from: from, to: plan.spots[i].bearing)
         aimAt = now
-        keepTicking(for: 0.7)
+        keepTicking(for: aimSeconds + 0.05)
     }
 
     private func beginPan() {
@@ -815,7 +844,7 @@ struct ReachView: View {
 
         if let world {
             let land = s > 2600 ? world.land50 : world.land110
-            for k in copies {
+            for k in -2...2 where Double(k) + world.minX < right && Double(k) + world.maxX > left {
                 inWorld(k) { c in
                     c.fill(land, with: .color(landColor))
                     c.stroke(world.borders, with: .color(borderColor), lineWidth: 0.8 / s)
@@ -899,27 +928,30 @@ struct ReachView: View {
         // The dots themselves: no label over one, but a label may sit right beside it.
         var dots: [CGRect] = []
         let bounds = CGRect(x: 8, y: topInset + 6, width: w - 16, height: max(10, mapBottom - 10 - (topInset + 6)))
-        func screenOf(_ ll: ReachPt) -> CGPoint? {
+        // Every copy of the world in view, nearest the middle first; a little past the edges too, so a label slides out
+        // with the map. Only the nearest one, and a label jumped to the next copy or went as a dot neared the seam (Mark).
+        func screensOf(_ ll: ReachPt) -> [CGPoint] {
             let x = M.wrap180(ll.lon - lon0) / 360
             let y = M.mercY(ll.lat)
-            // The copy of the world nearest the middle; a little past the edges too, so a label slides out with the map.
             let margin: CGFloat = 220
             return (-2...2).map { CGPoint(x: sx(x + Double($0)), y: sy(y)) }
                 .filter { $0.x >= bounds.minX - margin && $0.x <= bounds.maxX + margin && $0.y >= bounds.minY && $0.y <= bounds.maxY }
-                .min { abs($0.x - bounds.midX) < abs($1.x - bounds.midX) }
+                .sorted { abs($0.x - bounds.midX) < abs($1.x - bounds.midX) }
         }
+        func screenOf(_ ll: ReachPt) -> CGPoint? { screensOf(ll).first }
+        // East or west of the start on the map with the start in the middle, wherever the map is swiped to.
+        func east(_ ll: ReachPt) -> Bool { M.wrap180(ll.lon - lon0) >= 0 }
         func dotRect(_ at: CGPoint, _ r: CGFloat) -> CGRect { CGRect(x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r) }
-        let startAt = screenOf(plan.start)
         // Home, where the line starts, in the trip's own colour: not one of the places round the circle (Mark).
         let homeInk: Color = Self.contrast(line, .white) >= Self.contrast(line, Color(hex: 0x1E2A33)) ? .white : Color(hex: 0x1E2A33)
         var hits: [(rect: CGRect, spot: Int)] = []
 
-        func label(_ text: String, _ at: CGPoint, grow: Double, outward: Bool, dot: CGFloat, crowd: Bool = false, home: Bool = false, place: Int? = nil) {
+        func label(_ text: String, _ at: CGPoint, grow: Double, outward: Bool, dot: CGFloat, east: Bool, crowd: Bool = false, home: Bool = false, place: Int? = nil) {
             guard grow > 0 else { return }
             let kept = marks.sides[text]
             if kept == -1 { return }
-            // Decided only on the settled map as it first stands; after that every label keeps its side.
-            let decide = kept == nil && grow >= 1 && p >= 1.8 && !marks.panned
+            // Decided once, as soon as it is fully there, swiped or not; after that every label keeps its side.
+            let decide = kept == nil && grow >= 1 && p >= 1.8
             // A city only where there is room for it: not on top of another dot or under a label.
             if kept == nil && crowd && (dots.contains { hypot($0.midX - at.x, $0.midY - at.y) < 44 } || placed.contains { $0.insetBy(dx: -dot, dy: -dot).contains(at) }) {
                 if decide { marks.sides[text] = -1 }
@@ -928,20 +960,24 @@ struct ReachView: View {
             let resolved = ctx.resolve(Text(text).font(.outfit(13, home ? 700 : 600)).foregroundStyle(home ? homeInk : pillInk))
             let m = resolved.measure(in: CGSize(width: 1000, height: 100))
             let pw = m.width + 20, ph = m.height + 10, gap: CGFloat = 10
-            let rightFirst = startAt.map { (at.x >= $0.x) == outward } ?? (at.x < w / 2)
+            let rightFirst = east == outward
             let tries = [
                 CGPoint(x: at.x + gap, y: at.y - ph / 2), CGPoint(x: at.x - gap - pw, y: at.y - ph / 2),
                 CGPoint(x: at.x - pw / 2, y: at.y - gap - ph), CGPoint(x: at.x - pw / 2, y: at.y + gap),
             ]
             // Home always above its dot (Mark).
             let order = home ? [2] : rightFirst ? [0, 1, 2, 3] : [1, 0, 2, 3]
-            let fits: (Int) -> Bool = { i in
+            // Within the screen's sides first, if the dot is on screen; with no room there, the usual side anyway, to
+            // slide in with the map. Only nothing free at all keeps a label away: a dot at the edge was given no room
+            // and so stayed hidden once swiped into view (Ulaanbaatar).
+            let onScreen = at.x >= bounds.minX && at.x <= bounds.maxX
+            let fits: (Int, Bool) -> Bool = { i, edges in
                 let r = CGRect(origin: tries[i], size: CGSize(width: pw, height: ph))
-                let across = marks.panned || (r.minX >= bounds.minX && r.maxX <= bounds.maxX)
+                let across = !edges || marks.panned || !onScreen || (r.minX >= bounds.minX && r.maxX <= bounds.maxX)
                 let free = !placed.contains(where: { $0.insetBy(dx: -4, dy: -4).intersects(r) }) && !dots.contains(where: { $0.intersects(r) })
                 return across && r.minY >= bounds.minY && r.maxY <= bounds.maxY && free
             }
-            let side: Int? = kept ?? order.first(where: fits) ?? (home ? 2 : nil)
+            let side: Int? = kept ?? order.first(where: { fits($0, true) }) ?? order.first(where: { fits($0, false) }) ?? (home ? 2 : nil)
             if decide { marks.sides[text] = side ?? -1 }
             guard let side else { return }
             let r = CGRect(origin: tries[side], size: CGSize(width: pw, height: ph))
@@ -965,11 +1001,11 @@ struct ReachView: View {
         }
 
         // The start, where the line begins.
-        if let startAt {
+        for startAt in screensOf(plan.start) {
             ctx.fill(Path(ellipseIn: dotRect(startAt, 7)), with: .color(ring))
             ctx.fill(Path(ellipseIn: dotRect(startAt, 5)), with: .color(line))
             dots.append(dotRect(startAt, 7))
-            if let name = plan.startName { label(name, startAt, grow: 1, outward: false, dot: 0, home: true) }
+            if let name = plan.startName { label(name, startAt, grow: 1, outward: false, dot: 0, east: false, home: true) }
         }
         // Round the world: a dot runs the line, lap after lap, to where it ends.
         if plan.everywhere && run > 0 && run < 1,
@@ -985,12 +1021,12 @@ struct ReachView: View {
             if let at = screenOf(plan.end) {
                 ctx.fill(Path(ellipseIn: dotRect(at, 8 + 20 * endPop)), with: .color(line.opacity(0.25 * (1 - endPop))))
             }
-            if let at = screenOf(target.at) { label(target.name, at, grow: endPop, outward: true, dot: 8, place: chosen) }
+            for at in screensOf(target.at) { label(target.name, at, grow: endPop, outward: true, dot: 8, east: east(target.at), place: chosen) }
         }
         // The other places round the circle, one after the other, each one to tap.
         for (i, spot) in spots.enumerated() where i != chosen {
             let g = i == 0 ? endPop : min(max((p - (plan.endAt + 0.25 + 0.12 * Double(i - 1))) / 0.35, 0), 1)
-            if let at = screenOf(spot.at) { label(spot.name, at, grow: g, outward: true, dot: 6, crowd: true, place: i) }
+            for at in screensOf(spot.at) { label(spot.name, at, grow: g, outward: true, dot: 6, east: east(spot.at), crowd: true, place: i) }
         }
         marks.hits = hits
     }

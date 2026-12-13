@@ -159,6 +159,20 @@ internal fun destination(from: LonLat, bearingDeg: Double, theta: Double): LonLa
     return wrap180(l2 / DEG) to p2 / DEG
 }
 
+/**
+ * How far the line turns from one place to the next, in degrees. The short way round, unless that swings it over the
+ * pole on the start's side while it reaches up there: the flat map stretches that without end, so the line seemed to
+ * grow and its tip left the map (Mark). Then it goes the other way, along the circle past the places on the map.
+ */
+internal fun reachTurn(plan: ReachPlan, from: Double, to: Double): Double {
+    val turn = wrap180(to - from)
+    val lat = plan.start.second
+    if (plan.theta / DEG + abs(lat) < 75.0) return turn
+    val pole = wrap180((if (lat >= 0) 0.0 else 180.0) - from)
+    val crosses = if (turn > 0) pole > 0 && pole < turn else pole < 0 && pole > turn
+    return if (crosses) turn - 360.0 * kotlin.math.sign(turn) else turn
+}
+
 internal fun bearingTo(a: LonLat, b: LonLat): Double {
     val p1 = a.second * DEG
     val p2 = b.second * DEG
@@ -387,21 +401,34 @@ internal fun reachPlan(context: Context, trip: Trip, kmOverride: Int? = null): R
 }
 
 /** The land and the borders between countries, as one flat world with the start's meridian in the middle. */
-private class World(val land: Path, val borders: Path)
+private class World(val land: Path, val borders: Path, val minX: Double, val maxX: Double)
 
 private fun buildWorld(context: Context, lon0: Double): World {
     val land = Path().apply { fillType = PathFillType.NonZero }
+    var minX = -0.51
+    var maxX = 0.51
     for (ring in land(context, "land50.json")) {
         val pts = ring.pts
         val n = pts.size / 2
         if (n < 3) continue
-        var x = wrap180(pts[0] - lon0) / 360.0
-        val x0 = x
-        land.moveTo(x.toFloat(), mercY(pts[1]).toFloat())
+        // Unrolled from its first point, then moved by whole worlds so its middle is on this one: Eurasia started past
+        // the far edge from Reykjavik, sat a world off and only showed with the next copy in view (Mark).
+        val xs = DoubleArray(n)
+        xs[0] = wrap180(pts[0] - lon0) / 360.0
+        var lo = xs[0]
+        var hi = xs[0]
+        for (i in 1 until n) {
+            xs[i] = xs[i - 1] + wrap180(pts[2 * i] - pts[2 * i - 2]) / 360.0
+            lo = min(lo, xs[i]); hi = max(hi, xs[i])
+        }
+        val shift = -kotlin.math.round((lo + hi) / 2)
+        minX = min(minX, lo + shift); maxX = max(maxX, hi + shift)
+        val x0 = xs[0] + shift
+        val x = xs[n - 1] + shift
+        land.moveTo(x0.toFloat(), mercY(pts[1]).toFloat())
         var meanLat = pts[1]
         for (i in 1 until n) {
-            x += wrap180(pts[2 * i] - pts[2 * i - 2]) / 360.0
-            land.lineTo(x.toFloat(), mercY(pts[2 * i + 1]).toFloat())
+            land.lineTo((xs[i] + shift).toFloat(), mercY(pts[2 * i + 1]).toFloat())
             meanLat += pts[2 * i + 1]
         }
         // A ring all the way round (Antarctica) closes over its pole, not straight back across the map.
@@ -436,7 +463,7 @@ private fun buildWorld(context: Context, lon0: Double): World {
         borders.moveTo(xa.toFloat(), mercY(e[1]).toFloat())
         borders.lineTo(xb.toFloat(), mercY(e[3]).toFloat())
     }
-    return World(land, borders)
+    return World(land, borders, minX, maxX)
 }
 
 /** A view of the flat world: its centre and pixels per world width. */
@@ -559,7 +586,9 @@ private fun ReachPageBody(trip: Trip, dark: Boolean, onBack: () -> Unit, ownBack
     fun choose(i: Int) {
         if (i == chosen || i !in plan.spots.indices) return
         chosen = i
-        scope.launch { aim.animateTo(aim.value + wrap180(plan.spots[i].bearing - aim.value).toFloat(), tween(650, easing = Emphasized)) }
+        val turn = reachTurn(plan, aim.value.toDouble(), plan.spots[i].bearing)
+        val ms = (650 * max(1.0, abs(turn) / 180)).toInt()
+        scope.launch { aim.animateTo(aim.value + turn.toFloat(), tween(ms, easing = Emphasized)) }
     }
     val scale = remember { floatArrayOf(1000f) }
     val decay = androidx.compose.animation.rememberSplineBasedDecay<Float>()
@@ -694,7 +723,7 @@ private fun ReachMap(
         }, block)
 
         world?.let { wd ->
-            for (k in copies) inWorld(k) {
+            for (k in -2..2) if (k + wd.minX < right && k + wd.maxX > left) inWorld(k) {
                 drawPath(wd.land, landColor)
                 drawPath(wd.borders, borderColor, style = Stroke((0.8f * d / cam.s).toFloat()))
             }
@@ -761,21 +790,22 @@ private fun ReachMap(
         // The dots themselves: no label over one, but a label may sit right beside it.
         val dots = ArrayList<Rect>()
         val bounds = Rect(8f * d, statusTop + 64f * d, w - 8f * d, mapBottom - 10f * d)
-        fun screenOf(ll: LonLat): Offset? {
+        // Every copy of the world in view, nearest the middle first; a little past the edges too, so a label slides out
+        // with the map. Only the nearest one, and a label jumped to the next copy or went as a dot neared the seam (Mark).
+        fun screensOf(ll: LonLat): List<Offset> {
             val x = wrap180(ll.first - lon0) / 360.0
             val y = mercY(ll.second)
-            // The copy of the world nearest the middle; a little past the edges too, so a label slides out with the map.
             val margin = 220f * d
             return (-2..2).map { Offset(sx(x + it), sy(y)) }.filter { it.x in (bounds.left - margin)..(bounds.right + margin) && it.y in bounds.top..bounds.bottom }
-                .minByOrNull { abs(it.x - bounds.center.x) }
+                .sortedBy { abs(it.x - bounds.center.x) }
         }
-        val startAt = screenOf(plan.start)
-        fun label(text: String, at: Offset, grow: Float, outward: Boolean, dot: Float, crowd: Boolean = false, home: Boolean = false, place: Int? = null) {
+        fun screenOf(ll: LonLat): Offset? = screensOf(ll).firstOrNull()
+        fun label(text: String, at: Offset, grow: Float, outward: Boolean, dot: Float, east: Boolean, crowd: Boolean = false, home: Boolean = false, place: Int? = null) {
             if (grow <= 0f) return
             val kept = sides[text]
             if (kept == -1) return
-            // Decided only on the settled map as it first stands; after that every label keeps its side.
-            val decide = kept == null && grow >= 1f && p >= 1.8f && pan == 0f
+            // Decided once, as soon as it is fully there, swiped or not; after that every label keeps its side.
+            val decide = kept == null && grow >= 1f && p >= 1.8f
             // A city only where there is room for it: not on top of another dot or under a label.
             if (kept == null && crowd && (dots.any { (it.center - at).getDistance() < 44f * d } || placed.any { it.inflate(dot).contains(at) })) {
                 if (decide) sides[text] = -1
@@ -787,18 +817,24 @@ private fun ReachMap(
             val pw = m.size.width + 20f * d
             val ph = m.size.height + 10f * d
             val gap = 10f * d
-            val rightFirst = if (startAt == null) at.x < w / 2 else (at.x >= startAt.x) == outward
+            // East or west of the start on the map with the start in the middle, wherever the map is swiped to.
+            val rightFirst = east == outward
             val tries = listOf(
                 Offset(at.x + gap, at.y - ph / 2), Offset(at.x - gap - pw, at.y - ph / 2),
                 Offset(at.x - pw / 2, at.y - gap - ph), Offset(at.x - pw / 2, at.y + gap),
             )
             // Home always above its dot (Mark).
             val order = if (home) listOf(2) else if (rightFirst) listOf(0, 1, 2, 3) else listOf(1, 0, 2, 3)
-            val side = kept ?: order.firstOrNull { i ->
+            // Within the screen's sides first, if the dot is on screen; with no room there, the usual side anyway, to
+            // slide in with the map. Only nothing free at all keeps a label away: a dot at the edge was given no room
+            // and so stayed hidden once swiped into view (Ulaanbaatar).
+            fun fits(i: Int, edges: Boolean): Boolean {
                 val r = Rect(tries[i], Size(pw, ph))
-                (pan != 0f || (r.left >= bounds.left && r.right <= bounds.right)) && r.top >= bounds.top && r.bottom <= bounds.bottom &&
+                return (!edges || pan != 0f || at.x !in bounds.left..bounds.right || (r.left >= bounds.left && r.right <= bounds.right)) &&
+                    r.top >= bounds.top && r.bottom <= bounds.bottom &&
                     placed.none { it.inflate(4f * d).overlaps(r) } && dots.none { it.overlaps(r) }
-            } ?: (if (home) 2 else null)
+            }
+            val side = kept ?: order.firstOrNull { fits(it, true) } ?: order.firstOrNull { fits(it, false) } ?: (if (home) 2 else null)
             if (decide) sides[text] = side ?: -1
             if (side == null) return
             val r = Rect(tries[side], Size(pw, ph))
@@ -815,12 +851,13 @@ private fun ReachMap(
                 drawText(m, topLeft = Offset(r.left + 10f * d, r.top + 5f * d), alpha = min(1f, grow * 1.6f))
             }
         }
+        fun east(ll: LonLat) = wrap180(ll.first - lon0) >= 0
         // The start, where the line begins.
-        startAt?.let {
+        for (it in screensOf(plan.start)) {
             drawCircle(ring, 7f * d, it)
             drawCircle(line, 5f * d, it)
             dots += Rect(it, 7f * d)
-            plan.startName?.let { name -> label(name, it, 1f, outward = false, dot = 0f, home = true) }
+            plan.startName?.let { name -> label(name, it, 1f, outward = false, dot = 0f, east = false, home = true) }
         }
         // Round the world: a dot runs the line, lap after lap, to where it ends.
         if (plan.everywhere && run > 0f && run < 1f) screenOf(destination(plan.start, plan.bearing, plan.theta * Standard.transform(run)))?.let {
@@ -834,13 +871,13 @@ private fun ReachMap(
         val target = spots[chosen]
         if (endPop > 0f) {
             screenOf(plan.end)?.let { at -> drawCircle(line.copy(alpha = 0.25f * (1f - endPop)), (8f + 20f * endPop) * d, at) }
-            screenOf(target.at)?.let { at -> label(target.name, at, endPop, outward = true, dot = 8f * d, place = chosen) }
+            for (at in screensOf(target.at)) label(target.name, at, endPop, outward = true, dot = 8f * d, east = east(target.at), place = chosen)
         }
         // The other places round the circle, one after the other, each one to tap.
         spots.forEachIndexed { i, sp ->
             if (i == chosen) return@forEachIndexed
             val g = if (i == 0) endPop else ((p - (endAt + 0.25f + 0.12f * (i - 1))) / 0.35f).coerceIn(0f, 1f)
-            screenOf(sp.at)?.let { at -> label(sp.name, at, g, outward = true, dot = 6f * d, crowd = true, place = i) }
+            for (at in screensOf(sp.at)) label(sp.name, at, g, outward = true, dot = 6f * d, east = east(sp.at), crowd = true, place = i)
         }
     }
 }
