@@ -596,6 +596,9 @@ private fun ReachMap(
     trip: Trip, plan: ReachPlan, dark: Boolean, p: Float, sheetTop: Float, pan: Float, scale: FloatArray,
     chosen: Int, aim: Float, hits: MutableList<Pair<Rect, Int>>, modifier: Modifier,
 ) {
+    // Which side of its dot each label went to (or -1: no room), worked out once on the settled map and kept: swiping
+    // sideways moved them to the other side as they neared an edge (Mark).
+    val sides = remember { HashMap<String, Int>() }
     val context = LocalContext.current
     val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
     val lon0 = plan.start.first
@@ -761,13 +764,23 @@ private fun ReachMap(
         fun screenOf(ll: LonLat): Offset? {
             val x = wrap180(ll.first - lon0) / 360.0
             val y = mercY(ll.second)
-            return (-2..2).map { Offset(sx(x + it), sy(y)) }.firstOrNull { it.x in bounds.left..bounds.right && it.y in bounds.top..bounds.bottom }
+            // The copy of the world nearest the middle; a little past the edges too, so a label slides out with the map.
+            val margin = 220f * d
+            return (-2..2).map { Offset(sx(x + it), sy(y)) }.filter { it.x in (bounds.left - margin)..(bounds.right + margin) && it.y in bounds.top..bounds.bottom }
+                .minByOrNull { abs(it.x - bounds.center.x) }
         }
         val startAt = screenOf(plan.start)
         fun label(text: String, at: Offset, grow: Float, outward: Boolean, dot: Float, crowd: Boolean = false, home: Boolean = false, place: Int? = null) {
             if (grow <= 0f) return
+            val kept = sides[text]
+            if (kept == -1) return
+            // Decided only on the settled map as it first stands; after that every label keeps its side.
+            val decide = kept == null && grow >= 1f && p >= 1.8f && pan == 0f
             // A city only where there is room for it: not on top of another dot or under a label.
-            if (crowd && (dots.any { (it.center - at).getDistance() < 44f * d } || placed.any { it.inflate(dot).contains(at) })) return
+            if (kept == null && crowd && (dots.any { (it.center - at).getDistance() < 44f * d } || placed.any { it.inflate(dot).contains(at) })) {
+                if (decide) sides[text] = -1
+                return
+            }
             // Home, where the line starts, in the trip's own colour: not one of the places round the circle (Mark).
             val homeInk = if (contrast(line, Color.White) >= contrast(line, Color(0xFF1E2A33))) Color.White else Color(0xFF1E2A33)
             val m = measurer.measure(text, if (home) pillStyle.copy(color = homeInk, fontWeight = FontWeight(700)) else pillStyle)
@@ -778,13 +791,17 @@ private fun ReachMap(
             val tries = listOf(
                 Offset(at.x + gap, at.y - ph / 2), Offset(at.x - gap - pw, at.y - ph / 2),
                 Offset(at.x - pw / 2, at.y - gap - ph), Offset(at.x - pw / 2, at.y + gap),
-            ).let { if (home) listOf(it[2], it[3], it[1], it[0]) else if (rightFirst) it else listOf(it[1], it[0], it[2], it[3]) }
-            val spot = tries.firstOrNull { o ->
-                val r = Rect(o, Size(pw, ph))
-                r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom &&
+            )
+            // Home always above its dot (Mark).
+            val order = if (home) listOf(2) else if (rightFirst) listOf(0, 1, 2, 3) else listOf(1, 0, 2, 3)
+            val side = kept ?: order.firstOrNull { i ->
+                val r = Rect(tries[i], Size(pw, ph))
+                (pan != 0f || (r.left >= bounds.left && r.right <= bounds.right)) && r.top >= bounds.top && r.bottom <= bounds.bottom &&
                     placed.none { it.inflate(4f * d).overlaps(r) } && dots.none { it.overlaps(r) }
-            } ?: return
-            val r = Rect(spot, Size(pw, ph))
+            } ?: (if (home) 2 else null)
+            if (decide) sides[text] = side ?: -1
+            if (side == null) return
+            val r = Rect(tries[side], Size(pw, ph))
             placed += r
             if (dot > 0f) dots += Rect(at, dot)
             if (place != null && grow >= 1f) hits.add(Pair(Rect(min(r.left, at.x - dot), min(r.top, at.y - dot), max(r.right, at.x + dot), max(r.bottom, at.y + dot)).inflate(6f * d), place))
@@ -811,15 +828,12 @@ private fun ReachMap(
             drawCircle(line, 6f * d, it)
         }
         hits.clear()
-        // Where the line ends: the place it points at, its tip on the way there when another is tapped.
+        // Where the line ends: the place it points at. Turning to another one the line just swings over to its dot,
+        // with no dot of its own at the tip (Mark).
         val spots = plan.spots
         val target = spots[chosen]
         if (endPop > 0f) {
-            val tip = if (plan.everywhere) plan.end else destination(plan.start, aim.toDouble(), plan.theta)
-            screenOf(tip)?.let { at ->
-                drawCircle(line.copy(alpha = 0.25f * (1f - endPop)), (8f + 20f * endPop) * d, at)
-                if (abs(wrap180(aim - target.bearing)) > 0.5 && !plan.everywhere) { drawCircle(ring, 8f * d, at); drawCircle(line, 6f * d, at) }
-            }
+            screenOf(plan.end)?.let { at -> drawCircle(line.copy(alpha = 0.25f * (1f - endPop)), (8f + 20f * endPop) * d, at) }
             screenOf(target.at)?.let { at -> label(target.name, at, endPop, outward = true, dot = 8f * d, place = chosen) }
         }
         // The other places round the circle, one after the other, each one to tap.
