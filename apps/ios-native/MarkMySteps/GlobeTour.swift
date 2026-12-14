@@ -542,6 +542,28 @@ final class GlobeMotion {
     var cardWidth: CGFloat = 0
     /// Kept once the card is plain to see: until then the side follows the trip's lines as the camera settles.
     var cardSideLocked = false
+    /// The side the trip's own lines leave free (-1 left, 1 right, 0 no clear answer), set by the view until the card shows.
+    var cardPref = 0
+    /// The card's height and the width its name wants (pt), as last laid out; 0 before it has been.
+    var cardHeight: CGFloat = 0
+    var cardNatural: CGFloat = 0
+    /// How far (pt, + to the left) the trip moves over so its dot and card stand in the middle together, set by the
+    /// view from the card's side and width: a card on the right no longer runs into the edge and the account button
+    /// (Mark). [radiusPx] is the globe's radius on screen at zoom 1, to turn that into degrees.
+    var cardShiftPx: CGFloat = 0
+    var radiusPx: CGFloat = 0
+    /// How far the trip's route reaches left ([spanLo], negative) and right of the card's dot once the camera is there (pt).
+    var spanLo: CGFloat = 0
+    var spanHi: CGFloat = 0
+    /// Where the camera is heading for the trip on show ([aimId]): centre and zoom before the card's own shift, so the
+    /// view can choose the card's side by how the trip will lie once it is there, not halfway through the turn.
+    /// [settled]: the camera has arrived.
+    var aimId: String?
+    var aimLon = 0.0, aimLat = 0.0
+    var aimZoom: CGFloat = 1
+    var settled = false
+    /// Near enough to [settled] for the card to come: it no longer opens while the globe is still turning (Mark).
+    var arrived = false
 
     /// Close up (the guest home, Mark): the trip on the ground, not the flight from home, with the camera in far
     /// enough to see the trip itself. The account home keeps the wider look.
@@ -599,6 +621,10 @@ final class GlobeMotion {
         dt = first ? 1.0 / 60 : min(0.05, max(0.001, t - now))
         now = t
         if first { phaseStart = now }
+        // Set again below while the camera is heading for a trip.
+        aimId = nil
+        settled = false
+        arrived = false
         let idle = tour && !touching && now - lastInteract > idleSeconds
 
         if !touching && (flingLon != 0 || flingLat != 0) {
@@ -665,13 +691,27 @@ final class GlobeMotion {
                 let mid = closeUp ? trip.groundCentre : trip.centre
                 let z = closeUp ? max(1.5, min(9.0, 0.62 / sin((trip.groundSpread + 0.8) * .pi / 180))) : max(1.5, min(3.4, 46 / (trip.spread + 9)))
                 if !touching {
-                    var shortest = (mid.lon - lon).truncatingRemainder(dividingBy: 360)
+                    // The dot and its card in the middle together (not close up: there the photos stand around it).
+                    var shift = 0.0
+                    if !closeUp && radiusPx > 0 && cardTripId == trip.id {
+                        let s = max(-0.6, min(0.6, Double(cardShiftPx) / (Double(radiusPx) * z)))
+                        shift = asin(s) * 180 / .pi / max(0.35, cos(mid.lat * Geo.rad))
+                    }
+                    var shortest = (mid.lon + shift - lon).truncatingRemainder(dividingBy: 360)
                     if shortest > 180 { shortest -= 360 }
                     if shortest < -180 { shortest += 360 }
                     lon = ease(lon, lonV, lon + shortest, 2.4); lonV = easeV
                     // A touch above centre: the fade eats the lower part. Close up the trip stands in the middle of what
                     // shows between the top row and the cards (the lift shrinks as the zoom grows).
-                    lat = ease(lat, latV, mid.lat + (closeUp ? 3 / z : -3), 5.2); latV = easeV
+                    let wantLat = mid.lat + (closeUp ? 3 / z : -3)
+                    lat = ease(lat, latV, wantLat, 5.2); latV = easeV
+                    aimId = trip.id
+                    aimLon = mid.lon
+                    aimLat = wantLat
+                    aimZoom = CGFloat(z)
+                    let tiltOff = abs(lat - wantLat), zoomOff = abs(Double(zoom) - z)
+                    settled = abs(shortest) < 1.5 && tiltOff < 1.5 && zoomOff < z * 0.04
+                    arrived = abs(shortest) < 4 && tiltOff < 4 && zoomOff < z * 0.1
                 }
                 targetZoom = CGFloat(z)
                 zoom = CGFloat(ease(Double(zoom), zoomV, z, 5.2)); zoomV = easeV
@@ -831,9 +871,13 @@ final class GlobeMotion {
         if activeId != cardTripId {
             // Fold the old card away first; the new one opens once it is gone.
             cardOpacity += (0 - cardOpacity) * perFrame(0.13)
-            if cardOpacity < 0.03 { cardTripId = activeId; cardOpacity = 0; cardSide = 0; cardWidth = 0; cardSideLocked = false }
+            if cardOpacity < 0.03 {
+                cardTripId = activeId; cardOpacity = 0; cardSide = 0; cardWidth = 0; cardSideLocked = false
+                cardPref = 0; cardHeight = 0; cardNatural = 0; cardShiftPx = 0; spanLo = 0; spanHi = 0
+            }
         } else if cardTripId != nil {
-            let target: Double = cardVisible ? 1 : 0
+            // Only once the camera is (nearly) there: a card opening mid-turn stood over the top row (Mark).
+            let target: Double = cardVisible && (aimId != cardTripId || arrived) ? 1 : 0
             // Eases in slower than it fades out: appearing was a pop.
             cardOpacity += (target - cardOpacity) * perFrame(target > cardOpacity ? 0.055 : 0.13)
         }
@@ -938,16 +982,28 @@ struct GlobeCanvas {
                 let mine = recedeId.map { bow.tripIds.contains($0) } ?? false
                 guard (pass == 1) == mine else { continue }
                 let k = 0.3 + 0.7 * (bow.tripIds.map { motion.standing($0) }.max() ?? 1)
-                let color = dark ? Color(red: 165 / 255, green: 175 / 255, blue: 187 / 255).opacity(0.9 * k) : Color(red: 105 / 255, green: 115 / 255, blue: 128 / 255).opacity(0.85 * k)
-                var path = Path()
-                var open = false
+                let rgb = dark ? Color(red: 165 / 255, green: 175 / 255, blue: 187 / 255) : Color(red: 105 / 255, green: 115 / 255, blue: 128 / 255)
+                let alpha = (dark ? 0.9 : 0.85) * k
+                // Over the edge a high bow stays in sight; behind the globe it goes on faintly instead of breaking off,
+                // so a long flight can still be followed to where it lands (Mark).
+                var path = Path(), hidden = Path()
+                var was = -1
+                var last = CGPoint.zero
                 for (i, p) in bow.pts.enumerated() {
-                    let (pt, near) = proj.project(p.lon, p.lat, lift: bow.lifts[i])
-                    if !near { open = false; continue }
-                    if open { path.addLine(to: pt) } else { path.move(to: pt) }
-                    open = true
+                    let (pt, seen) = proj.projectSeen(p.lon, p.lat, lift: bow.lifts[i])
+                    let now = seen ? 1 : 0
+                    // A change of side joins on at the last point, so the dashes run on without a gap.
+                    if now != was {
+                        let from = was < 0 ? pt : last
+                        if seen { path.move(to: from) } else { hidden.move(to: from) }
+                    }
+                    if seen { path.addLine(to: pt) } else { hidden.addLine(to: pt) }
+                    was = now
+                    last = pt
                 }
-                ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [2, 5]))
+                let dash = StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [2, 5])
+                ctx.stroke(hidden, with: .color(rgb.opacity(alpha * 0.28)), style: dash)
+                ctx.stroke(path, with: .color(rgb.opacity(alpha)), style: dash)
             }
         }
 
@@ -1272,6 +1328,21 @@ struct GlobeHero<Overlay: View>: View {
         motion.tap(best?.0)
     }
 
+    /// The trip's own route on screen for a camera, left and right of its card's dot: [GlobeMotion.spanLo] and spanHi.
+    private static func tripSpan(_ scene: GlobeScene, _ id: String, _ proj: Ortho, dotX: CGFloat, _ motion: GlobeMotion) {
+        var lo: CGFloat = 0, hi: CGFloat = 0
+        for r in scene.runs where r.trip.id == id {
+            for p in r.pts {
+                let (pt, near) = proj.project(p.lon, p.lat)
+                guard near else { continue }
+                lo = min(lo, pt.x - dotX)
+                hi = max(hi, pt.x - dotX)
+            }
+        }
+        motion.spanLo = lo
+        motion.spanHi = hi
+    }
+
     /// The trip's flight bows and route as they are on screen now, cut where they go round the back.
     private static func cardLines(_ scene: GlobeScene, _ id: String, _ proj: Ortho) -> [[CGPoint]] {
         var out: [[CGPoint]] = []
@@ -1299,29 +1370,67 @@ struct GlobeHero<Overlay: View>: View {
             let at = scene.places.filter { $0.members.contains { $0.id == id } }.min { Geo.angle($0.at, tour.anchor) < Geo.angle($1.at, tour.anchor) }?.at ?? tour.anchor
             let (pt, near) = proj.project(at.lon, at.lat)
             let _ = motion.cardVisible = near
-            let gap: CGFloat = 9, margin: CGFloat = 8
+            // Clear of the screen's edge and the account button (Mark: it ran into both).
+            let gap: CGFloat = 9, margin: CGFloat = 16
+            let _ = motion.radiusPx = min(size.width, size.height) / 2 - 2 - 10
+            // The camera is bringing this trip in and will make room for the card on either side.
+            let coming = motion.aimId == id && !motion.closeUp
             let _ = {
                 // Open until the card is plain to see, then kept, so it never swaps sides on screen.
-                guard !motion.cardSideLocked else { return }
-                // The side the trip's own flights and route leave free; else away from the rest of the trip.
-                var want: CGFloat = 0
-                let lean = CardSide.pick(runs: Self.cardLines(scene, id, proj), dot: pt, gap: gap, reach: 150, halfH: 20)
-                if lean != 0 { want = CGFloat(lean) } else {
-                    let (c, _) = proj.project(tour.centre.lon, tour.centre.lat)
-                    want = c.x >= pt.x ? -1 : 1
+                if !motion.cardSideLocked {
+                    // Which side leaves the trip's own flights and route clear: judged where the camera is going, since
+                    // the card shows long before it gets there (Mark: Japan's card stood over Japan).
+                    var judge = proj, dot = pt, ok = true
+                    if motion.aimId == id {
+                        judge = GlobeCanvas.projection(size, lon: motion.aimLon, lat: motion.aimLat, zoom: motion.aimZoom)
+                        let (ap, an) = judge.project(at.lon, at.lat)
+                        dot = ap; ok = an
+                    }
+                    if ok {
+                        // The card's own size once it has been laid out, else about a short name's.
+                        let reach: CGFloat = motion.cardWidth > 0 ? motion.cardWidth : 150
+                        let halfH: CGFloat = motion.cardHeight > 0 ? motion.cardHeight / 2 + 4 : 24
+                        motion.cardPref = CardSide.pick(runs: Self.cardLines(scene, id, judge), dot: dot, gap: gap, reach: reach, halfH: halfH)
+                        if motion.aimId == id { Self.tripSpan(scene, id, judge, dotX: dot.x, motion) }
+                    }
+                    // The side the lines leave free; else away from the rest of the trip.
+                    var want: CGFloat = CGFloat(motion.cardPref)
+                    if want == 0 {
+                        // Judged where the camera is going too: on the turning camera a north to south trip (Lapland)
+                        // swapped sides every frame, the camera chased the card and never arrived, so it never opened.
+                        let (c, _) = judge.project(tour.centre.lon, tour.centre.lat)
+                        want = c.x >= dot.x ? -1 : 1
+                    }
+                    if want != motion.cardSide { motion.cardSide = want }
+                    if motion.cardOpacity > CardSide.lock { motion.cardSideLocked = true }
                 }
-                // Measured (still invisible, it fades in from nothing): the other side when it does not fit here.
-                if motion.cardWidth > 0 {
-                    want = NameCard.side(prefer: want, dotX: pt.x, width: motion.cardWidth, screen: size.width, gap: gap, margin: margin)
+                // The camera can move the dot after the side was chosen: when the card no longer fits there it would
+                // slide over its own dot (Mark), so it goes to the other side, where it does fit. Not while the camera is
+                // still on its way to make that room.
+                if motion.cardWidth > 0 && motion.cardSide != 0 && !(coming && !motion.settled) {
+                    let fit = NameCard.side(prefer: motion.cardSide, dotX: pt.x, width: motion.cardWidth, screen: size.width, gap: gap, margin: margin)
+                    if fit != motion.cardSide { motion.cardSide = fit }
                 }
-                if want != motion.cardSide { motion.cardSide = want }
-                if motion.cardOpacity > CardSide.lock { motion.cardSideLocked = true }
+            }()
+            let side = motion.cardSide == 0 ? 1 : motion.cardSide
+            // Room: while the camera brings the trip in, what the route leaves free on that side with the two together
+            // centred; else the roomier side of the dot as it stands. Less the card's own edges, the point and the arrow.
+            let other = motion.cardSide > 0 ? max(0, -motion.spanLo) : max(0, motion.spanHi)
+            let room: CGFloat = coming && motion.cardSide != 0
+                ? size.width - other - gap - 2 * margin
+                : max(pt.x, size.width - pt.x) - gap - margin
+            let textMax = max(70, room - NameCard.chrome(arrow: onOpen != nil))
+            // The trip moves over so dot and card stand in the middle together, by the card's full width (what its name
+            // wants), not what fits now, so it settles instead of chasing the room it makes (Mark).
+            let _ = {
+                guard coming, motion.cardSide != 0, motion.cardNatural > 0 else { return }
+                let cw = min(motion.cardNatural, max(90, room))
+                let lo = motion.cardSide > 0 ? gap : -gap - cw
+                let hi = motion.cardSide > 0 ? gap + cw : -gap
+                // The card and the route together in the middle, so neither runs into the edge (Mark).
+                motion.cardShiftPx = (min(lo, motion.spanLo) + max(hi, motion.spanHi)) / 2
             }()
             let o = motion.cardOpacity
-            let side = motion.cardSide == 0 ? 1 : motion.cardSide
-            // Room on the roomier side, less the card's own edges, the point and the arrow.
-            let room = max(pt.x, size.width - pt.x) - gap - margin
-            let textMax = max(70, room - NameCard.chrome(arrow: onOpen != nil))
             Button { if o > 0.6 { onOpen?(id) } } label: {
                 HStack(spacing: 5) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -1338,7 +1447,17 @@ struct GlobeHero<Overlay: View>: View {
                 .padding(.vertical, 6)
                 .glassEffect(.regular.interactive(), in: NameCardShape(side: side, point: NameCard.point))
                 .fixedSize()
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { motion.cardWidth = $0 }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { motion.cardWidth = $0.width; motion.cardHeight = $0.height }
+                // The width its name wants, however little room it is given now.
+                .background(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(tour.trip.title).font(.outfit(14, 600)).lineLimit(1)
+                        Text(tour.trip.dates).font(.inter(11, 500)).lineLimit(1)
+                    }
+                    .fixedSize()
+                    .opacity(0)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { motion.cardNatural = $0 + NameCard.chrome(arrow: onOpen != nil) }
+                }
             }
             .buttonStyle(.plain)
             .allowsHitTesting(onOpen != nil && o > 0.6)
@@ -1454,4 +1573,19 @@ extension Trip {
     /// Dotted on the globe only before it starts, as on the web: a trip under way draws its route solid, like a
     /// finished one (Mark: a followed trip was dotted). `upcoming` also holds a trip that is on, for the lists.
     var notStarted: Bool { upcoming && (startsInDays ?? 0) > 0 }
+}
+
+extension Ortho {
+    /// [project] for a lifted point, where it really is: seen when on the near side, or behind but standing out over the
+    /// rim (a high flight bow is seen there); false when hidden behind the globe. As Android's projectSeen.
+    func projectSeen(_ lon: Double, _ lat: Double, lift: Double) -> (CGPoint, Bool) {
+        let l = (lon - lon0) * Geo.rad, p = lat * Geo.rad
+        let cosP = cos(p)
+        let x = cosP * sin(l)
+        let y = cosLat0 * sin(p) - sinLat0 * cosP * cos(l)
+        let near = sinLat0 * sin(p) + cosLat0 * cosP * cos(l)
+        let k = 1 + lift
+        let pt = CGPoint(x: cx + CGFloat(x * k) * r, y: cy - CGFloat(y * k) * r)
+        return (pt, near >= 0 || hypot(x, y) * k > 1)
+    }
 }

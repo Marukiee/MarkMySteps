@@ -253,6 +253,27 @@ internal class Ortho {
         return false
     }
 
+    /**
+     * [project] for a lifted point, with px, py where it really is: 2 on the near side, 1 behind but standing out
+     * over the rim (a high flight bow is seen there), 0 hidden behind the globe.
+     */
+    fun projectSeen(lon: Double, lat: Double, lift: Double): Int {
+        val l = (lon - lon0) * RAD
+        val p = lat * RAD
+        val cosP = cos(p)
+        val x = cosP * sin(l)
+        val y = cosLat0 * sin(p) - sinLat0 * cosP * cos(l)
+        val near = sinLat0 * sin(p) + cosLat0 * cosP * cos(l)
+        val k = 1 + lift
+        px = cx + (x * r * k).toFloat()
+        py = cy - (y * r * k).toFloat()
+        return when {
+            near >= 0 -> 2
+            hypot(x, y) * k > 1 -> 1
+            else -> 0
+        }
+    }
+
     /** Dot of the view centre with a unit vector: above minus sin(reach) it can show. */
     fun facing(vx: Double, vy: Double, vz: Double): Double {
         val lo = lon0 * RAD
@@ -509,6 +530,8 @@ private fun buildScene(trips: List<Trip>, dark: Boolean): GlobeScene {
 internal class Pens(d: Float, routeWidth: Float) {
     val land = Path().apply { fillType = PathFillType.EvenOdd }
     val path = Path()
+    /** The part of a flight bow behind the globe, drawn faintly. */
+    val hidden = Path()
     var scratch = FloatArray(4096)
     var zones = IntArray(4096)
     val route = Stroke(width = routeWidth * d, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -652,6 +675,7 @@ private fun TouringGlobe(
     fun aim(w: Float, h: Float) {
         val inset = 10f * density
         val radius = min(w, h) / 2f - 2f * density - inset
+        motion.radiusPx = radius
         proj.set(-motion.rotation, CENTER_LAT + motion.tilt, w / 2f, h / 2f + inset, (radius * motion.scale).toFloat())
     }
 
@@ -683,11 +707,29 @@ private fun TouringGlobe(
                 motion.cardX = proj.px
                 motion.cardY = proj.py
                 val step = 8f * density
-                val room = floor((max(proj.px, box[0] - proj.px) - (9f + NAME_CARD_POINT + 6f) * density) / step) * step
+                // Once the camera is bringing the trip in, the card may be as wide as what the route leaves free, the
+                // two together centred; else the roomier side of the dot as it stands.
+                val room = if (motion.aimId == id && !motion.closeUp && motion.cardSide != 0) {
+                    val other = if (motion.cardSide > 0) max(0f, -motion.spanLo) else max(0f, motion.spanHi)
+                    floor((box[0] - other - (9f + NAME_CARD_POINT + 2 * NAME_CARD_EDGE) * density) / step) * step
+                } else floor((max(proj.px, box[0] - proj.px) - (9f + NAME_CARD_POINT + NAME_CARD_EDGE) * density) / step) * step
                 if (room != cardRoom.floatValue) cardRoom.floatValue = room
-                // Until the card is there to be seen, which side leaves the trip's own flights and route clear.
+                // Until the card is there to be seen, which side leaves the trip's own flights and route clear: judged
+                // where the camera is going, since the card shows long before it gets there (Mark: Japan's card
+                // stood over Japan).
                 if (motion.cardVisible && motion.cardOpacity <= CARD_SIDE_LOCK) {
-                    motion.cardPref = cardSidePick(currentScene, id, proj, density, motion.cardX, motion.cardY)
+                    val ahead = motion.aimId == id
+                    if (ahead) {
+                        val inset = 10f * density
+                        proj.set(motion.aimLon, motion.aimLat, box[0] / 2f, box[1] / 2f + inset, (motion.radiusPx * motion.aimScale).toFloat())
+                    }
+                    if (!ahead || proj.project(at!!.first, at.second)) {
+                        val dotX = proj.px
+                        motion.cardPref = cardSidePick(currentScene, id, proj, density, dotX, proj.py, motion.cardW, motion.cardH)
+                        if (ahead) tripSpan(currentScene, id, proj, dotX, motion)
+                    }
+                    aim(box[0], box[1])
+                    proj.project(at!!.first, at.second)
                 }
             }
             val shownTour = id?.let { i -> currentTrips.firstOrNull { it.id == i } }
@@ -912,7 +954,7 @@ private class PinFrame {
 private const val CARD_SIDE_LOCK = 0.08f
 
 /** [CardSide.pick] for a trip's flight bows and route as they are on screen this frame; the projection is left changed. */
-private fun cardSidePick(scene: GlobeScene, id: String, proj: Ortho, density: Float, dotX: Float, dotY: Float): Int {
+private fun cardSidePick(scene: GlobeScene, id: String, proj: Ortho, density: Float, dotX: Float, dotY: Float, cardW: Float, cardH: Float): Int {
     val runs = ArrayList<FloatArray>()
     // One line may leave the near side and come back: it is cut where it is not seen.
     fun add(pts: DoubleArray, lift: DoubleArray?) {
@@ -931,7 +973,23 @@ private fun cardSidePick(scene: GlobeScene, id: String, proj: Ortho, density: Fl
     }
     for (b in scene.bows) if (id in b.tripIds) add(b.pts, b.lift)
     for (r in scene.runs) if (r.trip.id == id) add(r.pts, null)
-    return CardSide.pick(runs, dotX, dotY, (9f + NAME_CARD_POINT) * density, 150f * density, 20f * density)
+    // The card's own size once it has been laid out, else about a short name's.
+    val reach = if (cardW > 0f) cardW else 150f * density
+    val halfH = if (cardH > 0f) cardH / 2f + 4f * density else 24f * density
+    return CardSide.pick(runs, dotX, dotY, (9f + NAME_CARD_POINT) * density, reach, halfH)
+}
+
+/** [GlobeMotion.spanLo] and spanHi: the trip's own route on screen this frame, left and right of its card's dot. */
+private fun tripSpan(scene: GlobeScene, id: String, proj: Ortho, dotX: Float, motion: GlobeMotion) {
+    var lo = 0f
+    var hi = 0f
+    for (r in scene.runs) if (r.trip.id == id) for (i in 0 until r.pts.size / 2) {
+        if (!proj.project(r.pts[i * 2], r.pts[i * 2 + 1])) continue
+        lo = min(lo, proj.px - dotX)
+        hi = max(hi, proj.px - dotX)
+    }
+    motion.spanLo = lo
+    motion.spanHi = hi
 }
 
 /** How far photo [index] has come out: one after the other, after the name card. */
@@ -988,6 +1046,8 @@ private fun PhotoPin(pin: GlobePin, index: Int, color: Color, motion: GlobeMotio
 
 /** How far the name card's point sticks out towards its dot, in dp. */
 private const val NAME_CARD_POINT = 6f
+/** The least room (dp) between the name card and the screen's edge. */
+private const val NAME_CARD_EDGE = 16f
 
 /** The name card's outline: a rounded card with a small rounded point in the middle of the side facing the dot. */
 private fun nameCardPath(size: androidx.compose.ui.geometry.Size, side: Int, radius: Float, point: Float, density: Float): Path {
@@ -1035,9 +1095,12 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                 // 9 dp from the dot to the tip of the card's point, and the point itself; the card is never wider
                 // than the roomier side of its dot, so it always fits beside it instead of over it (Mark).
                 val off = (9f + NAME_CARD_POINT) * density
-                val margin = 6f * density
+                // Clear of the screen's edge and the account button (Mark: it ran into both).
+                val margin = NAME_CARD_EDGE * density
                 // Measured again as the dot moves (the camera zooms in after the card appeared): [room] changes in
                 // steps of 8 dp, set by the frame loop.
+                // The card's own width, as wide as its name wants, for moving the trip over (below).
+                val natural = measurable.maxIntrinsicWidth(Constraints.Infinity).toFloat()
                 val p = measurable.measure(Constraints(maxWidth = min(constraints.maxWidth * 0.7f, room.floatValue).coerceAtLeast(90f * density).toInt()))
                 layout(p.width, p.height) {
                     tick.longValue
@@ -1048,25 +1111,44 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                     val cardY = motion.cardY
                     val fitsLeft = cardX - off - p.width >= margin
                     val fitsRight = cardX + off + p.width <= w - margin
+                    val mine = motion.cardTripId == trip.id
+                    if (mine) {
+                        motion.cardW = p.width.toFloat()
+                        motion.cardH = p.height.toFloat()
+                    }
+                    // The camera is bringing this trip in and will make room for the card on either side.
+                    val coming = mine && motion.aimId == trip.id && !motion.closeUp
                     if (!locked[0]) {
                         // The side with the least of the trip's own lines under it, else away from the rest of the trip.
                         val want = when {
-                            motion.cardTripId != trip.id || motion.cardPref == 0 -> if (awayLeft) -1 else 1
+                            !mine || motion.cardPref == 0 -> if (awayLeft) -1 else 1
                             else -> motion.cardPref
                         }
                         side.intValue = when {
+                            coming -> want
                             want < 0 && fitsLeft -> -1
                             want > 0 && fitsRight -> 1
                             fitsRight -> 1
                             else -> -1
                         }
-                        if (motion.cardTripId == trip.id && motion.cardOpacity > CARD_SIDE_LOCK) locked[0] = true
+                        if (mine && motion.cardOpacity > CARD_SIDE_LOCK) locked[0] = true
                     }
                     // The camera can move the dot after the side was chosen (it zooms in on the trip): when the card no
                     // longer fits there it would slide over its own dot and point at nothing (Mark), so it goes to the
-                    // other side, where it does fit.
-                    if (side.intValue > 0 && !fitsRight && fitsLeft) side.intValue = -1
-                    else if (side.intValue < 0 && !fitsLeft && fitsRight) side.intValue = 1
+                    // other side, where it does fit. Not while the camera is still on its way to make that room.
+                    val waiting = coming && !motion.settled
+                    if (!waiting && side.intValue > 0 && !fitsRight && fitsLeft) side.intValue = -1
+                    else if (!waiting && side.intValue < 0 && !fitsLeft && fitsRight) side.intValue = 1
+                    // The trip moves over so dot and card stand in the middle together; by the card's full width, not
+                    // what fits now, so it settles instead of chasing the room it makes.
+                    if (mine && side.intValue != 0) {
+                        motion.cardSide = side.intValue
+                        val cw = min(min(natural, w * 0.7f), max(90f * density, room.floatValue))
+                        val cardLo = if (side.intValue > 0) off else -off - cw
+                        val cardHi = if (side.intValue > 0) off + cw else -off
+                        // The card and the route together in the middle, so neither runs into the edge (Mark).
+                        motion.cardShiftPx = (min(cardLo, motion.spanLo) + max(cardHi, motion.spanHi)) / 2f
+                    }
                     var x = if (side.intValue > 0) cardX + off else cardX - off - p.width
                     x = x.coerceIn(margin, max(margin, w - p.width - margin))
                     val y = (cardY - p.height / 2f).coerceIn(margin, max(margin, h - p.height - margin))
@@ -1200,17 +1282,27 @@ private fun DrawScope.drawScene(scene: GlobeScene, proj: Ortho, style: GlobeStyl
         val st = bow.tripIds.maxOf { stand(it) }
         val k = 0.3f + 0.7f * st
         val bowColor = if (dark) Color(165, 175, 187, (0.9f * k * 255).roundToInt()) else Color(105, 115, 128, (0.85f * k * 255).roundToInt())
+        // Over the edge a high bow stays in sight; behind the globe it goes on faintly instead of breaking off,
+        // so a long flight can still be followed to where it lands (Mark).
         val path = pens.path
+        val hidden = pens.hidden
         path.rewind()
-        var open = false
+        hidden.rewind()
+        var was = -1
+        var lx = 0f
+        var ly = 0f
         for (i in bow.lift.indices) {
-            if (!proj.project(bow.pts[i * 2], bow.pts[i * 2 + 1], bow.lift[i])) {
-                open = false
-                continue
-            }
-            if (!open) path.moveTo(proj.px, proj.py) else path.lineTo(proj.px, proj.py)
-            open = true
+            val seen = proj.projectSeen(bow.pts[i * 2], bow.pts[i * 2 + 1], bow.lift[i]) > 0
+            val now = if (seen) 1 else 0
+            val into = if (seen) path else hidden
+            // A change of side joins on at the last point, so the dashes run on without a gap.
+            if (now != was) { into.moveTo(if (was < 0) proj.px else lx, if (was < 0) proj.py else ly) }
+            into.lineTo(proj.px, proj.py)
+            was = now
+            lx = proj.px
+            ly = proj.py
         }
+        drawPath(hidden, bowColor.copy(alpha = bowColor.alpha * 0.28f), style = pens.bow)
         drawPath(path, bowColor, style = pens.bow)
     }
 

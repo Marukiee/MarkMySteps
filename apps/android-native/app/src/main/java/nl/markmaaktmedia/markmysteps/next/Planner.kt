@@ -493,7 +493,9 @@ fun Planner(
     val spine = color.copy(alpha = 0.35f)
     val density = LocalDensity.current
     val moving = dragKey != null || settleKey != null
-    Column(Modifier.fillMaxWidth().drawBehind {
+    // Above the legs and buttons around it while a stop is held, so the stop moves over "Terugreis toevoegen" and
+    // the way there instead of behind them (Mark).
+    Column(Modifier.fillMaxWidth().zIndex(if (moving) 1f else 0f).drawBehind {
         if (!moving) return@drawBehind
         val x = with(density) { 45.dp.toPx() }
         val inset = with(density) { 40.dp.toPx() }

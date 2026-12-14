@@ -807,8 +807,10 @@ struct FactsRow: View {
     }
 
     /// Countries as the server counts them: stops and day trips, not an unknown one, not home.
+    /// Before the stops are in, the trip list's countries stand in; the stops' own count follows and rolls if it differs.
     static func countryCount(_ trip: Trip) -> Int {
-        TripFigures.countryCount(codes: trip.stops.flatMap { [TripFigures.code(ofFlag: $0.flag)] + $0.dayTrips.map { TripFigures.code(ofFlag: $0.flag) } })
+        if trip.stops.isEmpty { return TripFigures.countryCount(codes: trip.countryCodes.map { Optional($0) }) }
+        return TripFigures.countryCount(codes: trip.stops.flatMap { [TripFigures.code(ofFlag: $0.flag)] + $0.dayTrips.map { TripFigures.code(ofFlag: $0.flag) } })
     }
 
     /// The km tile's label on a city trip (see CityTrip).
@@ -832,7 +834,7 @@ struct FactsRow: View {
                 case "travellers": return ("\(nonGuests > 0 ? nonGuests : trip.people.count + trip.extraPeople)", "reizigers")
                 default:
                     let n = countryCount(trip)
-                    return (stopsKnown ? "\(n)" : nil, n == 1 ? "land" : "landen")
+                    return (stopsKnown || n > 0 ? "\(n)" : nil, n == 1 ? "land" : "landen")
                 }
             }
         }
@@ -846,7 +848,7 @@ struct FactsRow: View {
                 ("\(trip.days)", trip.days == 1 ? "dag" : "dagen"),
                 !stopsKnown ? (nil, "stops") : (stops > 1 ? ("\(stops)", "stops") : nil),
                 travellers > 1 ? ("\(travellers)", "reizigers") : nil,
-                stopsKnown ? countryFact : nil,
+                countryFact,
             ]
             return Array(list.compactMap { $0 }.prefix(4))
         }
@@ -862,10 +864,11 @@ struct FactsRow: View {
             cityTrip.map { (Format.number($0.km), kmHome) } ?? trip.km.flatMap { $0 > 0 ? (Format.number($0), "kilometer") : nil },
             trip.days > 0 ? ("\(trip.days)", trip.days == 1 ? "dag" : "dagen") : nil,
             !stopsKnown ? (rememberedStops.flatMap { $0 > 1 ? "\($0)" : nil }, "stops") : (stops > 1 ? ("\(stops)", "stops") : nil),
-            photosWaiting ? (guessPhotos > 0 ? Format.number(guessPhotos) : nil, guessPhotos == 1 ? "foto" : "foto's")
+            // A trip the list says has no photos gets no waiting tile: it stood empty and then went again (Mark).
+            photosWaiting ? (guessPhotos > 0 ? (Format.number(guessPhotos), guessPhotos == 1 ? "foto" : "foto's") : nil)
                 : (shots > 0 ? (Format.number(shots), shots == 1 ? "foto" : "foto's") : nil),
             travellers > 1 ? ("\(travellers)", "reizigers") : nil,
-            stopsKnown ? countryFact : nil,
+            countryFact,
         ]
         return Array(list.compactMap { $0 }.prefix(4))
     }
@@ -873,6 +876,8 @@ struct FactsRow: View {
     @State private var openedAt = Date()
     /// The figures on screen: a change once the page is open waits until it has settled, then rolls over.
     @State private var held: [(String?, String)]? = nil
+    /// On while a figure the page checked turns out different and rolls to its new value.
+    @State private var roll = false
 
     var body: some View {
         let _ = factsData
@@ -917,7 +922,7 @@ struct FactsRow: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .animation(Date().timeIntervalSince(openedAt) < 4 ? nil : .calm, value: items.map { ($0.0 ?? "") + $0.1 })
+        .animation(roll ? .smooth(duration: 0.42) : (Date().timeIntervalSince(openedAt) < 4 ? nil : .calm), value: items.map { ($0.0 ?? "") + $0.1 })
         .task(id: (loading ? "wait|" : "done|") + fresh.map { ($0.0 ?? "-") + $0.1 }.joined(separator: "|")) {
             // Keep what this page counted for the next time it opens.
             if !loading { FactsMemory.keepRow(trip.id, known) }
@@ -925,15 +930,21 @@ struct FactsRow: View {
             if let photos { FactsMemory.keep(trip.id, photos: photos) }
             let values = fresh
             if held == nil || held?.map(\.1) != fresh.map(\.1) { held = values; return }
-            // While the page opens, what it finds out simply takes its place (no roll: the figures stand there);
-            // only a change once the page has been open a while rolls over, so you see it change.
-            if Date().timeIntervalSince(openedAt) < 4 {
+            // A number that arrives simply stands there. One the page checked and found different rolls up or down to
+            // its new value (Mark), once the page has settled, so you see it change.
+            let corrected = zip(held ?? [], values).contains { old, new in old.0 != nil && new.0 != nil && old.0 != new.0 }
+            if !corrected {
                 var quiet = Transaction(animation: nil)
                 quiet.disablesAnimations = true
                 withTransaction(quiet) { held = values }
                 return
             }
-            withAnimation(.smooth(duration: 0.42)) { held = values }
+            let wait = 0.9 - Date().timeIntervalSince(openedAt)
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            roll = true
+            held = values
+            try? await Task.sleep(for: .seconds(0.5))
+            roll = false
         }
     }
 }
