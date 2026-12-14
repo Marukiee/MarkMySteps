@@ -1396,8 +1396,10 @@ struct GlobeHero<Overlay: View>: View {
                     // The side the lines leave free; else away from the rest of the trip.
                     var want: CGFloat = CGFloat(motion.cardPref)
                     if want == 0 {
-                        let (c, _) = proj.project(tour.centre.lon, tour.centre.lat)
-                        want = c.x >= pt.x ? -1 : 1
+                        // Judged where the camera is going too: on the turning camera a north to south trip (Lapland)
+                        // swapped sides every frame, the camera chased the card and never arrived, so it never opened.
+                        let (c, _) = judge.project(tour.centre.lon, tour.centre.lat)
+                        want = c.x >= dot.x ? -1 : 1
                     }
                     if want != motion.cardSide { motion.cardSide = want }
                     if motion.cardOpacity > CardSide.lock { motion.cardSideLocked = true }
