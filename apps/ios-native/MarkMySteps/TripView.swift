@@ -304,9 +304,11 @@ struct TripView: View {
             }
         } message: { Text("Dit kan niet ongedaan worden gemaakt.") }
         .sheet(isPresented: $showPeople) { PeopleSheet(trip: trip) }
-        .sheet(isPresented: $askPassword) {
+        .onChange(of: askPassword) { _, ask in
+            guard ask else { return }
+            askPassword = false
             if let key = base.followKey {
-                FollowPasswordSheet(key: key, title: trip.title) { Task { await loadMore() } }
+                Panels.shared.followPassword = FollowPasswordAsk(key: key, title: trip.title) { Task { await loadMore() } }
             }
         }
         .alert("Deze link werkt niet meer", isPresented: $linkGone) {

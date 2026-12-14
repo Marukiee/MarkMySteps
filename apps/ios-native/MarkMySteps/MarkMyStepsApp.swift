@@ -140,11 +140,13 @@ struct RootView: View {
         .id(typeSize)
         // System text and symbols stop growing where the app's own fonts do.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        // Rename, follow and a followed trip's password: a small panel above the keyboard, over the tab bar too.
+        .overlay { PanelLayer(flow: flow).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
         .environment(store)
         .environment(follows)
         .tint(Brand.accent)
-        // Following a trip: the paste sheet, the link that came in from outside, the question about notifications.
-        .sheet(isPresented: $flow.presented) { FollowSheet(flow: flow) }
+        // Following a trip: the offer when a link was copied, the question about notifications. The paste panel
+        // itself is in the PanelLayer above.
         .sheet(isPresented: $flow.clipOffer, onDismiss: { flow.dismissClipboard() }) { FollowClipboardSheet(flow: flow) }
         .alert("Wil je een melding als er nieuwe foto's zijn?", isPresented: $flow.askNotify) {
             Button("Ja") { flow.answerNotify(true) }

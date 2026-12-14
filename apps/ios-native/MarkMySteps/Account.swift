@@ -20,6 +20,7 @@ struct AccountPage: View {
     @State private var photo: PhotosPickerItem?
     @State private var photoBusy = false
     @State private var confirmRemovePhoto = false
+    @State private var choosingPhoto = false
     @State private var current = ""
     @State private var new = ""
     @State private var repeatNew = ""
@@ -125,33 +126,57 @@ struct AccountPage: View {
 
     // MARK: Photo
 
+    /// As on Android: the face with a small camera on it, your name and username beside it. A tap on the face picks
+    /// a photo; with one there, a menu offers another one or taking it away.
     private var photoSection: some View {
         Section {
             HStack(spacing: 16) {
-                Avatar(userId: account.id.isEmpty ? store.me?.id : account.id, hasAvatar: account.hasAvatar, initial: String((name.isEmpty ? "?" : name).prefix(1)).uppercased(),
-                       color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 84)
-                    .overlay { if photoBusy { Circle().fill(.black.opacity(0.35)); ProgressView().tint(.white) } }
-                VStack(alignment: .leading, spacing: 8) {
-                    PhotosPicker(selection: $photo, matching: .images) {
-                        Label(account.hasAvatar ? "Andere foto" : "Foto kiezen", systemImage: "photo").font(.outfit(15, 600))
-                    }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .disabled(photoBusy)
-                    if account.hasAvatar {
-                        Button("Verwijderen", role: .destructive) { confirmRemovePhoto = true }
-                            .font(.outfit(14, 600))
-                            .buttonStyle(.borderless)
-                            .disabled(photoBusy)
-                            .confirmationDialog("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto, titleVisibility: .visible) {
-                                Button("Verwijderen", role: .destructive) { removePhoto() }
-                            } message: { Text("Je initiaal komt er weer voor in de plaats.") }
-                    }
+                photoButton
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(account.displayName.isEmpty ? name : account.displayName)
+                        .font(.outfit(20, 650)).foregroundStyle(Brand.ink).lineLimit(1)
+                    Text("@\(account.username)").font(.inter(15)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 6)
-        } header: { Text("Profielfoto") } footer: { Text("Midden uit je foto gesneden tot een vierkant, zoals de gezichten in de app.") }
+            .photosPicker(isPresented: $choosingPhoto, selection: $photo, matching: .images)
+            .confirmationDialog("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto, titleVisibility: .visible) {
+                Button("Foto verwijderen", role: .destructive) { removePhoto() }
+            } message: { Text("Je initiaal komt er weer voor in de plaats.") }
+        } header: { Text("Profielfoto") } footer: { Text("Zo zien reisgenoten je op kaarten en in tijdlijnen. Tik op je foto om hem te wijzigen.") }
+    }
+
+    private var face: some View {
+        Avatar(userId: account.id.isEmpty ? store.me?.id : account.id, hasAvatar: account.hasAvatar, initial: String((name.isEmpty ? "?" : name).prefix(1)).uppercased(),
+               color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 76)
+            .overlay { if photoBusy { Circle().fill(.black.opacity(0.35)); ProgressView().tint(.white) } }
+            // The camera says the face can be changed; a ring of the card's colour keeps it apart from the face.
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "camera").font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(ButtonPair.app.ink)
+                    .frame(width: 28, height: 28)
+                    .background(ButtonPair.app.tint, in: .circle)
+                    .padding(3)
+                    .background(Brand.raised, in: .circle)
+                    .offset(x: 4, y: 4)
+            }
+    }
+
+    @ViewBuilder private var photoButton: some View {
+        if account.hasAvatar {
+            Menu {
+                Button("Andere foto kiezen", systemImage: "camera") { choosingPhoto = true }
+                Button("Foto verwijderen", systemImage: "trash", role: .destructive) { confirmRemovePhoto = true }
+            } label: { face }
+            .disabled(photoBusy)
+            .accessibilityLabel("Profielfoto wijzigen")
+        } else {
+            Button { choosingPhoto = true } label: { face }
+                .buttonStyle(PressStyle(scale: 0.96))
+                .disabled(photoBusy)
+                .accessibilityLabel("Foto kiezen")
+        }
     }
 
     private func upload(_ item: PhotosPickerItem) {
@@ -206,38 +231,80 @@ struct AccountPage: View {
 
     // MARK: Name and username
 
+    private var canSaveProfile: Bool {
+        !(savingProfile || name.trimmingCharacters(in: .whitespaces).isEmpty
+          || (name == account.displayName && !usernameChanged) || (usernameChanged && free == false))
+    }
+
+    private var usernameBinding: Binding<String> {
+        Binding(get: { username }, set: { username = String($0.lowercased().filter { !$0.isWhitespace }.prefix(30)) })
+    }
+
+    @ViewBuilder private var usernameState: some View {
+        if usernameChanged {
+            Group {
+                if checking { ProgressView().controlSize(.small) }
+                else if free == true { Label("Vrij", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                else if free == false { Label("Bezet", systemImage: "xmark.circle.fill").foregroundStyle(.red) }
+            }
+            .font(.inter(13, 600))
+            .transition(.opacity)
+        }
+    }
+
+    /// The main button of a card, as Inloggen on the sign-in page: the accent, full width, a capsule.
+    private func mainButton(_ title: String, busy: Bool, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack {
+                Text(title).font(.outfit(17, 650)).opacity(busy ? 0 : 1)
+                ProgressView().controlSize(.small).tint(.white).opacity(busy ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 22)
+            .animation(.easeInOut(duration: 0.2), value: busy)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .disabled(!enabled)
+    }
+
+    /// A field as on the sign-in page: its name above it, the field in a sunken box.
+    private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+            content()
+                .font(.inter(17))
+                .padding(.leading, 16)
+                .padding(.trailing, 12)
+                .frame(height: 50)
+                .background(Brand.sunken, in: .rect(cornerRadius: 16))
+        }
+    }
+
+    /// As on the sign-in page and on Android: each field with its name above it, the main button under them.
     private var profileSection: some View {
         Section {
-            TextField("Naam", text: $name).font(.inter(17)).textContentType(.name)
-            HStack(spacing: 4) {
-                Text("@").foregroundStyle(Brand.inkSoft)
-                TextField("gebruikersnaam", text: Binding(get: { username }, set: { username = String($0.lowercased().filter { !$0.isWhitespace }.prefix(30)) }))
-                    .font(.inter(17))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Spacer(minLength: 4)
-                if usernameChanged {
-                    Group {
-                        if checking { ProgressView().controlSize(.small) }
-                        else if free == true { Label("Vrij", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                        else if free == false { Label("Bezet", systemImage: "xmark.circle.fill").foregroundStyle(.red) }
+            VStack(alignment: .leading, spacing: 14) {
+                field("Naam") { TextField("", text: $name).textContentType(.name) }
+                field("Gebruikersnaam") {
+                    HStack(spacing: 2) {
+                        Text("@").foregroundStyle(Brand.inkSoft)
+                        TextField("", text: usernameBinding).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        usernameState
                     }
-                    .font(.inter(13, 600))
-                    .transition(.opacity)
                 }
-            }
-            LabeledContent("E-mail") { Text(account.email.isEmpty ? " " : account.email).foregroundStyle(Brand.inkSoft) }
-            Button {
-                saveProfile()
-            } label: {
-                HStack {
-                    Text("Opslaan")
-                    if savingProfile { Spacer(); ProgressView().controlSize(.small) }
+                HStack(spacing: 12) {
+                    Text("E-mail").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft)
+                    Spacer(minLength: 0)
+                    Text(account.email.isEmpty ? " " : account.email).font(.inter(15)).foregroundStyle(Brand.inkSoft)
+                        .lineLimit(1).truncationMode(.middle)
                 }
+                .padding(.horizontal, 6)
+                mainButton("Opslaan", busy: savingProfile, enabled: canSaveProfile, action: saveProfile)
             }
-            .disabled(savingProfile || name.trimmingCharacters(in: .whitespaces).isEmpty
-                      || (name == account.displayName && !usernameChanged) || (usernameChanged && free == false))
-        } header: { Text("Naam") } footer: {
+            .padding(.vertical, 8)
+        } header: { Text("Naam en gebruikersnaam") } footer: {
             if let profileNote { Text(profileNote.0).foregroundStyle(profileNote.1 ? .red : Brand.inkSoft) }
             else { Text("Met je gebruikersnaam vinden anderen je om je aan een reis toe te voegen.") }
         }
@@ -264,40 +331,42 @@ struct AccountPage: View {
 
     // MARK: Password
 
-    private var passwordSection: some View {
-        let strength = Self.strength(new)
-        return Section {
-            SecureField("Huidig wachtwoord", text: $current).textContentType(.password)
-            SecureField("Nieuw wachtwoord", text: $new).textContentType(.newPassword)
-            if !new.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Brand.sunken)
-                            Capsule().fill(strength.color).frame(width: geo.size.width * strength.share)
-                        }
-                    }
-                    .frame(height: 6)
-                    Text(strength.label).font(.inter(13, 550)).foregroundStyle(strength.color)
-                }
-                .animation(.calm, value: strength.share)
-                .transition(.opacity)
-            }
-            SecureField("Herhaal nieuw wachtwoord", text: $repeatNew).textContentType(.newPassword)
-            Button {
-                changePassword()
-            } label: {
-                HStack {
-                    Text("Wachtwoord wijzigen")
-                    if savingPassword { Spacer(); ProgressView().controlSize(.small) }
+    private var canChangePassword: Bool { !(savingPassword || current.isEmpty || new.count < 10 || new != repeatNew) }
+
+    private func strengthBar(_ strength: Strength) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Brand.sunken)
+                    Capsule().fill(strength.color).frame(width: geo.size.width * strength.share)
                 }
             }
-            .disabled(savingPassword || current.isEmpty || new.count < 10 || new != repeatNew)
-        } header: { Text("Wachtwoord") } footer: {
+            .frame(height: 6)
+            Text(strength.label).font(.inter(13, 550)).foregroundStyle(strength.color)
+        }
+        .animation(.calm, value: strength.share)
+        .transition(.opacity)
+    }
+
+    private var passwordFooter: some View {
+        Group {
             if let passwordNote { Text(passwordNote.0).foregroundStyle(passwordNote.1 ? .red : Brand.inkSoft) }
             else if !repeatNew.isEmpty && new != repeatNew { Text("De twee nieuwe wachtwoorden zijn niet gelijk.").foregroundStyle(.red) }
             else { Text("Minstens 10 tekens. Je blijft op dit toestel ingelogd.") }
         }
+    }
+
+    private var passwordSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 14) {
+                field("Huidig wachtwoord") { SecureField("", text: $current).textContentType(.password) }
+                field("Nieuw wachtwoord") { SecureField("", text: $new).textContentType(.newPassword) }
+                if !new.isEmpty { strengthBar(Self.strength(new)).padding(.horizontal, 6) }
+                field("Herhaal nieuw wachtwoord") { SecureField("", text: $repeatNew).textContentType(.newPassword) }
+                mainButton("Wachtwoord wijzigen", busy: savingPassword, enabled: canChangePassword, action: changePassword)
+            }
+            .padding(.vertical, 8)
+        } header: { Text("Wachtwoord") } footer: { passwordFooter }
         .animation(.calm, value: new.isEmpty)
     }
 

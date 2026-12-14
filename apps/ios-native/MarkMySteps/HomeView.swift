@@ -22,7 +22,6 @@ struct HomeView: View {
     @State private var newTrip = false
     /// Just the status bar: the globe runs up under it, the logo floats below it.
     @State private var topInset: CGFloat = 62
-    @State private var renaming: Trip?
     @State private var deleting: Trip?
     @State private var leaving: Trip?
     @Namespace private var zoom
@@ -209,7 +208,6 @@ struct HomeView: View {
         // Slides sideways, in the direction of the tab that was chosen.
         .transition(.push(from: tab == 1 ? .trailing : .leading))
         .padding(.bottom, 24)
-        .sheet(item: $renaming) { RenameTripSheet(trip: $0) }
         .sheet(item: $deleting) { DeleteTripSheet(trip: $0) }
         .confirmationDialog("Reis verlaten?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { trip in
             Button("Verlaten", role: .destructive) {
@@ -364,7 +362,7 @@ struct HomeView: View {
     }
 
     private func tripMenu<L: View>(_ trip: Trip, @ViewBuilder label: () -> L) -> TripMenu<L> {
-        TripMenu(trip: trip, onRename: { renaming = trip }, onDelete: { deleting = trip }, onLeave: { leaving = trip }, onUnfollow: {
+        TripMenu(trip: trip, onRename: { Panels.shared.renaming = trip }, onDelete: { deleting = trip }, onLeave: { leaving = trip }, onUnfollow: {
             guard let key = trip.followKey else { return }
             // At once and without asking: opening the link again brings it back.
             withAnimation(.calm) { follows.remove(key) }
