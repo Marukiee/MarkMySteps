@@ -365,7 +365,11 @@
    the beige card (Mark). More colour, never a darker grey; as Vibe.strong on Android. */
 .cover-toned .nights-group {
   --step-sat: clamp(50%, var(--cover-s), 85%);
-  --step: hsl(var(--cover-h) var(--step-sat) 78%);
+  /* A warm cover is the beige card's own hue: there it gets more colour, or it
+     melts into the card again (Grado). 1 at an orange brown, 0 from yellow
+     green or pink on. */
+  --step-near: max(0, cos((var(--cover-h) - 30) * 1deg));
+  --step: hsl(var(--cover-h) min(calc(var(--step-sat) + 25% * var(--step-near)), 90%) calc(78% - 4% * var(--step-near)));
   --on-step: hsl(var(--cover-h) min(calc(var(--step-sat) + 10%), 90%) 20%);
 }
 

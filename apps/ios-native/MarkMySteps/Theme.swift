@@ -361,7 +361,10 @@ enum Vibe {
     static func strong(_ tint: Color) -> ButtonPair {
         let (h, s0, _) = hsl(tint)
         let s = min(max(s0, 0.5), 0.85)
-        let fill = dynamic(light: color(h, s, 0.78), dark: color(h, s * 0.7, 0.3))
+        // A warm cover is the beige card's own hue: there it gets more colour, or it melts into the card again
+        // (Grado, Mark). 1 at an orange brown, nothing from yellow green or pink on.
+        let near = max(0, cos((h - 30) * .pi / 180))
+        let fill = dynamic(light: color(h, min(s + 0.25 * near, 0.9), 0.78 - 0.04 * near), dark: color(h, s * 0.7, 0.3))
         let ink = dynamic(light: color(h, min(s + 0.1, 0.9), 0.2), dark: color(h, s, 0.88))
         return ButtonPair(tint: Color(uiColor: fill), ink: Color(uiColor: ink))
     }

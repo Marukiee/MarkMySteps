@@ -59,8 +59,11 @@ fun Vibe.strong(tint: Color, dark: Boolean): Pair<Color, Color> {
     androidx.core.graphics.ColorUtils.colorToHSL(tint.toArgb(), hsl)
     val h = hsl[0]
     val s = hsl[1].coerceIn(0.5f, 0.85f)
+    // A warm cover is the beige card's own hue: there it gets more colour, or it melts into the card again
+    // (Grado, Mark). 1 at an orange brown, nothing from yellow green or pink on.
+    val near = kotlin.math.cos(Math.toRadians((h - 30f).toDouble())).toFloat().coerceAtLeast(0f)
     return if (!dark) {
-        Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s, 0.78f))) to
+        Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, (s + 0.25f * near).coerceAtMost(0.9f), 0.78f - 0.04f * near))) to
             Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, (s + 0.1f).coerceAtMost(0.9f), 0.2f)))
     } else {
         Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s * 0.7f, 0.3f))) to
