@@ -207,6 +207,13 @@ export function TripPlanner({
   const pickedForNext = useRef<{ lat: number; lng: number } | null>(null);
   const effectivePick = pickedCoords ?? pickedForNext.current;
 
+  // A new stop goes before the way back, never after it, as in the apps: after the last stay, else after the
+  // outbound leg. Without this the server put it at the very end, behind the return leg.
+  function afterForNew(): string | undefined {
+    const lastStay = [...route].reverse().find((s) => !isStandaloneLeg(s));
+    return lastStay?.id ?? (hasOutbound ? route[0]?.id : undefined);
+  }
+
   async function addStop(event: FormEvent) {
     event.preventDefault();
     try {
@@ -217,6 +224,7 @@ export function TripPlanner({
         latitude: effectivePick?.lat,
         longitude: effectivePick?.lng,
         countryCode: newCountry,
+        afterStopId: afterForNew(),
       };
       const updated = await mutate(stopsPath, 'POST', body, (current) =>
         localCreate(current, tripStart, body),
@@ -228,6 +236,8 @@ export function TripPlanner({
       setSuggestions([]);
       pickedForNext.current = null;
       onPickConsumed();
+      // Done with the field: the phone's keyboard goes down so the new stop shows (as in the apps).
+      (document.activeElement as HTMLElement | null)?.blur();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('planner.error.addStop'));
     }
@@ -236,7 +246,7 @@ export function TripPlanner({
   /**
    * A stay the track found, accepted as a stop.
    *
-   * It lands at the end of the route like any new stop; the nights come from
+   * It lands after the last stay like any new stop (before the way back); the nights come from
    * how long you actually stayed, which is what makes this worth a press
    * rather than a form.
    */
@@ -248,6 +258,7 @@ export function TripPlanner({
       latitude: stay.latitude,
       longitude: stay.longitude,
       countryCode,
+      afterStopId: afterForNew(),
     };
     refresh(
       await mutate(stopsPath, 'POST', body, (current) => localCreate(current, tripStart, body)),
@@ -911,7 +922,7 @@ export function TripPlanner({
                 onDrop={readOnly ? undefined : onDrop}
               >
                 <div className="stop-main">
-                  <CityThumb name={stop.name} index={index} countryCode={stop.countryCode} photoId={faceFor(stop)} />
+                  <CityThumb name={stop.name} index={hasOutbound ? index - 1 : index} countryCode={stop.countryCode} photoId={faceFor(stop)} />
                   <div className="stop-info">
                     <strong>{legTitle(stop.name)}</strong>
                     {/* One line: shortening the range is what keeps the weather
