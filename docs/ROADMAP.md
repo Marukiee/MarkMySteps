@@ -77,6 +77,25 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] UI-jacht 14 dec (branch claude/ui-fouten, nog niet samengevoegd):
+      Android: één toetsenbordmodel (adjustResize), velden en zoeklijsten
+      boven het toetsenbord, draaien sluit niets meer, voorspellend terug
+      op elke laag en elk menu (ook samenvatting en wachtscherm), snel
+      vegen over de kalender scrollt, puntjes bij lange titels en namen,
+      geen lege stopstegel, datums meteen na een nieuwe stop, nieuwe
+      reisgenoot meteen in de lijst, deellinkknoppen heel, herstellink
+      vrij. iPhone: datums volgen een nieuwe stop, "1 reis", landen op
+      naam. Web: nieuwe stop voor de terugreis, nummers vanaf 1, datums
+      zonder jaar en het weer op een eigen regel, kalender en deelmenu in
+      beeld, ongedaan-pil heel, "Kies dag", "reizigers", "1 reis".
+      Nagelopen op een eigen emulator, de gedeelde iPhone-simulator (eigen
+      testapp) en de browser, tegen een lokale testserver.
+- [ ] UI-jacht, wacht op Marks keuze (screenshots): ledenmenu zonder vlak,
+      "Route bijhouden?" over Tijdlijn en Routeplanner, waas onder de
+      statusbalk, paars "Ongedaan maken" (Android), contrast grijze tekst
+      en Annuleren tonaal (web), statusbolletje "onderweg", terugknop bij
+      de 2FA-stap op Android. Klein, nog niet gedaan: een reis van één dag
+      toont "6 t/m 6 feb".
 - [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de
       kilometers, de route wordt een rechte lijn naar een echte stad, daarna
       de cirkel van alles op die afstand. Vlag in het paneel, steden op de

@@ -1,3 +1,15 @@
+- Toetsenbord bedekt geen velden meer
+- Terugvegen werkt op elk paneel en menu
+- Draaien bewaart je nieuwe reis
+- Snel vegen over de kalender scrollt
+- Lange titels eindigen netjes op puntjes
+- Geen lege stopstegel bij één stop
+- Reisdatums kloppen meteen na nieuwe stop
+- Eén reis, één vlucht, één land
+- Landen staan op alfabet
+- Herstellink vrij boven het toetsenbord
+- Nieuwe reisgenoot staat meteen in lijst
+- Knoppen van de deellink heel
 - Dagtrip zoeken springt niet meer
 - Tik op dagtrip om dag te kiezen
 - Ongedaan maken boven het toetsenbord
