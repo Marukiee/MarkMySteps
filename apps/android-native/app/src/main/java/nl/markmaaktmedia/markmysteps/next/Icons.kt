@@ -87,6 +87,12 @@ object Glyphs {
     val heart = listOf(P("M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"))
     val comment = listOf(P("M20.5 11.6a8.1 8.1 0 0 1-11.7 7.3L3.8 20l1.2-4.7a8.1 8.1 0 1 1 15.5-3.7Z"))
     val send = listOf(P("M4.5 12h11"), P("M3.6 4.4 20.4 12 3.6 19.6l2.6-7.6Z"))
+    /** A paper plane flying up and to the right. Most of its weight sits top right, so it is moved 1.2 down and to
+     *  the left to look centred in a round shape (Mark: the onboarding's share page). */
+    val sendTilted = listOf(
+        P("M13.336 22.886a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"),
+        P("m20.654 3.347-10.94 10.939"),
+    )
     val rain = listOf(P("M7 15h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 7 15Z"), P("M9 18l-1 2M13 18l-1 2M17 18l-1 2"))
     val snow = listOf(P("M7 14h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 5.1 4.5 4.5 0 0 0 7 14Z"), P("M9 18h.01M13 18h.01M11 21h.01M15 21h.01"))
     val storm = listOf(P("M7 14h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 5.1 4.5 4.5 0 0 0 7 14Z"), P("m12 15-2 4h3l-2 4"))

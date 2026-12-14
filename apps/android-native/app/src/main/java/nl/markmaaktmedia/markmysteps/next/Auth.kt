@@ -443,7 +443,7 @@ fun OnboardingPage(preview: Boolean, local: Boolean, onDone: () -> Unit) {
         add(Slide("globe", Glyphs.globe, R.string.onb_globe_title, R.string.onb_globe_body))
         add(Slide("plan", Glyphs.car, R.string.onb_plan_title, R.string.onb_plan_body))
         add(Slide("trips", Glyphs.photo, R.string.onb_trips_title, R.string.onb_trips_body))
-        if (!local) add(Slide("share", Glyphs.send, R.string.onb_share_title, R.string.onb_share_body))
+        if (!local) add(Slide("share", Glyphs.sendTilted, R.string.onb_share_title, R.string.onb_share_body))
         add(Slide("offline", Glyphs.cloud, R.string.onb_offline_title, R.string.onb_offline_body))
         add(Slide("theme", Glyphs.sun, R.string.onb_theme_title, R.string.onb_theme_body) {
             Choices(listOf(0 to stringResource(R.string.settings_theme_light), 1 to stringResource(R.string.settings_theme_dark), 2 to stringResource(R.string.common_system)), theme, { theme = it; if (preview) ThemePref.show(it) else ThemePref.set(it) })
