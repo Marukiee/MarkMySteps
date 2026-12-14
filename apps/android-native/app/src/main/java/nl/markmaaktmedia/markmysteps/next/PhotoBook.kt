@@ -3,7 +3,6 @@ package nl.markmaaktmedia.markmysteps.next
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -282,7 +281,7 @@ fun PhotoBook(trip: Trip, dark: Boolean, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val accent = legibleColor(trip.color, dark)
 
-    BackHandler(enabled = viewing == null) { onBack() }
+    // Back is the host's predictive gesture (TripExtras, ExtraOverSheet); a photo open in the viewer closes first.
 
     Box(Modifier.fillMaxSize().background(cs.background)) {
         // From reading to the book in one fade, nothing jumping.

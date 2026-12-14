@@ -24,10 +24,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -296,13 +296,15 @@ fun FormField(
     autofill: androidx.compose.ui.autofill.ContentType? = null, prefix: String? = null,
     done: (() -> Unit)? = null, enabled: Boolean = true, capitalize: Boolean = false,
     support: String? = null, supportError: Boolean = false,
+    /** The air kept under the field above the keyboard; a search asks for room for its first results. */
+    room: androidx.compose.ui.unit.Dp = 24.dp,
 ) {
     val cs = MaterialTheme.colorScheme
     var show by remember { mutableStateOf(false) }
     Column {
         Text(label, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
         Row(
-            Modifier.fillMaxWidth().clearOfKeyboard().height(54.dp).clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHighest).padding(start = 16.dp, end = 6.dp),
+            Modifier.fillMaxWidth().clearOfKeyboard(room).height(54.dp).clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHighest).padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (prefix != null) Text(prefix, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(end = 2.dp))
@@ -470,7 +472,8 @@ fun SettingsScaffold(title: String, onBack: () -> Unit, trailing: (@Composable (
     val cs = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize().background(cs.background)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
+        // The scroll ends at the keyboard, so a focused field scrolls above it and not behind it.
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(horizontal = 16.dp)) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -488,8 +491,6 @@ fun SettingsScaffold(title: String, onBack: () -> Unit, trailing: (@Composable (
             content()
             Spacer(Modifier.height(120.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-            // Room for the keyboard, so the last field can always scroll above it.
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
         }
         StatusScrim(scroll)
     }

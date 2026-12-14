@@ -64,13 +64,17 @@ fun NewTripSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
 private fun NewTripSheetBody(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    var title by remember { mutableStateOf("") }
+    // Kept over a rebuild of the screen (turning the phone): the name and days stay as typed and tapped.
+    var title by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     HapticOn(error, Haptic.Reject)
     val haptics = rememberHaptics()
-    var start by remember { mutableStateOf<java.time.LocalDate?>(null) }
-    var end by remember { mutableStateOf<java.time.LocalDate?>(null) }
+    var startKept by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var endKept by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var start by remember { mutableStateOf(startKept?.let(java.time.LocalDate::parse)) }
+    var end by remember { mutableStateOf(endKept?.let(java.time.LocalDate::parse)) }
+    androidx.compose.runtime.LaunchedEffect(start, end) { startKept = start?.toString(); endKept = end?.toString() }
     AppSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {

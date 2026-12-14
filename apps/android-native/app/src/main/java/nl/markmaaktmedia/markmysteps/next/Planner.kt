@@ -320,16 +320,6 @@ fun Planner(
     // The airports are read from the app's assets once, for the flight times and the flight sheet.
     val airports by produceState(FlightAirports.ready) { FlightAirports.load(context); value = true }
 
-    // The window makes room for the keyboard instead of sliding up as a whole, so the trip's top bar
-    // and the status bar backdrop stay put while a field scrolls itself above the keyboard.
-    val activity = context as? android.app.Activity
-    DisposableEffect(activity) {
-        val window = activity?.window
-        val before = window?.attributes?.softInputMode
-        window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        onDispose { if (before != null) window.setSoftInputMode(before) }
-    }
-
     // A trip of 19 days has 18 nights.
     val totalNights = (trip.days - 1).coerceAtLeast(1)
     // A trip from the server saves every change straight away, as the web planner does; a failure says so.
@@ -1421,6 +1411,10 @@ private fun AddStop(trip: Trip, taken: Set<String>, onPickOnMap: (((Remote.Place
     var cardY by remember { mutableFloatStateOf(Float.NaN) }
     var cardH by remember { mutableIntStateOf(0) }
     var typing by remember { mutableStateOf(false) }
+    // A stop added is done with: the keyboard goes down and the new stop shows, as on the iPhone (it stayed up on the
+    // empty field, half behind it).
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val add: (Remote.Place) -> Unit = { onAdd(it); query = ""; focusManager.clearFocus() }
     Column(
         Modifier.padding(top = 20.dp).fillMaxWidth().onGloballyPositioned { cardY = it.positionInWindow().y }.onSizeChanged { cardH = it.height }
             .onFocusChanged { typing = it.hasFocus }.clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(14.dp),
@@ -1430,7 +1424,7 @@ private fun AddStop(trip: Trip, taken: Set<String>, onPickOnMap: (((Remote.Place
             query, { query = it }, if (trip.remoteId != null) stringResource(R.string.planner_search_hanoi) else stringResource(R.string.planner_search_mestia),
             place = Modifier.underTopBar { cardY.takeIf { !it.isNaN() } },
         )
-        PlaceList(matches, trip) { onAdd(it); query = "" }
+        PlaceList(matches, trip) { add(it) }
         // Or tap its place on a map, as the web's planner lets you tap its map.
         if (onPickOnMap != null && query.isBlank()) Row(
             Modifier.padding(top = 8.dp).clip(CircleShape).clickable { onPickOnMap { onAdd(it) } }.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1441,7 +1435,7 @@ private fun AddStop(trip: Trip, taken: Set<String>, onPickOnMap: (((Remote.Place
         }
         if (query.isNotBlank() && matches.isEmpty() && trip.remoteId == null) {
             Button(
-                onClick = { onAdd(Remote.Place(query.trim(), "", null, trip.stops.lastOrNull()?.at ?: trip.route.lastOrNull() ?: HomeAirport)); query = "" },
+                onClick = { add(Remote.Place(query.trim(), "", null, trip.stops.lastOrNull()?.at ?: trip.route.lastOrNull() ?: HomeAirport)) },
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 modifier = Modifier.padding(top = 10.dp),
@@ -1655,11 +1649,14 @@ private fun AirportField(code: () -> String?, onPick: (String?) -> Unit, hint: S
     // A stopover just added opens straight on its search.
     LaunchedEffect(Unit) { if (startEditing) { editing = true; wantFocus = true } }
     // A short pause after the last key, then the search off the main thread; a newer key cancels the older search.
+    // [searched] is what the last finished search looked for, so "Niets gevonden" only shows for what was really looked up.
+    var searched by remember { mutableStateOf("") }
     val results by produceState(emptyList<FlightAirports.Airport>(), draft) {
         val q = draft.trim()
-        if (q.length < 2) { value = emptyList(); return@produceState }
+        if (q.length < 2) { value = emptyList(); searched = ""; return@produceState }
         delay(150)
         value = FlightAirports.search(q)
+        searched = q
     }
     // Read live, not from this composition: a tapped suggestion has just chosen one when the focus goes.
     // With nothing chosen the typed text stays as it was, a draft; with a chip to go back to it goes.
@@ -1699,7 +1696,16 @@ private fun AirportField(code: () -> String?, onPick: (String?) -> Unit, hint: S
     YourAirports(editing && draft.isBlank(), exclude = chosen) { code -> onPick(code); editing = false; draft = ""; focusManager.clearFocus() }
     val shown = editing && results.isNotEmpty()
     AnimatedVisibility(
+        editing && results.isEmpty() && searched.isNotEmpty() && searched == draft.trim(),
+        enter = fadeIn(tween(180)) + expandVertically(tween(260, easing = SuggestEase), expandFrom = Alignment.Top),
+        exit = fadeOut(tween(120)) + shrinkVertically(tween(200, easing = SuggestEase), shrinkTowards = Alignment.Top),
+    ) {
+        Text(stringResource(R.string.planner_nothing_found), style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+    }
+    AnimatedVisibility(
         shown,
+        // The suggestions stand above the keyboard as they come, the field still in sight over them.
+        modifier = Modifier.suggestionsInSight(if (shown) results.size else 0, above = 60.dp),
         enter = fadeIn(tween(180)) + expandVertically(tween(260, easing = SuggestEase), expandFrom = Alignment.Top),
         exit = fadeOut(tween(120)) + shrinkVertically(tween(200, easing = SuggestEase), shrinkTowards = Alignment.Top),
     ) {

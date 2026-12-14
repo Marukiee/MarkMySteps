@@ -78,8 +78,18 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
     val handover = if (showing) (open.value / 0.3f).coerceIn(0f, 1f) else 0f
     androidx.compose.runtime.SideEffect { onShowing?.invoke(handover) }
     // The popup below takes no keys (see there), so Back is caught here: it closes the menu first. Composed only
-    // while open, so it is the newest handler and wins over the page's own.
-    if (expanded) androidx.activity.compose.BackHandler(onBack = onDismiss)
+    // while open, so it is the newest handler and wins over the page's own. Predictive: the menu folds back toward
+    // its button with the thumb, letting go folds it the rest of the way, pulling back opens it again.
+    val stillOpen by androidx.compose.runtime.rememberUpdatedState(expanded)
+    if (expanded) androidx.activity.compose.PredictiveBackHandler { events ->
+        try {
+            events.collect { e -> open.snapTo(1f - 0.35f * e.progress) }
+            onDismiss()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            if (stillOpen) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { open.animateTo(1f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
+            throw e
+        }
+    }
     // The popup lets touches through so one swipe beside it closes it and scrolls the page at once. A plain tap
     // beside it should only close it, not also open the trip underneath (Mark: back closes the top layer):
     // MainActivity turns such a tap into a cancel while this says a menu is out (see MenuGate).

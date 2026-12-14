@@ -4,7 +4,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -228,12 +227,15 @@ fun LinkText(action: String, onClick: () -> Unit, modifier: Modifier = Modifier)
 
 @Composable
 fun RegisterPage(preview: Boolean, onBack: () -> Unit, onApproved: () -> Unit, onPending: () -> Unit) {
-    BackHandler(onBack = onBack)
+    // The predictive gesture: the page follows the thumb, letting go goes back.
+    val back = rememberPredictiveBack(true, onBack)
+    Box(Modifier.followsBack(back)) {
     AuthScaffold(stringResource(R.string.auth_create_account), stringResource(R.string.auth_register_intro), onBack) {
         RegisterForm(preview, onApproved, onPending)
         androidx.compose.material3.TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
             Text(stringResource(R.string.auth_have_account), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp))
         }
+    }
     }
 }
 
@@ -280,9 +282,10 @@ fun PendingPage(preview: Boolean, onApproved: () -> Unit, onSignOut: () -> Unit)
         }
     }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
-    BackHandler(enabled = preview, onBack = onSignOut)
+    // Only a preview goes back (to the developer page); the real waiting page has nowhere to go but out of the app.
+    val back = rememberPredictiveBack(preview, onSignOut)
     val motion = MaterialTheme.motionScheme
-    Box(Modifier.fillMaxSize().background(cs.background).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().followsBack(back).background(cs.background).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
         AnimatedContent(rejected, transitionSpec = { (fadeIn(motion.slowEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f)) togetherWith fadeOut(motion.fastEffectsSpec()) }, label = "pending") { no ->
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(cs.surfaceContainerLow).padding(24.dp),
@@ -475,8 +478,17 @@ fun OnboardingPage(preview: Boolean, local: Boolean, onDone: () -> Unit) {
         if (!preview) Onboarding.finish()
         onDone()
     }
-    BackHandler {
-        if (pager.currentPage > 0) scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } else if (preview) onDone()
+    // Back goes a slide back, predictive: the slide before it comes in with the thumb, letting go turns to it, pulling
+    // back puts the slide in place again. On the first slide a preview closes by the developer page's own back (HomeNew).
+    androidx.activity.compose.PredictiveBackHandler(enabled = pager.currentPage > 0) { events ->
+        val from = pager.currentPage
+        try {
+            events.collect { e -> pager.scrollToPage(from, -0.4f * e.progress) }
+            pager.animateScrollToPage(from - 1)
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { pager.animateScrollToPage(from) }
+            throw e
+        }
     }
     val last = pager.currentPage == slides.lastIndex
     Column(Modifier.fillMaxSize().background(cs.background).imePadding()) {

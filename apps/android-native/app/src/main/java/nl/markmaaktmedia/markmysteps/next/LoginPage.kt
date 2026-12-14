@@ -87,6 +87,8 @@ fun LoginPage(
     onApproved: () -> Unit = {}, onPending: () -> Unit = {}, onGuest: () -> Unit = {}, onLocal: () -> Unit = {},
     /** Which way in is chosen first: 0 sign in, 1 create account, 2 as a guest. */
     startMode: Int = 0,
+    /** Back on signing in itself, when there is somewhere to go back to (the guest's app); otherwise back leaves the app. */
+    onLeave: (() -> Unit)? = null,
 ) {
     var mode by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(startMode) }
     val cs = MaterialTheme.colorScheme
@@ -132,6 +134,15 @@ fun LoginPage(
         }
     }
 
+    // Back goes a step back, never straight out of the app: from the code to signing in, from creating an account or
+    // the guest choice to signing in. The card follows the thumb (predictive), letting go steps back.
+    val stepBack = rememberPredictiveBack(mfaToken != null || mode != 0 || onLeave != null) {
+        when {
+            mfaToken != null -> { mfaToken = null; code = ""; recovery = false; error = null }
+            mode != 0 -> { mode = 0; error = null }
+            else -> onLeave?.invoke()
+        }
+    }
     // The server is set once and rarely changed: shown as one line you can tap to change, a field only then.
     var editServer by rememberSaveable { mutableStateOf(server.isBlank()) }
     // imePadding shrinks the page above the keyboard, so the focused field is scrolled into view.
@@ -157,7 +168,7 @@ fun LoginPage(
                 modifier = Modifier.padding(top = 6.dp, start = 32.dp, end = 32.dp),
             )
         }
-        Column(Modifier.padding(horizontal = 20.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp).followsBack(stepBack)) {
             // The three ways in, as one connected group like Tijdlijn and Routeplanner: the chosen one in colour. The
             // content under it changes with it. On the second step of signing in the group is away.
             val haptics0 = rememberHaptics()

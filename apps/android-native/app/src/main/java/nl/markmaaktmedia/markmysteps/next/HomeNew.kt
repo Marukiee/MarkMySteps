@@ -218,6 +218,8 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                     dark, onDone = { enter() }, onDemo = { GuestMode.stop(); gate = "app" }, mfaPreview = previews.mfa,
                     onApproved = { enter() }, onPending = { GuestMode.stop(); gate = "pending" },
                     onGuest = { GuestMode.start(); Onboarding.finish(); loginStart = 0; gate = "app" }, onLocal = { localSheet = true }, startMode = loginStart,
+                    // A guest who came to sign in goes back to the trips they follow; anyone else leaves the app.
+                    onLeave = if (GuestMode.on) ({ loginStart = 0; gate = "app" }) else null,
                 )
                 if (localSheet) LocalModeSheet(onDismiss = { localSheet = false }, onStart = { localSheet = false; LocalMode.start(); enter() })
                 return@AnimatedContent
@@ -226,18 +228,28 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             "pending" -> { PendingPage(preview = false, onApproved = { enter() }, onSignOut = { Data.signOut(); gate = "login" }); return@AnimatedContent }
             "onboarding" -> { OnboardingPage(preview = false, local = LocalMode.on, onDone = { gate = "app"; scope.launch { Data.load() } }); return@AnimatedContent }
         }
-        var open by remember { mutableStateOf(startTrip?.let { Data.find(it) }) }
-        // The adb extra "trip" may name a server trip, by id or title, which only exists once it has loaded.
+        // The open trip, also kept by its id over a rebuild of the screen: turning the phone fell back to the list (Mark).
+        var keptOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+        var open by remember { mutableStateOf(startTrip?.let { Data.find(it) } ?: keptOpen?.let { Data.find(it) }) }
+        // Whether [keptOpen] may follow [open]: not while a kept trip waits for the trips to load.
+        var keepSettled by remember { mutableStateOf(open != null || keptOpen == null) }
+        // The adb extra "trip" may name a server trip, by id or title, which only exists once it has loaded; so may the
+        // kept one, after the app was gone in the background.
         LaunchedEffect(Data.version) {
             if (open == null && startTrip != null) open = Data.find(startTrip) ?: Data.all.firstOrNull { it.title == startTrip }
+            if (!keepSettled) {
+                keptOpen?.let { id -> Data.find(id) }?.let { open = it }
+                if (open != null || (Data.live && !Data.loading)) keepSettled = true
+            }
         }
+        LaunchedEffect(open?.id, keepSettled) { if (keepSettled) keptOpen = open?.id }
         // Kept over a rebuild of the screen (a switch of language), so you stay where you were.
         var page by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(when (startPage) { "settings" -> 2; "travellers" -> 1; else -> 0 }) }
         // A trip you are not on (ask to look along), or a share link that is not one of your trips: pages of their own.
-        var outside by remember { mutableStateOf(if (previews.access) "access:preview" else null) }
+        var outside by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (previews.access) "access:preview" else null) }
         // How far a trip went in one straight line (Reach.kt): a page over that trip, opened and closed like a trip. A layer
         // over the trip rather than a page of its own: as its own page, closing it built the trip again and stuttered (Mark).
-        var reachOf by remember { mutableStateOf<String?>(null) }
+        var reachOf by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
         val startReach = remember { mutableStateOf(startPage == "reach") }
         LaunchedEffect(open?.id) { if (startReach.value && open != null) { reachOf = open?.id; startReach.value = false } }
         /** A trip by its id: yours opens, anyone else's asks to look along. */
@@ -430,8 +442,9 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         ) { kind ->
             if (kind == null) return@AnimatedContent
             val close = { ScreenPreview.open = null }
-            androidx.activity.compose.BackHandler(onBack = close)
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            // Predictive: the screen follows the thumb and the app shows behind it; letting go closes it.
+            val back = rememberPredictiveBack(true, close)
+            Box(Modifier.fillMaxSize().followsBack(back).background(MaterialTheme.colorScheme.background)) {
                 when (kind) {
                     "onboarding" -> OnboardingPage(preview = true, local = false, onDone = close)
                     "onboarding-local" -> OnboardingPage(preview = true, local = true, onDone = close)
@@ -501,7 +514,7 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
     val heroH = (screenH * 0.5f).coerceIn(320f, 560f).dp
     var tab by remember { mutableIntStateOf(0) }
     var globeScale by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    var newTrip by remember { mutableStateOf(false) }
+    var newTrip by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
     Box(Modifier.fillMaxSize().background(cs.background)) {

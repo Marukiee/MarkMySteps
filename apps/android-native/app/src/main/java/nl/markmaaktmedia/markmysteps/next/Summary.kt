@@ -12,7 +12,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -118,26 +117,80 @@ enum class Template(val label: String) { Route("Route"), Photos("Foto's"), Ribbo
 
 enum class Format(val label: String, val aspect: Float) { Story("Verhaal", 9f / 16f), Post("Post", 4f / 5f), Square("Vierkant", 1f) }
 
-/** The book or the summary, sliding in over the trip page. */
+/**
+ * The book, the summary or the km page, sliding in over the trip page. Back is the predictive gesture: the layer
+ * follows the thumb to the right and shrinks a little while the trip page already shows under it, letting go slides
+ * it away, pulling back puts it in place again (as ExtraOverSheet below). Its pages keep no back of their own.
+ */
 @Composable
 fun TripExtras(trip: Trip, dark: Boolean, open: String?, onClose: () -> Unit) {
-    val motion = MaterialTheme.motionScheme
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val emphasized = remember { androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f) }
+    // The layer last opened, kept on screen while it slides away.
+    var shown by remember { mutableStateOf(open) }
+    val enter = remember { androidx.compose.animation.core.Animatable(if (open != null) 1f else 0f) }
+    var back by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var leaving by remember { mutableStateOf(false) }
     // The book and the summary are full screen: never the navigation bar over them (AppCore.kt).
-    Chrome.Immersive(open != null)
-    AnimatedContent(
-        open,
-        transitionSpec = {
-            (slideInHorizontally(motion.defaultSpatialSpec()) { it / 3 } + fadeIn(motion.defaultEffectsSpec())) togetherWith
-                (slideOutHorizontally(motion.fastSpatialSpec()) { it / 3 } + fadeOut(motion.fastEffectsSpec()))
-        },
-        label = "extras",
-    ) { which ->
-        when (which) {
-            "book" -> PhotoBook(trip, dark, onBack = onClose)
-            "summary" -> SummaryScreen(trip, dark, onBack = onClose)
-            "posters" -> SummaryScreen(trip, dark, onBack = onClose, exportAll = true)
-            "reach" -> ReachPage(trip, dark, onBack = onClose, ownBack = true)
-            else -> Box(Modifier.size(0.dp))
+    Chrome.Immersive(shown != null)
+    suspend fun slideAway() {
+        androidx.compose.animation.core.animate(back, 1f, animationSpec = androidx.compose.animation.core.tween(((1f - back) * 350).toInt().coerceAtLeast(120), easing = androidx.compose.animation.core.LinearEasing)) { v, _ -> back = v }
+    }
+    LaunchedEffect(open) {
+        if (open != null) {
+            if (shown == open && !leaving) return@LaunchedEffect
+            shown = open; back = 0f; leaving = false
+            enter.snapTo(0f)
+            enter.animateTo(1f, androidx.compose.animation.core.tween(350, easing = emphasized))
+        } else if (shown != null) {
+            // Closed by the page's own button, or from outside: the same way out as back.
+            leaving = true
+            slideAway()
+            shown = null; back = 0f; leaving = false
+        }
+    }
+    val close: () -> Unit = {
+        if (!leaving && shown != null) {
+            leaving = true
+            scope.launch { slideAway(); onClose() }
+        }
+    }
+    // Before the content, so a layer inside it (a photo in the viewer, a menu) still closes first.
+    androidx.activity.compose.PredictiveBackHandler(enabled = open != null && !leaving) { events ->
+        try {
+            events.collect { back = it.progress }
+            leaving = true
+            slideAway()
+            onClose()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                androidx.compose.animation.core.animate(back, 0f, animationSpec = androidx.compose.animation.core.tween(200)) { v, _ -> back = v }
+            }
+            throw e
+        }
+    }
+    val which = shown ?: return
+    Box(
+        Modifier.fillMaxSize().graphicsLayer {
+            if (back == 0f) {
+                translationX = size.width / 3f * (1f - enter.value)
+                alpha = enter.value
+            } else {
+                // Going back the layer leaves all the way, speeding up, and shrinks a little, as a page does.
+                val t = back
+                translationX = size.width * t * t * t
+                val k = 1f - 0.15f * emphasized.transform(t); scaleX = k; scaleY = k
+            }
+        }.background(cs.background),
+    ) {
+        androidx.compose.runtime.key(which) {
+            when (which) {
+                "book" -> PhotoBook(trip, dark, onBack = close)
+                "summary" -> SummaryScreen(trip, dark, onBack = close)
+                "posters" -> SummaryScreen(trip, dark, onBack = close, exportAll = true)
+                "reach" -> ReachPage(trip, dark, onBack = close)
+            }
         }
     }
 }
@@ -280,7 +333,7 @@ fun SummaryScreen(trip: Trip, dark: Boolean, onBack: () -> Unit, exportAll: Bool
     var drawn by remember { mutableStateOf(0 to 0) }
     var note by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var exportStep by remember { mutableStateOf(0) }
-    BackHandler(onBack = onBack)
+    // Back is the host's predictive gesture (TripExtras, ExtraOverSheet), not a plain handler here.
     val savedVersion = stringResource(R.string.summary_saved_version)
     val saveFailed = stringResource(R.string.summary_save_failed)
 

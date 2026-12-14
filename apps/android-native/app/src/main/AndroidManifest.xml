@@ -29,11 +29,15 @@
         android:theme="@style/Theme.MarkMySteps"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round">
+        <!-- adjustResize: the window stays where it is and every page keeps its own fields above the keyboard
+             (imePadding, clearOfKeyboard). Left to the system it slid the whole window up, toolbar and clock
+             backdrop with it, and the planner's own switch to resize stayed on for the rest of the session. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:configChanges="uiMode">
+            android:configChanges="uiMode"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

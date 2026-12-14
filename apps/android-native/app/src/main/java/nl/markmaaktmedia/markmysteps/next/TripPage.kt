@@ -149,7 +149,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     var people by remember { androidx.compose.runtime.mutableStateOf(Data.peopleFor == base.id) }
     androidx.compose.runtime.LaunchedEffect(Unit) { if (Data.peopleFor == base.id) Data.peopleFor = null }
     // The photo book or the summary over the page (PhotoBook.kt, Summary.kt), from the people sheet.
-    var extra by remember { androidx.compose.runtime.mutableStateOf(startExtra?.takeIf { it == "book" || it == "summary" || it == "posters" }) }
+    var extra by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startExtra?.takeIf { it == "book" || it == "summary" || it == "posters" }) }
     var fromPeople by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var bigMap by remember { androidx.compose.runtime.mutableStateOf(false) }
     // The big map is full screen: the navigation bar on "Altijd" stays away from it (AppCore.kt).
@@ -176,7 +176,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     }
     val screenH = LocalConfiguration.current.screenHeightDp
     val mapH = (screenH * 0.46f).dp
-    var tab by remember { mutableIntStateOf(0) }
+    // Kept over a rebuild of the screen: turning the phone stays on the planner.
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     // A followed trip: its title, cover and counts are read again, and what is there now counts as seen.
     androidx.compose.runtime.LaunchedEffect(base.id) { if (following) runCatching { Api.get("/api/trips/${base.id}") } }
     androidx.compose.runtime.LaunchedEffect(media) {

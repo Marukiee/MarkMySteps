@@ -732,22 +732,22 @@ private fun circleFill(plan: ReachPlan, ring: DoubleArray, k: Int): Path {
 private fun lerpD(a: Double, b: Double, t: Double) = a + (b - a) * t
 
 @Composable
-internal fun ReachPage(trip: Trip, dark: Boolean, onBack: () -> Unit, ownBack: Boolean = false) {
+internal fun ReachPage(trip: Trip, dark: Boolean, onBack: () -> Unit) {
     // The trip's own tint on its buttons, exactly as on the trip page (TripPage).
     val base = MaterialTheme.colorScheme
     val (tint, ink) = Vibe.pair(Vibe.toneOf(coverTone(trip), trip.color), base.background.luminance() < 0.5f)
     MaterialTheme(
         colorScheme = base.copy(primaryContainer = tint, onPrimaryContainer = ink),
         typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = MaterialTheme.motionScheme,
-    ) { ReachPageBody(trip, dark, onBack, ownBack) }
+    ) { ReachPageBody(trip, dark, onBack) }
 }
 
 @Composable
-private fun ReachPageBody(trip: Trip, dark: Boolean, onBack: () -> Unit, ownBack: Boolean) {
+private fun ReachPageBody(trip: Trip, dark: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
-    // From the home page the page goes back the way a trip does (HomeNew's predictive back); elsewhere on its own.
-    if (ownBack) androidx.activity.compose.BackHandler(onBack = onBack)
+    // Back is the predictive gesture of the page it lies over: a trip from the home page (HomeNew), or the trip page's
+    // layer (TripExtras).
     val plan = remember(trip) { Airports.loadNow(context); reachPlan(context, trip, ReachDebug.km) }
     if (plan == null) {
         LaunchedEffect(Unit) { onBack() }

@@ -314,12 +314,14 @@ internal fun AirportsPanel() {
                 }
             }
             Hint(stringResource(R.string.settings_airports_hint))
-            FormField(stringResource(R.string.settings_airports_add), query, { query = it }, hint = stringResource(R.string.settings_airports_add_example), type = KeyboardType.Text)
+            FormField(stringResource(R.string.settings_airports_add), query, { query = it }, hint = stringResource(R.string.settings_airports_add_example), type = KeyboardType.Text, room = 150.dp)
             // While they slide away the last suggestions stay drawn, so they leave instead of vanishing.
             var shownResults by remember { mutableStateOf(results) }
             if (results.isNotEmpty()) shownResults = results
             AnimatedVisibility(
                 results.isNotEmpty(),
+                // The suggestions stand above the keyboard as they come, the field still in sight over them.
+                modifier = Modifier.suggestionsInSight(results.size, above = 84.dp),
                 enter = fadeIn(motion.defaultEffectsSpec()) + expandVertically(motion.defaultSpatialSpec()),
                 exit = fadeOut(motion.defaultEffectsSpec()) + shrinkVertically(motion.defaultSpatialSpec()),
             ) {
@@ -992,7 +994,7 @@ private fun AccountsPage(onBack: () -> Unit) {
         CreateAccountPanel(onCreated = { reload++ })
         Header(stringResource(R.string.settings_accounts))
         Panel {
-            FormField(stringResource(R.string.settings_accounts_search), query, { query = it }, hint = stringResource(R.string.settings_accounts_search_hint))
+            FormField(stringResource(R.string.settings_accounts_search), query, { query = it }, hint = stringResource(R.string.settings_accounts_search_hint), room = 150.dp)
             val settled = users.orEmpty().filter { it.status != "PENDING" }
             val needle = query.trim().lowercase()
             val shown = if (needle.isEmpty()) settled else settled.filter { u -> listOf(u.displayName, u.username, u.email).any { it.lowercase().contains(needle) } }
