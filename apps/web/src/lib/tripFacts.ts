@@ -14,8 +14,9 @@ export type FactId = 'km' | 'days' | 'stops' | 'photos' | 'travellers' | 'countr
  * Who travelled: the owner and the companions. Guests only follow along, so
  * they are not counted, the same as in everyone's travel stats.
  */
-export function countTravellers(members: { role?: string }[]): number {
-  return members.filter((m) => m.role !== 'GUEST').length;
+export function countTravellers(members: { role?: string; pending?: boolean }[]): number {
+  // Invited people who have not accepted yet are not travellers.
+  return members.filter((m) => m.role !== 'GUEST' && !m.pending).length;
 }
 
 export interface FactSource {

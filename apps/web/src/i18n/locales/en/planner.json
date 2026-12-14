@@ -2,6 +2,8 @@
   "planner.title": "Route planner",
   "planner.backToTrip": "Back to the trip",
   "planner.nightsPlanned": "{planned}/{total} nights planned",
+  "planner.loadFailed": "The stops could not be loaded.",
+  "planner.retry": "Retry",
   "planner.empty": "No stops yet. Search for a city below and build up your route. Drag to reorder. Tap the transport pill on a stop to switch between car, train, bus, boat or flight.",
   "planner.outboundFlight": "Flight out",
   "planner.returnFlight": "Flight back",

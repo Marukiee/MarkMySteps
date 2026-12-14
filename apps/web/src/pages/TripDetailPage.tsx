@@ -146,6 +146,8 @@ export function TripDetailPage() {
   const [pointTime, setPointTime] = useState('');
   const [stops, setStops] = useState<PlannedStop[]>([]);
   const [stopsLoaded, setStopsLoaded] = useState(false);
+  // A failed stops load is not an empty plan: the planner waits for a retry.
+  const [stopsFailed, setStopsFailed] = useState(false);
   const [tab, setTab] = useState<'timeline' | 'plan'>('timeline');
   /**
    * Phone only: the map over the whole screen. Folded, it is a strip above the
@@ -540,8 +542,11 @@ export function TripDetailPage() {
       )
       .catch(() => undefined);
     api<PlannedStop[]>(`/trips/${tripId}/stops`)
-      .then(setStops)
-      .catch(() => undefined)
+      .then((list) => {
+        setStops(list);
+        setStopsFailed(false);
+      })
+      .catch(() => setStopsFailed(true))
       // Counted only once they are in: on an empty list the stops tile would be
       // missing first and pop in a moment later.
       .finally(() => setStopsLoaded(true));
@@ -1529,6 +1534,13 @@ export function TripDetailPage() {
               coverMediaId: s.coverMediaId,
             }))}
           />
+        ) : stopsFailed && stops.length === 0 ? (
+          <div className="plan-empty">
+            <p className="error-text">{t('planner.loadFailed')}</p>
+            <button className="btn btn-ghost" onClick={loadData}>
+              {t('planner.retry')}
+            </button>
+          </div>
         ) : (
           <TripPlanner
             tripId={tripId!}

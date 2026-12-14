@@ -884,6 +884,8 @@ function TripCard({
               <input
                 autoFocus
                 value={newTitle}
+                autoCorrect="off"
+                autoCapitalize="sentences"
                 onClick={stop}
                 onChange={(e) => setNewTitle(e.target.value)}
                 onKeyDown={(e) => {
@@ -976,6 +978,8 @@ function TripCard({
             <input
               autoFocus
               value={newTitle}
+              autoCorrect="off"
+              autoCapitalize="sentences"
               onClick={stop}
               onChange={(e) => setNewTitle(e.target.value)}
               onKeyDown={(e) => {
@@ -1048,7 +1052,14 @@ function NewTripForm({ onCreated }: { onCreated: () => void }) {
     <form className="card new-trip-form fade-in" onSubmit={submit}>
       <div className="field">
         <label htmlFor="nt-title">{t('trips.new.title')}</label>
-        <input id="nt-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          id="nt-title"
+          required
+          autoCorrect="off"
+          autoCapitalize="sentences"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </div>
       <DateRangeField
         id="nt-dates"

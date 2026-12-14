@@ -110,6 +110,11 @@ export function formatDateRange(from: string, to: string, withYear = true): stri
     d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone });
   const year = (d: Date) => (utc ? d.getUTCFullYear() : d.getFullYear());
   const month = (d: Date) => (utc ? d.getUTCMonth() : d.getMonth());
+  const dayOf = (d: Date) => (utc ? d.getUTCDate() : d.getDate());
+  // One day: just the date, no "t/m".
+  if (year(a) === year(b) && month(a) === month(b) && dayOf(a) === dayOf(b)) {
+    return withYear ? full(a) : dayMonth(a);
+  }
   if (year(a) !== year(b)) return t('common.dateRange', { from: full(a), to: full(b) });
   const last = withYear ? full(b) : dayMonth(b);
   if (month(a) === month(b)) return t('common.dateRange', { from: day(a), to: last });

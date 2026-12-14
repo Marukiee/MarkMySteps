@@ -37,6 +37,13 @@ describe('trip dates west of Greenwich', () => {
     expect(text).not.toMatch(/30/);
   });
 
+  it('formatDateRange shows one date for a one-day range', () => {
+    const text = formatDateRange('2026-02-06', '2026-02-06');
+    expect(text).not.toMatch(/t\/m/);
+    expect(text).toMatch(/2026/);
+    expect(formatDateRange('2026-02-06', '2026-02-06', false)).not.toMatch(/2026|t\/m/);
+  });
+
   it('formatDateRange can leave the year out within one year', () => {
     expect(formatDateRange('2027-04-03', '2027-04-07', false)).not.toMatch(/2027/);
     expect(formatDateRange('2026-12-30', '2027-01-02', false)).toMatch(/2027/);
