@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
+import { CodeOrRecovery } from './CodeBoxes';
 import { Icon } from './Icon';
 import { confirmNatively, nativeAlertsAvailable } from '../lib/nativeAlert';
 import {
@@ -171,6 +172,8 @@ export function promptModal(options: PromptOptions): Promise<string | null> {
 function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (r: string | null) => void }) {
   const [closing, setClosing] = useState(false);
   const [value, setValue] = useState('');
+  // A code from the app as six boxes, or a recovery code after the switch.
+  const [recovery, setRecovery] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const answer = options.secret ? value : value.trim();
   const long = answer.length >= (options.minLength ?? 1);
@@ -207,6 +210,17 @@ function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (r:
       >
         <h3 id="prompt-title">{options.title}</h3>
         {options.body && <p className="muted">{options.body}</p>}
+        {options.oneTimeCode ? (
+          <CodeOrRecovery
+            id="prompt-input"
+            label={options.label}
+            value={value}
+            onChange={setValue}
+            recovery={recovery}
+            onRecovery={setRecovery}
+            autoFocus
+          />
+        ) : (
         <div className="field prompt-field">
           <label htmlFor="prompt-input">{options.label}</label>
           <div className="prompt-row">
@@ -215,7 +229,7 @@ function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (r:
               ref={field}
               autoFocus
               type={options.secret ? 'password' : 'text'}
-              autoComplete={options.secret ? 'current-password' : options.oneTimeCode ? 'one-time-code' : 'off'}
+              autoComplete={options.secret ? 'current-password' : 'off'}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
@@ -242,6 +256,7 @@ function PromptDialog({ options, onDone }: { options: PromptOptions; onDone: (r:
             </span>
           )}
         </div>
+        )}
         <div className="confirm-actions">
           <button type="button" className="btn btn-ghost" onClick={() => close(null)}>
             {options.cancelLabel ?? t('common.cancel')}

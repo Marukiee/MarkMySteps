@@ -272,6 +272,12 @@
   animation: livePulse 1.8s ease-out infinite;
 }
 
+@keyframes livePulse {
+  to {
+    box-shadow: 0 0 0 10px rgb(42 143 133 / 0);
+  }
+}
+
 
 /* ---- Stop label ---------------------------------------------------------
    MapLibre's own popup is a white box with a system close button, which is

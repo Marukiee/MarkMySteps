@@ -3,11 +3,6 @@ package nl.markmaaktmedia.markmysteps.next
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -230,17 +227,30 @@ fun RecentTrips(trips: List<SocialRemote.Recent>, who: String?, onOpen: (String)
 @Composable
 private fun ongoingGreen(): Color = if (MaterialTheme.colorScheme.background.red < 0.5f) Color(0xFF5FD39E) else Color(0xFF0A7D55)
 
-/** "onderweg" (or "2× onderweg") with a dot whose ring grows and fades, as the web's pulse. */
+/** "onderweg" (or "2× onderweg") behind the app's compass, in a still pill: no blinking status dot (Mark, choice A). */
 @Composable
 fun OngoingPill(count: Int, modifier: Modifier = Modifier) {
     if (count <= 0) return
     val green = ongoingGreen()
-    val t by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Restart), label = "ring")
-    Row(modifier.clip(CircleShape).background(green.copy(alpha = 0.14f)).padding(start = 10.dp, end = 12.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(14.dp).drawBehind { drawCircle(green.copy(alpha = (1f - t) * 0.45f), radius = size.minDimension / 2f * (0.5f + 0.5f * t)) })
-            Box(Modifier.size(7.dp).clip(CircleShape).background(green))
-        }
-        Text(if (count == 1) stringResource(R.string.stats_under_way) else stringResource(R.string.stats_under_way_count, count), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 13.sp, color = green), modifier = Modifier.padding(start = 6.dp))
+    Row(
+        modifier.height(28.dp).clip(CircleShape).background(green.copy(alpha = 0.14f)).padding(start = 9.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LineIcon(Glyphs.logo, green, size = 15.dp, stroke = 2.2f)
+        Text(
+            if (count == 1) stringResource(R.string.stats_under_way) else stringResource(R.string.stats_under_way_count, count),
+            // Outfit leaves more room under its letters than above them, so the word sat low beside the compass.
+            // Without the font padding and with the line trimmed to the letters, it stands in the middle.
+            style = TextStyle(
+                fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 13.sp, lineHeight = 13.sp, color = green,
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+                ),
+            ),
+            // Then still the small letters sat 1.7 dp under the middle (measured): Outfit's ascent is taller than its
+            // x-height. Lifted by that, in sp so it scales with the text, the small letters stand in the middle as on the web.
+            modifier = Modifier.padding(start = 6.dp).offset(y = with(androidx.compose.ui.platform.LocalDensity.current) { (-1.7).sp.toDp() }),
+        )
     }
 }

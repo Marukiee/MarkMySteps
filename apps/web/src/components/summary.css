@@ -478,7 +478,7 @@
 /* A quiet aside on a section's own label ("3 van 4 gekozen"). */
 .summary-field-note {
   margin-left: 0.45rem;
-  color: var(--ink-faint);
+  color: var(--ink-note);
   font-weight: 600;
 }
 
@@ -712,7 +712,7 @@
 }
 
 .summary-template-hint {
-  color: var(--ink-faint);
+  color: var(--ink-note);
   font-size: 0.74rem;
   line-height: 1.3;
 }

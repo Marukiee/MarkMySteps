@@ -249,7 +249,7 @@
 }
 
 .member-add-name small {
-  color: var(--ink-faint);
+  color: var(--ink-handle);
   font-size: 0.76rem;
   font-weight: 500;
 }

@@ -1771,7 +1771,9 @@ private fun Modifier.glideToPlace(active: () -> Boolean, report: (Int) -> Unit =
 private fun UndoPill(name: String?, onUndo: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clip(CircleShape).background(cs.inverseSurface).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        // The same room on both sides, a little more than before: the text stood in the round end of the pill (Mark).
+        // The action's own 12 dp inside the button plus 12 here is the 24 dp in front of the text.
+        Modifier.fillMaxWidth().clip(CircleShape).background(cs.inverseSurface).padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.planner_stop_removed, name ?: stringResource(R.string.planner_stop)), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.inverseOnSurface), modifier = Modifier.weight(1f))

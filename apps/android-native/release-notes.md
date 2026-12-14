@@ -1,3 +1,10 @@
+- Tweestapscode in zes losse vakjes
+- Plakken vult alle zes vakjes
+- Terugknop bij de tweestapscode
+- Kompas bij reizen die onderweg zijn
+- Route bijhouden staat in de reis
+- Ledenmenu helemaal wit
+- Ongedaan maken beter leesbaar
 - Toetsenbord bedekt geen velden meer
 - Terugvegen werkt op elk paneel en menu
 - Draaien bewaart je nieuwe reis

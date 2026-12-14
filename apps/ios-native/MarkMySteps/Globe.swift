@@ -46,6 +46,20 @@ struct Ortho {
         sinLat0 = sin(lat0 * Geo.rad); cosLat0 = cos(lat0 * Geo.rad)
     }
 
+    /// Where the line from point `a` to point `b` of a flat lon, lat ring (one near, one far) crosses the horizon, as an
+    /// angle around the rim, counterclockwise from the right as the screen shows it.
+    func horizonAngle(_ ring: [Double], _ a: Int, _ b: Int) -> Double {
+        func unit(_ i: Int) -> (Double, Double, Double) {
+            let p = ring[i * 2 + 1] * Geo.rad, l = (ring[i * 2] - lon0) * Geo.rad
+            return (cos(p) * cos(l), cos(p) * sin(l), sin(p))
+        }
+        let (ax, ay, az) = unit(a), (bx, by, bz) = unit(b)
+        let da = sinLat0 * az + cosLat0 * ax, db = sinLat0 * bz + cosLat0 * bx
+        let t = da != db ? min(1, max(0, da / (da - db))) : 0.5
+        let ux = ax + (bx - ax) * t, uy = ay + (by - ay) * t, uz = az + (bz - az) * t
+        return atan2(cosLat0 * uz - sinLat0 * ux, uy)
+    }
+
     /// The point on screen, and whether it is on the near side.
     func project(_ lon: Double, _ lat: Double, lift: Double = 0) -> (CGPoint, Bool) {
         let l = (lon - lon0) * Geo.rad, p = lat * Geo.rad
