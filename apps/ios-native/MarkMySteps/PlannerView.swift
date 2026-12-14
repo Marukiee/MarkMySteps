@@ -933,6 +933,7 @@ private struct NightsStepper: View {
     var enabled = true
     let onStep: (Int) -> Void
     @Environment(\.buttonPair) private var buttonPair
+    @Environment(\.colorScheme) private var scheme
 
     private func step(_ by: Int) {
         guard (0...60).contains(nights + by) else { Haptic.reject(); return }
@@ -941,29 +942,34 @@ private struct NightsStepper: View {
     }
 
     var body: some View {
-        // A livelier tone of the page's tint, so it stands off the beige card: the light tint melted into it (Mark).
+        // In the light a livelier tone of the page's tint, so it stands off the beige card: the light tint melted into
+        // it (Mark). In the dark the stepper as it was read well (Mark): kept.
         let strong = Vibe.strong(buttonPair.tint)
+        let dark = scheme == .dark
+        let fill = dark ? Brand.sunken : strong.tint
+        let ink = dark ? Brand.ink : strong.ink
+        let pressed = dark ? Brand.line : strong.tint.mix(with: strong.ink, by: 0.18)
         HStack(spacing: 2) {
             // Someone who only looks (a guest) sees the count alone: no buttons that do nothing.
             if enabled {
                 Button { step(-1) } label: { Image(systemName: "minus") }
-                    .buttonStyle(StepSide(leading: true, fill: strong.tint, ink: strong.ink))
+                    .buttonStyle(StepSide(leading: true, fill: fill, pressed: pressed, ink: ink))
             }
             VStack(spacing: 0) {
                 Text("\(nights)")
                     .font(.outfit(16, 700))
-                    .foregroundStyle(strong.ink)
+                    .foregroundStyle(ink)
                     .contentTransition(.numericText(value: Double(nights)))
                 Text(nights == 1 ? "nacht" : "nachten")
                     .font(.inter(10, 500))
-                    .foregroundStyle(strong.ink.opacity(0.85))
+                    .foregroundStyle(dark ? Brand.inkSoft : strong.ink.opacity(0.85))
                     .contentTransition(.interpolate)
             }
             .frame(width: 52, height: 40)
-            .background(strong.tint, in: .rect(cornerRadius: enabled ? 6 : 20, style: .continuous))
+            .background(fill, in: .rect(cornerRadius: enabled ? 6 : 20, style: .continuous))
             if enabled {
                 Button { step(1) } label: { Image(systemName: "plus") }
-                    .buttonStyle(StepSide(leading: false, fill: strong.tint, ink: strong.ink))
+                    .buttonStyle(StepSide(leading: false, fill: fill, pressed: pressed, ink: ink))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -984,6 +990,7 @@ private struct NightsStepper: View {
 private struct StepSide: ButtonStyle {
     let leading: Bool
     let fill: Color
+    let pressed: Color
     let ink: Color
 
     func makeBody(configuration: Configuration) -> some View {
@@ -996,7 +1003,7 @@ private struct StepSide: ButtonStyle {
             .font(.system(size: 14, weight: .bold))
             .foregroundStyle(ink)
             .frame(width: 40, height: 40)
-            .background(configuration.isPressed ? fill.mix(with: ink, by: 0.18) : fill, in: shape)
+            .background(configuration.isPressed ? pressed : fill, in: shape)
             .contentShape(shape)
             .animation(.smooth(duration: 0.2), value: configuration.isPressed)
     }

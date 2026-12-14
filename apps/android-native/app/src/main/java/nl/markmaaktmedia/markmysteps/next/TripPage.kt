@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -501,13 +500,15 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
         val float = host.float
         val lastFloat = remember { androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null) }
         if (float != null) lastFloat.value = float
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        val keysUp = WindowInsets.isImeVisible
+        // It rides on the keyboard frame by frame: as the keyboard comes up it lifts the pill once it reaches it, and
+        // going down it lets the pill back down to its own place, with no step in between (Mark).
+        val imeInsets = WindowInsets.ime
+        val navInsets = WindowInsets.navigationBars
+        val rest = if (AppPrefs.navBarAlways) 96.dp else 16.dp
         androidx.compose.animation.AnimatedVisibility(
             float != null,
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                .padding(horizontal = 16.dp).padding(bottom = if (keysUp) 12.dp else if (AppPrefs.navBarAlways) 96.dp else 16.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp)
+                .offset { androidx.compose.ui.unit.IntOffset(0, -maxOf(navInsets.getBottom(this) + rest.roundToPx(), imeInsets.getBottom(this) + 12.dp.roundToPx())) },
             enter = androidx.compose.animation.fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 },
             exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 },
         ) { lastFloat.value?.invoke() }

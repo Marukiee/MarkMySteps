@@ -1305,10 +1305,10 @@ private fun Stepper(nights: Int, onChange: (Int) -> Unit) {
     val motion = MaterialTheme.motionScheme
     val haptics = rememberHaptics()
     fun step(by: Int) { haptics(if (nights + by in NightsRange) Haptic.Step else Haptic.Reject); onChange(by) }
-    // A livelier tone than the page's light tint, so it stands off the beige card: that tint melted into it (Mark).
-    // More colour, never a darker grey.
+    // In the light a livelier tone than the page's light tint, so it stands off the beige card: that tint melted
+    // into it (Mark). More colour, never a darker grey. In the dark the page's own pair read well (Mark): kept.
     val dark = cs.background.luminance() < 0.5f
-    val (fill, ink) = remember(cs.primaryContainer, dark) { Vibe.strong(cs.primaryContainer, dark) }
+    val (fill, ink) = if (dark) cs.button to cs.onButton else remember(cs.primaryContainer) { Vibe.strong(cs.primaryContainer, false) }
     // A connected button group, as Material 3 Expressive and the trip page's top buttons do it: minus, the
     // count and plus as three pieces, round on the outside and tight where they meet. A pressed button turns
     // round, and back when let go.
