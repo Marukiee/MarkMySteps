@@ -111,13 +111,17 @@ object FlightAirports {
         val (lng, lat) = at ?: return null
         var best: Airport? = null
         var bestScore = Double.MAX_VALUE
+        // A hub within 50 km is the one people mean, even with a smaller airport in town (Arlanda, not Bromma).
+        var hub: Airport? = null
+        var hubKm = 50.0
         for (a in all) {
             val km = hypot((a.lon - lng) * cos(Math.toRadians(lat)), a.lat - lat) * 111
             if (km > 250) continue
+            if (a.size == 'L' && km <= hubKm) { hubKm = km; hub = a }
             val score = km * when (a.size) { 'L' -> 1; 'M' -> 3; else -> 6 }
             if (score < bestScore) { bestScore = score; best = a }
         }
-        return best
+        return hub ?: best
     }
 
     /** As the web scores a search: the code, then the city, then the name, then anything else it is known by. */

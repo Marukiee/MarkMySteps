@@ -73,13 +73,17 @@ actor FlightAirports {
         guard let at else { return nil }
         var best: Airport?
         var bestScore = Double.greatestFiniteMagnitude
+        // A hub within 50 km is the one people mean, even with a smaller airport in town (Arlanda, not Bromma).
+        var hub: Airport?
+        var hubKm = 50.0
         for a in list {
             let km = hypot((a.lon - at.lon) * cos(at.lat * .pi / 180), a.lat - at.lat) * 111
             if km > 250 { continue }
+            if a.size == "L" && km <= hubKm { hubKm = km; hub = a }
             let score = km * (a.size == "L" ? 1 : a.size == "M" ? 3 : 6)
             if score < bestScore { bestScore = score; best = a }
         }
-        return best
+        return hub ?? best
     }
 
     /// "Eindhoven (EIN)", or just the code for one the list does not know.

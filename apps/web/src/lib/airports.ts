@@ -52,21 +52,30 @@ export function airportByCode(code?: string | null): Airport | undefined {
  */
 const DETOUR: Record<Airport['size'], number> = { L: 1, M: 3, S: 6 };
 
+/** A hub this close is the one people mean, even with a smaller airport in town (Arlanda, not Bromma). */
+const HUB_KM = 50;
+
 export function nearestAirport(lng: number, lat: number): Airport | undefined {
   let best: Airport | undefined;
   let bestScore = Infinity;
+  let hub: Airport | undefined;
+  let hubKm = HUB_KM;
   for (const a of AIRPORTS) {
     // Rough equirectangular distance in km (fine at this scale).
     const x = (a.lon - lng) * Math.cos((lat * Math.PI) / 180);
     const km = Math.hypot(x, a.lat - lat) * 111;
     if (km > 250) continue;
+    if (a.size === 'L' && km <= hubKm) {
+      hubKm = km;
+      hub = a;
+    }
     const score = km * DETOUR[a.size];
     if (score < bestScore) {
       bestScore = score;
       best = a;
     }
   }
-  return best;
+  return hub ?? best;
 }
 
 /** How well one airport fits what was typed; 0 is not at all. */

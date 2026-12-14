@@ -845,61 +845,50 @@ struct FactsRow: View {
     /// The km tile's label on a city trip (see CityTrip).
     static let kmHome = "km van huis"
 
+    /// The fixed order the figures are topped up in, as Android and the web (`FactOrder`, `lib/tripFacts.ts`).
+    static let order = ["km", "days", "stops", "photos", "travellers", "countries"]
+
     static func facts(_ trip: Trip, photos: Int?, stopsKnown: Bool) -> [(String?, String)] {
         let stops = stopCount(trip)
-        // The figures picked in the trip's settings, in their order; one still unknown waits as a quiet shape.
-        if let chosen = Prefs.facts(trip.id) {
-            let nonGuests = trip.members.filter { $0.role != "GUEST" && !$0.pending }.count
-            return chosen.map { f in
-                switch f {
-                // No "0 kilometer": a trip without a measured distance leaves the number empty.
-                // A city trip says how far it is from home rather than the few kilometres walked there (CityTrip).
-                case "km":
-                    if let city = CityTrip.of(trip) { return (Format.number(city.km), kmHome) }
-                    return (trip.km.flatMap { $0 > 0 ? Format.number($0) : nil }, "kilometer")
-                case "days": return ("\(trip.days)", trip.days == 1 ? "dag" : "dagen")
-                case "stops": return (stopsKnown ? "\(stops)" : FactsMemory.stops(trip.id).map { "\($0)" }, stops == 1 ? "stop" : "stops")
-                case "photos": return (photos.map { Format.number($0) } ?? FactsMemory.photos(trip.id).map { Format.number($0) } ?? (trip.remoteId == nil ? "\(trip.photos)" : nil), "foto's")
-                case "travellers": return ("\(nonGuests > 0 ? nonGuests : trip.people.count + trip.extraPeople)", "reizigers")
-                default:
-                    let n = countryCount(trip)
-                    return (stopsKnown || n > 0 ? "\(n)" : nil, n == 1 ? "land" : "landen")
-                }
-            }
-        }
         let nonGuests = trip.members.filter { $0.role != "GUEST" && !$0.pending }.count
         let travellers = nonGuests > 0 ? nonGuests : trip.people.count + trip.extraPeople
         let countries = countryCount(trip)
         let countryFact: (String?, String)? = countries > 0 ? ("\(countries)", countries == 1 ? "land" : "landen") : nil
+        // As Android and the web: the figures picked in the trip's settings first, in their order, then the fixed
+        // order; only figures that have something to say, so an empty trip never shows "0 stops" or "0 landen".
+        let chosen = Prefs.facts(trip.id) ?? []
+        func pick(_ available: [String: (String?, String)], _ max: Int) -> [(String?, String)] {
+            var seen = Set<String>()
+            return Array((chosen + order).filter { seen.insert($0).inserted }.compactMap { available[$0] }.prefix(max))
+        }
         if let toGo = trip.startsInDays {
-            let list: [(String?, String)?] = [
-                ("\(toGo)", toGo == 1 ? "dag tot vertrek" : "dagen tot vertrek"),
-                ("\(trip.days)", trip.days == 1 ? "dag" : "dagen"),
-                !stopsKnown ? (nil, "stops") : (stops > 1 ? ("\(stops)", "stops") : nil),
-                travellers > 1 ? ("\(travellers)", "reizigers") : nil,
-                countryFact,
-            ]
-            return Array(list.compactMap { $0 }.prefix(4))
+            var available: [String: (String?, String)] = [:]
+            available["days"] = ("\(trip.days)", trip.days == 1 ? "dag" : "dagen")
+            if !stopsKnown { available["stops"] = (nil, "stops") } else if stops > 1 { available["stops"] = ("\(stops)", "stops") }
+            if travellers > 1 { available["travellers"] = ("\(travellers)", "reizigers") }
+            available["countries"] = countryFact
+            return [("\(toGo)", toGo == 1 ? "dag tot vertrek" : "dagen tot vertrek")] + pick(available, 3)
         }
         // As on Android: while the page's own stops and photos are on their way, the tiles already stand with their
         // label, filled from what the trip list knows; only a number nobody knows yet waits as empty space.
         // Best of all, what this page itself counted the last time it was open, so the figures stand right at once.
         let photosWaiting = trip.remoteId != nil && photos == nil
-        let cityTrip = CityTrip.of(trip)
         let shots = photos ?? trip.photos
         let guessPhotos = FactsMemory.photos(trip.id) ?? trip.photos
         let rememberedStops = FactsMemory.stops(trip.id)
-        let list: [(String?, String)?] = [
-            cityTrip.map { (Format.number($0.km), kmHome) } ?? trip.km.flatMap { $0 > 0 ? (Format.number($0), "kilometer") : nil },
-            trip.days > 0 ? ("\(trip.days)", trip.days == 1 ? "dag" : "dagen") : nil,
-            !stopsKnown ? (rememberedStops.flatMap { $0 > 1 ? "\($0)" : nil }, "stops") : (stops > 1 ? ("\(stops)", "stops") : nil),
-            // A trip the list says has no photos gets no waiting tile: it stood empty and then went again (Mark).
-            photosWaiting ? (guessPhotos > 0 ? (Format.number(guessPhotos), guessPhotos == 1 ? "foto" : "foto's") : nil)
-                : (shots > 0 ? (Format.number(shots), shots == 1 ? "foto" : "foto's") : nil),
-            travellers > 1 ? ("\(travellers)", "reizigers") : nil,
-            countryFact,
-        ]
-        return Array(list.compactMap { $0 }.prefix(4))
+        var available: [String: (String?, String)] = [:]
+        // A city trip says how far it is from home rather than the few kilometres walked there (CityTrip).
+        available["km"] = CityTrip.of(trip).map { (Format.number($0.km), kmHome) }
+            ?? trip.km.flatMap { $0 > 0 ? (Format.number($0), "kilometer") : nil }
+        if trip.days > 0 { available["days"] = ("\(trip.days)", trip.days == 1 ? "dag" : "dagen") }
+        if !stopsKnown { available["stops"] = (rememberedStops.flatMap { $0 > 1 ? "\($0)" : nil }, "stops") }
+        else if stops > 1 { available["stops"] = ("\(stops)", "stops") }
+        // A trip the list says has no photos gets no waiting tile: it stood empty and then went again (Mark).
+        if photosWaiting { if guessPhotos > 0 { available["photos"] = (Format.number(guessPhotos), guessPhotos == 1 ? "foto" : "foto's") } }
+        else if shots > 0 { available["photos"] = (Format.number(shots), shots == 1 ? "foto" : "foto's") }
+        if travellers > 1 { available["travellers"] = ("\(travellers)", "reizigers") }
+        available["countries"] = countryFact
+        return pick(available, 4)
     }
 
     @State private var openedAt = Date()
