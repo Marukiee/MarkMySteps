@@ -156,13 +156,13 @@ fun TripExtras(trip: Trip, dark: Boolean, open: String?, onClose: () -> Unit) {
             scope.launch { slideAway(); onClose() }
         }
     }
-    // Before the content, so a layer inside it (a photo in the viewer, a menu) still closes first.
+    // Before the content, so a layer inside it (a photo in the viewer, a menu) still closes first. Letting go hands the
+    // slide to [close], in a coroutine of its own: this handler turns itself off as the layer leaves, and that would
+    // stop a slide running in here halfway and put the layer back.
     androidx.activity.compose.PredictiveBackHandler(enabled = open != null && !leaving) { events ->
         try {
             events.collect { back = it.progress }
-            leaving = true
-            slideAway()
-            onClose()
+            close()
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 androidx.compose.animation.core.animate(back, 0f, animationSpec = androidx.compose.animation.core.tween(200)) { v, _ -> back = v }

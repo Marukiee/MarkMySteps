@@ -471,12 +471,27 @@
     </plurals>
 
     <!-- TravellersPage.kt -->
-    <string name="travellers_stat_trips">trips</string>
-    <string name="travellers_stat_countries">countries</string>
+    <plurals name="travellers_stat_trips">
+        <item quantity="one">trip</item>
+        <item quantity="other">trips</item>
+    </plurals>
+    <plurals name="travellers_stat_countries">
+        <item quantity="one">country</item>
+        <item quantity="other">countries</item>
+    </plurals>
     <string name="travellers_stat_km">kilometres</string>
-    <string name="travellers_stat_days">days away</string>
-    <string name="travellers_stat_photos">photos</string>
-    <string name="travellers_stat_flights">flights</string>
+    <plurals name="travellers_stat_days">
+        <item quantity="one">day away</item>
+        <item quantity="other">days away</item>
+    </plurals>
+    <plurals name="travellers_stat_photos">
+        <item quantity="one">photo</item>
+        <item quantity="other">photos</item>
+    </plurals>
+    <plurals name="travellers_stat_flights">
+        <item quantity="one">flight</item>
+        <item quantity="other">flights</item>
+    </plurals>
     <string name="travellers_title">Travellers</string>
     <string name="travellers_your_stats">Your stats</string>
     <string name="travellers_countries">Countries</string>

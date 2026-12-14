@@ -90,7 +90,8 @@ fun PeopleSheet(trip: Trip, onDismiss: () -> Unit, onChanged: () -> Unit, onMake
     val me = Data.me?.id
     val owner = trip.ownerId != null && trip.ownerId == me
     val editor = owner || trip.members.any { it.userId == me && it.role == "MEMBER" }
-    var members by remember(trip.id) { mutableStateOf(trip.members.sortedBy { when (it.role) { "OWNER" -> 0; "MEMBER" -> 1; else -> 2 } }) }
+    // Read again when the trip comes back from the server, so someone just added shows up at once.
+    var members by remember(trip.id, trip.members) { mutableStateOf(trip.members.sortedBy { when (it.role) { "OWNER" -> 0; "MEMBER" -> 1; else -> 2 } }) }
     var error by remember { mutableStateOf<String?>(null) }
     HapticOn(error, Haptic.Reject)
     var removing by remember { mutableStateOf<Member?>(null) }
@@ -195,7 +196,7 @@ private fun MemberRow(
     Row(Modifier.fillMaxWidth().clip(slab(i, n)).background(cs.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(m.userId, m.name, m.hasAvatar, personColor(m.userId), Modifier.size(44.dp).then(Modifier.graphicsLayer { alpha = quiet }))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(m.name, maxLines = 1, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.5.sp, color = cs.onSurface))
+            Text(m.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.5.sp, color = cs.onSurface))
             // Not on the trip until they say yes: that is all there is to say yet.
             val role = when {
                 m.pending -> stringResource(R.string.people_invited)
@@ -273,8 +274,8 @@ private fun AddPeople(trip: Trip, existing: Set<String>, onAdded: () -> Unit) {
                 ) {
                     Avatar(f.id, f.name, f.hasAvatar, personColor(f.id), Modifier.size(36.dp))
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(f.name, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurface))
-                        Text("@${f.username}", style = TextStyle(fontFamily = Inter, fontSize = 12.5.sp, color = cs.onSurfaceVariant))
+                        Text(f.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurface))
+                        Text("@${f.username}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontSize = 12.5.sp, color = cs.onSurfaceVariant))
                     }
                     if (on) LineIcon(listOf(P("m5 12 5 5 9-10")), cs.onSecondaryContainer, size = 20.dp, stroke = 2.4f)
                 }
@@ -332,6 +333,7 @@ private fun ShareLinks(trip: Trip, owner: Boolean) {
     var creating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val haptics = rememberHaptics()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     HapticOn(error, Haptic.Reject)
     LaunchedEffect(trip.id) { links = runCatching { Remote.shareLinks(trip) }.getOrNull() ?: emptyList() }
     LaunchedEffect(copied) { if (copied != null) { delay(1600); copied = null } }
@@ -399,7 +401,8 @@ private fun ShareLinks(trip: Trip, owner: Boolean) {
                         creating = true; error = null
                         scope.launch {
                             runCatching { Remote.createShareLink(trip, newPassword.ifBlank { null }) }
-                                .onSuccess { haptics(Haptic.Confirm); links = (links ?: emptyList()) + it; newPassword = "" }
+                                // Made: the keyboard goes down, so the new link shows instead of pushing the field under it.
+                                .onSuccess { haptics(Haptic.Confirm); focusManager.clearFocus(); links = (links ?: emptyList()) + it; newPassword = "" }
                                 .onFailure { error = Lang.text(R.string.people_create_failed) }
                             creating = false
                         }
@@ -442,15 +445,18 @@ private fun LinkSettings(trip: Trip, link: Remote.ShareLink, onDismiss: () -> Un
                     BasicTextField(password, { password = it.take(128) }, singleLine = true, textStyle = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = cs.onSurface), cursorBrush = SolidColor(cs.primary), modifier = Modifier.fillMaxWidth())
                 }
                 error?.let { Text(it, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.sp, color = cs.error), modifier = Modifier.padding(top = 6.dp)) }
-                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Side by side when they fit, else the second on a line of its own: squeezed, "Link intrekken" broke
+                // inside the word.
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (link.hasPassword) FilledTonalButton(colors = tonalButtonColors(), onClick = {
                         scope.launch { runCatching { Remote.setSharePassword(trip, link.id, null) }.onSuccess { onChanged(link.copy(hasPassword = false)); onDismiss() }.onFailure { error = Lang.text(R.string.summary_save_failed) } }
-                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.people_password_remove), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
+                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.people_password_remove), maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
                     // Revoking is red and tonal: a step towards removing, confirmed on the next screen.
                     FilledTonalButton(
                         onClick = { confirmRevoke = true }, shapes = ButtonDefaults.shapes(),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = cs.errorContainer, contentColor = cs.onErrorContainer),
-                    ) { Text(stringResource(R.string.people_revoke), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
+                    ) { Text(stringResource(R.string.people_revoke), maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
                 }
             }
         },

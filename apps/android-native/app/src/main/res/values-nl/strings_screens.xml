@@ -471,12 +471,27 @@
     </plurals>
 
     <!-- TravellersPage.kt -->
-    <string name="travellers_stat_trips">reizen</string>
-    <string name="travellers_stat_countries">landen</string>
+    <plurals name="travellers_stat_trips">
+        <item quantity="one">reis</item>
+        <item quantity="other">reizen</item>
+    </plurals>
+    <plurals name="travellers_stat_countries">
+        <item quantity="one">land</item>
+        <item quantity="other">landen</item>
+    </plurals>
     <string name="travellers_stat_km">kilometer</string>
-    <string name="travellers_stat_days">dagen op reis</string>
-    <string name="travellers_stat_photos">foto\'s</string>
-    <string name="travellers_stat_flights">vluchten</string>
+    <plurals name="travellers_stat_days">
+        <item quantity="one">dag op reis</item>
+        <item quantity="other">dagen op reis</item>
+    </plurals>
+    <plurals name="travellers_stat_photos">
+        <item quantity="one">foto</item>
+        <item quantity="other">foto\'s</item>
+    </plurals>
+    <plurals name="travellers_stat_flights">
+        <item quantity="one">vlucht</item>
+        <item quantity="other">vluchten</item>
+    </plurals>
     <string name="travellers_title">Reizigers</string>
     <string name="travellers_your_stats">Jouw statistieken</string>
     <string name="travellers_countries">Landen</string>

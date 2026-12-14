@@ -73,6 +73,16 @@ object Data {
         }
     }
 
+    /**
+     * The trip list read again after the route planner's own writes: a stop added or nights changed can move a trip's
+     * end, and its dates and days stayed as they were until the app started again. Without a [version] bump, so no page
+     * reads its trip anew and the planner keeps what you just did.
+     */
+    suspend fun refreshQuiet() {
+        if (!Api.signedIn || !live) return
+        runCatching { Remote.trips() }.onSuccess { trips = it }
+    }
+
     /** Just signed in: drop the invented trips at once and wait for the real ones. */
     fun begin() {
         trips = emptyList()

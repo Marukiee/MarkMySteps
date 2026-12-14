@@ -460,7 +460,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(onBack, label = Lang.text(R.string.a11y_back), bg = topBg, lift = 1f - bar) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), topInk, size = 22.dp, stroke = 2.2f) }
                 Text(
-                    trip.title, maxLines = 1,
+                    trip.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 19.sp, color = cs.onButton),
                     modifier = Modifier.weight(1f).padding(horizontal = 14.dp).graphicsLayer { alpha = bar; translationY = (1f - bar) * 12.dp.toPx() },
                 )
@@ -718,7 +718,9 @@ private fun factsOf(trip: Trip, photos: Int?, stopsKnown: Boolean): List<Pair<St
     // While the page's own stops and photos are on their way, the numbers the trip list already has stand in, so
     // the tiles are filled from the first frame (only a number the list does not know waits).
     // Best of all the figures this page itself counted last time.
-    if (!stopsKnown) facts["stops"] = (FactsMemory.stops(trip.id) ?: trip.stopPoints.size).takeIf { it > 1 }?.let { "$it" } to "stops" else stops.takeIf { it > 1 }?.let { facts["stops"] = "$it" to "stops" }
+    // A guess of one stop or none means no tile at all: as a waiting label it stood there without a number for good on
+    // an empty trip.
+    if (!stopsKnown) (FactsMemory.stops(trip.id) ?: trip.stopPoints.size).takeIf { it > 1 }?.let { facts["stops"] = "$it" to "stops" } else stops.takeIf { it > 1 }?.let { facts["stops"] = "$it" to "stops" }
     if (!beforeStart) {
         val photoGuess = FactsMemory.photos(trip.id) ?: trip.photos
         if (photosWaiting) facts["photos"] = photoGuess.takeIf { it > 0 }?.let { "$it" } to (if (photoGuess == 1) Lang.text(R.string.trip_fact_photo) else Lang.text(R.string.summary_fact_photos))
@@ -758,7 +760,7 @@ private fun CoverCard(trip: Trip, photos: Int?, modifier: Modifier = Modifier, o
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp)) {
             Text(
-                trip.title, maxLines = 2,
+                trip.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.02).em, color = Color.White,
                     shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.3f), blurRadius = 10f)),
             )

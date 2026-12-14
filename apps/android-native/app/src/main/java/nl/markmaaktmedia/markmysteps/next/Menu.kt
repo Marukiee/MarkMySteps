@@ -123,7 +123,7 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
     val motion = MaterialTheme.motionScheme
     // Not focusable (Mark): a touch beside it reaches the page as well, so a swipe that closes the menu scrolls
     // at once instead of only closing it, as the planner's menu does.
-    androidx.compose.ui.window.Popup(popupPositionProvider = position, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = false, dismissOnClickOutside = true)) {
+    androidx.compose.ui.window.Popup(popupPositionProvider = position, onDismissRequest = { MenuGate.closedBeside(); onDismiss() }, properties = androidx.compose.ui.window.PopupProperties(focusable = false, dismissOnClickOutside = true)) {
       val density = androidx.compose.ui.platform.LocalDensity.current
       // The menu's outer corners: the inner ones (24 dp) plus the 4 dp they sit inside it, so they run alike.
       val cornerFull = with(density) { 28.dp.toPx() }
@@ -283,4 +283,36 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
 object MenuGate {
     var open = 0
     var closedAt = 0L
+
+    /**
+     * A menu was just closed by a touch beside it. The back swipe from the screen's edge starts with such a touch,
+     * so the menu is already folding shut when that swipe reaches the app; for a moment the swipe ends at the menu
+     * ([MenuBackGrace]) instead of also closing the page under it (Mark: back closes the top layer, only that one).
+     */
+    var lately by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    private var grace: kotlinx.coroutines.Job? = null
+    private val scope = kotlinx.coroutines.MainScope()
+
+    fun closedBeside() {
+        lately = true
+        grace?.cancel()
+        grace = scope.launch { kotlinx.coroutines.delay(BackGraceMs); lately = false }
+    }
+}
+
+/** How long after a menu closed by a touch beside it a back swipe still belongs to that menu. */
+private const val BackGraceMs = 500L
+
+/**
+ * Catches the back swipe whose first touch closed a menu (see [MenuGate.closedBeside]): it ends here, with the menu
+ * folding shut, and the page stays. Composed only in that moment, so it is the newest handler and comes first.
+ */
+@androidx.compose.runtime.Composable
+fun MenuBackGrace() {
+    var inGesture by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (MenuGate.lately || inGesture) androidx.activity.compose.PredictiveBackHandler { events ->
+        inGesture = true
+        try { events.collect { } } finally { inGesture = false }
+    }
 }

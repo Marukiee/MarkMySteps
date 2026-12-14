@@ -49,7 +49,9 @@ import java.time.YearMonth
  * A calendar of one month at a time, made for picking the days of a trip.
  *
  * Press a day and drag to the last one; let go and the range stays. Either end can be picked up again and
- * dragged to another day. A tap starts a new range, a second tap after it closes it. Every day the finger
+ * dragged to another day. A quick swipe up or down is not a pick but scrolls the page the calendar sits in, so
+ * your dates stay; to drag a range up or down, rest the finger on the day a moment first (sideways goes at once).
+ * A tap starts a new range, a second tap after it closes it. Every day the finger
  * passes gives a light tick. The month changes with the arrows (a calendar you can scroll was not clear),
  * sliding the way you go. The weekday letters are small and quiet, so they never look like dates.
  */
@@ -141,6 +143,10 @@ private fun MonthGrid(month: YearMonth, start: LocalDate?, end: LocalDate?, toda
                     if (!c.pressed) break
                     travelled += c.positionChange().getDistance()
                     if (!dragged && travelled > slop) {
+                        // Mostly up or down and straight away: the page is being scrolled. Leave the dates and the
+                        // touch alone, so the scroll around the calendar takes it.
+                        val moved = c.position - down.position
+                        if (kotlin.math.abs(moved.y) > kotlin.math.abs(moved.x) && c.uptimeMillis - down.uptimeMillis < HoldToPick) return@awaitEachGesture
                         dragged = true
                         haptics(Haptic.Tick)
                         if (holding == "new") change(first, first)
@@ -217,3 +223,6 @@ private fun DayCell(day: LocalDate, start: LocalDate?, end: LocalDate?, today: L
     // Today: a small dot under the number instead of a ring that looks like a selection.
     if (day == today && !endpoint) Box(Modifier.padding(top = 26.dp).size(4.dp).clip(CircleShape).background(cs.primary))
 }
+
+/** How long a finger rests on a day before an up or down drag picks days instead of scrolling the page. */
+private const val HoldToPick = 250L

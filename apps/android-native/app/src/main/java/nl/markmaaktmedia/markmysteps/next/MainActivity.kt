@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
                     val flip = { if (!Data.live) style = if (style == "current") "new" else "current" }
                     if (which == "new") HomeNew(dark = dark, onLogoTap = flip, startTrip = startTrip, startPage = startPage, previews = previews) else HomeCurrent(onLogoTap = flip)
                 }
+                MenuBackGrace()
             }
         }
     }

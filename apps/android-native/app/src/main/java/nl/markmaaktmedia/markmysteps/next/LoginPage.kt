@@ -215,7 +215,7 @@ fun LoginPage(
                         else -> Column {
                 Column(
                     // A tap on a field lifts the whole card above the keyboard, not only that field (Mark).
-                    Modifier.fillMaxWidth().wholeClearOfKeyboard().clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(16.dp),
+                    Modifier.fillMaxWidth().wholeClearOfKeyboard(room = if (mfaToken != null) CodeLinkRoom else 16.dp).clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerLow).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     AnimatedContent(
@@ -255,12 +255,12 @@ fun LoginPage(
                                         if (useRecovery) Field(androidx.compose.ui.res.stringResource(R.string.login_recovery_label), code, { v ->
                                             // As typed (the server drops spaces and dashes and ignores case); changing it here fights the keyboard. Never sent by itself.
                                             code = v.take(24)
-                                        }, "XXXX-XXXX-XXXX-XXXX", KeyboardType.Ascii, done = ::submit, focusNow = true)
+                                        }, "XXXX-XXXX-XXXX-XXXX", KeyboardType.Ascii, done = ::submit, focusNow = true, room = CodeStepRoom)
                                         // Focus at once, and sign in by itself on the sixth digit, as on the web.
                                         else Field(androidx.compose.ui.res.stringResource(R.string.login_code_label), code, { v ->
                                             code = v.filter(Char::isLetterOrDigit).take(12)
                                             if (code.length == 6 && code.all(Char::isDigit)) submit()
-                                        }, "123456", KeyboardType.Number, done = ::submit, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode, focusNow = true)
+                                        }, "123456", KeyboardType.Number, done = ::submit, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode, focusNow = true, room = CodeStepRoom)
                                     }
                                 }
                             }
@@ -314,6 +314,7 @@ private fun Field(
     label: String, value: String, onChange: (String) -> Unit, hint: String, type: KeyboardType,
     secret: Boolean = false, done: (() -> Unit)? = null,
     autofill: androidx.compose.ui.autofill.ContentType? = null, focusNow: Boolean = false,
+    room: androidx.compose.ui.unit.Dp = 40.dp,
 ) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     if (focusNow) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); focus.requestFocus() }
@@ -335,7 +336,7 @@ private fun Field(
                     keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (done != null) ImeAction.Done else ImeAction.Next, autoCorrectEnabled = false),
                     keyboardActions = KeyboardActions(onDone = { done?.invoke() }),
                     // Tells password managers what this field is, so they offer to fill it.
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).clearOfKeyboard(room = 40.dp)
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).clearOfKeyboard(room = room)
                         .then(if (autofill != null) Modifier.semantics { contentType = autofill } else Modifier),
                 )
             }
@@ -351,6 +352,12 @@ private fun Field(
         }
     }
 }
+
+/** Under the code field: the button and the switch to a recovery code, all kept above the keyboard. */
+private val CodeStepRoom = 150.dp
+
+/** Under the card on the code step: the switch to a recovery code (its 10 dp, a 40 dp button) and some air. */
+private val CodeLinkRoom = 70.dp
 
 /** The second step opened by a test to look at it: nothing is ever sent with it. */
 private const val PreviewToken = "preview"

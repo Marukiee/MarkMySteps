@@ -76,6 +76,10 @@ private fun Modifier.tap(onClick: () -> Unit = {}): Modifier = composed {
 
 private class Stat(val value: Int?, val label: String, val icon: List<Shape24>, val shape: androidx.graphics.shapes.RoundedPolygon)
 
+/** A figure's word, one or many: "1 vlucht", not "1 vluchten". */
+@Composable
+private fun statLabel(id: Int, n: Int): String = androidx.compose.ui.res.pluralStringResource(id, n)
+
 private var lastProfile: SocialRemote.Profile? = null
 
 private data class Friend(val name: String, val handle: String, val color: Color, val shared: Int, val id: String? = null, val hasAvatar: Boolean = false)
@@ -164,12 +168,12 @@ private fun TravellersList(
     // Signed in, the figures come from the server (as on the web); the demo counts its own trips.
     val me = Data.me
     val stats = listOf(
-        Stat(live?.trips ?: trips.size, stringResource(R.string.travellers_stat_trips), Glyphs.compass, MaterialShapes.Cookie9Sided),
-        Stat(live?.countries?.size ?: visited.size, stringResource(R.string.travellers_stat_countries), Glyphs.globe, MaterialShapes.Clover4Leaf),
+        Stat(live?.trips ?: trips.size, statLabel(R.plurals.travellers_stat_trips, live?.trips ?: trips.size), Glyphs.compass, MaterialShapes.Cookie9Sided),
+        Stat(live?.countries?.size ?: visited.size, statLabel(R.plurals.travellers_stat_countries, live?.countries?.size ?: visited.size), Glyphs.globe, MaterialShapes.Clover4Leaf),
         Stat(live?.km ?: trips.sumOf { it.km ?: 0 }, stringResource(R.string.travellers_stat_km), Glyphs.distance, MaterialShapes.Cookie6Sided),
-        Stat(live?.days ?: trips.sumOf { it.days }, stringResource(R.string.travellers_stat_days), Glyphs.hourglass, MaterialShapes.Sunny),
-        Stat(live?.photos ?: trips.sumOf { it.photos }, stringResource(R.string.travellers_stat_photos), Glyphs.camera, MaterialShapes.Flower),
-        Stat(live?.flights ?: trips.sumOf { it.flights.size }, stringResource(R.string.travellers_stat_flights), Glyphs.plane, MaterialShapes.SoftBurst),
+        Stat(live?.days ?: trips.sumOf { it.days }, statLabel(R.plurals.travellers_stat_days, live?.days ?: trips.sumOf { it.days }), Glyphs.hourglass, MaterialShapes.Sunny),
+        Stat(live?.photos ?: trips.sumOf { it.photos }, statLabel(R.plurals.travellers_stat_photos, live?.photos ?: trips.sumOf { it.photos }), Glyphs.camera, MaterialShapes.Flower),
+        Stat(live?.flights ?: trips.sumOf { it.flights.size }, statLabel(R.plurals.travellers_stat_flights, live?.flights ?: trips.sumOf { it.flights.size }), Glyphs.plane, MaterialShapes.SoftBurst),
     )
     val countryFlags = live?.countries?.map { Remote.flag(it) to java.util.Locale("", it).getDisplayCountry(java.util.Locale.forLanguageTag(Lang.current)) }
 
@@ -219,8 +223,10 @@ private fun TravellersList(
                 val visitedCodes = live?.countries?.map { it.uppercase() }.orEmpty()
                 val plannedCodes = if (live == null) emptyList() else Data.upcoming.flatMap { t -> t.stops.mapNotNull { flagCode(it.flag)?.uppercase() } }
                     .distinct().filter { it !in visitedCodes }
-                val list: List<Pair<String, String>> = countryFlags ?: countries.map { it to (names[it] ?: "") }
-                val plannedList = plannedCodes.map { Remote.flag(it) to java.util.Locale("", it).getDisplayCountry(nl) }
+                // By name, as you read them, not by country code (Zweden before Slowakije).
+                val byName = java.text.Collator.getInstance(nl)
+                val list: List<Pair<String, String>> = (countryFlags ?: countries.map { it to (names[it] ?: "") }).sortedWith(compareBy(byName) { it.second })
+                val plannedList = plannedCodes.map { Remote.flag(it) to java.util.Locale("", it).getDisplayCountry(nl) }.sortedWith(compareBy(byName) { it.second })
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(stringResource(R.string.travellers_countries), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface), modifier = Modifier.weight(1f))
                     if (!(Data.live && live == null)) Text(
@@ -391,22 +397,24 @@ private fun FriendPage(f: Friend, onBack: () -> Unit, onOpenTrip: (String) -> Un
             repeat(3) { Row(Modifier.fillMaxWidth().padding(bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(2) { Box(Modifier.weight(1f).height(112.dp).clip(RoundedCornerShape(8.dp)).background(cs.surfaceContainerHigh)) } } }
         } else {
             StatsGrid(listOf(
-                Stat(st.trips, stringResource(R.string.travellers_stat_trips), Glyphs.compass, MaterialShapes.Cookie9Sided),
-                Stat(st.countries.size, stringResource(R.string.travellers_stat_countries), Glyphs.globe, MaterialShapes.Clover4Leaf),
+                Stat(st.trips, statLabel(R.plurals.travellers_stat_trips, st.trips), Glyphs.compass, MaterialShapes.Cookie9Sided),
+                Stat(st.countries.size, statLabel(R.plurals.travellers_stat_countries, st.countries.size), Glyphs.globe, MaterialShapes.Clover4Leaf),
                 Stat(st.km, stringResource(R.string.travellers_stat_km), Glyphs.distance, MaterialShapes.Cookie6Sided),
-                Stat(st.days, stringResource(R.string.travellers_stat_days), Glyphs.hourglass, MaterialShapes.Sunny),
-                Stat(st.photos, stringResource(R.string.travellers_stat_photos), Glyphs.camera, MaterialShapes.Flower),
-                Stat(st.flights, stringResource(R.string.travellers_stat_flights), Glyphs.plane, MaterialShapes.SoftBurst),
+                Stat(st.days, statLabel(R.plurals.travellers_stat_days, st.days), Glyphs.hourglass, MaterialShapes.Sunny),
+                Stat(st.photos, statLabel(R.plurals.travellers_stat_photos, st.photos), Glyphs.camera, MaterialShapes.Flower),
+                Stat(st.flights, statLabel(R.plurals.travellers_stat_flights, st.flights), Glyphs.plane, MaterialShapes.SoftBurst),
             ), onOpen = if (profile?.lists != null) ({ list = it }) else null)
             if (st.countries.isNotEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(top = 22.dp), contentAlignment = Alignment.Center) {
                     CountryGlobe(st.countries, dark = cs.background.luminance() < 0.5f, modifier = Modifier.size(200.dp))
                 }
                 FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    st.countries.forEach { code ->
+                    val here = java.util.Locale.forLanguageTag(Lang.current)
+                    val byName = java.text.Collator.getInstance(here)
+                    st.countries.map { it to java.util.Locale("", it).getDisplayCountry(here) }.sortedWith(compareBy(byName) { it.second }).forEach { (code, name) ->
                         Row(Modifier.height(40.dp).clip(CircleShape).background(cs.secondaryContainer).padding(start = 10.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             FlagIcon(code, 15.dp)
-                            Text(java.util.Locale("", code).getDisplayCountry(java.util.Locale.forLanguageTag(Lang.current)), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSecondaryContainer), modifier = Modifier.padding(start = 8.dp))
+                            Text(name, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSecondaryContainer), modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }

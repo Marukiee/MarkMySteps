@@ -931,6 +931,17 @@ private fun ModeDrop(mode: Mode, onPick: (Mode) -> Unit, onClosed: () -> Unit) {
         if (then == null) haptics.unfold() else then()
         scope.launch { open.animateTo(0f, tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)); onClosed() }
     }
+    // Back folds it in first, not the planner under it; predictive, it folds toward its pill with the thumb and
+    // opens again when the thumb goes back.
+    if (!closing) androidx.activity.compose.PredictiveBackHandler { events ->
+        try {
+            events.collect { e -> open.snapTo(1f - 0.35f * e.progress) }
+            close()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            if (!closing) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { open.animateTo(1f, tween(200, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
+            throw e
+        }
+    }
     val margin = with(density) { 12.dp.roundToPx() }
     val fullPx = with(density) { fullH.roundToPx() }
     val position = remember(fullPx) {
@@ -951,7 +962,7 @@ private fun ModeDrop(mode: Mode, onPick: (Mode) -> Unit, onClosed: () -> Unit) {
     }
     // Not focusable: a touch beside it still reaches the page, so a scroll scrolls while it folds shut, riding
     // along with its pill.
-    androidx.compose.ui.window.Popup(popupPositionProvider = position, onDismissRequest = { close() }, properties = androidx.compose.ui.window.PopupProperties(focusable = false, dismissOnClickOutside = true)) {
+    androidx.compose.ui.window.Popup(popupPositionProvider = position, onDismissRequest = { MenuGate.closedBeside(); close() }, properties = androidx.compose.ui.window.PopupProperties(focusable = false, dismissOnClickOutside = true)) {
         val k = open.value
         val w = pillW + (fullW - pillW) * k
         val h = pillH + (fullH - pillH) * k
@@ -2022,7 +2033,12 @@ object PlannerSync {
     fun run(block: suspend () -> Unit, after: (failed: Boolean) -> Unit = {}) {
         val job = PlannerLeaveScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { after(runCatching { block() }.isFailure) }
         running += job
-        job.invokeOnCompletion { running -= job; if (running.isEmpty()) settled++ }
+        // Once every write has landed the trip list is read again first (its dates may have moved), then the trip page
+        // reads its stops (TripPage), so both show the change together.
+        job.invokeOnCompletion {
+            running -= job
+            if (running.isEmpty()) PlannerLeaveScope.launch { Data.refreshQuiet(); if (running.isEmpty()) settled++ }
+        }
         job.start()
     }
 }
