@@ -549,8 +549,9 @@ fun TrackPrompt(trip: Trip, visible: Boolean, onLater: () -> Unit, onStart: () -
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 val label = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)
-                androidx.compose.material3.FilledTonalButton(onClick = onLater, shapes = androidx.compose.material3.ButtonDefaults.shapes(), modifier = Modifier.height(44.dp),
-                    colors = tonalButtonColors()) { Text(stringResource(R.string.access_later), style = label) }
+                // Plain text, as on the web: the beige pill under it melted into the pink card (Mark).
+                androidx.compose.material3.TextButton(onClick = onLater, shapes = androidx.compose.material3.ButtonDefaults.shapes(), modifier = Modifier.height(44.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = cs.onSecondaryContainer)) { Text(stringResource(R.string.access_later), style = label) }
                 androidx.compose.material3.Button(onClick = onStart, shapes = androidx.compose.material3.ButtonDefaults.shapes(), modifier = Modifier.height(44.dp)) { Text(stringResource(R.string.map_start_tracking), style = label) }
             }
         }

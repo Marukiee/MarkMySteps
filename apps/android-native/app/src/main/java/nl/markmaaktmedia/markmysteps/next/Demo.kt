@@ -104,6 +104,8 @@ data class Trip(
     val ongoingDay: Int? = null,
     /** The planned stops as points only, from the trip list (the full stops come when the trip opens). */
     val stopPoints: List<LonLat> = emptyList(),
+    /** The countries of those stops (lower case, each once), from the trip list: the countries figure before the stops are in. */
+    val countryCodes: List<String> = emptyList(),
     /** A spot picked by hand in the trip's settings for its one dot on the globe (markerLng, markerLat). */
     val marker: LonLat? = null,
     /**

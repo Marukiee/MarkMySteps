@@ -977,6 +977,7 @@ object Remote {
                 color = color,
                 route = routes.ifEmpty { stopPoints },
                 stopPoints = stopPoints,
+                countryCodes = o.optJSONArray("countryCodes")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { c -> c.length == 2 } } } ?: emptyList(),
                 flights = flights,
                 upcoming = !end.isBefore(today),
                 startsInDays = ChronoUnit.DAYS.between(today, start).toInt().takeIf { it > 0 },

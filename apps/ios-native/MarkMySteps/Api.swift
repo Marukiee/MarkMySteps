@@ -561,7 +561,8 @@ enum Remote {
                 }(),
                 autoTrack: o["autoTrack"] as? Bool ?? false,
                 journey: journey,
-                stopPoints: points(o["stopPoints"])
+                stopPoints: points(o["stopPoints"]),
+                countryCodes: (o["countryCodes"] as? [String] ?? []).filter { $0.count == 2 }
             )
         }
         .sorted { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }

@@ -174,6 +174,9 @@ struct Trip: Identifiable, Hashable {
     var journey: [JourneyPart] = []
     /// Where the stops are, as the server sends them for a trip from the server (which has no named stops here).
     var stopPoints: [LonLat] = []
+    /// The countries of those stops (lower case, each once), from the trip list: the countries figure before the
+    /// stops are in, so it stands from the first frame on a first open too (Mark).
+    var countryCodes: [String] = []
 
     /// Where the trip's stops are on the globe: its named stops, or else its stop points, as on the web. Without
     /// them an airport was never snapped onto its city, so Istanbul had a dot at the airport beside the one in town,

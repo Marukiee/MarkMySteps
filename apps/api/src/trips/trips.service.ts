@@ -52,6 +52,12 @@ export type TripWithMembers = Trip & {
    * where a trip began and ended.
    */
   stopPoints: [number, number][];
+  /**
+   * The countries of those places, lower case, each once, in travel order. The
+   * apps count them for the trip page's figures before its stops are read, so
+   * the countries tile is there at once on a first open too.
+   */
+  countryCodes: string[];
   /** Route distance in km (0 when unknown); only populated by listForUser. */
   distanceKm?: number;
   /**
@@ -130,6 +136,7 @@ const MEMBERS_INCLUDE = {
       latitude: true,
       longitude: true,
       parentStopId: true,
+      countryCode: true,
     },
   },
 } as const;
@@ -146,6 +153,7 @@ type RawStop = {
   latitude: number | null;
   longitude: number | null;
   parentStopId: string | null;
+  countryCode: string | null;
 };
 
 /**
@@ -222,11 +230,19 @@ function mapMembers(trip: RawTripRow, liveCovers?: Set<string>): TripWithMembers
   const stopPoints = stops
     .filter((s) => !ANCHOR_SKIP.has(s.name) && s.latitude != null && s.longitude != null)
     .map((s) => [s.longitude!, s.latitude!] as [number, number]);
+  const countryCodes = [
+    ...new Set(
+      stops
+        .filter((s) => !ANCHOR_SKIP.has(s.name) && s.countryCode)
+        .map((s) => s.countryCode!.toLowerCase()),
+    ),
+  ];
   return {
     ...rest,
     resolvedCoverId: pickCover(trip.coverMediaId, mediaRefs[0]?.id ?? null, liveCovers),
     anchor,
     stopPoints,
+    countryCodes,
     members: members.map((m) => ({
       userId: m.userId,
       role: m.role,

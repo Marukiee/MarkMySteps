@@ -720,11 +720,14 @@ private fun factsOf(trip: Trip, photos: Int?, stopsKnown: Boolean): List<Pair<St
     if (!stopsKnown) facts["stops"] = (FactsMemory.stops(trip.id) ?: trip.stopPoints.size).takeIf { it > 1 }?.let { "$it" } to "stops" else stops.takeIf { it > 1 }?.let { facts["stops"] = "$it" to "stops" }
     if (!beforeStart) {
         val photoGuess = FactsMemory.photos(trip.id) ?: trip.photos
-        if (photosWaiting) facts["photos"] = photoGuess.takeIf { it > 0 }?.let { "$it" } to (if (photoGuess == 1) Lang.text(R.string.trip_fact_photo) else Lang.text(R.string.summary_fact_photos))
+        // A trip the list says has no photos gets no waiting tile: it stood empty and then went again (Mark).
+        if (photosWaiting) { if (photoGuess > 0) facts["photos"] = "$photoGuess" to (if (photoGuess == 1) Lang.text(R.string.trip_fact_photo) else Lang.text(R.string.summary_fact_photos)) }
         else (photos ?: trip.photos).takeIf { it > 0 }?.let { facts["photos"] = "$it" to (if (it == 1) Lang.text(R.string.trip_fact_photo) else Lang.text(R.string.summary_fact_photos)) }
     }
     travellers.takeIf { it > 1 }?.let { facts["travellers"] = "$it" to Lang.text(R.string.trip_fact_travellers) }
-    if (stopsKnown) countries.takeIf { it > 0 }?.let { facts["countries"] = "$it" to (if (it == 1) Lang.text(R.string.trip_fact_country) else Lang.text(R.string.summary_fact_countries)) }
+    // Before the stops are in, the trip list's countries stand in, so the tile is there from the first frame even on
+    // a trip opened for the first time (Mark); the stops' own count follows and rolls if it differs.
+    (if (stopsKnown) countries else TripFigures.countryCountOfCodes(trip.countryCodes)).takeIf { it > 0 }?.let { facts["countries"] = "$it" to (if (it == 1) Lang.text(R.string.trip_fact_country) else Lang.text(R.string.summary_fact_countries)) }
     val chosen = TripFactsPref.chosen[trip.id] ?: trip.remoteId?.let { TripFactsPref.chosen[it] }
     if (!beforeStart) return TripFigures.pickFacts(facts, chosen)
     val toGo = "${trip.startsInDays}" to (if (trip.startsInDays == 1) Lang.text(R.string.trip_day_to_go) else Lang.text(R.string.trip_days_to_go))
@@ -820,15 +823,13 @@ private fun Facts(
                 // A value not known yet is simply empty space of the number's exact height (no grey block for a
                 // split second), so the tile keeps its size; the number is there the moment it is known.
                 val style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 21.sp, letterSpacing = (-0.02).em, color = ink)
-                // A figure that changes once the page is open waits until the page has settled, then rolls to its
-                // new value; the first one to arrive simply stands there.
+                // The first value simply stands there. One that turns out different once the page has checked it
+                // rolls up or down to the new value (Mark), after the page has settled so you see it change.
                 var shown by remember(label) { androidx.compose.runtime.mutableStateOf<String?>(value) }
                 var roll by remember(label) { androidx.compose.runtime.mutableStateOf(false) }
                 androidx.compose.runtime.LaunchedEffect(value) {
                     if (value == null || shown == null) { if (value != null) { roll = false; shown = value }; return@LaunchedEffect }
-                    if (value != shown && android.os.SystemClock.uptimeMillis() - opened < 4000) {
-                        roll = false; shown = value
-                    } else if (value != shown) {
+                    if (value != shown) {
                         roll = true
                         val wait = 900L - (android.os.SystemClock.uptimeMillis() - opened)
                         if (wait > 0) kotlinx.coroutines.delay(wait)

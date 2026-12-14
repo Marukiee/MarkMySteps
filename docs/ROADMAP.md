@@ -145,6 +145,21 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       keer openen). Android, iPhone en web. Getest op een lokale testserver
       (14 dec): dag van een dagtrip verzetten, stop toevoegen en verwijderen,
       tab wisselen; de server houdt het goed bij.
+- [ ] Mark test zelf (14 dec, Android en iPhone op een lokale testserver):
+      - Welkomstschermen: het papieren vliegtuigje bij "Deel met thuisblijvers"
+        is niet mooi. Eerst varianten als screenshot.
+      - Wereldbol: vluchtlijnen verdwijnen achter de horizon; laat ze vager
+        worden zodat ze zichtbaar blijven.
+      - Wereldbol: het naamkaartje van een reis staat op de route; het moet
+        ernaast, en zulke dingen in het algemeen.
+      - Reispagina: het aantal landen komt later. Bewaar het; klopt het na het
+        laden niet meer, dan rolt het getal netjes omhoog of omlaag.
+      - Trackingbalk: "Later" zonder pil eronder (slecht contrast).
+      - iPhone: laadscherm draait niet (Android wel), keuzebubbel bij inloggen
+        heel bouncy, wisselen naar gast met open toetsenbord niet soepel,
+        "Gevolgd" valt onder de kaart van een gevolgde reis, naar beneden
+        trekken op het beginscherm veert niet goed terug, Instellingen opent
+        als gast een Account-pagina. Een iPhone-foutenjacht loopt.
 - [ ] Na "Stop toevoegen" blijft het toetsenbord open op Android (iPhone sluit
       het wel), uit de foutenjacht van 14 dec (punt 12).
 - [x] Inloggen (13 dec, Mark): een tik op een veld zet de hele kaart boven
