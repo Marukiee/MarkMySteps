@@ -145,21 +145,27 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       keer openen). Android, iPhone en web. Getest op een lokale testserver
       (14 dec): dag van een dagtrip verzetten, stop toevoegen en verwijderen,
       tab wisselen; de server houdt het goed bij.
-- [ ] Mark test zelf (14 dec, Android en iPhone op een lokale testserver):
-      - Welkomstschermen: het papieren vliegtuigje bij "Deel met thuisblijvers"
-        is niet mooi. Eerst varianten als screenshot.
-      - Wereldbol: vluchtlijnen verdwijnen achter de horizon; laat ze vager
-        worden zodat ze zichtbaar blijven.
-      - Wereldbol: het naamkaartje van een reis staat op de route; het moet
-        ernaast, en zulke dingen in het algemeen.
-      - Reispagina: het aantal landen komt later. Bewaar het; klopt het na het
-        laden niet meer, dan rolt het getal netjes omhoog of omlaag.
+- [x] Mark test zelf (14 dec, Android en iPhone op een lokale testserver):
+      - Welkomstschermen (alleen Android heeft ze; het web toont daar een
+        plaatje): bij "Deel met thuisblijvers" nu een schuin vliegtuigje,
+        iets naar linksonder zodat het in het midden oogt (Mark koos A).
+      - Wereldbol, alle drie: vluchtlijnen lopen over de rand door en gaan
+        achter de bol vaag verder in plaats van af te breken.
+      - Wereldbol, alle drie: het naamkaartje kiest zijn kant op de plek waar
+        de camera heen gaat, met zijn echte maat, zodat het niet op de route
+        staat (Japan). Kaartje en route staan samen in het midden, 16 dp van
+        de rand en de profielfoto (Interrail). Het kaartje opent pas als de
+        camera er is, niet halverwege de draai (tik op een andere reis).
+      - Reispagina: het aantal landen staat er meteen (de reizenlijst stuurt
+        de landcodes mee) en rolt als het na het laden anders blijkt. Geen
+        lege fototegel meer bij een reis zonder foto's.
       - Trackingbalk: "Later" zonder pil eronder (slecht contrast).
-      - iPhone: laadscherm draait niet (Android wel), keuzebubbel bij inloggen
-        heel bouncy, wisselen naar gast met open toetsenbord niet soepel,
-        "Gevolgd" valt onder de kaart van een gevolgde reis, naar beneden
-        trekken op het beginscherm veert niet goed terug, Instellingen opent
-        als gast een Account-pagina. Een iPhone-foutenjacht loopt.
+      - Slepen van een stop: de stop schuift over "Terugreis toevoegen" heen.
+- [ ] iPhone (14 dec, Mark): laadscherm draait niet (Android wel), keuzebubbel
+      bij inloggen heel bouncy, wisselen naar gast met open toetsenbord niet
+      soepel, "Gevolgd" valt onder de kaart van een gevolgde reis, naar
+      beneden trekken op het beginscherm veert niet goed terug, Instellingen
+      opent als gast een Account-pagina. Een iPhone-foutenjacht loopt.
 - [ ] Na "Stop toevoegen" blijft het toetsenbord open op Android (iPhone sluit
       het wel), uit de foutenjacht van 14 dec (punt 12).
 - [x] Inloggen (13 dec, Mark): een tik op een veld zet de hele kaart boven
