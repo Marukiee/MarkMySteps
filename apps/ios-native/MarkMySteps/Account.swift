@@ -473,6 +473,8 @@ private struct TwoFactorSheet: View {
     @State private var busy = false
     @State private var error: String?
     @State private var copied = false
+    /// No phone at hand: one of the recovery codes instead of the app's code, as when signing in.
+    @State private var recovery = false
 
     var body: some View {
         NavigationStack {
@@ -493,8 +495,9 @@ private struct TwoFactorSheet: View {
                                     Haptic.tap()
                                 }
                             }
-                        } header: { Text("Herstelcodes") } footer: {
-                            Text("Je ziet ze maar één keer. Elke code werkt één keer, voor als je telefoon kwijt is. Bewaar ze bijvoorbeeld in je wachtwoordmanager.")
+                        } header: { Text(codes.isEmpty ? "Tweestapsverificatie" : "Herstelcodes") } footer: {
+                            // Turned off there are no codes: it said how to keep codes that were not there.
+                            Text(codes.isEmpty ? "Staat uit. Je logt weer in met alleen je wachtwoord." : "Je ziet ze maar één keer. Elke code werkt één keer, voor als je telefoon kwijt is. Bewaar ze bijvoorbeeld in je wachtwoordmanager.")
                         }
                     } else if flow == .enable, let setup {
                         Section {
@@ -511,7 +514,11 @@ private struct TwoFactorSheet: View {
                             }
                         } header: { Text("Scan met je authenticator-app") } footer: { Text("Of vul de sleutel met de hand in.") }
                         Section {
-                            TextField("Code van 6 cijfers", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+                                CodeBoxes(code: $code, autoFocus: false)
+                            }
+                            .padding(.vertical, 6)
                             Button("Aanzetten") { run { codes = try await SettingsRemote.twoFactorEnable(code: code) } }
                                 .disabled(code.filter(\.isNumber).count < 6 || busy)
                         } footer: { if let error { Text(error).foregroundStyle(.red) } }
@@ -519,7 +526,20 @@ private struct TwoFactorSheet: View {
                         Section {
                             SecureField("Wachtwoord", text: $password).textContentType(.password)
                             if flow != .enable {
-                                TextField("Code uit je app of een herstelcode", text: $code).textContentType(.oneTimeCode).autocorrectionDisabled()
+                                // The app's code in six boxes, as when signing in; a recovery code as typed.
+                                if recovery {
+                                    TextField("Herstelcode", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                                } else {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+                                        CodeBoxes(code: $code, autoFocus: false)
+                                    }
+                                    .padding(.vertical, 6)
+                                }
+                                Button(recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken") {
+                                    withAnimation(.calm) { recovery.toggle(); code = "" }
+                                }
+                                .font(.inter(15, 550))
                             }
                             Button(flow == .enable ? "Verder" : flow == .disable ? "Uitzetten" : "Nieuwe codes maken", role: flow == .disable ? .destructive : nil) { go() }
                                 .disabled(password.isEmpty || (flow != .enable && code.trimmingCharacters(in: .whitespaces).count < 6) || busy)
@@ -572,6 +592,8 @@ private struct TwoFactorSheet: View {
         Task {
             do { try await work(); Haptic.tap() } catch { self.error = (error as? Api.Failure)?.message ?? "Dat lukte niet" }
             busy = false
+            // Copying the key above said Gekopieerd on the button of the recovery codes too, before they were copied.
+            if codes != nil { copied = false }
         }
     }
 }

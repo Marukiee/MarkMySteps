@@ -757,7 +757,7 @@
     <string name="follow_now_at">%1$s is in %2$s now</string>
     <string name="follow_now_at_noname">Now in %1$s</string>
     <string name="follow_empty_title">Follow a trip</string>
-    <string name="follow_empty_body">Got a link to a trip? Paste it here and follow the trip, without an account.</string>
+    <string name="follow_empty_body">Got a link to a trip? Tap Follow a trip and follow it, without an account.</string>
     <string name="follow_clip_title">Follow this trip?</string>
     <string name="follow_clip_body">You copied a link. Do you want to follow this trip?</string>
     <string name="follow_clip_no">Not now</string>

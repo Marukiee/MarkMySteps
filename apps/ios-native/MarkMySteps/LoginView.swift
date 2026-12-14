@@ -263,19 +263,12 @@ struct LoginView: View {
                             }
                             .transition(.opacity)
                         } else {
-                            field("Code") {
-                                TextField("123456", text: $code)
-                                    .keyboardType(.numberPad)
-                                    .textContentType(.oneTimeCode)
-                                    .focused($focus, equals: .code)
-                                    .onChange(of: code) { _, v in
-                                        error = nil
-                                        let clean = String(v.filter { $0.isLetter || $0.isNumber }.prefix(12))
-                                        if clean != v { code = clean; return }
-                                        // Six digits sign in by themselves, as on the web.
-                                        if clean.count == 6 && clean.allSatisfy(\.isNumber) { submit() }
-                                    }
-                                    .onAppear { focus = .code }
+                            // Six boxes, one digit each; six digits sign in by themselves, as on the web.
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Code").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+                                CodeBoxes(code: $code) { submit() }
+                                    // A wrong code empties the boxes and keeps its message until you type again.
+                                    .onChange(of: code) { _, v in if !v.isEmpty { error = nil } }
                             }
                             .transition(.opacity)
                         }
@@ -402,6 +395,8 @@ struct LoginView: View {
                     }
                 }
             } catch let failure as Api.Failure {
+                // A wrong code is typed again from the first box, not one digit at a time out of the wrong one.
+                if failure.status == 401, mfaToken != nil, !recovery { code = "" }
                 error = switch failure.status {
                 case 401: mfaToken == nil ? "Naam of wachtwoord klopt niet" : "Die code klopt niet"
                 case 429: "Even te vaak geprobeerd, wacht een minuut"

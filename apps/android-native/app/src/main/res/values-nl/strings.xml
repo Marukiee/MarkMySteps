@@ -756,7 +756,7 @@
     <string name="follow_now_at">%1$s is nu in %2$s</string>
     <string name="follow_now_at_noname">Nu in %1$s</string>
     <string name="follow_empty_title">Volg een reis</string>
-    <string name="follow_empty_body">Kreeg je een link van een reis? Plak hem hier en volg de reis, zonder account.</string>
+    <string name="follow_empty_body">Kreeg je een link van een reis? Tik op Reis volgen en volg de reis, zonder account.</string>
     <string name="follow_clip_title">Reis volgen?</string>
     <string name="follow_clip_body">Je hebt een link gekopieerd. Wil je deze reis volgen?</string>
     <string name="follow_clip_no">Niet nu</string>

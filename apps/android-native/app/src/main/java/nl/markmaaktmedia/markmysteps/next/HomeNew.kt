@@ -1391,9 +1391,10 @@ private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow:
                 Text(stringResource(R.string.follow_button), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp))
             }
         }
-        // A guest has no trips of anyone's but the ones followed: say what this is for, and offer the paste.
+        // A guest has no trips of anyone's but the ones followed: say what this is for. Reis volgen above is the
+        // one way in, not a second button in here (Mark).
         AnimatedVisibility(trips.isEmpty() && guest, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            FollowEmpty(onPaste = { paste = true })
+            FollowEmpty()
         }
         trips.forEachIndexed { i, trip ->
             androidx.compose.runtime.key(trip.id) {
@@ -1417,18 +1418,13 @@ private fun FollowedSection(dark: Boolean, onOpenTrip: (Trip) -> Unit, onFollow:
     unlock?.let { (key, t) -> FollowPasswordSheet(key, onDismiss = { unlock = null }, onOpened = { unlock = null; FollowStore.trip(t.id)?.let(onOpenTrip) }) }
 }
 
-/** Like "Nog geen reizen", without an icon of its own (the button has the link): a bold title, a sentence, the main button. */
+/** Like "Nog geen reizen", without an icon of its own: a bold title and a sentence that points to Reis volgen. */
 @Composable
-private fun FollowEmpty(onPaste: () -> Unit) {
+private fun FollowEmpty() {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(22.dp)) {
         Text(stringResource(R.string.follow_empty_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))
         Text(stringResource(R.string.follow_empty_body), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp))
-        Button(onClick = onPaste, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(start = 16.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), modifier = Modifier.padding(top = 16.dp)) {
-            LineIcon(Glyphs.link, cs.onPrimary, size = 18.dp, stroke = 2.2f)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.follow_paste), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp))
-        }
     }
 }
 

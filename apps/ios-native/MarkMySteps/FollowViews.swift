@@ -33,9 +33,9 @@ struct EmptyPanel: View {
     var symbol: String?
     let title: String
     let text: String
-    let button: String
+    var button: String?
     var buttonSymbol: String?
-    let action: () -> Void
+    var action: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 12) {
@@ -51,18 +51,20 @@ struct EmptyPanel: View {
                 .font(.inter(15, 450))
                 .foregroundStyle(Brand.inkSoft)
                 .multilineTextAlignment(.center)
-            Button(action: action) {
-                Group {
-                    if let buttonSymbol { Label(button, systemImage: buttonSymbol) } else { Text(button) }
+            if let button {
+                Button(action: action) {
+                    Group {
+                        if let buttonSymbol { Label(button, systemImage: buttonSymbol) } else { Text(button) }
+                    }
+                    .font(.outfit(16, 650))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 22)
                 }
-                .font(.outfit(16, 650))
-                .frame(maxWidth: .infinity)
-                .frame(height: 22)
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .padding(.top, 6)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
-            .padding(.top, 6)
         }
         .frame(maxWidth: .infinity)
         .padding(22)
@@ -73,8 +75,8 @@ struct EmptyPanel: View {
 /// The empty "Gevolgd" row of a guest: what following is, and how to start.
 struct FollowEmpty: View {
     var body: some View {
+        // Only explains: Reis volgen beside the title is the one way in, not a second button here (Mark).
         EmptyPanel(title: "Volg een reis",
-                   text: "Kreeg je een link van een reis? Plak hem hier en volg de reis, zonder account.",
-                   button: "Link plakken", buttonSymbol: "link") { FollowFlow.shared.present() }
+                   text: "Kreeg je een link van een reis? Tik op Reis volgen en volg de reis, zonder account.")
     }
 }
