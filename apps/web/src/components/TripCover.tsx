@@ -171,11 +171,16 @@ function recall(tripId: string): Shown[] | null {
   }
 }
 
+/** The word under a figure on the cover: "reizigers" as in the apps, since "reisgenoten" does not fit a tile on a phone. */
+function coverLabel(f: Fact): string {
+  return f.id === 'travellers' ? f.shortLabel : f.label;
+}
+
 function keep(tripId: string, facts: Fact[]): void {
   try {
     localStorage.setItem(
       MEMORY + tripId,
-      JSON.stringify(facts.map((f) => ({ id: f.id, value: f.value, label: f.label, wide: f.wide }))),
+      JSON.stringify(facts.map((f) => ({ id: f.id, value: f.value, label: coverLabel(f), wide: f.wide }))),
     );
   } catch {
     // Not kept: the next visit counts again, as it did before.
@@ -214,7 +219,7 @@ function FactTiles({
   // While the page counts again (after a change in the planner), what it
   // showed a moment ago stays, rather than last visit's figures.
   const lastRef = useRef<Shown[] | null>(null);
-  if (facts) lastRef.current = facts.map((f) => ({ id: f.id, value: f.value, label: f.label, wide: f.wide }));
+  if (facts) lastRef.current = facts.map((f) => ({ id: f.id, value: f.value, label: coverLabel(f), wide: f.wide }));
   const list: Shown[] = lastRef.current ?? memory ?? GUESS;
   if (facts && facts.length === 0) return null;
   // A tile with a longer label (how far from home) is a bit wider, as days to go on the apps.

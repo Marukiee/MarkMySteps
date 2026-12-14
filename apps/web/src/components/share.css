@@ -147,6 +147,32 @@
   animation: shareMenuOut 0.14s var(--ease) forwards;
 }
 
+/* No room below: it opens upward from the link, growing out of its cog. */
+.share-menu.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom right;
+  animation-name: shareMenuInUp;
+}
+
+.share-menu.up.closing {
+  animation-name: shareMenuOutUp;
+}
+
+@keyframes shareMenuInUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+@keyframes shareMenuOutUp {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
 @keyframes shareMenuIn {
   from {
     opacity: 0;

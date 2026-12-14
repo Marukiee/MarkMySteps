@@ -322,7 +322,8 @@ function RangeSummary({
   const half = (label: string, iso: string, active: boolean) => (
     <span className={`dr-half ${active ? 'active' : ''}`}>
       <small>{label}</small>
-      <strong className={iso ? '' : 'dr-empty'}>{iso ? fmtShortDay(iso) : t('planner.date.choose')}</strong>
+      {/* Short when empty: half a phone's width held "Kies een da...". */}
+      <strong className={iso ? '' : 'dr-empty'}>{iso ? fmtShortDay(iso) : t('planner.date.chooseDay')}</strong>
     </span>
   );
   return (
@@ -354,6 +355,18 @@ export function DateRangeField({ from, to, onChange, label, id }: DateRangeField
     // Read once so the browser has the folded state in hand, then unfold.
     void foldRef.current?.offsetHeight;
     setPhase('open');
+  }, [phase]);
+  // The whole calendar in sight once it has unfolded, above the bar at the
+  // bottom of a phone (its scroll-margin), instead of hanging off the screen
+  // under it. Not while it unfolds: the fold is still shut then, and the page
+  // would only move as far as that shut fold.
+  useEffect(() => {
+    if (phase !== 'open') return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(() => {
+      foldRef.current?.querySelector('.dr-drop')?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    }, 330);
+    return () => window.clearTimeout(timer);
   }, [phase]);
   const [draft, setDraft] = useState({ from, to });
   const shown = open ? draft : { from, to };

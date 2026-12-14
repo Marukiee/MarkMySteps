@@ -26,7 +26,7 @@ import {
   TravelMode,
 } from '../lib/arc';
 import { airportByCode } from '../lib/airports';
-import { formatDate, formatDateRange } from '../lib/colors';
+import { formatDate, formatDateRange, formatDayMonth } from '../lib/colors';
 import { PlaceSuggestion, searchPlaces } from '../lib/geocode';
 import { StopSuggestions, type StaySuggestion } from './StopSuggestions';
 import { haptic } from '../lib/haptics';
@@ -930,8 +930,8 @@ export function TripPlanner({
                         dangling at the start of a wrapped line. */}
                     <span className="muted stop-meta">
                       {stop.nights > 0
-                        ? formatDateRange(stop.arrivalDate, stop.departureDate)
-                        : formatDate(stop.arrivalDate)}
+                        ? formatDateRange(stop.arrivalDate, stop.departureDate, false)
+                        : formatDayMonth(stop.arrivalDate)}
                       {stop.latitude !== null && stop.longitude !== null && (
                         <WeatherBadge
                           lat={stop.latitude}

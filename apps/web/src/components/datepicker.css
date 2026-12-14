@@ -452,6 +452,8 @@
 }
 
 .dr-drop {
+  /* Brought into sight clear of the bottom bar on a phone (DateRangeField). */
+  scroll-margin: 1rem 0 calc(96px + var(--safe-bottom));
   margin: 0.5rem 0 0.15rem;
   padding: 0.2rem 0 0;
   overflow: hidden;

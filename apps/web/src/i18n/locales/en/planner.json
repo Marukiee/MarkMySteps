@@ -68,6 +68,7 @@
   "planner.date.start": "From",
   "planner.date.end": "Until",
   "planner.date.choose": "Pick a date",
+  "planner.date.chooseDay": "Pick a day",
   "planner.date.prevMonth": "Previous month",
   "planner.date.nextMonth": "Next month",
   "planner.date.select": "Select",

@@ -82,12 +82,23 @@ export function formatDate(iso: string): string {
   });
 }
 
+/** Day and month only ("3 apr"), for a day inside a trip whose year the page already shows. */
+export function formatDayMonth(iso: string): string {
+  return new Date(iso).toLocaleDateString(intlLocale(), {
+    day: 'numeric',
+    month: 'short',
+    timeZone: calendarZone(iso),
+  });
+}
+
 /**
- * Compact stay range: "20 – 29 jul 2026", "20 jul – 3 aug 2026". Repeating the
- * month and year on both ends made the line too long to keep the weather beside
- * it, which is the only reason this exists.
+ * Compact stay range: "20 t/m 29 jul 2026", "20 jul t/m 3 aug 2026". Repeating
+ * the month and year on both ends made the line too long to keep the weather
+ * beside it, which is the only reason this exists. Without the year
+ * ("20 t/m 29 jul") for a stop in a trip, as the apps show it; a range that
+ * crosses New Year keeps both years.
  */
-export function formatDateRange(from: string, to: string): string {
+export function formatDateRange(from: string, to: string, withYear = true): string {
   const a = new Date(from);
   const b = new Date(to);
   const timeZone = calendarZone(from) && calendarZone(to);
@@ -100,8 +111,9 @@ export function formatDateRange(from: string, to: string): string {
   const year = (d: Date) => (utc ? d.getUTCFullYear() : d.getFullYear());
   const month = (d: Date) => (utc ? d.getUTCMonth() : d.getMonth());
   if (year(a) !== year(b)) return t('common.dateRange', { from: full(a), to: full(b) });
-  if (month(a) === month(b)) return t('common.dateRange', { from: day(a), to: full(b) });
-  return t('common.dateRange', { from: dayMonth(a), to: full(b) });
+  const last = withYear ? full(b) : dayMonth(b);
+  if (month(a) === month(b)) return t('common.dateRange', { from: day(a), to: last });
+  return t('common.dateRange', { from: dayMonth(a), to: last });
 }
 
 export function formatDay(iso: string): string {

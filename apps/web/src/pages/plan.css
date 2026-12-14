@@ -1348,6 +1348,23 @@
   text-overflow: ellipsis;
 }
 
+/* Too narrow for both (a phone, beside the nights and the day trip button):
+   the weather gets a line of its own, without the dot, as in the apps, instead
+   of the dates running out into "10 t/m 13 dec ..." with no weather at all. */
+.stop-main .stop-info {
+  container-type: inline-size;
+}
+
+@container (max-width: 150px) {
+  .stop-meta .weather-sep {
+    display: none;
+  }
+
+  .stop-meta .weather-badge {
+    display: block;
+  }
+}
+
 /* The photo sits above the branch line that drops out of it. */
 .stop-main .city-thumb {
   z-index: 1;
@@ -1829,6 +1846,9 @@
   display: flex;
   align-items: center;
   gap: 0.9rem;
+  /* As wide as its words: placed from the middle (left: 50%), a fixed box only
+     gets half the screen by itself, which cut "Kyotango verwijderd" short. */
+  width: max-content;
   max-width: min(92vw, 460px);
   padding: 0.6rem 0.7rem 0.6rem 1rem;
   border-radius: 999px;

@@ -36,4 +36,9 @@ describe('trip dates west of Greenwich', () => {
     expect(text).toMatch(/\b9\b/);
     expect(text).not.toMatch(/30/);
   });
+
+  it('formatDateRange can leave the year out within one year', () => {
+    expect(formatDateRange('2027-04-03', '2027-04-07', false)).not.toMatch(/2027/);
+    expect(formatDateRange('2026-12-30', '2027-01-02', false)).toMatch(/2027/);
+  });
 });

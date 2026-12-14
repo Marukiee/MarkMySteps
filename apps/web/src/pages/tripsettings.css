@@ -722,9 +722,9 @@
   border-top-color: #5a3129;
 }
 
-/* The choice to take hand-placed points along, right under the day picker. */
+/* The choice to take hand-placed points along, right under the day picker. It
+   keeps the frame of the other switches, so it keeps their room inside it too:
+   without it the words ran against the line. */
 .ts-wipe-manual {
   margin-top: 0.7rem;
-  padding: 0;
-  background: none;
 }

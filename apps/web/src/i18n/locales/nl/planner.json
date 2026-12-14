@@ -68,6 +68,7 @@
   "planner.date.start": "Van",
   "planner.date.end": "Tot en met",
   "planner.date.choose": "Kies een datum",
+  "planner.date.chooseDay": "Kies dag",
   "planner.date.prevMonth": "Vorige maand",
   "planner.date.nextMonth": "Volgende maand",
   "planner.date.select": "Selecteren",

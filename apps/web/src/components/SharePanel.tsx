@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { confirmModal } from './confirm';
 import { api } from '../api/client';
 import type { ShareLinkInfo } from '../api/types';
@@ -232,6 +232,23 @@ function ShareLinkRow({
   const [secret, setSecret] = useState<{ password: string | null } | null>(null);
   const [secretCopied, setSecretCopied] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Upward when there is no room for the menu under the link (above the bar at
+  // the bottom of a phone) and there is room above it, as the member menu does.
+  const [menuUp, setMenuUp] = useState(false);
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const el = menuRef.current;
+    if (!menu || !wrap || !el) {
+      setMenuUp(false);
+      return;
+    }
+    const at = wrap.getBoundingClientRect();
+    const bar = document.querySelector('.bottomnav:not(.tucked) .bottomnav-bar')?.getBoundingClientRect().top;
+    const floor = Math.min(window.innerHeight, bar ?? window.innerHeight);
+    const need = el.offsetHeight + 12;
+    setMenuUp(at.bottom + need > floor && at.top - need > 0);
+  }, [menu, editing, secret]);
 
   function closeMenu() {
     if (menuClosing) return;
@@ -366,7 +383,7 @@ function ShareLinkRow({
       </button>
 
       {menu && (
-        <div className={`share-menu card ${menuClosing ? 'closing' : ''}`}>
+        <div ref={menuRef} className={`share-menu card ${menuUp ? 'up' : ''} ${menuClosing ? 'closing' : ''}`}>
           {editing ? (
             <form className="share-menu-form" onSubmit={submitPassword}>
               <label htmlFor={`sp-${link.id}`}>

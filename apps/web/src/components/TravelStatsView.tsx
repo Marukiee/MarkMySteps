@@ -1,6 +1,6 @@
 import { CSSProperties, KeyboardEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getLang, intlLocale, t } from '../i18n';
+import { getLang, intlLocale, t, type TKey } from '../i18n';
 import { CountryGlobe } from './CountryGlobe';
 import { Flag } from './Flag';
 import { Icon, IconName } from './Icon';
@@ -86,17 +86,18 @@ export function plural(n: number, one: string, many: string): string {
 
 const TILES: {
   key: 'trips' | 'days' | 'places' | 'flights' | 'photoCount';
-  label: string;
+  /** One or many, read with the figure: "1 vlucht", not "1 vluchten". */
+  label: TKey;
   icon: IconName;
   /** Tile accent, so the block reads as a set of things rather than a table. */
   tone: string;
   list: StatsListKind;
 }[] = [
-  { key: 'trips', label: t('trips.stats.trips'), icon: 'compass', tone: '#e8613c', list: 'trips' },
-  { key: 'days', label: t('trips.stats.days'), icon: 'hourglass', tone: '#c98a2d', list: 'trips' },
-  { key: 'places', label: t('trips.stats.places'), icon: 'pin', tone: '#2a8f85', list: 'places' },
-  { key: 'flights', label: t('trips.stats.flights'), icon: 'plane', tone: '#5b6ee1', list: 'flights' },
-  { key: 'photoCount', label: t('trips.stats.photos'), icon: 'camera', tone: '#b04a98', list: 'trips' },
+  { key: 'trips', label: 'trips.stats.trips', icon: 'compass', tone: '#e8613c', list: 'trips' },
+  { key: 'days', label: 'trips.stats.days', icon: 'hourglass', tone: '#c98a2d', list: 'trips' },
+  { key: 'places', label: 'trips.stats.places', icon: 'pin', tone: '#2a8f85', list: 'places' },
+  { key: 'flights', label: 'trips.stats.flights', icon: 'plane', tone: '#5b6ee1', list: 'flights' },
+  { key: 'photoCount', label: 'trips.stats.photos', icon: 'camera', tone: '#b04a98', list: 'trips' },
 ];
 
 /**
@@ -131,26 +132,28 @@ export function StatGrid({
       <Tile
         icon="globe"
         tone="#2f7fd4"
-        label={t('trips.stats.countries')}
+        label={t('trips.stats.countries', { count: stats?.countries.length ?? 2 })}
         delay={60}
         value={stats?.countries.length}
         onOpen={open && (() => open('countries'))}
       />
-      {TILES.map((tile, i) => (
-        <Tile
-          key={tile.key}
-          icon={tile.icon}
-          tone={tile.tone}
-          label={tile.label}
-          delay={120 + i * 60}
-          value={
-            tile.key === 'photoCount' && stats && getStatsOwnPhotosOnly()
-              ? stats.ownPhotoCount ?? stats.photoCount
-              : stats?.[tile.key]
-          }
-          onOpen={open && (() => open(tile.list))}
-        />
-      ))}
+      {TILES.map((tile, i) => {
+        const value =
+          tile.key === 'photoCount' && stats && getStatsOwnPhotosOnly()
+            ? stats.ownPhotoCount ?? stats.photoCount
+            : stats?.[tile.key];
+        return (
+          <Tile
+            key={tile.key}
+            icon={tile.icon}
+            tone={tile.tone}
+            label={t(tile.label, { count: value ?? 2 })}
+            delay={120 + i * 60}
+            value={value}
+            onOpen={open && (() => open(tile.list))}
+          />
+        );
+      })}
     </div>
   );
 }
