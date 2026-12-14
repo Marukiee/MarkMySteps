@@ -135,13 +135,18 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       plaatsen staan eronder, boven het toetsenbord. Tik op een dagtrip en
       "Welke dag?" klapt uit, nog een tik klapt in: een dagtrip die bij 0
       nachten op de eerste dag kwam, schuif je zo naar een andere dag. De pil
-      "Ongedaan maken" staat laag in beeld, of net boven het toetsenbord. Het
-      nachtenblokje in een levendiger tint van de omslag, zodat het afsteekt
-      tegen de beige kaart. Het paneel "Terug naar" blijft schermvullend zodra
+      "Ongedaan maken" staat laag in beeld, of net boven het toetsenbord, en
+      glijdt mee als het toetsenbord opkomt of zakt. Het nachtenblokje in licht
+      in een levendiger tint van de omslag, zodat het afsteekt tegen de beige
+      kaart; in donker zoals het was (Mark: daar goed te lezen). Het paneel "Terug naar" blijft schermvullend zodra
       je typt (Android). Na een wijziging in de planner toont de tijdlijn hem
       meteen, en de planner houdt hem vast als je van tab wisselt. De
       statistieken onder de omslag staan er meteen alle vier (vanaf de tweede
-      keer openen). Android, iPhone en web.
+      keer openen). Android, iPhone en web. Getest op een lokale testserver
+      (14 dec): dag van een dagtrip verzetten, stop toevoegen en verwijderen,
+      tab wisselen; de server houdt het goed bij.
+- [ ] Na "Stop toevoegen" blijft het toetsenbord open op Android (iPhone sluit
+      het wel), uit de foutenjacht van 14 dec (punt 12).
 - [x] Inloggen (13 dec, Mark): een tik op een veld zet de hele kaart boven
       het toetsenbord, de knop en "Account maken" erbij, op Android en iPhone.
       Bij de code staat nu kort "Herstelcode gebruiken" en "Code uit de app
