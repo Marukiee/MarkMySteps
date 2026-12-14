@@ -721,6 +721,20 @@ final class FollowFlow {
         }
     }
 
+    /// The paste button in the sheet: the clipboard's text into the field, and on at once when it is a trip link.
+    func pastedHere(_ providers: [NSItemProvider]) {
+        Task {
+            var text: String?
+            for p in providers {
+                if p.canLoadObject(ofClass: URL.self), let url = await Self.loadURL(p) { text = url.absoluteString; break }
+                if p.canLoadObject(ofClass: String.self), let s = await Self.loadString(p) { text = s; break }
+            }
+            guard let text, step == .link else { return }
+            field = text
+            if FollowLogic.parseLink(text) != nil { submitLink() }
+        }
+    }
+
     nonisolated private static func loadURL(_ p: NSItemProvider) async -> URL? {
         await withCheckedContinuation { (c: CheckedContinuation<URL?, Never>) in
             _ = p.loadObject(ofClass: URL.self) { object, _ in c.resume(returning: object) }

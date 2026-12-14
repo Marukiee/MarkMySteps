@@ -127,6 +127,7 @@ struct TripSettingsPage: View {
                 .listRowBackground(Brand.raised)
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden)
         .background(Brand.paper)
         // An error, a sync result or the spinner comes and goes with the rows instead of popping.
@@ -226,7 +227,7 @@ struct TripSettingsPage: View {
                     HStack {
                         Label("Reisgenoten en delen", systemImage: "person.2").foregroundStyle(Brand.ink).lineLimit(1).layoutPriority(1)
                         Spacer()
-                        Text("\(trip.members.filter { $0.role != "GUEST" }.count) reizigers · \(trip.members.filter { $0.role == "GUEST" }.count) gasten")
+                        Text("\(trip.members.filter { $0.role != "GUEST" && !$0.pending }.count) reizigers · \(trip.members.filter { $0.role == "GUEST" }.count) gasten")
                             .font(.inter(14, 450)).foregroundStyle(Brand.inkSoft)
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Brand.inkSoft.opacity(0.6))
                     }

@@ -255,8 +255,13 @@ enum Format {
         let da = c.component(.day, from: a), db = c.component(.day, from: b)
         let ma = c.component(.month, from: a), mb = c.component(.month, from: b)
         let end = "\(db) \(monthsShort[mb - 1])" + (withYear ? " \(c.component(.year, from: b))" : "")
+        // One day is that day, not "6 t/m 6 feb".
+        if c.isDate(a, inSameDayAs: b) { return end }
         return ma == mb ? "\(da) t/m \(end)" : "\(da) \(monthsShort[ma - 1]) t/m \(end)"
     }
+
+    /// "1 dag", "5 dagen".
+    static func days(_ n: Int) -> String { n == 1 ? "1 dag" : "\(n) dagen" }
 
     static func shortDay(_ d: Date) -> String {
         let c = calendar

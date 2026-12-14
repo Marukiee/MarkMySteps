@@ -16,10 +16,12 @@ struct LoginView: View {
     /// A new account that waits for the server's admin.
     var onPending: () -> Void = {}
 
-    @State private var server = Api.shared.host
+    @State private var server = Api.shared.base
     @State private var name = ""
     @State private var password = ""
     @State private var code = ""
+    /// No phone at hand: one of the recovery codes instead of the app's code, as on Android and the web.
+    @State private var recovery = false
     @State private var showPassword = false
     @State private var mfaToken: String? = Launch.step == "code" ? "preview" : nil
     @State private var busy = false
@@ -27,8 +29,13 @@ struct LoginView: View {
     @FocusState private var focus: Field?
     @State private var mode: Mode = Launch.page == "register" ? .register : .login
     @State private var fromGuest = false
+    /// The choice as shown while the switch waits for the keyboard to go down.
+    @State private var shownChoice: Mode?
+    /// Bumped when the choice changes while a field had the keyboard: the page glides back to the top with it,
+    /// instead of jumping there in one frame when the shorter half and the leaving keyboard clamp the scroll.
+    @State private var toTop = 0
     /// The server is set once and rarely changed: one line to tap, a field only then.
-    @State private var editServer = Api.shared.host.isEmpty
+    @State private var editServer = Api.shared.base.isEmpty
 
     private enum Field { case server, name, password, code }
     private enum Mode: Hashable { case login, register, guest }
@@ -36,7 +43,7 @@ struct LoginView: View {
     private var canSubmit: Bool {
         if busy { return false }
         if mfaToken == nil { return !server.trimmingCharacters(in: .whitespaces).isEmpty && !name.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty }
-        return code.count >= 6
+        return code.filter { $0.isLetter || $0.isNumber }.count >= 6
     }
 
     var body: some View {
@@ -46,13 +53,14 @@ struct LoginView: View {
                 brand
                     .padding(.top, 36)
                     .padding(.bottom, 28)
+                    .id("brand")
 
                 VStack(alignment: .leading, spacing: 0) {
                     // The three ways in, one choice above the other content, as the tabs of a trip page.
                     if mfaToken == nil {
                         // Signing in and making an account are one choice: the card below switches between them.
                         Picker("Hoe wil je verder", selection: Binding(
-                            get: { mode == .guest ? Mode.guest : Mode.login },
+                            get: { shownChoice ?? (mode == .guest ? Mode.guest : Mode.login) },
                             set: { way in go(way == .guest ? .guest : (mode == .register ? .register : .login)) }
                         )) {
                             Text("Met account").tag(Mode.login)
@@ -83,7 +91,7 @@ struct LoginView: View {
                         .transition(accountEntry)
                     case .guest:
                         // As on Android: the new content comes in from the side of the chosen half, every time.
-                        guestCard.transition(.asymmetric(insertion: .offset(x: 72).combined(with: .opacity), removal: .opacity))
+                        guestCard.transition(.asymmetric(insertion: .offset(x: 72).combined(with: .opacity), removal: .identity))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -103,20 +111,27 @@ struct LoginView: View {
                 }
             }
         }
+        .onChange(of: toTop) { withAnimation(.smooth(duration: 0.38)) { proxy.scrollTo("brand", anchor: .top) } }
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .background(Brand.paper)
         .onAppear { if startsOnRegister { mode = .register } }
+        // An error belongs to what was typed when it came: typing again clears it, as on Android.
+        .onChange(of: server) { error = nil }
+        .onChange(of: name) { error = nil }
+        .onChange(of: password) { error = nil }
     }
 
     /// The brand on its own: the compass, still, in a soft cookie shape that turns slowly behind it.
     private var brand: some View {
         VStack(spacing: 0) {
             ZStack {
+                // The tonal container colour, as Android's primaryContainer: in dark a warm, clear tone instead of the
+                // accent at 16 percent, which went a dull brown on the dark page.
                 SpinningCookie()
-                    .foregroundStyle(Brand.accent.opacity(0.16))
+                    .foregroundStyle(ButtonPair.app.tint)
                 CompassLogo(size: 58, lineWidth: 2)
             }
             .frame(width: 120, height: 120)
@@ -139,10 +154,30 @@ struct LoginView: View {
     /// Sign in and create account share the card: only its content changes. Back from the guest half it comes in
     /// from the left, so the choice always moves the same way (Mark saw it slide only some of the time).
     private var accountEntry: AnyTransition {
-        fromGuest ? .asymmetric(insertion: .offset(x: -72).combined(with: .opacity), removal: .opacity) : .opacity
+        // The half that leaves goes at once: only the new one comes in, the two never stand through each other.
+        .asymmetric(insertion: fromGuest ? .offset(x: -72).combined(with: .opacity) : .opacity, removal: .identity)
     }
 
     private func go(_ next: Mode) {
+        // An error belongs to the half it came from.
+        error = nil
+        // With the keyboard up, it goes down first while the page glides back to the top, and the halves switch
+        // after that: a field that left while it still had the focus kept the keyboard over the new half, and the
+        // page jumped and then moved again. The choice itself shows at once.
+        if focus != nil {
+            focus = nil
+            shownChoice = next == .guest ? .guest : .login
+            toTop += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                shownChoice = nil
+                switchHalf(next)
+            }
+        } else {
+            switchHalf(next)
+        }
+    }
+
+    private func switchHalf(_ next: Mode) {
         fromGuest = mode == .guest
         // A fixed time, as on Android: the new half glides in the same way every tap.
         withAnimation(.timingCurve(0.05, 0.7, 0.1, 1, duration: 0.38)) { mode = next }
@@ -208,21 +243,41 @@ struct LoginView: View {
                     .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Vul de code uit je authenticator-app in.")
+                        Text(recovery ? "Voer een van je herstelcodes in. Elke code werkt maar één keer." : "Vul de code uit je authenticator-app in.")
                             .font(.inter(15, 500))
                             .foregroundStyle(Brand.inkSoft)
-                        field("Code") {
-                            TextField("123456", text: $code)
-                                .keyboardType(.numberPad)
-                                .textContentType(.oneTimeCode)
-                                .focused($focus, equals: .code)
-                                .onChange(of: code) { _, v in
-                                    let clean = String(v.filter { $0.isLetter || $0.isNumber }.prefix(12))
-                                    if clean != v { code = clean; return }
-                                    // Six digits sign in by themselves; a longer recovery code waits for the button.
-                                    if clean.count == 6 && clean.allSatisfy(\.isNumber) { submit() }
-                                }
-                                .onAppear { focus = .code }
+                        if recovery {
+                            // As typed, dashes and all (the server drops them and ignores case); never sent by itself.
+                            field("Herstelcode") {
+                                TextField("XXXX-XXXX-XXXX-XXXX", text: $code)
+                                    .keyboardType(.asciiCapable)
+                                    .textInputAutocapitalization(.characters)
+                                    .focused($focus, equals: .code)
+                                    .submitLabel(.go)
+                                    .onSubmit(submit)
+                                    .onChange(of: code) { _, v in
+                                        error = nil
+                                        if v.count > 24 { code = String(v.prefix(24)) }
+                                    }
+                                    .onAppear { focus = .code }
+                            }
+                            .transition(.opacity)
+                        } else {
+                            field("Code") {
+                                TextField("123456", text: $code)
+                                    .keyboardType(.numberPad)
+                                    .textContentType(.oneTimeCode)
+                                    .focused($focus, equals: .code)
+                                    .onChange(of: code) { _, v in
+                                        error = nil
+                                        let clean = String(v.filter { $0.isLetter || $0.isNumber }.prefix(12))
+                                        if clean != v { code = clean; return }
+                                        // Six digits sign in by themselves, as on the web.
+                                        if clean.count == 6 && clean.allSatisfy(\.isNumber) { submit() }
+                                    }
+                                    .onAppear { focus = .code }
+                            }
+                            .transition(.opacity)
                         }
                     }
                     .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
@@ -258,8 +313,18 @@ struct LoginView: View {
             .id("submit")
 
             if mfaToken != nil {
+                // Between the app's code and a recovery code, as on Android.
                 Button {
-                    withAnimation(.calm) { mfaToken = nil; code = ""; error = nil }
+                    Haptic.tap()
+                    withAnimation(.calm) { recovery.toggle(); code = ""; error = nil }
+                } label: {
+                    Text(recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken").font(.inter(15, 550))
+                }
+                .buttonStyle(.borderless)
+                .frame(maxWidth: .infinity)
+                .transition(.opacity)
+                Button {
+                    withAnimation(.calm) { mfaToken = nil; code = ""; recovery = false; error = nil }
                 } label: {
                     Label("Ander account", systemImage: "chevron.left").font(.inter(15, 550))
                 }
@@ -324,7 +389,7 @@ struct LoginView: View {
             do {
                 if let token = mfaToken {
                     try await Api.shared.loginCode(mfaToken: token, code: code)
-                    password = ""; code = ""
+                    password = ""; code = ""; recovery = false
                     onDone()
                 } else {
                     switch try await Api.shared.login(server: server, identifier: name, password: password) {

@@ -90,6 +90,8 @@ struct SettingsView: View {
     /// Bumped when another tab is chosen: next time Instellingen opens on its main list.
     var resetToken = 0
     var request: SettingsRequest?
+    /// The request has been followed: it is cleared, so coming back to this tab opens the main list again.
+    var onRequestDone: () -> Void = {}
     @Environment(Store.self) private var store
     @State private var path: [SettingsSection] = Launch.section.flatMap { s in SettingsSection.allCases.first { $0.rawValue == s } }.map { [$0] } ?? []
 
@@ -173,6 +175,9 @@ struct SettingsView: View {
                 }
             }
         }
+        // Built anew when another tab was chosen: a page taken off the stack out of sight left the large title of the
+        // list standing over its rows (after Account from the face on the homepage).
+        .id(resetToken)
         .onChange(of: resetToken) {
             // Out of sight, so without the back animation.
             var quiet = Transaction()
@@ -184,6 +189,7 @@ struct SettingsView: View {
             var quiet = Transaction()
             quiet.disablesAnimations = true
             withTransaction(quiet) { path = [r.section] }
+            onRequestDone()
         }
     }
 
@@ -194,6 +200,8 @@ struct SettingsView: View {
 extension View {
     func settingsPage(_ title: String) -> some View {
         formStyle(.grouped)
+            // Scrolling takes the keyboard down, as on the sign-in page.
+            .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden)
             .background(Brand.paper)
             .navigationTitle(title)

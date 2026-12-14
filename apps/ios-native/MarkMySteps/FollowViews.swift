@@ -23,6 +23,14 @@ struct FollowSheet: View {
                         .padding(.horizontal, 16)
                         .frame(height: 54)
                         .background(Brand.raised, in: .rect(cornerRadius: 18))
+                    // The system's paste button, as in Link gekopieerd: it always pastes, also when the clipboard
+                    // was not recognised as a link, and asks nothing (Link plakken opened an empty field).
+                    PasteButton(supportedContentTypes: [.url, .plainText]) { flow.pastedHere($0) }
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                        .labelStyle(.titleAndIcon)
+                        .tint(Brand.accent)
+                        .padding(.top, 2)
                 case .working:
                     HStack(spacing: 12) {
                         ProgressView()
@@ -80,7 +88,8 @@ struct FollowSheet: View {
     private var sheetHeight: CGFloat {
         let base: CGFloat = switch flow.step {
         case .password: 196
-        default: 128
+        // The field and the paste button; while it works the same height, so the sheet does not jump.
+        default: 188
         }
         return base + (flow.error == nil ? 0 : 30)
     }

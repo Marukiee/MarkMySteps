@@ -56,6 +56,10 @@ struct AccountPage: View {
                         Button(role: .destructive) { confirmSignOut = true } label: {
                             Label("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right").foregroundStyle(.red)
                         }
+                        // On the button itself, so the question points at what was tapped, not at the top of the form.
+                        .confirmationDialog("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                            Button("Uitloggen", role: .destructive, action: onSignIn)
+                        } message: { Text("Je reizen blijven op de server. Daarna kom je op het inlogscherm.") }
                     } footer: { Text("Ingelogd op \(Api.shared.host).") }
                     // At the very bottom (Mark; Apple wants it in the app): the account and everything only yours.
                     Section {
@@ -71,6 +75,8 @@ struct AccountPage: View {
             .listRowBackground(Brand.raised)
         }
         .formStyle(.grouped)
+        // Scrolling takes the keyboard down, as on the sign-in page.
+        .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden)
         .background(Brand.paper)
         .navigationTitle("Account")
@@ -78,9 +84,6 @@ struct AccountPage: View {
         // A saved or failed note under a section slides in and out instead of popping.
         .animation(.calm, value: profileNote?.0)
         .animation(.calm, value: passwordNote?.0)
-        .confirmationDialog("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Uitloggen", role: .destructive, action: onSignIn)
-        } message: { Text("Je reizen blijven op de server. Daarna zie je de voorbeelden.") }
         // The password once more, so a phone left unlocked cannot do it.
         .alert("Account verwijderen?", isPresented: $confirmDelete) {
             SecureField("Je wachtwoord", text: $deletePassword)
@@ -90,9 +93,6 @@ struct AccountPage: View {
         } message: {
             Text("Dit kan niet ongedaan worden. Je account, je eigen reizen, routes en reacties verdwijnen van de server. Reizen met anderen erop blijven voor hen bestaan. Je foto's in Immich blijven staan.")
         }
-        .confirmationDialog("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto, titleVisibility: .visible) {
-            Button("Verwijderen", role: .destructive) { removePhoto() }
-        } message: { Text("Je initiaal komt er weer voor in de plaats.") }
         .sheet(item: $twoFactorFlow) { flow in
             TwoFactorSheet(flow: flow) { Task { twoFactor = try? await SettingsRemote.twoFactor() } }
         }
@@ -143,6 +143,9 @@ struct AccountPage: View {
                             .font(.outfit(14, 600))
                             .buttonStyle(.borderless)
                             .disabled(photoBusy)
+                            .confirmationDialog("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto, titleVisibility: .visible) {
+                                Button("Verwijderen", role: .destructive) { removePhoto() }
+                            } message: { Text("Je initiaal komt er weer voor in de plaats.") }
                     }
                 }
                 Spacer(minLength: 0)
@@ -460,6 +463,7 @@ private struct TwoFactorSheet: View {
                 }
                 .listRowBackground(Brand.raised)
             }
+            .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden)
             .background(Brand.paper)
             .navigationTitle(flow == .enable ? "Tweestaps aanzetten" : flow == .disable ? "Tweestaps uitzetten" : "Nieuwe herstelcodes")

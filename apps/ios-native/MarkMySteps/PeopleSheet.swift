@@ -175,6 +175,7 @@ struct PeopleSheet: View {
                 Color.clear.frame(height: 24).listRowBackground(Color.clear)
             }
             .listStyle(.insetGrouped)
+            .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden)
             .background(Brand.paper)
             .navigationTitle("Mensen en delen")

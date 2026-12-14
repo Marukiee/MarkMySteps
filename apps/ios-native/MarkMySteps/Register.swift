@@ -62,7 +62,7 @@ struct RegisterCard: View {
     let onPending: () -> Void
     /// Brings a field (or "submit") into view above the keyboard.
     var scroll: (AnyHashable, UnitPoint) -> Void = { _, _ in }
-    @State private var server = Api.shared.host
+    @State private var server = Api.shared.base
     @State private var name = ""
     @State private var username = ""
     @State private var email = ""

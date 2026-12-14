@@ -852,8 +852,12 @@ enum Remote {
         return (o["features"] as? [[String: Any]] ?? []).compactMap { f -> Place? in
             guard let p = f["properties"] as? [String: Any], let name = p["name"] as? String, !name.isEmpty,
                   let c = (f["geometry"] as? [String: Any])?["coordinates"] as? [Double], c.count >= 2 else { return nil }
-            let region = [p["state"] as? String, p["country"] as? String].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-            let place = Place(name: name, region: region, countryCode: (p["countrycode"] as? String)?.uppercased(), at: LonLat(c[0], c[1]))
+            let code = (p["countrycode"] as? String)?.uppercased()
+            // Photon only speaks English, German and French: the country is named in Dutch from its code, as on
+            // Android; the region stays as given.
+            let country = code.flatMap { Format.knownCountry($0) } ?? p["country"] as? String
+            let region = [p["state"] as? String, country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+            let place = Place(name: name, region: region, countryCode: code, at: LonLat(c[0], c[1]))
             return seen.insert(place.id).inserted ? place : nil
         }.prefix(6).map { $0 }
     }

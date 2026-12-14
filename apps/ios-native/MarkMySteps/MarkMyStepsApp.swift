@@ -75,6 +75,8 @@ struct RootView: View {
     /// A new account still waiting for the server's admin: the waiting page, never the trips.
     @State private var pending: Bool
     @State private var loginRegister = false
+    /// A new one at every sign out: the tabs after it start fresh, on Reizen, never on the page you signed out from.
+    @State private var session = 0
     @State private var flow = FollowFlow.shared
     @State private var follows = FollowStore.shared
     @Environment(\.scenePhase) private var phase
@@ -129,6 +131,7 @@ struct RootView: View {
                     loginRegister = true
                     withAnimation(.smooth(duration: 0.45)) { signedOut = true }
                 })
+                .id(session)
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
@@ -171,6 +174,7 @@ struct RootView: View {
             Task { await flow.checkClipboard() }
         }
         // A session the server no longer accepts goes back to signing in, never on to the demo's trips.
+        .onChange(of: signedOut) { _, out in if out { session += 1 } }
         .onChange(of: store.sessionExpired) { _, expired in
             if expired { withAnimation(.smooth(duration: 0.45)) { signedOut = true } }
         }
@@ -221,7 +225,7 @@ struct MainTabs: View {
             }
             .hidden(Guest.on)
             Tab("Instellingen", systemImage: "gearshape", value: AppTab.settings) {
-                SettingsView(onSignIn: onSignIn, resetToken: settingsReset, request: settingsRequest)
+                SettingsView(onSignIn: onSignIn, resetToken: settingsReset, request: settingsRequest, onRequestDone: { settingsRequest = nil })
             }
         }
         // The bar always stays whole, also while scrolling: never shrunk into a circle.

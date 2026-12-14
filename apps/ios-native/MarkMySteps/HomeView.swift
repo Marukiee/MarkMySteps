@@ -36,7 +36,10 @@ struct HomeView: View {
                         hero.id("top")
                         // A guest's cards stand 64 pt up into the globe's foot (as on Android); the padding, not an offset,
                         // so the page ends where the cards end.
-                        content.padding(.horizontal, 16).padding(.top, showsOwn ? 0 : -64)
+                        // One stack, so the -64 counts once for the whole column: on the loose parts of `content` it
+                        // pulled every part up, and Gevolgd came to lie over the card of Nu onderweg.
+                        VStack(alignment: .leading, spacing: 0) { content }
+                            .padding(.horizontal, 16).padding(.top, showsOwn ? 0 : -64)
                             // A failed reload slides in above the trips and away again, never popping.
                             .animation(.calm, value: store.error)
                     }
@@ -105,9 +108,12 @@ struct HomeView: View {
                 CompassLogo(size: 34, needle: Double(zoom - 1) * 660)
                 Text("MarkMySteps").font(.outfit(23, 620)).tracking(-0.4).foregroundStyle(Brand.ink)
                 Spacer()
-                Button(action: onAvatar) { profileFace }
-                    .buttonStyle(PressStyle(scale: 0.92))
-                    .accessibilityLabel("Account en instellingen")
+                // A guest has no account to open, as on Android: the way to one is in Instellingen.
+                if showsOwn {
+                    Button(action: onAvatar) { profileFace }
+                        .buttonStyle(PressStyle(scale: 0.92))
+                        .accessibilityLabel("Account en instellingen")
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, topInset + 4)
@@ -134,19 +140,9 @@ struct HomeView: View {
     @ViewBuilder private var content: some View {
         if let error = store.error {
             // A failed reload says so, with a way to try again; the last trips stay on screen.
-            HStack(spacing: 10) {
-                Image(systemName: "wifi.exclamationmark").foregroundStyle(Brand.inkSoft)
-                Text(error).font(.inter(14, 500)).foregroundStyle(Brand.ink).lineLimit(2)
-                Spacer(minLength: 6)
-                Button("Opnieuw") { Task { await store.load() } }
-                    .font(.inter(14, 600))
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-            }
-            .padding(12)
-            .background(Brand.raised, in: .rect(cornerRadius: 18))
-            .padding(.bottom, 12)
-            .transition(.opacity.combined(with: .move(edge: .top)))
+            RetryBar(text: error) { Task { await store.load() } }
+                .padding(.bottom, 12)
+                .transition(.opacity.combined(with: .move(edge: .top)))
         }
         if showsOwn {
         HStack(alignment: .center) {
@@ -584,7 +580,7 @@ struct NextTripCard: View {
                     .padding(.top, 22)
                 HStack(spacing: 6) {
                     CardChip(text: "\(Format.shortMonth(trip.month)) \(trip.year)")
-                    CardChip(text: "\(trip.days) dagen")
+                    CardChip(text: Format.days(trip.days))
                     Spacer(minLength: 8)
                     FaceStack(people: trip.people, extra: trip.extraPeople, ring: lightRing(tone ?? trip.color))
                 }
@@ -617,7 +613,7 @@ struct BigTripCard: View {
                     HStack(spacing: 6) {
                         if trip.followGone { CardChip(text: "Deze link werkt niet meer") }
                         CardChip(text: "\(Format.shortMonth(trip.month)) \(trip.year)")
-                        CardChip(text: "\(trip.days) dagen")
+                        CardChip(text: Format.days(trip.days))
                         if let km = trip.km { CardChip(text: Format.km(km)) }
                         Spacer(minLength: 8)
                         FollowBadge(trip: trip)
@@ -673,7 +669,7 @@ struct TripRow<M: View>: View {
     private var subtitle: String {
         if trip.followGone { return "Deze link werkt niet meer" }
         // The month in full, as on Android; a line too long for the row ends in an ellipsis.
-        var parts = ["\(trip.month) \(trip.year)", "\(trip.days) dagen"]
+        var parts = ["\(trip.month) \(trip.year)", Format.days(trip.days)]
         if let km = trip.km { parts.append(Format.km(km)) }
         return parts.joined(separator: " · ")
     }
@@ -825,5 +821,26 @@ struct PhotoStack: View {
             .frame(width: size + step * CGFloat(ids.count - 1), height: size, alignment: .leading)
             .accessibilityHidden(true)
         }
+    }
+}
+
+/// Something could not be read: what went wrong in one line, and Opnieuw. On the homepage over the last trips, on a
+/// trip's page instead of stops that are not there.
+struct RetryBar: View {
+    let text: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "wifi.exclamationmark").foregroundStyle(Brand.inkSoft)
+            Text(text).font(.inter(14, 500)).foregroundStyle(Brand.ink).lineLimit(2)
+            Spacer(minLength: 6)
+            Button("Opnieuw", action: action)
+                .font(.inter(14, 600))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+        }
+        .padding(12)
+        .background(Brand.raised, in: .rect(cornerRadius: 18))
     }
 }

@@ -401,6 +401,8 @@ struct TrackingSettings: View {
                                 .frame(maxWidth: .infinity).frame(height: 46).background(Brand.accent, in: .capsule)
                         }
                         .buttonStyle(.borderless)
+                        // The line under it from the card's edge, as the others: it started at the text of the label.
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {

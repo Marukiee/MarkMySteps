@@ -42,6 +42,8 @@ struct TripView: View {
     @State private var saver = PlanSaver()
     /// Whether the stops have been read from the server, so the figures can wait in their place until then.
     @State private var stopsKnown: Bool
+    /// The stops could not be read: the trip is not empty, so the page says so instead of showing none.
+    @State private var stopsError: String?
     @State private var mapPosition: MapCameraPosition
     /// The day the map shows, nil for the whole trip; its own route once read from the server.
     @State private var mapDay: Date?
@@ -60,6 +62,10 @@ struct TripView: View {
     @Namespace private var ns
 
     enum TripTab: Hashable { case timeline, planner }
+
+    /// Room under the last row, so at the end of the page nothing lies under the round button to the top, nor in the
+    /// planner under the pill to undo a removal (it lay on Nieuwe stop and on the Vlucht of the way back).
+    private var endRoom: CGFloat { tab == .planner ? 124 : 76 }
 
     init(base: Trip) {
         self.base = base
@@ -107,6 +113,15 @@ struct TripView: View {
                 .plainRow(top: 18, bottom: 16)
                 .id("tabs")
 
+                if let stopsError {
+                    RetryBar(text: stopsError) {
+                        withAnimation(.calm) { self.stopsError = nil }
+                        Task { await loadMore() }
+                    }
+                    .plainRow(bottom: 14)
+                    .transition(.opacity)
+                }
+
                 switch tab {
                 case .timeline:
                     TimelineRows(trip: trip, media: media, days: days, ns: ns, hidden: nil, onPhoto: { item in
@@ -122,17 +137,23 @@ struct TripView: View {
                         jump(to: i == 0 ? "days" : "day\(i)", proxy: proxy)
                     }, stories: stories)
                 case .planner:
-                    PlannerRows(trip: trip, plan: $plan, onFocusAdd: {
-                        addRoom = true
-                        revealUnderBar("add", proxy: proxy)
-                    }, onBlurAdd: { addRoom = false }, saver: saver, onReveal: { id in
-                        revealUnderBar(id, proxy: proxy)
-                    }, media: media)
+                    // Only on the stops as the server has them: on an empty plan you could start planning a full trip
+                    // over again (Mark's hunt, offline).
+                    if stopsKnown {
+                        PlannerRows(trip: trip, plan: $plan, onFocusAdd: {
+                            addRoom = true
+                            revealUnderBar("add", proxy: proxy)
+                        }, onBlurAdd: { addRoom = false }, saver: saver, onReveal: { id in
+                            revealUnderBar(id, proxy: proxy)
+                        }, onRoom: { addRoom = $0 }, media: media)
+                    } else if stopsError == nil {
+                        ProgressView().frame(maxWidth: .infinity).plainRow(top: 24, bottom: 24)
+                    }
                 }
 
                 // While you type in the last card, room under it: it can stand under the bar, and fewer places do not
                 // shorten the list and pull it down under your thumb.
-                Color.clear.frame(height: addRoom && tab == .planner ? max(28, pageHeight * 0.5) : 28).plainRow()
+                Color.clear.frame(height: addRoom && tab == .planner ? max(endRoom, pageHeight * 0.5) : endRoom).plainRow()
             }
             .listStyle(.plain)
             .listRowSpacing(0)
@@ -175,8 +196,9 @@ struct TripView: View {
                 withAnimation(.calm) { pastMap = past }
             }
             .overlay(alignment: .bottomTrailing) {
-                // Back to the top once the map has scrolled away.
-                if pastMap && plan.pending == nil && !keyboardUp {
+                // Back to the top once the map has scrolled away. Not while a place is being searched: it lay on the
+                // plus of a place (Mark's hunt).
+                if pastMap && plan.pending == nil && !keyboardUp && !addRoom {
                     Button { withAnimation(.smooth) { proxy.scrollTo("top", anchor: .top) } } label: {
                         Image(systemName: "chevron.up").font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 30)
                     }
@@ -662,7 +684,8 @@ struct TripView: View {
                 if mapDay == nil { mapPosition = .rect(fresh.fittedRect(size: mapSize, insets: TripView.mapInsets)) }
             }
         }
-        if let (stops, outbound, back) = try? await Remote.stops(origin) {
+        do {
+            let (stops, outbound, back) = try await Remote.stops(origin)
             var t = origin
             t.stops = stops
             t.outbound = outbound
@@ -671,8 +694,14 @@ struct TripView: View {
             plan = PlanState(trip: t)
             // The camera glides to the stops at the pace of Android's 700 ms fly, not in a quick jump.
             if mapDay == nil { withAnimation(.smooth(duration: 0.6)) { mapPosition = .rect(t.fittedRect(size: mapSize, insets: TripView.mapInsets)) } }
+        } catch {
+            // Not read is not empty: the figures keep waiting, the planner stays shut, and the page says why.
+            // A read that was only cancelled (the page reloads) says nothing.
+            guard !Task.isCancelled else { return }
+            withAnimation(.calm) { stopsError = (error as? Api.Failure)?.message ?? "Kan de server niet bereiken" }
+            return
         }
-        withAnimation(.calm) { stopsKnown = true }
+        withAnimation(.calm) { stopsError = nil; stopsKnown = true }
         let loaded = (try? await Remote.media(base)) ?? []
         // The days fade in where the waiting block was, instead of popping in at once.
         withAnimation(.smooth(duration: 0.35)) { media = loaded }
@@ -820,7 +849,7 @@ struct FactsRow: View {
         let stops = stopCount(trip)
         // The figures picked in the trip's settings, in their order; one still unknown waits as a quiet shape.
         if let chosen = Prefs.facts(trip.id) {
-            let nonGuests = trip.members.filter { $0.role != "GUEST" }.count
+            let nonGuests = trip.members.filter { $0.role != "GUEST" && !$0.pending }.count
             return chosen.map { f in
                 switch f {
                 // No "0 kilometer": a trip without a measured distance leaves the number empty.
@@ -838,7 +867,7 @@ struct FactsRow: View {
                 }
             }
         }
-        let nonGuests = trip.members.filter { $0.role != "GUEST" }.count
+        let nonGuests = trip.members.filter { $0.role != "GUEST" && !$0.pending }.count
         let travellers = nonGuests > 0 ? nonGuests : trip.people.count + trip.extraPeople
         let countries = countryCount(trip)
         let countryFact: (String?, String)? = countries > 0 ? ("\(countries)", countries == 1 ? "land" : "landen") : nil
@@ -1421,7 +1450,7 @@ struct MapDaySheet: View {
                     .font(.inter(13.5, 500)).foregroundStyle(Brand.inkSoft)
                     .padding(.horizontal, 8)
                     .padding(.bottom, 12)
-                row(chosen: day == nil, title: "Hele reis", subtitle: "\(days.count) dagen", photos: nil, value: nil) { fg in
+                row(chosen: day == nil, title: "Hele reis", subtitle: Format.days(days.count), photos: nil, value: nil) { fg in
                     Image(systemName: "calendar").font(.system(size: 20, weight: .semibold)).foregroundStyle(fg)
                 }
                 Rectangle().fill(Brand.line).frame(height: 1).padding(.horizontal, 12).padding(.vertical, 8)

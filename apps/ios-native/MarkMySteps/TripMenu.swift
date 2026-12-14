@@ -129,6 +129,8 @@ struct RenameTripSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 TextField("Naam van de reis", text: $title)
                     .font(.inter(17, 500))
+                    // A trip's name is mostly places: no correction of Wenen into Weber, as in Nieuwe reis.
+                    .autocorrectionDisabled()
                     .focused($focused)
                     .submitLabel(.done)
                     .onSubmit(save)

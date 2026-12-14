@@ -203,6 +203,9 @@ struct PlannerRows: View {
     var saver: PlanSaver
     /// Stands a row under the top bar once the keyboard is up, by its id; asked for once per opening, never as places change.
     var onReveal: (String) -> Void = { _ in }
+    /// The day trip search is open: the page keeps room under its last card, as for a new stop, so the field can stand
+    /// under the bar with its places and days above the keyboard.
+    var onRoom: (Bool) -> Void = { _ in }
     /// The trip's photos, when the page already has them; otherwise the planner fetches them itself for the
     /// stop thumbnails.
     var media: [Media]? = nil
@@ -283,12 +286,13 @@ struct PlannerRows: View {
     var body: some View {
         let color = Geo.legible(trip.color, dark: scheme == .dark)
         // A trip of 19 days has 18 nights; the demo's day counts are already nights.
-        let total = max(1, trip.remoteId != nil ? trip.days - 1 : trip.days)
+        // A trip of one day has no night: 0, as on Android, not 1.
+        let total = max(0, trip.remoteId != nil ? trip.days - 1 : trip.days)
         let planned = plan.stops.reduce(0) { $0 + $1.nights }
 
         // Nights planned, out of the trip's: a ring that fills as stops get nights.
         HStack(spacing: 12) {
-            NightsRing(share: Double(planned) / Double(total), color: color)
+            NightsRing(share: total > 0 ? Double(planned) / Double(total) : (planned > 0 ? 1 : 0), color: color)
             Text("\(planned)/\(total) nachten gepland")
                 .font(.outfit(15, 600))
                 .foregroundStyle(Brand.ink)
@@ -303,6 +307,7 @@ struct PlannerRows: View {
         }
         .plainRow(bottom: plan.error == nil ? 12 : 4)
         .id("planner")
+        .onChange(of: dayTripFor) { _, open in onRoom(open != nil) }
         .onChange(of: PlaceKey(count: photos?.count, names: trip.mapStops.flatMap { [$0.stop.name] + $0.stop.dayTrips.map(\.name) }), initial: true) {
             guard let photos else { placePhotos = [:]; return }
             var byName: [String: [String]] = [:]
@@ -1184,7 +1189,8 @@ private struct DayTripPanel: View {
             }
             .animation(.calm, value: matches.map(\.id))
             if q.isEmpty {
-                Button("Annuleren", action: onClose).font(.outfit(14, 600)).foregroundStyle(Brand.accent).buttonStyle(.borderless).padding(.leading, 4)
+                // A second button in the app's calm look (beige, grey-blue text), not the accent of a main one.
+                Button("Annuleren", action: onClose).font(.outfit(14, 600)).buttonStyle(TonalButtonStyle(fill: false))
             }
         }
         .padding(.top, 12)

@@ -11,6 +11,11 @@ struct NewTripSheet: View {
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focused: Bool
+    /// As tall as what is in it, measured: a fixed 700 left a band of empty sheet under the calendar.
+    @State private var height: CGFloat = 640
+
+    /// Something filled in: a swipe down no longer throws it away, only Annuleren does.
+    private var dirty: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty || start != nil }
 
     private var canCreate: Bool { store.live && !title.trimmingCharacters(in: .whitespaces).isEmpty && start != nil && !busy }
 
@@ -19,7 +24,7 @@ struct NewTripSheet: View {
         guard let start else { return "Druk op de eerste dag en sleep naar de laatste" }
         guard let last = end, last != start else { return "\(Format.shortDay(start)) · 1 dag" }
         let days = (Format.calendar.dateComponents([.day], from: start, to: last).day ?? 0) + 1
-        return "\(Format.range(start, last, withYear: false)) · \(days) dagen"
+        return "\(Format.range(start, last, withYear: false)) · \(Format.days(days))"
     }
 
     var body: some View {
@@ -30,6 +35,8 @@ struct NewTripSheet: View {
                 TextField("Bijv. Zomer in Zweden", text: $title)
                     .font(.inter(17, 500))
                     .focused($focused)
+                    // A name is often a place: no correction into another word.
+                    .autocorrectionDisabled()
                     .submitLabel(.done)
                     .padding(.horizontal, 16)
                     .frame(height: 52)
@@ -54,28 +61,36 @@ struct NewTripSheet: View {
                 } else if let error {
                     Text(error).font(.inter(13, 500)).foregroundStyle(.red).padding(.top, 10).padding(.leading, 4)
                 }
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
+            .padding(.bottom, 20)
+            .fixedSize(horizontal: false, vertical: true)
+            // The bar above it included (the safe area at the top), so the sheet ends where the content ends.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top } action: { new in
+                withAnimation(.calm) { height = new }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
             .background(Brand.paper)
             .navigationTitle("Nieuwe reis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuleren") { dismiss() }.tint(.primary) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action: create) {
+                    // The confirm role, white on orange in light and dark alike: in dark the system picks black on
+                    // the lighter orange, unlike every other orange button in the app.
+                    Button(role: .confirm, action: create) {
                         ZStack {
-                            Text("Maken").opacity(busy ? 0 : 1)
-                            ProgressView().controlSize(.small).opacity(busy ? 1 : 0)
+                            Text("Maken").foregroundStyle(.white).opacity(busy ? 0 : 1)
+                            ProgressView().controlSize(.small).tint(.white).opacity(busy ? 1 : 0)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
                     .disabled(!canCreate)
                 }
             }
         }
-        .presentationDetents([.height(700), .large])
+        .presentationDetents([.height(height)])
+        .interactiveDismissDisabled(dirty)
     }
 
     private func create() {

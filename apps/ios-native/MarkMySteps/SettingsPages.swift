@@ -73,7 +73,7 @@ struct PreferencesPage: View {
                     .listRowInsets(EdgeInsets())
                     .sensoryFeedback(.selection, trigger: stopsAlways)
                 } header: { Text("Tussenstops op de globe") } footer: {
-                    Text("Tussenstops op de globe: bij de uitgelichte reis, of bij elke reis.")
+                    Text("Bij de uitgelichte reis, of bij elke reis.")
                 }
                 // Your own dot is on the same globe (Mark): right under it, not down by route tracking.
                 Section {
