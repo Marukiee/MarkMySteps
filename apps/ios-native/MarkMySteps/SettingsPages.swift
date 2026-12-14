@@ -189,11 +189,12 @@ struct ServicesPage: View {
             TextField("https://jouw-server.nl", text: $url)
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             if trimmed != Api.shared.base {
-                HStack {
-                    Button("Herstellen") { url = Api.shared.base; serverError = nil }.buttonStyle(.borderless)
-                    Spacer()
-                    Button("Server wijzigen") { checkServer() }.buttonStyle(.borderless).fontWeight(.semibold)
+                // Real buttons side by side, not two lines of text (Mark).
+                HStack(spacing: 10) {
+                    ActionButton(title: "Herstellen", kind: .second) { url = Api.shared.base; serverError = nil }
+                    ActionButton(title: "Server wijzigen") { checkServer() }
                 }
+                .padding(.vertical, 6)
                 .transition(.opacity)
             }
         } header: { Text("Server") } footer: {
@@ -245,16 +246,14 @@ struct ServicesPage: View {
                 TextField("Publiek adres (optioneel)", text: $publicUrl)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 SecureField(immich != nil ? "Nieuwe key om te vervangen" : "Immich API-key", text: $apiKey)
-                HStack {
+                HStack(spacing: 10) {
                     if immich != nil {
-                        Button("Verbreken", role: .destructive) { confirmOff = true }.buttonStyle(.borderless).disabled(busy)
+                        ActionButton(title: "Verbreken", kind: .danger, enabled: !busy) { confirmOff = true }
                     }
-                    Spacer()
-                    Button(immich != nil ? "Bijwerken" : "Verbinden") { connect() }
-                        .buttonStyle(.borderless).fontWeight(.semibold)
-                        .disabled(busy || serverUrl.trimmingCharacters(in: .whitespaces).isEmpty || (immich == nil && apiKey.isEmpty))
-                    if busy { ProgressView().controlSize(.small) }
+                    ActionButton(title: immich != nil ? "Bijwerken" : "Verbinden", busy: busy,
+                                 enabled: !busy && !serverUrl.trimmingCharacters(in: .whitespaces).isEmpty && (immich != nil || !apiKey.isEmpty)) { connect() }
                 }
+                .padding(.vertical, 6)
             }
         } header: { Text("Immich") } footer: {
             if let note { Text(note.0).foregroundStyle(note.1 ? .red : Brand.inkSoft) }
@@ -741,8 +740,9 @@ struct AdminAccountsPage: View {
                             .font(.system(size: 16, design: .monospaced))
                         Button("Genereer") { newTemp = SettingsRemote.tempPassword() }.buttonStyle(.bordered).buttonBorderShape(.capsule)
                     }
-                    Button("Aanmaken") { create() }
-                        .disabled(busy || newEmail.isEmpty || newName.isEmpty || newUsername.count < 3 || newTemp.count < 10)
+                    ActionButton(title: "Aanmaken", busy: busy,
+                                 enabled: !(busy || newEmail.isEmpty || newName.isEmpty || newUsername.count < 3 || newTemp.count < 10)) { create() }
+                        .padding(.vertical, 6)
                 } header: { Text("Account aanmaken") } footer: {
                     Text(newTemp.isEmpty || newTemp.count >= 10 ? "Diegene kiest bij het eerste inloggen zelf een nieuw wachtwoord." : "Minstens 10 tekens")
                 }

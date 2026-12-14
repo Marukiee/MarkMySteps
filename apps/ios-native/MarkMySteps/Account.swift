@@ -269,17 +269,8 @@ struct AccountPage: View {
         .disabled(!enabled)
     }
 
-    /// A field as on the sign-in page: its name above it, the field in a sunken box.
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
-            content()
-                .font(.inter(17))
-                .padding(.leading, 16)
-                .padding(.trailing, 12)
-                .frame(height: 50)
-                .background(Brand.sunken, in: .rect(cornerRadius: 16))
-        }
+        accountField(label, content: content)
     }
 
     /// As on the sign-in page and on Android: each field with its name above it, the main button under them.
@@ -440,12 +431,17 @@ struct AccountPage: View {
                 } label: {
                     Label("Tweestapsverificatie", systemImage: twoFactor.enabled ? "checkmark.shield.fill" : "shield")
                 }
+                // Real buttons, not lines of coloured text (Mark): a second one, and turning off in red.
                 if twoFactor.enabled {
                     LabeledContent("Herstelcodes over") { Text("\(twoFactor.codesLeft)").foregroundStyle(Brand.inkSoft) }
-                    Button("Nieuwe herstelcodes") { twoFactorFlow = .newCodes }
-                    Button("Uitzetten", role: .destructive) { twoFactorFlow = .disable }
+                    VStack(spacing: 10) {
+                        ActionButton(title: "Nieuwe herstelcodes", kind: .second) { twoFactorFlow = .newCodes }
+                        ActionButton(title: "Uitzetten", kind: .danger) { twoFactorFlow = .disable }
+                    }
+                    .padding(.vertical, 8)
                 } else {
-                    Button("Aanzetten", systemImage: "qrcode") { twoFactorFlow = .enable }
+                    ActionButton(title: "Aanzetten", systemImage: "qrcode") { twoFactorFlow = .enable }
+                        .padding(.vertical, 8)
                 }
             } else {
                 HStack { Text("Tweestapsverificatie"); Spacer(); ProgressView().controlSize(.small) }
@@ -453,6 +449,19 @@ struct AccountPage: View {
         } header: { Text("Tweestapsverificatie") } footer: {
             Text("Inloggen vraagt naast je wachtwoord ook een code uit je authenticator-app. Telefoon kwijt? Dan werkt een herstelcode.")
         }
+    }
+}
+
+/// A field as on the sign-in page: its name above it, the field in a sunken box.
+private func accountField<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+        Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+        content()
+            .font(.inter(17))
+            .padding(.leading, 16)
+            .padding(.trailing, 12)
+            .frame(height: 50)
+            .background(Brand.sunken, in: .rect(cornerRadius: 16))
     }
 }
 
@@ -489,11 +498,12 @@ private struct TwoFactorSheet: View {
                                     ForEach(codes, id: \.self) { c in Text(c).font(.system(size: 16, weight: .medium, design: .monospaced)) }
                                 }
                                 .padding(.vertical, 6)
-                                Button(copied ? "Gekopieerd" : "Kopieer alle codes", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                                ActionButton(title: copied ? "Gekopieerd" : "Kopieer alle codes", systemImage: copied ? "checkmark" : "doc.on.doc") {
                                     Api.copySecret(codes.joined(separator: "\n"))
                                     copied = true
                                     Haptic.tap()
                                 }
+                                .padding(.vertical, 8)
                             }
                         } header: { Text(codes.isEmpty ? "Tweestapsverificatie" : "Herstelcodes") } footer: {
                             // Turned off there are no codes: it said how to keep codes that were not there.
@@ -514,35 +524,50 @@ private struct TwoFactorSheet: View {
                             }
                         } header: { Text("Scan met je authenticator-app") } footer: { Text("Of vul de sleutel met de hand in.") }
                         Section {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
-                                CodeBoxes(code: $code, autoFocus: false)
+                            VStack(alignment: .leading, spacing: 14) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+                                    CodeBoxes(code: $code, autoFocus: false)
+                                }
+                                ActionButton(title: "Aanzetten", busy: busy, enabled: code.filter(\.isNumber).count >= 6 && !busy) {
+                                    run { codes = try await SettingsRemote.twoFactorEnable(code: code) }
+                                }
                             }
-                            .padding(.vertical, 6)
-                            Button("Aanzetten") { run { codes = try await SettingsRemote.twoFactorEnable(code: code) } }
-                                .disabled(code.filter(\.isNumber).count < 6 || busy)
+                            .padding(.vertical, 8)
                         } footer: { if let error { Text(error).foregroundStyle(.red) } }
                     } else {
                         Section {
-                            SecureField("Wachtwoord", text: $password).textContentType(.password)
-                            if flow != .enable {
-                                // The app's code in six boxes, as when signing in; a recovery code as typed.
-                                if recovery {
-                                    TextField("Herstelcode", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                                } else {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
-                                        CodeBoxes(code: $code, autoFocus: false)
+                            // Fields with their name above them and real buttons under them, as on the account page and
+                            // the sign-in page (Mark): no lines of coloured text.
+                            VStack(alignment: .leading, spacing: 14) {
+                                accountField("Wachtwoord") { SecureField("", text: $password).textContentType(.password) }
+                                if flow != .enable {
+                                    // The app's code in six boxes, as when signing in; a recovery code as typed.
+                                    if recovery {
+                                        accountField("Herstelcode") {
+                                            TextField("XXXX-XXXX-XXXX-XXXX", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                                        }
+                                    } else {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+                                            CodeBoxes(code: $code, autoFocus: false)
+                                        }
                                     }
-                                    .padding(.vertical, 6)
                                 }
-                                Button(recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken") {
-                                    withAnimation(.calm) { recovery.toggle(); code = "" }
+                                VStack(spacing: 10) {
+                                    ActionButton(
+                                        title: flow == .enable ? "Verder" : flow == .disable ? "Uitzetten" : "Nieuwe codes maken",
+                                        kind: flow == .disable ? .dangerMain : .main, busy: busy,
+                                        enabled: !password.isEmpty && (flow == .enable || code.trimmingCharacters(in: .whitespaces).count >= 6) && !busy
+                                    ) { go() }
+                                    if flow != .enable {
+                                        ActionButton(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", kind: .second) {
+                                            withAnimation(.calm) { recovery.toggle(); code = "" }
+                                        }
+                                    }
                                 }
-                                .font(.inter(15, 550))
                             }
-                            Button(flow == .enable ? "Verder" : flow == .disable ? "Uitzetten" : "Nieuwe codes maken", role: flow == .disable ? .destructive : nil) { go() }
-                                .disabled(password.isEmpty || (flow != .enable && code.trimmingCharacters(in: .whitespaces).count < 6) || busy)
+                            .padding(.vertical, 8)
                         } header: { Text(flow == .enable ? "Bevestig met je wachtwoord" : "Bevestig dat jij het bent") } footer: {
                             if let error { Text(error).foregroundStyle(.red) }
                             else if flow == .disable { Text("Daarna log je weer in met alleen je wachtwoord.") }

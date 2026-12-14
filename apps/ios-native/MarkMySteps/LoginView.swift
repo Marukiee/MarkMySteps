@@ -117,6 +117,27 @@ struct LoginView: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .background(Brand.paper)
+        // On the code step the way back to the password: a round button top left, in the place and look of the back
+        // button of Instellingen, as on Android (Mark). It stays put when the page scrolls up for the keyboard.
+        .overlay(alignment: .topLeading) {
+            if mfaToken != nil {
+                Button {
+                    Haptic.tap()
+                    withAnimation(.calm) { mfaToken = nil; code = ""; recovery = false; error = nil }
+                } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).frame(width: 26, height: 26)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .tint(.primary)
+                .accessibilityLabel("Terug")
+                .padding(.leading, 16)
+                .padding(.top, 4)
+                .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            }
+        }
+        .animation(.calm, value: mfaToken == nil)
         .onAppear { if startsOnRegister { mode = .register } }
         // An error belongs to what was typed when it came: typing again clears it, as on Android.
         .onChange(of: server) { error = nil }
@@ -306,23 +327,12 @@ struct LoginView: View {
             .id("submit")
 
             if mfaToken != nil {
-                // Between the app's code and a recovery code, as on Android.
-                Button {
+                // Between the app's code and a recovery code, as on Android: a second button, not a line of text (Mark).
+                ActionButton(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", kind: .second) {
                     Haptic.tap()
                     withAnimation(.calm) { recovery.toggle(); code = ""; error = nil }
-                } label: {
-                    Text(recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken").font(.inter(15, 550))
                 }
-                .buttonStyle(.borderless)
-                .frame(maxWidth: .infinity)
-                .transition(.opacity)
-                Button {
-                    withAnimation(.calm) { mfaToken = nil; code = ""; recovery = false; error = nil }
-                } label: {
-                    Label("Ander account", systemImage: "chevron.left").font(.inter(15, 550))
-                }
-                .buttonStyle(.borderless)
-                .frame(maxWidth: .infinity)
+                .padding(.bottom, 8)
                 .transition(.opacity)
             }
         }

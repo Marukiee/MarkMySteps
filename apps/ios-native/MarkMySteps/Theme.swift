@@ -462,17 +462,88 @@ struct ButtonPair: Equatable {
 /// beige a step deeper than what it sits on, with grey-blue text (Mark). The pale peach melted into the beige.
 struct TonalButtonStyle: ButtonStyle {
     var fill = true
+    var height: CGFloat = 44
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(Brand.inkSoft)
             .frame(maxWidth: fill ? .infinity : nil)
             .padding(.horizontal, 18)
-            .frame(minHeight: 44)
+            .frame(minHeight: height)
             .background(Brand.sunken, in: .capsule)
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.smooth(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+/// A dangerous action that is not the main one of its screen (Uitzetten, Verbreken): red on a light red, as
+/// Stop tracking.
+struct DangerButtonStyle: ButtonStyle {
+    var height: CGFloat = 52
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.red)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .frame(minHeight: height)
+            .background(Color.red.opacity(0.1), in: .capsule)
+            .contentShape(.capsule)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.smooth(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+/// An action as a real button, never a bare line of coloured text in a list (Mark): the main one full in the
+/// brand colour, a second one in the look of the unselected Routeplanner tab, a dangerous one in red (full when it
+/// is what the screen is for, light when it sits beside others). All as tall as the main button.
+struct ActionButton: View {
+    enum Kind { case main, second, danger, dangerMain }
+
+    let title: String
+    var systemImage: String?
+    var kind: Kind = .main
+    var busy = false
+    var enabled = true
+    let action: () -> Void
+
+    var body: some View {
+        switch kind {
+        case .main, .dangerMain:
+            Button(action: action) { label(spinner: .white) }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .tint(kind == .dangerMain ? .red : nil)
+                .disabled(!enabled)
+        case .second:
+            Button(action: action) { label(spinner: Brand.inkSoft) }
+                .buttonStyle(TonalButtonStyle(height: 52))
+                .disabled(!enabled)
+                .opacity(enabled ? 1 : 0.5)
+        case .danger:
+            Button(role: .destructive, action: action) { label(spinner: .red) }
+                .buttonStyle(DangerButtonStyle())
+                .disabled(!enabled)
+                .opacity(enabled ? 1 : 0.5)
+        }
+    }
+
+    private func label(spinner: Color) -> some View {
+        ZStack {
+            Group {
+                if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+            }
+            .font(.outfit(17, 650))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .opacity(busy ? 0 : 1)
+            ProgressView().controlSize(.small).tint(spinner).opacity(busy ? 1 : 0)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 22)
+        .animation(.easeInOut(duration: 0.2), value: busy)
     }
 }
 
