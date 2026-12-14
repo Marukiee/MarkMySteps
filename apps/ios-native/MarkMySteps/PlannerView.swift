@@ -939,6 +939,8 @@ private struct NightsStepper: View {
     let onStep: (Int) -> Void
     @Environment(\.buttonPair) private var buttonPair
     @Environment(\.colorScheme) private var scheme
+    /// The height of the stepper, 40 at the normal text size: it grows with the text, so "nachten" always fits.
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 40
 
     private func step(_ by: Int) {
         guard (0...60).contains(nights + by) else { Haptic.reject(); return }
@@ -958,7 +960,7 @@ private struct NightsStepper: View {
             // Someone who only looks (a guest) sees the count alone: no buttons that do nothing.
             if enabled {
                 Button { step(-1) } label: { Image(systemName: "minus") }
-                    .buttonStyle(StepSide(leading: true, fill: fill, pressed: pressed, ink: ink))
+                    .buttonStyle(StepSide(leading: true, fill: fill, pressed: pressed, ink: ink, size: unit))
             }
             VStack(spacing: 0) {
                 Text("\(nights)")
@@ -967,14 +969,17 @@ private struct NightsStepper: View {
                     .contentTransition(.numericText(value: Double(nights)))
                 Text(nights == 1 ? "nacht" : "nachten")
                     .font(.inter(10, 500))
+                    // With large text the word shrinks a little to fit, never "nacht...": the stepper keeps its size.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(dark ? Brand.inkSoft : strong.ink.opacity(0.85))
                     .contentTransition(.interpolate)
             }
-            .frame(width: 52, height: 40)
-            .background(fill, in: .rect(cornerRadius: enabled ? 6 : 20, style: .continuous))
+            .frame(width: unit * 1.3, height: unit)
+            .background(fill, in: .rect(cornerRadius: enabled ? 6 : unit / 2, style: .continuous))
             if enabled {
                 Button { step(1) } label: { Image(systemName: "plus") }
-                    .buttonStyle(StepSide(leading: false, fill: fill, pressed: pressed, ink: ink))
+                    .buttonStyle(StepSide(leading: false, fill: fill, pressed: pressed, ink: ink, size: unit))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -997,17 +1002,19 @@ private struct StepSide: ButtonStyle {
     let fill: Color
     let pressed: Color
     let ink: Color
+    var size: CGFloat = 40
 
     func makeBody(configuration: Configuration) -> some View {
-        let inner: CGFloat = configuration.isPressed ? 20 : 6
+        let round = size / 2
+        let inner: CGFloat = configuration.isPressed ? round : 6
         let shape = UnevenRoundedRectangle(
-            topLeadingRadius: leading ? 20 : inner, bottomLeadingRadius: leading ? 20 : inner,
-            bottomTrailingRadius: leading ? inner : 20, topTrailingRadius: leading ? inner : 20, style: .continuous
+            topLeadingRadius: leading ? round : inner, bottomLeadingRadius: leading ? round : inner,
+            bottomTrailingRadius: leading ? inner : round, topTrailingRadius: leading ? inner : round, style: .continuous
         )
         configuration.label
             .font(.system(size: 14, weight: .bold))
             .foregroundStyle(ink)
-            .frame(width: 40, height: 40)
+            .frame(width: size, height: size)
             .background(configuration.isPressed ? pressed : fill, in: shape)
             .contentShape(shape)
             .animation(.smooth(duration: 0.2), value: configuration.isPressed)

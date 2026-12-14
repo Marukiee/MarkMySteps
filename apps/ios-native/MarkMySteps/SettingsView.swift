@@ -148,7 +148,8 @@ struct SettingsView: View {
                                 SettingsIcon(symbol: section.symbol, tint: section.tint)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(section.title).font(.inter(17, 500)).foregroundStyle(Brand.ink)
-                                    Text(section.summary).font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(1)
+                                    // Two lines with large text, never cut off with "...".
+                                    Text(section.summary).font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(2)
                                 }
                             }
                             .padding(.vertical, 2)

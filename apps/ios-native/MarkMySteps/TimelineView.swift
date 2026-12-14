@@ -236,8 +236,9 @@ private struct PlacesRow: View {
                 LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black.opacity(0.62), location: 1)], startPoint: .top, endPoint: .bottom)
             }
             // A long name breaks with a hyphen ("Saltsjö-baden"), never a loose end on its own line.
+            // The tile is a photo of a fixed size: with large text the name stays as it is, so "Stockholm" stays whole.
             Text(Format.hyphenated(place.name))
-                .font(.outfit(14, 650))
+                .font(.outfit(14, 650, grows: false))
                 .foregroundStyle(photo ? Color.white : Brand.ink)
                 .lineLimit(2)
                 .lineSpacing(-1)

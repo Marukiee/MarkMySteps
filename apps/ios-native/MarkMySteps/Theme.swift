@@ -69,10 +69,13 @@ enum Fonts {
         }
     }
 
-    /// A font at an exact point on the weight axis (400 regular, 700 bold).
-    static func ui(_ family: String, _ size: CGFloat, _ weight: CGFloat) -> UIFont {
-        let key = "\(family)/\(size)/\(weight)"
+    /// A font at an exact point on the weight axis (400 regular, 700 bold), grown or shrunk with the text size
+    /// of the iPhone (Dynamic Type).
+    static func ui(_ family: String, _ size: CGFloat, _ weight: CGFloat, grows: Bool = true) -> UIFont {
+        let category = grows ? UIApplication.shared.preferredContentSizeCategory : .large
+        let key = "\(family)/\(size)/\(weight)/\(category.rawValue)"
         if let hit = cache[key] { return hit }
+        let size = scaled(size, category)
         guard let base = bases[family] else { return .systemFont(ofSize: size) }
         let wght: UInt32 = 0x7767_6874 // 'wght'
         let varied = CTFontDescriptorCreateCopyWithVariation(base, NSNumber(value: wght), weight)
@@ -80,11 +83,28 @@ enum Fonts {
         cache[key] = font
         return font
     }
+
+    /// The largest text size the app follows. Past it, in the accessibility sizes, the fixed rows, fields and
+    /// buttons would cut words off; the system text and symbols stop here too (`RootView`).
+    static let largest = UIContentSizeCategory.extraExtraExtraLarge
+
+    /// A size as the text size asks, the way Apple's own styles grow: body text the most, titles less. The big
+    /// figures (the days on a trip card) stay as they are: they are already the largest thing on the screen.
+    static func scaled(_ size: CGFloat, _ category: UIContentSizeCategory) -> CGFloat {
+        guard size < 40 else { return size }
+        let style: UIFont.TextStyle = size <= 12 ? .caption1 : size <= 15 ? .subheadline : size <= 18 ? .body
+            : size <= 22 ? .title3 : size <= 28 ? .title1 : .largeTitle
+        let traits = UITraitCollection(preferredContentSizeCategory: min(category, largest))
+        return UIFontMetrics(forTextStyle: style).scaledValue(for: size, compatibleWith: traits)
+    }
 }
 
 extension Font {
     /// Headings, titles and big numbers.
-    static func outfit(_ size: CGFloat, _ weight: CGFloat = 600) -> Font { Font(Fonts.ui("Outfit", size, weight)) }
+    /// `grows: false` for a name inside a tile of a fixed size, as the labels on the map: it stays as it is.
+    static func outfit(_ size: CGFloat, _ weight: CGFloat = 600, grows: Bool = true) -> Font {
+        Font(Fonts.ui("Outfit", size, weight, grows: grows))
+    }
     /// Body text.
     static func inter(_ size: CGFloat, _ weight: CGFloat = 450) -> Font { Font(Fonts.ui("Inter", size, weight)) }
     /// The day headings of the timeline.

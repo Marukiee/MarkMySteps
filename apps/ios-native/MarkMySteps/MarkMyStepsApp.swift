@@ -80,6 +80,8 @@ struct RootView: View {
     @State private var flow = FollowFlow.shared
     @State private var follows = FollowStore.shared
     @Environment(\.scenePhase) private var phase
+    /// The iPhone's text size: the fonts are made at a size (`Fonts.ui`), so a new text size builds the pages anew.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init() {
         let page = Launch.page
@@ -135,6 +137,9 @@ struct RootView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
+        .id(typeSize)
+        // System text and symbols stop growing where the app's own fonts do.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .environment(store)
         .environment(follows)
         .tint(Brand.accent)

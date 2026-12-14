@@ -49,6 +49,8 @@ struct NewTripSheet: View {
                         .foregroundStyle(start == nil ? Brand.inkSoft : Brand.ink)
                         .contentTransition(.numericText())
                         .animation(.calm, value: summary)
+                        // Centred also when large text takes two lines.
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .padding(.bottom, 4)
                 }
