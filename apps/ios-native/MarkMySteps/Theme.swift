@@ -191,6 +191,17 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+extension View {
+    /// Focuses a sheet's field once the sheet stands, so the keyboard then lifts it. Opened together, the keyboard
+    /// was quicker and the sheet came up behind it for a moment, its lower part hidden (Mark).
+    func focusOnceUp(_ focus: FocusState<Bool>.Binding, if wanted: @escaping () -> Bool = { true }) -> some View {
+        task {
+            try? await Task.sleep(for: .seconds(0.45))
+            if wanted() { focus.wrappedValue = true }
+        }
+    }
+}
+
 extension Animation {
     /// The app's one motion for content changes: Apple's smooth spring, no overshoot.
     static let calm = Animation.smooth(duration: 0.32)

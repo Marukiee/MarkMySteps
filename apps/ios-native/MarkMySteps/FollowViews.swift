@@ -77,7 +77,7 @@ struct FollowSheet: View {
             }
             // An error belongs to what was typed when it appeared: typing again clears it, so it never stays on a new value.
             .onChange(of: flow.field) { flow.error = nil }
-            .onAppear { focused = flow.step != .working }
+            .focusOnceUp($focused) { flow.step != .working }
             .onChange(of: flow.step) { _, step in focused = step != .working }
         }
         // Just tall enough for what it asks (Mark: with the keyboard up the sheet stood far too high, mostly empty).
@@ -165,7 +165,7 @@ struct FollowPasswordSheet: View {
                     Button("Openen", role: .confirm, action: save).disabled(password.isEmpty || busy)
                 }
             }
-            .onAppear { focused = true }
+            .focusOnceUp($focused)
         }
         .presentationDetents([.height(280)])
     }

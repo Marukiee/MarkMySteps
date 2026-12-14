@@ -217,6 +217,6 @@ struct StorySheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .onAppear { focused = true }
+        .focusOnceUp($focused)
     }
 }

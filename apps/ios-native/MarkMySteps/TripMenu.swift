@@ -153,7 +153,7 @@ struct RenameTripSheet: View {
                     Button(role: .confirm, action: save).disabled(!canSave)
                 }
             }
-            .onAppear { focused = true }
+            .focusOnceUp($focused)
         }
         .presentationDetents([.height(200)])
     }
@@ -234,7 +234,7 @@ struct DeleteTripSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() }.tint(.primary) }
             }
-            .onAppear { focused = true }
+            .focusOnceUp($focused)
         }
         .presentationDetents([.medium])
     }

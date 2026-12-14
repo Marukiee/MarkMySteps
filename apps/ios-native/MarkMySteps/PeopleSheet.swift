@@ -154,7 +154,7 @@ struct PeopleSheet: View {
                                     let pw = newPassword
                                     act("newlink") { try await Remote.createShareLink(current, password: pw); newPassword = ""; await loadLinks() }
                                 } label: {
-                                    Label("Deellink", systemImage: "plus").font(.inter(15, 600))
+                                    Label { Text("Deellink") } icon: { Image(systemName: "plus").foregroundStyle(.white) }.font(.inter(15, 600))
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .buttonBorderShape(.capsule)

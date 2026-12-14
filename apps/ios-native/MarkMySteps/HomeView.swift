@@ -46,9 +46,8 @@ struct HomeView: View {
                 }
                 .scrollIndicators(.hidden)
                 .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { if $0 > 0 { topInset = $0 } }
-                // The homepage runs full screen under the clock, also while scrolling: no band of page colour and
-                // no blur of the system's scroll edge behind the clock, unlike the other pages.
-                .scrollEdgeEffectHidden(true, for: .top)
+                // The homepage runs full screen under the clock; once the cards scroll up, the system's soft scroll
+                // edge keeps the clock readable over them, as on the other pages (Mark chose this, 17b).
                 .ignoresSafeArea(.container, edges: .top)
                 .background(Brand.paper)
                 .onAppear {
