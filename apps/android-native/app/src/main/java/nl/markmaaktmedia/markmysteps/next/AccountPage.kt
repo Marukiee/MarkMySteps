@@ -457,12 +457,14 @@ private fun TwoFactorPanel() {
     var codes by remember { mutableStateOf<List<String>>(emptyList()) }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
+    // Turning off or new recovery codes: the six boxes, or a recovery code after the switch.
+    var recovery by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var copied by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { password = ""; code = ""; setup = null; codes = emptyList() } }
-    fun go(next: String) { step = next; password = ""; code = ""; error = null; copied = false; if (next != "scan") setup = null; if (next != "codes") codes = emptyList() }
+    fun go(next: String) { step = next; password = ""; code = ""; recovery = false; error = null; copied = false; if (next != "scan") setup = null; if (next != "codes") codes = emptyList() }
     fun run(action: suspend () -> Unit) {
         busy = true; error = null; message = null
         scope.launch {
@@ -535,7 +537,7 @@ private fun TwoFactorPanel() {
                             Text(su.secret.chunked(4).joinToString(" "), style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = cs.onSurface), modifier = Modifier.weight(1f))
                             LineIcon(if (copied) Glyphs.check else listOf(P("M9 9h11v11H9Z"), P("M5 15H4V4h11v1")), cs.primary, size = 18.dp, stroke = 2f)
                         }
-                        FormField(stringResource(R.string.account_2fa_code), code, { code = it.filter { c -> c.isDigit() || c == ' ' }.take(7) }, hint = "123 456", type = KeyboardType.NumberPassword, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode)
+                        CodeBoxes(code, { code = it }, label = stringResource(R.string.account_2fa_code))
                         Note(error, true)
                         ButtonRow {
                             SoftButton(stringResource(R.string.account_cancel), { go("idle") }, Modifier.weight(1f))
@@ -569,7 +571,7 @@ private fun TwoFactorPanel() {
                     else -> {
                         Hint(if (s == "disable") stringResource(R.string.account_2fa_disable_hint) else stringResource(R.string.account_2fa_renew_hint))
                         FormField(stringResource(R.string.account_password), password, { password = it }, secret = true, autofill = androidx.compose.ui.autofill.ContentType.Password)
-                        FormField(stringResource(R.string.account_2fa_code_or_recovery), code, { code = it.take(24) }, secret = true, type = KeyboardType.Password, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode)
+                        CodeOrRecovery(code, { code = it }, recovery, { recovery = it })
                         Note(error, true)
                         ButtonRow {
                             SoftButton(stringResource(R.string.account_cancel), { go("idle") }, Modifier.weight(1f))

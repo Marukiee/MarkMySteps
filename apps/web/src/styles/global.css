@@ -22,6 +22,12 @@
   --ink: #1e2a35;
   --ink-soft: #51616f;
   --ink-faint: #8b97a3;
+  /* Explanations under a title or field: slate blue, readable on every beige
+     (4.8:1 on the darkest), where the faint grey was 2.5:1 (Mark, choice A). */
+  --ink-note: #4a6a86;
+  /* A @username under a name: warm brown, so it reads as the person's handle
+     and not as an explanation (Mark, choice B). */
+  --ink-handle: #7d5a44;
   --line: #e4dcce;
   --accent: #e8613c;
   --accent-soft: #fbe9e2;
@@ -228,6 +234,8 @@ input[type='checkbox']:checked::after {
   --ink: #eef1f4;
   --ink-soft: #a7b2bd;
   --ink-faint: #6d7a87;
+  --ink-note: #8fa9c2;
+  --ink-handle: #c4a088;
   --line: #2b333d;
   --accent: #f0714d;
   --accent-soft: #3a231a;
@@ -580,8 +588,20 @@ textarea {
 }
 
 .muted {
-  color: var(--ink-faint);
+  color: var(--ink-note);
   font-size: 0.88rem;
+}
+
+/* A @username under a name. */
+.handle-text {
+  color: var(--ink-handle);
+}
+
+/* "onderweg" beside the compass: the line trimmed to the small letters, so the
+   word stands in the middle of its pill instead of sitting low (Mark). */
+.ongoing-label {
+  line-height: 1;
+  text-box: trim-both ex alphabetic;
 }
 
 /* Authorized images (Immich thumbnails) ease in once decoded, never snap. */

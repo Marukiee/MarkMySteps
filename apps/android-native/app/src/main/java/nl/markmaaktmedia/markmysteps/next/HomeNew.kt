@@ -122,6 +122,8 @@ internal val LightScheme = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFDBCF),
     onPrimaryContainer = Color(0xFF7A2610),
+    // The accent on the dark pills (Ongedaan maken, the offline bar): a warm peach, not Material's default purple.
+    inversePrimary = Color(0xFFFFB59D),
     secondaryContainer = Color(0xFFF6E1D6),
     onSecondaryContainer = Color(0xFF5C2E1C),
     tertiaryContainer = Color(0xFFD9ECE8),
@@ -145,6 +147,8 @@ internal val DarkScheme = darkColorScheme(
     onPrimary = Color(0xFF3A1406),
     primaryContainer = Color(0xFF5A2717),
     onPrimaryContainer = Color(0xFFFFDBCE),
+    // On the light pills of dark mode: a deep warm orange.
+    inversePrimary = Color(0xFFB3421E),
     secondaryContainer = Color(0xFF3B2A22),
     onSecondaryContainer = Color(0xFFFFDCCB),
     tertiaryContainer = Color(0xFF1C3B37),

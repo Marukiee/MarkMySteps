@@ -245,7 +245,7 @@
 .login-hint > span {
   display: block;
   font-size: 0.82rem;
-  color: var(--ink-faint);
+  color: var(--ink-note);
 }
 
 /* The button's label crossfades with the tab instead of swapping outright. */

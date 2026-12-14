@@ -1,6 +1,8 @@
 package nl.markmaaktmedia.markmysteps.next
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -124,7 +126,11 @@ fun LoginPage(
                 }
             } catch (e: Api.Failure) {
                 error = when (e.status) {
-                    401 -> if (mfaToken == null) Lang.text(R.string.login_wrong) else Lang.text(R.string.login_code_wrong)
+                    401 -> if (mfaToken == null) Lang.text(R.string.login_wrong) else {
+                        // A wrong code: the boxes empty again, ready for the next one. A recovery code stays to be fixed.
+                        if (!recovery) code = ""
+                        Lang.text(R.string.login_code_wrong)
+                    }
                     429 -> Lang.text(R.string.login_too_often)
                     else -> e.message
                 }
@@ -136,9 +142,11 @@ fun LoginPage(
 
     // Back goes a step back, never straight out of the app: from the code to signing in, from creating an account or
     // the guest choice to signing in. The card follows the thumb (predictive), letting go steps back.
+    // From the code step back to the password: by the back gesture or the button at the top.
+    fun leaveCode() { mfaToken = null; code = ""; recovery = false; error = null }
     val stepBack = rememberPredictiveBack(mfaToken != null || mode != 0 || onLeave != null) {
         when {
-            mfaToken != null -> { mfaToken = null; code = ""; recovery = false; error = null }
+            mfaToken != null -> leaveCode()
             mode != 0 -> { mode = 0; error = null }
             else -> onLeave?.invoke()
         }
@@ -146,7 +154,8 @@ fun LoginPage(
     // The server is set once and rarely changed: shown as one line you can tap to change, a field only then.
     var editServer by rememberSaveable { mutableStateOf(server.isBlank()) }
     // imePadding shrinks the page above the keyboard, so the focused field is scrolled into view.
-    Column(Modifier.fillMaxSize().background(cs.background).imePadding().verticalScroll(rememberScrollState())) {
+    Box(Modifier.fillMaxSize().background(cs.background)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         // No globe: the brand on its own, the compass in a slowly turning expressive shape, the name and one line.
         Column(Modifier.fillMaxWidth().padding(top = 44.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -256,11 +265,9 @@ fun LoginPage(
                                             // As typed (the server drops spaces and dashes and ignores case); changing it here fights the keyboard. Never sent by itself.
                                             code = v.take(24)
                                         }, "XXXX-XXXX-XXXX-XXXX", KeyboardType.Ascii, done = ::submit, focusNow = true, room = CodeStepRoom)
-                                        // Focus at once, and sign in by itself on the sixth digit, as on the web.
-                                        else Field(androidx.compose.ui.res.stringResource(R.string.login_code_label), code, { v ->
-                                            code = v.filter(Char::isLetterOrDigit).take(12)
-                                            if (code.length == 6 && code.all(Char::isDigit)) submit()
-                                        }, "123456", KeyboardType.Number, done = ::submit, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode, focusNow = true, room = CodeStepRoom)
+                                        // Six boxes, focus at once, and sign in by itself on the sixth digit, as on the web.
+                                        else CodeBoxes(code, { code = it }, label = androidx.compose.ui.res.stringResource(R.string.login_code_label),
+                                            onComplete = { code = it; submit() }, focusNow = true, room = CodeStepRoom)
                                     }
                                 }
                             }
@@ -305,6 +312,23 @@ fun LoginPage(
             }
             Spacer(Modifier.height(24.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+    }
+        // On the code step a way back to the password you can see, in the place and look of the back button in
+        // Instellingen (Mark). Fixed under the status bar, over the brand's own top margin, so nothing moves when it
+        // comes and it stays put when the page scrolls up for the keyboard.
+        val motion = MaterialTheme.motionScheme
+        androidx.compose.animation.AnimatedVisibility(
+            mfaToken != null,
+            Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, top = 8.dp),
+            enter = fadeIn(motion.defaultEffectsSpec()) + androidx.compose.animation.scaleIn(motion.defaultSpatialSpec(), initialScale = 0.85f),
+            exit = fadeOut(motion.fastEffectsSpec()) + androidx.compose.animation.scaleOut(motion.fastSpatialSpec(), targetScale = 0.85f),
+        ) {
+            Box(
+                Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.button).dip { leaveCode() }
+                    .semantics { contentDescription = Lang.text(R.string.common_back) },
+                contentAlignment = Alignment.Center,
+            ) { LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f) }
         }
     }
 }

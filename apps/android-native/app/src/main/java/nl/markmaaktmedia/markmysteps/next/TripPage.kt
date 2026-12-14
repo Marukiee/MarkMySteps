@@ -377,6 +377,20 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                         if (label == Lang.text(R.string.summary_fact_km) || label == Lang.text(R.string.trip_fact_km_home)) onReach?.invoke() ?: run { extra = "reach" }
                     },
                 )
+                // "X is bezig. Route bijhouden?" under the figures, above Tijdlijn and Routeplanner, until answered.
+                TrackPrompt(
+                    trip,
+                    visible = promptReady && !promptGone && !promptAsked && trip.remoteId != null && ongoing && canTrack(trip) && !trackingHere && viewing == null && !bigMap,
+                    onLater = { trip.remoteId?.let { TrackPromptPref.dismiss(context, it) }; promptGone = true },
+                    onStart = {
+                        val id = trip.remoteId
+                        if (id != null) trackRequest.run(context) {
+                            Tracker.start(context, id, trip.title, trip.start?.plusDays((trip.days - 1).toLong()))
+                            haptics(Haptic.Confirm)
+                            promptGone = true
+                        }
+                    },
+                )
 
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                     listOf(stringResource(R.string.trip_tab_timeline), stringResource(R.string.trip_tab_planner)).forEachIndexed { i, label ->
@@ -608,21 +622,6 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
         }
         pointsFor?.let { id -> PointsEditor(id, onClose = { pointsFor = null; scope.launch { mapState.reloadRoutes() } }) }
         pickFor?.let { picked -> MapPickDialog(trip, dark, onPicked = { picked(it) }, onDismiss = { pickFor = null }) }
-        // "X is bezig. Route bijhouden?" floats at the bottom of an ongoing trip until answered.
-        TrackPrompt(
-            trip,
-            visible = promptReady && !promptGone && !promptAsked && trip.remoteId != null && ongoing && canTrack(trip) && !trackingHere && viewing == null && !bigMap,
-            onLater = { trip.remoteId?.let { TrackPromptPref.dismiss(context, it) }; promptGone = true },
-            onStart = {
-                val id = trip.remoteId
-                if (id != null) trackRequest.run(context) {
-                    Tracker.start(context, id, trip.title, trip.start?.plusDays((trip.days - 1).toLong()))
-                    haptics(Haptic.Confirm)
-                    promptGone = true
-                }
-            },
-            modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(16.dp),
-        )
         if (people) PeopleSheet(
             trip, onDismiss = { people = false }, onChanged = { scope.launch { Data.load() } },
             // The sheet stays open under the book or the summary, so back comes back to it as it was.

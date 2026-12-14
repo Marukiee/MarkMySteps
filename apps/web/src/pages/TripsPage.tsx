@@ -789,8 +789,10 @@ function TripCard({
     : trip.members.find((m) => m.userId === trip.ownerId)?.user.displayName ?? null;
   const statusEl = ongoing ? (
     <span className="trip-countdown trip-ongoing">
-      <span className="trip-ongoing-dot" />
-      {travellerName ? t('trips.card.ongoingWho', { name: travellerName }) : t('trips.card.ongoing')}
+      <Icon name="logo" size={13} strokeWidth={2.2} />
+      <span className="ongoing-label">
+        {travellerName ? t('trips.card.ongoingWho', { name: travellerName }) : t('trips.card.ongoing')}
+      </span>
     </span>
   ) : (
     countdown && (

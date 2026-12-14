@@ -90,12 +90,19 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       beeld, ongedaan-pil heel, "Kies dag", "reizigers", "1 reis".
       Nagelopen op een eigen emulator, de gedeelde iPhone-simulator (eigen
       testapp) en de browser, tegen een lokale testserver.
-- [ ] UI-jacht, wacht op Marks keuze (screenshots): ledenmenu zonder vlak,
-      "Route bijhouden?" over Tijdlijn en Routeplanner, waas onder de
-      statusbalk, paars "Ongedaan maken" (Android), contrast grijze tekst
-      en Annuleren tonaal (web), statusbolletje "onderweg", terugknop bij
-      de 2FA-stap op Android. Klein, nog niet gedaan: een reis van één dag
-      toont "6 t/m 6 feb".
+- [x] UI-jacht, Marks keuzes (14 dec, zelfde branch): heel ledenmenu wit
+      (Android), "Ongedaan maken" in warme perzik met gelijke ruimte tot de
+      rand, web-uitleg leiblauw en @gebruikersnaam warm bruin, kompas bij
+      "onderweg" in plaats van het knipperende bolletje (Android en web,
+      woord optisch in het midden), terugknop bij de 2FA-stap op Android.
+      Waas onder de statusbalk en Annuleren blijven zoals ze zijn.
+- [ ] Nieuw ontwerp, wacht op Marks akkoord: "Route bijhouden?" als kaart
+      in de reispagina boven Tijdlijn en Routeplanner (neutraal vlak, Later
+      goed leesbaar; web dezelfde kleuren), en de 2FA-code als zes vakjes
+      op Android en web (doorschuiven, wissen terug, plakken in elk vakje
+      vult alle zes, autofill, herstelcode via de knop eronder) bij inloggen,
+      aan- en uitzetten, vernieuwen en de beheerdersbevestiging.
+- [ ] Klein, nog niet gedaan: een reis van één dag toont "6 t/m 6 feb".
 - [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de
       kilometers, de route wordt een rechte lijn naar een echte stad, daarna
       de cirkel van alles op die afstand. Vlag in het paneel, steden op de

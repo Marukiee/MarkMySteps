@@ -333,7 +333,7 @@
 /* The line under it turns green when the name is free and red when it is
    not, fading from one to the other instead of jumping. */
 .username-hint {
-  color: var(--ink-faint);
+  color: var(--ink-note);
   font-size: 0.88rem;
   transition: color 0.2s var(--ease);
 }
@@ -493,7 +493,7 @@
 
 .avatar-handle {
   font-size: 1rem;
-  color: var(--ink-faint);
+  color: var(--ink-handle);
   font-weight: 500;
 }
 
@@ -577,15 +577,8 @@
   height: 12px;
   border-radius: 50%;
   background: var(--teal);
-  box-shadow: 0 0 0 0 rgb(42 143 133 / 0.5);
-  animation: livePulse 1.6s ease-out infinite;
+  /* Still: no blinking status dot (Mark). */
   flex-shrink: 0;
-}
-
-@keyframes livePulse {
-  to {
-    box-shadow: 0 0 0 10px rgb(42 143 133 / 0);
-  }
 }
 
 .tracking-view-link {

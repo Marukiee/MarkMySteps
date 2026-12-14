@@ -201,7 +201,7 @@ fun withWallpaperAccent(base: androidx.compose.material3.ColorScheme, dark: Bool
     val d = if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
     // Only the accent and what sits on it; the paper, ink and surfaces stay the app's own.
     return base.copy(
-        primary = d.primary, onPrimary = d.onPrimary, primaryContainer = d.primaryContainer, onPrimaryContainer = d.onPrimaryContainer,
+        primary = d.primary, onPrimary = d.onPrimary, primaryContainer = d.primaryContainer, onPrimaryContainer = d.onPrimaryContainer, inversePrimary = d.inversePrimary,
         secondaryContainer = d.secondaryContainer, onSecondaryContainer = d.onSecondaryContainer,
         tertiaryContainer = d.tertiaryContainer, onTertiaryContainer = d.onTertiaryContainer,
     )

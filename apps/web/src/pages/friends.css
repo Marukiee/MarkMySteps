@@ -147,21 +147,6 @@
   white-space: nowrap;
 }
 
-.stats-ongoing-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: ongoingPulse 1.8s ease-in-out infinite;
-}
-
-@keyframes ongoingPulse {
-  50% {
-    opacity: 0.35;
-    transform: scale(0.75);
-  }
-}
-
 /* ---------------------------------------------------------------------------
    One companion, on their own page
    --------------------------------------------------------------------------- */
@@ -255,6 +240,7 @@
 
 .traveller-handle {
   min-height: 1.2rem;
+  color: var(--ink-handle);
 }
 
 /* The chips land when the numbers do, a moment after the page. */

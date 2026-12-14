@@ -1,0 +1,104 @@
+/* Six boxes for a code from an authenticator app, with one field laid over
+   them that takes the typing, the paste and the autofill. */
+.code-boxes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+.code-box {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 0.8;
+  max-height: 3.6rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-brand);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
+}
+
+/* The box the next digit goes in: the accent edge of a field with focus. */
+.code-box[data-active='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* The field itself is there but out of sight: the boxes show what it holds.
+   Not hidden or see-through as a whole, so password managers still fill it.
+   Strong enough to win over the field looks of a card, such as the sign-in
+   card's own inputs. */
+.code-boxes input.code-boxes-input,
+.field .code-boxes input.code-boxes-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  /* 16px: smaller makes the iPhone zoom in on focus. */
+  font-size: 16px;
+  box-shadow: none;
+  outline: none;
+  cursor: text;
+}
+
+.code-boxes input.code-boxes-input:focus,
+.code-boxes input.code-boxes-input:focus-visible {
+  border: 0;
+  box-shadow: none;
+}
+
+/* On the sign-in card the boxes take the look of its own fields. */
+.login-card .code-box {
+  border-color: var(--surface-highest);
+  border-radius: 16px;
+  background: var(--surface-highest);
+}
+
+.login-card .code-box[data-active='true'] {
+  border-color: var(--accent);
+}
+
+.code-boxes-input::selection {
+  background: transparent;
+}
+
+/* An autofilled field gets the browser's own tint; keep it off the boxes. */
+.code-boxes-input:-webkit-autofill {
+  -webkit-text-fill-color: transparent;
+  transition: background-color 100000s;
+}
+
+/* Switch to a recovery code: a quiet underlined line under the boxes, as
+   under the sign-in form. */
+.code-switch {
+  align-self: flex-start;
+  margin-top: 0.1rem;
+  padding: 0.35rem 0;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 0.15s var(--ease);
+}
+
+.code-switch:hover {
+  color: var(--ink);
+}

@@ -422,27 +422,6 @@
   color: #0a7d55;
 }
 
-.trip-ongoing-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 0 0 currentColor;
-  animation: ongoingPulse 1.8s ease-out infinite;
-}
-
-@keyframes ongoingPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgb(16 160 92 / 0.5);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgb(16 160 92 / 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgb(16 160 92 / 0);
-  }
-}
-
 /* A trip as a row, as the apps: its cover small on the left, name and facts, the ⋯ beside it, on a tone of
    its cover. Rows in a run join into one slab: round at its outer corners, tight between rows. */
 .trip-card-compact {
