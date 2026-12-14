@@ -73,7 +73,7 @@ export function TravellerPage() {
           )}
           {!!stats?.ongoing && (
             <span className="stats-ongoing">
-              <Icon name="logo" size={15} strokeWidth={2.2} />
+              <Icon name="logo" size={13} strokeWidth={2.2} />
               <span className="ongoing-label">{t('social.ongoing', { count: stats.ongoing })}</span>
             </span>
           )}

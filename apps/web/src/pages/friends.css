@@ -136,9 +136,11 @@
   animation: travellerChipIn 0.34s var(--ease) backwards;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   margin-left: auto;
-  padding: 0.25rem 0.7rem;
+  /* The compass is wider than the dot it replaced: a little less room before
+     it keeps the pill as wide as it was, so a name beside it stays on one line. */
+  padding: 0.25rem 0.7rem 0.25rem 0.55rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--teal) 16%, var(--paper));
   color: var(--teal);
