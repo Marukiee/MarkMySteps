@@ -180,6 +180,9 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
         lege fototegel meer bij een reis zonder foto's.
       - Trackingbalk: "Later" zonder pil eronder (slecht contrast).
       - Slepen van een stop: de stop schuift over "Terugreis toevoegen" heen.
+      - Wereldbol op Android en iPhone: van ver weg (Oost-Azie) wisselden land
+        en zee in een wig van kleur. Land dat achter de bol verdwijnt, sluit nu
+        langs de korte kant van de rand. Het web (d3) had dit niet.
 - [ ] iPhone (14 dec, Mark): laadscherm draait niet (Android wel), keuzebubbel
       bij inloggen heel bouncy, wisselen naar gast met open toetsenbord niet
       soepel, "Gevolgd" valt onder de kaart van een gevolgde reis, naar
