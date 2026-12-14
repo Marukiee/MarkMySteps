@@ -122,7 +122,7 @@ struct CompanionView: View {
                         Text("Landen").font(.outfit(15, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 4).padding(.top, 26).padding(.bottom, 10)
                         CountryGlobe(codes: stats.countries).frame(maxWidth: 260).frame(maxWidth: .infinity).padding(.bottom, 14)
                         FlowLayout(spacing: 8) {
-                            ForEach(stats.countries, id: \.self) { code in CountryChip(code: code) }
+                            ForEach(stats.countries.sorted { Remote.countryName($0).localizedStandardCompare(Remote.countryName($1)) == .orderedAscending }, id: \.self) { code in CountryChip(code: code) }
                         }
                     }
                 } else if failed {
@@ -163,18 +163,29 @@ struct CountryChip: View {
     }
 }
 
+/// The word under a figure, one or many: "1 vlucht", not "1 vluchten". Still counting (nil) reads as many.
+enum StatWord {
+    private static func word(_ n: Int?, _ one: String, _ many: String) -> String { n == 1 ? one : many }
+    static func trips(_ n: Int?) -> String { word(n, "reis", "reizen") }
+    static func countries(_ n: Int?) -> String { word(n, "land", "landen") }
+    static func places(_ n: Int?) -> String { word(n, "plaats", "plaatsen") }
+    static func days(_ n: Int?) -> String { word(n, "dag op reis", "dagen op reis") }
+    static func photos(_ n: Int?) -> String { word(n, "foto", "foto's") }
+    static func flights(_ n: Int?) -> String { word(n, "vlucht", "vluchten") }
+}
+
 /// Six figures in two columns, the same tiles as your own.
 struct StatsGrid: View {
     let stats: Remote.Stats
 
     var body: some View {
         let items: [(Int, String, String)] = [
-            (stats.trips, "reizen", "safari"),
-            (stats.countries.count, "landen", "globe.europe.africa"),
-            stats.km > 0 ? (stats.km, "kilometer", "ruler") : (stats.places, "plaatsen", "mappin.and.ellipse"),
-            (stats.days, "dagen op reis", "hourglass"),
-            (stats.photos, "foto's", "camera"),
-            (stats.flights, "vluchten", "airplane"),
+            (stats.trips, StatWord.trips(stats.trips), "safari"),
+            (stats.countries.count, StatWord.countries(stats.countries.count), "globe.europe.africa"),
+            stats.km > 0 ? (stats.km, "kilometer", "ruler") : (stats.places, StatWord.places(stats.places), "mappin.and.ellipse"),
+            (stats.days, StatWord.days(stats.days), "hourglass"),
+            (stats.photos, StatWord.photos(stats.photos), "camera"),
+            (stats.flights, StatWord.flights(stats.flights), "airplane"),
         ]
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in

@@ -1070,6 +1070,16 @@ final class Store {
         return upcoming ? (next ?? past.first) : (past.first ?? next)
     }
 
+    /// The trips again, quietly: no new version, so open pages keep their place and do not load over. After a
+    /// planner change the server may have moved the trip's dates (a stop past the end stretches it), as Android's
+    /// `refreshQuiet`.
+    func refreshQuiet() async {
+        guard Api.shared.signedIn, !Api.shared.pending, let me else { return }
+        let session = Api.shared.session
+        guard let fresh = try? await Remote.trips(me: me.id), session == Api.shared.session else { return }
+        trips = fresh
+    }
+
     func load() async {
         guard Api.shared.signedIn, !Api.shared.pending else { return }
         // Signed out (or another account, another server) while this was loading: what comes back belongs to

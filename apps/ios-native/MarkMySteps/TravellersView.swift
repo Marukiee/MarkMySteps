@@ -156,26 +156,26 @@ struct TravellersView: View {
         let distance: Item = st == nil || (st?.km ?? 0) > 0
             ? (st?.km, "kilometer", "ruler", Color(hex: 0xC98A1E))
             // No measured distance is no "0 kilometer": then the places count instead.
-            : (st?.places, "plaatsen", "mappin.and.ellipse", Color(hex: 0xC98A1E))
+            : (st?.places, StatWord.places(st?.places), "mappin.and.ellipse", Color(hex: 0xC98A1E))
         let liveItems: [Item] = [
-            (st?.trips, "reizen", "safari", Color(hex: 0xE8613C)),
-            (st?.countries.count, "landen", "globe.europe.africa", Color(hex: 0x2A8F85)),
+            (st?.trips, StatWord.trips(st?.trips), "safari", Color(hex: 0xE8613C)),
+            (st?.countries.count, StatWord.countries(st?.countries.count), "globe.europe.africa", Color(hex: 0x2A8F85)),
             distance,
-            (st?.days, "dagen op reis", "hourglass", Color(hex: 0x7A5BD6)),
-            (st?.photos, "foto's", "camera", Color(hex: 0xD9467F)),
-            (st?.flights, "vluchten", "airplane", Color(hex: 0x3F7FE0)),
+            (st?.days, StatWord.days(st?.days), "hourglass", Color(hex: 0x7A5BD6)),
+            (st?.photos, StatWord.photos(st?.photos), "camera", Color(hex: 0xD9467F)),
+            (st?.flights, StatWord.flights(st?.flights), "airplane", Color(hex: 0x3F7FE0)),
         ]
         let km: Int = trips.reduce(0) { $0 + ($1.km ?? 0) }
         let days: Int = trips.reduce(0) { $0 + $1.days }
         let photos: Int = trips.reduce(0) { $0 + $1.photos }
         let flights: Int = trips.reduce(0) { $0 + $1.flights.count }
         let demoItems: [Item] = [
-            (trips.count, "reizen", "safari", Color(hex: 0xE8613C)),
-            (visited.count, "landen", "globe.europe.africa", Color(hex: 0x2A8F85)),
+            (trips.count, StatWord.trips(trips.count), "safari", Color(hex: 0xE8613C)),
+            (visited.count, StatWord.countries(visited.count), "globe.europe.africa", Color(hex: 0x2A8F85)),
             (km, "kilometer", "ruler", Color(hex: 0xC98A1E)),
-            (days, "dagen op reis", "hourglass", Color(hex: 0x7A5BD6)),
-            (photos, "foto's", "camera", Color(hex: 0xD9467F)),
-            (flights, "vluchten", "airplane", Color(hex: 0x3F7FE0)),
+            (days, StatWord.days(days), "hourglass", Color(hex: 0x7A5BD6)),
+            (photos, StatWord.photos(photos), "camera", Color(hex: 0xD9467F)),
+            (flights, StatWord.flights(flights), "airplane", Color(hex: 0x3F7FE0)),
         ]
         let items = store.live ? liveItems : demoItems
         // One connected block of tonal tiles, as Android: round outer corners, tight ones where they meet.
@@ -191,8 +191,10 @@ struct TravellersView: View {
         // Signed in: the countries the server counts as visited, then the ones of your real upcoming trips that
         // you have not been to yet (with an hourglass). Never the demo's countries.
         let visitedCodes = store.live ? (store.stats?.countries ?? []).map { $0.uppercased() } : []
+        // By name, as you read them, not by country code (Zweden before Slowakije); the planned ones after them.
+        let byName: ([String]) -> [String] = { $0.sorted { Remote.countryName($0).localizedStandardCompare(Remote.countryName($1)) == .orderedAscending } }
         let all: [String] = store.live
-            ? (visitedCodes + store.plannedCountries.filter { !visitedCodes.contains($0) }).map { Remote.flag($0) }
+            ? (byName(visitedCodes) + byName(store.plannedCountries.filter { !visitedCodes.contains($0) })).map { Remote.flag($0) }
             : store.trips.flatMap { $0.stops.map(\.flag) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         let names: [String: String] = store.live
             ? Dictionary(all.compactMap { f in Remote.code(fromFlag: f).map { (f, Remote.countryName($0)) } }, uniquingKeysWith: { a, _ in a })

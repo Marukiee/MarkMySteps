@@ -637,9 +637,12 @@ struct TripView: View {
     private func rereadStops() async {
         guard base.remoteId != nil, !trip.isFollowed, saver.running == 0 else { return }
         guard let (stops, outbound, back) = try? await Remote.stops(trip) else { return }
+        // The trip itself too: a stop past the end makes the server stretch the dates, and the cover, the day
+        // count and the nights in the planner follow them, as on Android.
+        await store.refreshQuiet()
         // A write started while this was reading: its own landing reads again.
         guard saver.running == 0 else { return }
-        var t = trip
+        var t = store.trips.first { $0.id == trip.id } ?? trip
         t.stops = stops
         t.outbound = outbound
         t.back = back
