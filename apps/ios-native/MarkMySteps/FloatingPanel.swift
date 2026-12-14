@@ -26,6 +26,8 @@ struct FollowPasswordAsk: Identifiable {
 struct PanelLayer: View {
     @Bindable var flow: FollowFlow
     private let panels = Panels.shared
+    /// How far the panel is pulled down: it follows the thumb and closes when let go far enough, as a sheet does.
+    @State private var drag: CGFloat = 0
 
     private var open: String? {
         if flow.presented { return "follow" }
@@ -37,7 +39,7 @@ struct PanelLayer: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             if open != nil {
-                Color.black.opacity(0.22)
+                Color.black.opacity(0.22 * max(0, 1 - drag / 300))
                     .ignoresSafeArea()
                     .onTapGesture(perform: close)
                     .transition(.opacity)
@@ -55,8 +57,30 @@ struct PanelLayer: View {
             .padding(.bottom, 8)
             // In as a sheet comes in: up 30 points while it appears; out the same way back.
             .transition(.offset(y: 30).combined(with: .opacity))
+            .offset(y: drag)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        let pull = value.translation.height
+                        // Upwards it gives only a little.
+                        drag = pull > 0 ? pull : pull / 8
+                    }
+                    .onEnded { value in
+                        if value.translation.height > 70 || value.predictedEndTranslation.height > 180 {
+                            close()
+                            // Back in place once it is gone, for the next panel.
+                            Task { try? await Task.sleep(for: .seconds(0.3)); drag = 0 }
+                        } else {
+                            withAnimation(.smooth(duration: 0.3)) { drag = 0 }
+                        }
+                    }
+            )
         }
         .animation(.smooth(duration: open == nil ? 0.24 : 0.28), value: open)
+        // The keyboard goes down with the panel, not after it.
+        .onChange(of: open == nil) { _, closed in
+            if closed { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        }
     }
 
     private func close() {
@@ -199,30 +223,35 @@ struct RenamePanel: View {
 struct FollowPanel: View {
     @Bindable var flow: FollowFlow
     @FocusState private var focused: Field?
+    /// The field on show. While the link or the password is checked it stays what it was.
+    @State private var shown: Field = .link
+    /// The trip that asks a password, kept while the password is checked.
+    @State private var title = ""
 
     enum Field { case link, password }
 
-    /// While the link is checked the keyboard stays, so the panel stays where it is; what is typed then is ignored.
+    private var working: Bool { flow.step == .working }
+
+    /// While the link is checked what is typed is ignored, so the keyboard can stay and the panel stays put.
     private var link: Binding<String> {
         Binding(get: { flow.field }, set: { if flow.step == .link { flow.field = $0 } })
     }
 
-    private var field: Field { if case .password = flow.step { .password } else { .link } }
-
     var body: some View {
         FloatingPanel(title: "Reis volgen", onClose: { flow.presented = false }) {
-            switch flow.step {
-            case .link:
-                PanelConfirm(title: "Volgen", enabled: !flow.field.trimmingCharacters(in: .whitespaces).isEmpty) { flow.submitLink() }
-            case .working:
-                PanelConfirm(title: "Volgen", busy: true, enabled: false) {}
-            case .password:
-                PanelConfirm(title: "Openen", enabled: !flow.password.isEmpty) { flow.submitPassword() }
+            if shown == .link {
+                PanelConfirm(title: "Volgen", busy: working, enabled: !flow.field.trimmingCharacters(in: .whitespaces).isEmpty) { flow.submitLink() }
+            } else {
+                PanelConfirm(title: "Openen", busy: working, enabled: !flow.password.isEmpty) { flow.submitPassword() }
             }
         } content: {
             VStack(alignment: .leading, spacing: 8) {
-                switch flow.step {
-                case .link, .working:
+                if shown == .password {
+                    PasswordLine(title: title).transition(.opacity)
+                }
+                // Both fields stay in place, one over the other, so the keyboard goes from the one to the other
+                // without dropping away in between; the panel only grows for the line above.
+                ZStack {
                     PanelField {
                         TextField("Link van de reis", text: link)
                             .focused($focused, equals: .link)
@@ -232,37 +261,52 @@ struct FollowPanel: View {
                             .submitLabel(.go)
                             .onSubmit { if flow.step == .link { flow.submitLink() } }
                         // The system's paste button: it always pastes, also when the clipboard was not recognised
-                        // as a link, and asks nothing. It goes at once: a system button does not fade in its place.
+                        // as a link, and asks nothing.
                         if flow.field.isEmpty && flow.step == .link {
                             PasteButton(supportedContentTypes: [.url, .plainText]) { flow.pastedHere($0) }
                                 .labelStyle(.iconOnly)
                                 .buttonBorderShape(.circle)
                                 .tint(Brand.accent)
-                                .transition(.identity)
                         }
                     }
-                case let .password(title):
-                    PasswordLine(title: title)
-                    PanelField {
-                        SecureField("Wachtwoord van de link", text: $flow.password)
-                            .focused($focused, equals: .password)
-                            .textContentType(.password)
-                            .submitLabel(.go)
-                            .onSubmit { flow.submitPassword() }
+                    .opacity(shown == .link ? 1 : 0)
+                    .allowsHitTesting(shown == .link)
+                    .accessibilityHidden(shown != .link)
+                    if shown == .password {
+                        PanelField {
+                            SecureField("Wachtwoord van de link", text: $flow.password)
+                                .focused($focused, equals: .password)
+                                .textContentType(.password)
+                                .submitLabel(.go)
+                                .onSubmit { if flow.step != .working { flow.submitPassword() } }
+                        }
                     }
                 }
+                // The fields change in place, without a fade.
+                .transaction(value: shown) { $0.animation = nil }
                 if let error = flow.error {
                     Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 4).transition(.opacity)
                 }
             }
-            .animation(.calm, value: field)
+            .animation(.calm, value: shown)
             .animation(.calm, value: flow.error)
         }
         // An error belongs to what was typed when it appeared: typing again clears it.
         .onChange(of: flow.field) { flow.error = nil }
         .onChange(of: flow.password) { flow.error = nil }
-        .onAppear { focused = field }
-        .onChange(of: field) { _, now in focused = now }
+        .onAppear { follow(flow.step); focused = shown }
+        .onChange(of: flow.step) { _, step in follow(step) }
+        .onChange(of: shown) { _, now in focused = now }
+    }
+
+    private func follow(_ step: FollowFlow.Step) {
+        switch step {
+        case .link: shown = .link
+        case let .password(name):
+            if !name.isEmpty || title.isEmpty { title = name }
+            shown = .password
+        case .working: break
+        }
     }
 }
 

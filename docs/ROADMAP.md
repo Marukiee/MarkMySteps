@@ -556,11 +556,17 @@ WEBSITE.md.
 
 ## iPhone UI-jacht (december 2026, branch claude/ios-ui-fouten)
 
-Opgelost op iOS, waar nodig ook op Android en web: zie het rapport van de fixsessie. Wacht op een keuze van Mark (beelden in de notitiemap, map kiezen):
+Opgelost op iOS, waar nodig ook op Android en web: zie het rapport van de fixsessie.
+Gekozen door Mark en gebouwd op iOS: 17b (zachte rand onder de klok), 22b (witte plus), accountpagina B
+(velden met naam erboven, knop eronder), profielfoto zoals Android (camera op de foto, naam en
+@gebruikersnaam ernaast), Hernoemen en Reis volgen als klein zwevend paneel boven het toetsenbord.
+Het zwevende paneel wacht nog op Marks akkoord op de beelden.
+
+Nog open:
 - 2: keuzeknoppen: systeemknop met glazen bel, of overal een eigen rustige pil.
-- 17: klok boven de kaarten op home: zo laten, of de zachte rand van het systeem.
-- 22: plus op Deellink onzichtbaar: witte plus, of geen plus.
 - 25: vluchtbogen over klok, logo en gezichtje: nog geen variant gemaakt.
-- 29: Opslaan in Account: grijze regel, of alleen tonen (oranje) na een wijziging.
+- 17b ook op Android home? Daar staat nu bewust geen band achter de klok.
+- Reis volgen op Android ook als zwevend paneel? Nu een vel van onder (hernoemen is daar al een klein venster).
 - Dubbele knop voor gasten (Reis volgen en Link plakken): zo laten, of alleen Reis volgen (ook Android).
+- Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).

@@ -701,6 +701,8 @@ struct TripView: View {
             // A read that was only cancelled (the page reloads) says nothing.
             guard !Task.isCancelled else { return }
             withAnimation(.calm) { stopsError = (error as? Api.Failure)?.message ?? "Kan de server niet bereiken" }
+            // The link's password changed since: asked again here, as when the trip opens.
+            if let key = base.followKey, FollowStore.shared.needsPassword.contains(key) { askPassword = true }
             return
         }
         withAnimation(.calm) { stopsError = nil; stopsKnown = true }

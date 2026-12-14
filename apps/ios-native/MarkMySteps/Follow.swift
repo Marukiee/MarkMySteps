@@ -182,7 +182,8 @@ final class FollowStore {
     /// A session token that is still good: one younger than 6 days, else a new one.
     func token(_ key: String) async throws -> String {
         guard let r = record(key) else { throw Api.Failure(message: "Je volgt deze reis niet meer") }
-        if let t = r.token, let at = r.tokenAt, Date().timeIntervalSince(at) < 6 * 86400 { return t }
+        // A session the server refused (the link's password changed) is not used again.
+        if !needsPassword.contains(key), let t = r.token, let at = r.tokenAt, Date().timeIntervalSince(at) < 6 * 86400 { return t }
         return try await renewToken(key)
     }
 
