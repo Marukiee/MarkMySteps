@@ -50,6 +50,25 @@ object Vibe {
 }
 
 /**
+ * A step livelier than a light tint such as [Vibe.pair]'s: a clear colour of the same hue that stands off a beige card,
+ * with a deep ink. For a control that has to be seen on a card, such as the nights stepper (Mark: the light tint melted
+ * into the beige). More colour, not a darker grey.
+ */
+fun Vibe.strong(tint: Color, dark: Boolean): Pair<Color, Color> {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(tint.toArgb(), hsl)
+    val h = hsl[0]
+    val s = hsl[1].coerceIn(0.5f, 0.85f)
+    return if (!dark) {
+        Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s, 0.78f))) to
+            Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, (s + 0.1f).coerceAtMost(0.9f), 0.2f)))
+    } else {
+        Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s * 0.7f, 0.3f))) to
+            Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s, 0.88f)))
+    }
+}
+
+/**
  * The warm, soft shadow that lifts a cream button off the map (Mark's choice D, as on the web). Lighter since
  * December 2026: at 7 dp it was heavy, and round the single back button it read as a darker colour (Mark).
  */

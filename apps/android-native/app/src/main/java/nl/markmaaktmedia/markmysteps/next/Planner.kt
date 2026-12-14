@@ -29,6 +29,10 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -151,10 +155,13 @@ fun Mode.icon(): List<Shape24> = when (this) {
 }
 
 /** A day trip on the plan, with a key that stays the same while the list changes. */
-private class PlanDayTrip(val key: Int, val id: String?, val name: String, val flag: String, val at: LonLat?, val day: LocalDate?)
+internal class PlanDayTrip(val key: Int, val id: String?, val name: String, val flag: String, val at: LonLat?, day: LocalDate?) {
+    /** Another day of the stay, picked by tapping the row (Mark). */
+    var day by mutableStateOf(day)
+}
 
 /** One row of the plan, with a key that stays the same while it moves. */
-private class PlanStop(
+internal class PlanStop(
     val key: Int, val name: String, val flag: String, val at: LonLat, nights: Int, mode: Mode, val id: String? = null,
     flightNumber: String? = null, fromAirport: String? = null, toAirport: String? = null, dayTrips: List<PlanDayTrip> = emptyList(),
     vias: List<String> = emptyList(),
@@ -171,7 +178,7 @@ private class PlanStop(
 }
 
 /** The way there or back, a stop of its own on the server with no nights. */
-private class PlanLeg(
+internal class PlanLeg(
     val outbound: Boolean, val id: String?, mode: Mode, number: String?, from: String?, to: String?, val km: Int,
     vias: List<String> = emptyList(), placeName: String? = null, place: LonLat? = null,
 ) {
@@ -265,13 +272,12 @@ fun Planner(
     onFlyTo: ((LonLat) -> Unit)? = null,
     /** Opens the map to tap a new stop's place; the place picked comes back through the callback (TripPage). */
     onPickOnMap: (((Remote.Place) -> Unit) -> Unit)? = null,
+    /** The plan while the trip page is open, so the timeline and back again keeps every change (TripPage). */
+    memory: PlannerMemory = remember(trip.id) { PlannerMemory() },
 ) {
     val cs = MaterialTheme.colorScheme
     val color = legibleColor(trip.color, dark)
     val context = LocalContext.current
-    var nextKey by remember { mutableIntStateOf(trip.stops.size) }
-    fun newKey() = nextKey.also { nextKey += 1 }
-    var dayTripKey by remember { mutableIntStateOf(0) }
     // The same photos as the places row above the timeline (Places.kt): chosen by where each photo was taken, with a
     // cover picked for the place first. By date, two day trips on one day wore the same photo, and a stop showed a
     // random one instead of its best (Mark). The date stays as the fallback for a place no photo was taken at.
@@ -283,22 +289,33 @@ fun Planner(
     }
     fun photosOf(name: String, from: LocalDate?, nights: Int): List<String> =
         placePhotos[name]?.takeIf { it.isNotEmpty() } ?: photoFor(media, from, nights)
-    val stops = remember(trip.id) {
-        mutableStateListOf<PlanStop>().apply {
-            trip.stops.forEachIndexed { i, s ->
-                add(PlanStop(i, s.name, s.flag, s.at, s.nights, s.mode, s.id, s.flightNumber, s.fromAirport, s.toAirport,
-                    s.dayTrips.map { d -> PlanDayTrip(dayTripKey++, d.id, d.name, d.flag, d.at, d.day) }, s.viaAirports))
-            }
-        }
-    }
     fun legOf(l: Leg?, outbound: Boolean): PlanLeg? = l?.let {
         // The demo's flights name their airports in from and to; a server leg has them apart.
         val code = { s: String -> s.takeIf { l.id == null && l.mode == Mode.Flight && it.matches(IataCode) } }
         PlanLeg(outbound, l.id ?: trip.remoteId?.let { id -> Remote.legStopIds[id]?.let { if (outbound) it.first else it.second } },
             l.mode, l.flightNumber, l.fromAirport ?: code(l.from), l.toAirport ?: code(l.to), l.km, l.viaAirports, l.placeName, l.place)
     }
-    var outbound by remember(trip.id) { mutableStateOf(legOf(trip.outbound, true)) }
-    var back by remember(trip.id) { mutableStateOf(legOf(trip.back, false)) }
+    // The plan is read from the trip once; after that the memory holds it, also while the timeline shows.
+    if (!memory.ready) {
+        memory.ready = true
+        memory.nextKey.intValue = trip.stops.size
+        memory.stops = mutableStateListOf<PlanStop>().apply {
+            trip.stops.forEachIndexed { i, s ->
+                add(PlanStop(i, s.name, s.flag, s.at, s.nights, s.mode, s.id, s.flightNumber, s.fromAirport, s.toAirport,
+                    s.dayTrips.map { d -> PlanDayTrip(memory.dayTripKey.intValue++, d.id, d.name, d.flag, d.at, d.day) }, s.viaAirports))
+            }
+        }
+        memory.outbound.value = legOf(trip.outbound, true)
+        memory.back.value = legOf(trip.back, false)
+    }
+    var nextKey by memory.nextKey
+    fun newKey() = nextKey.also { nextKey += 1 }
+    var dayTripKey by memory.dayTripKey
+    // Stops already there when the planner opened stand still; only one added now slides open.
+    val bornKey = remember { nextKey }
+    val stops = memory.stops
+    var outbound by memory.outbound
+    var back by memory.back
     // The airports are read from the app's assets once, for the flight times and the flight sheet.
     val airports by produceState(FlightAirports.ready) { FlightAirports.load(context); value = true }
 
@@ -328,13 +345,13 @@ fun Planner(
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
             if (!live) return@onDispose
-            undo?.let { p -> p.job?.cancel(); PlannerLeaveScope.launch { runCatching { p.commit() } } }
+            undo?.let { p -> p.job?.cancel(); PlannerSync.run(p.commit) }
             nightJobs.values.forEach { it.cancel() }
-            nightSends.values.toList().forEach { send -> PlannerLeaveScope.launch { runCatching { send() } } }
+            nightSends.values.toList().forEach { send -> PlannerSync.run(send) }
             nightSends.clear()
         }
     }
-    fun save(block: suspend () -> Unit) { if (live) scope.launch { runCatching { block() }.onSuccess { saveError = null }.onFailure { saveError = Lang.text(R.string.summary_save_failed) } } }
+    fun save(block: suspend () -> Unit) { if (live) PlannerSync.run(block) { failed -> saveError = if (failed) Lang.text(R.string.summary_save_failed) else null } }
 
     /** A removal that waited for undo goes through now (a new removal, or a reorder that must name every stop the server still has). */
     suspend fun flushUndo() {
@@ -347,9 +364,9 @@ fun Planner(
         val p = Pending(name, restore, commit)
         undo = p
         p.job = scope.launch {
-            previous?.let { it.job?.cancel(); runCatching { it.commit() } }
+            previous?.let { it.job?.cancel(); if (live) PlannerSync.run(it.commit) }
             delay(7000)
-            if (live) runCatching { commit() }.onFailure { saveError = Lang.text(R.string.summary_save_failed) }
+            if (live) PlannerSync.run(commit) { failed -> if (failed) saveError = Lang.text(R.string.summary_save_failed) }
             if (undo === p) undo = null
         }
     }
@@ -498,7 +515,7 @@ fun Planner(
         day = day.plusDays(stop.nights.toLong())
         val to = day
         key(stop.key) {
-            val visible = remember { MutableTransitionState(stop.key < trip.stops.size).apply { targetState = true } }
+            val visible = remember { MutableTransitionState(stop.key < bornKey).apply { targetState = true } }
             val swipe = rememberSwipeRemove {
                 // Folded away by the swipe itself: gone from the list straight away, on the server after 7 s.
                 val at = stops.indexOf(stop)
@@ -599,7 +616,7 @@ fun Planner(
                                         nightJobs[key] = scope.launch {
                                             delay(600)
                                             nightSends.remove(key)
-                                            runCatching { send() }.onFailure { saveError = Lang.text(R.string.summary_save_failed) }
+                                            PlannerSync.run(send) { failed -> if (failed) saveError = Lang.text(R.string.summary_save_failed) }
                                         }
                                     }
                                 }
@@ -607,7 +624,9 @@ fun Planner(
                             onAddDayTrip = { place, d ->
                                 view.haptic(Haptic.Confirm)
                                 val id = java.util.UUID.randomUUID().toString()
-                                stop.dayTrips.add(PlanDayTrip(dayTripKey++, if (live) id else null, place.name, Remote.flag(place.countryCode), place.at, d))
+                                // In order of their days, as the server lists them.
+                                val at = stop.dayTrips.indexOfFirst { (it.day ?: LocalDate.MIN) > d }.let { if (it < 0) stop.dayTrips.size else it }
+                                stop.dayTrips.add(at, PlanDayTrip(dayTripKey++, if (live) id else null, place.name, Remote.flag(place.countryCode), place.at, d))
                                 val parent = stop.id
                                 if (parent != null) save { PlannerRemote.addDayTrip(trip, id, parent, place, d) }
                             },
@@ -617,6 +636,10 @@ fun Planner(
                                 offerUndo(dt.name, restore = { stop.dayTrips.add(at.coerceIn(0, stop.dayTrips.size), PlanDayTrip(dayTripKey++, dt.id, dt.name, dt.flag, dt.at, dt.day)) }) {
                                     dt.id?.let { Remote.deleteStop(trip, it) }
                                 }
+                            },
+                            onDayTripDay = { dt, d ->
+                                dt.day = d
+                                dt.id?.let { id -> save { PlannerRemote.setDayTripDay(trip, id, d) } }
                             },
                         )
                     }
@@ -635,13 +658,21 @@ fun Planner(
 
     // The undo pill floats at the bottom of the screen, above everything, the moment something is removed;
     // inside the list it could sit off screen and the stop was gone before anyone saw it.
-    if (undo != null) androidx.compose.ui.window.Popup(
-        alignment = Alignment.BottomCenter,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
-    ) { Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 96.dp)) { UndoPill(undo?.name, onUndo = {
+    // On the trip page it floats over the whole page, outside its scroll: just above the keyboard when that is up, low
+    // on the screen otherwise (TripPage). As a popup of the list it sat on the keyboard and high over the stops (Mark).
+    val onUndo = {
         undo?.let { p -> p.job?.cancel(); p.restore() }
         undo = null
-    }) } }
+    }
+    val pill: (@Composable () -> Unit)? = undo?.let { p -> { UndoPill(p.name, onUndo) } }
+    val host = LocalTripPage.current
+    if (host != null) androidx.compose.runtime.DisposableEffect(host, undo) {
+        host.float = pill
+        onDispose { if (host.float === pill) host.float = null }
+    } else if (pill != null) androidx.compose.ui.window.Popup(
+        alignment = Alignment.BottomCenter,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+    ) { Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 96.dp)) { pill() } }
     HapticOn(saveError, Haptic.Reject)
     if (saveError != null) Text(saveError ?: "", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.error), modifier = Modifier.padding(top = 12.dp, start = 4.dp))
     // The places your own route says you slept, offered back as stops.
@@ -791,9 +822,13 @@ private fun PlaceSheet(title: String, hint: String, trip: Trip, onPick: (Remote.
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(350); runCatching { focus.requestFocus() } }
+    // Once you type it stands full screen and stays so: sized to its places, it shrank back as they grew fewer and
+    // dropped off the top of the screen halfway through typing (Mark).
+    var grown by remember { mutableStateOf(false) }
+    if (query.isNotEmpty() && !grown) grown = true
     AppSheet(onDismiss = onDismiss) {
         val sheet = this
-        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().then(if (grown) Modifier.fillMaxHeight() else Modifier).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
             Text(title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface), modifier = Modifier.padding(bottom = 14.dp))
             SearchField(query, { query = it }, hint, Modifier.focusRequester(focus))
             val matches = placeMatches(trip, query, emptySet())
@@ -1067,12 +1102,22 @@ private fun StopCard(
     dayTripPhotos: (PlanDayTrip) -> List<String> = { photoFor(media, it.day, 0) },
     onFly: (() -> Unit)? = null,
     onNights: (Int) -> Unit, onAddDayTrip: (Remote.Place, LocalDate) -> Unit, onRemoveDayTrip: (PlanDayTrip) -> Unit,
+    /** A day trip moved to another day of the stay. */
+    onDayTripDay: (PlanDayTrip, LocalDate) -> Unit = { _, _ -> },
 ) {
     val cs = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     var adding by remember { mutableStateOf(false) }
+    // The day trip whose day is being picked: one at a time, and never beside the search for a new one.
+    var picking by remember { mutableStateOf<Int?>(null) }
+    // Folding the days away puts the day trips back in order of their days, as the server lists them; not while
+    // open, or the row would move from under the finger.
+    fun stopPicking() { picking = null; sortByDay(stop) }
+    var cardY by remember { mutableFloatStateOf(Float.NaN) }
+    val days = (0 until stop.nights.coerceAtLeast(1)).map { from.plusDays(it.toLong()) }
     Column(
         Modifier.fillMaxWidth()
+            .onGloballyPositioned { cardY = it.positionInWindow().y }
             .clip(RoundedCornerShape(26.dp))
             .background(lerp(cs.surfaceContainerLow, cs.secondaryContainer, lifted))
             .padding(12.dp),
@@ -1099,7 +1144,7 @@ private fun StopCard(
                 // Opens the place search for a day trip from here; the plus turns into a cross to close it again.
                 val turn by animateFloatAsState(if (adding) 45f else 0f, motion.fastSpatialSpec(), label = "turn")
                 Row(
-                    Modifier.padding(top = 4.dp).clip(CircleShape).squish { adding = !adding }.padding(horizontal = 10.dp, vertical = 6.dp),
+                    Modifier.padding(top = 4.dp).clip(CircleShape).squish { adding = !adding; if (adding && picking != null) stopPicking() }.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     LineIcon(Glyphs.plus, cs.primary, size = 15.dp, stroke = 2.4f, modifier = Modifier.graphicsLayer { rotationZ = turn })
@@ -1112,13 +1157,21 @@ private fun StopCard(
             key(dt.key) {
                 val shown = remember { MutableTransitionState(false).apply { targetState = true } }
                 AnimatedVisibility(shown, enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()), exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
-                    DayTripRow(dt, dayTripPhotos(dt), color, dark, onRemove = { shown.targetState = false })
+                    DayTripRow(
+                        dt, dayTripPhotos(dt), color, dark, days = days, open = picking == dt.key,
+                        onToggle = { if (picking == dt.key) stopPicking() else { picking = dt.key; adding = false } },
+                        onDay = { d -> onDayTripDay(dt, d) },
+                        onRemove = { if (picking == dt.key) picking = null; shown.targetState = false },
+                    )
                 }
                 if (shown.isIdle && !shown.currentState) LaunchedEffect(Unit) { onRemoveDayTrip(dt) }
             }
         }
         AnimatedVisibility(adding, enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()), exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
-            DayTripPanel(trip, stop.name, from, stop.nights, taken = stop.dayTrips.map { it.name }.toSet() + stop.name, onPick = { place, d -> onAddDayTrip(place, d); adding = false }, onClose = { adding = false })
+            DayTripPanel(
+                trip, stop.name, from, stop.nights, taken = stop.dayTrips.map { it.name }.toSet() + stop.name, cardTop = { cardY.takeIf { !it.isNaN() } },
+                onPick = { place, d -> onAddDayTrip(place, d); adding = false }, onClose = { adding = false },
+            )
         }
     }
 }
@@ -1140,54 +1193,99 @@ private fun Thumb(photo: List<String>, flag: String, color: Color, dark: Boolean
     }
 }
 
+/** The day trips of a stop in order of their days (a picked day can move one). */
+private fun sortByDay(stop: PlanStop) {
+    val sorted = stop.dayTrips.sortedBy { it.day ?: LocalDate.MIN }
+    if (sorted != stop.dayTrips.toList()) { stop.dayTrips.clear(); stop.dayTrips.addAll(sorted) }
+}
+
 @Composable
-private fun DayTripRow(dt: PlanDayTrip, photo: List<String>, color: Color, dark: Boolean, onRemove: () -> Unit) {
+private fun DayTripRow(
+    dt: PlanDayTrip, photo: List<String>, color: Color, dark: Boolean,
+    /** The days of the stay it can move to; a stay of one day has nothing to pick. */
+    days: List<LocalDate>, open: Boolean, onToggle: () -> Unit, onDay: (LocalDate) -> Unit, onRemove: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
-    Row(
-        Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainer).padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Thumb(photo, dt.flag, color, dark, Modifier.size(40.dp), RoundedCornerShape(12.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(dt.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurface))
-            Text(stringResource(R.string.planner_day_trip) + (dt.day?.let { " · ${day(it)}" } ?: ""), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.5.sp, color = cs.onSurfaceVariant))
+    val motion = MaterialTheme.motionScheme
+    val canPick = days.size > 1
+    Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainer)) {
+        Row(
+            Modifier.fillMaxWidth().then(if (canPick) Modifier.clickable(onClick = onToggle) else Modifier).padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Thumb(photo, dt.flag, color, dark, Modifier.size(40.dp), RoundedCornerShape(12.dp))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(dt.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurface))
+                Text(stringResource(R.string.planner_day_trip) + (dt.day?.let { " · ${day(it)}" } ?: ""), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.5.sp, color = cs.onSurfaceVariant))
+            }
+            // A day trip keeps a cross, as on the web: the rows are small, and a swipe on something this size is fiddly.
+            Box(Modifier.size(36.dp).clip(CircleShape).background(cs.surfaceContainerHighest).squish(onRemove), contentAlignment = Alignment.Center) {
+                LineIcon(listOf(P("M6 6l12 12"), P("M18 6 6 18")), cs.onSurfaceVariant, size = 15.dp, stroke = 2.2f)
+            }
         }
-        // A day trip keeps a cross, as on the web: the rows are small, and a swipe on something this size is fiddly.
-        Box(Modifier.size(36.dp).clip(CircleShape).background(cs.surfaceContainerHighest).squish(onRemove), contentAlignment = Alignment.Center) {
-            LineIcon(listOf(P("M6 6l12 12"), P("M18 6 6 18")), cs.onSurfaceVariant, size = 15.dp, stroke = 2.2f)
+        // A tap on the row opens the days of the stay to move it to, a second tap folds them away (Mark): a day trip
+        // added while the stop still had no nights no longer has to be removed and added again.
+        AnimatedVisibility(open && canPick, enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()), exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
+            Box(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp)) { DayChips(days, dt.day, edge = 6.dp, tight = true, onPick = onDay) }
+        }
+    }
+}
+
+/**
+ * "Welke dag?" and the days of the stay as chips, the chosen one ticked. The row reaches out to [edge] on both sides, so a
+ * day that scrolls past is cut by the card and not short of it, and it opens on the chosen day.
+ */
+@Composable
+private fun DayChips(days: List<LocalDate>, chosen: LocalDate?, edge: androidx.compose.ui.unit.Dp, tight: Boolean = false, onPick: (LocalDate) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    val scroll = rememberScrollState()
+    val chipX = remember { HashMap<LocalDate, Int>() }
+    LaunchedEffect(Unit) {
+        // The chosen day in sight from the start, with a bit of the day before it.
+        val x = chosen?.let { chipX[it] } ?: return@LaunchedEffect
+        scroll.scrollTo((x - scroll.viewportSize / 3).coerceAtLeast(0))
+    }
+    Column {
+        Text(
+            stringResource(R.string.planner_which_day), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onSurfaceVariant),
+            modifier = Modifier.padding(start = if (tight) 6.dp else 4.dp, top = if (tight) 2.dp else 12.dp, bottom = 6.dp),
+        )
+        Row(Modifier.bleedSides(edge).horizontalScroll(scroll).padding(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            days.forEach { d ->
+                val on = d == chosen
+                val bg by animateColorAsState(if (on) cs.secondaryContainer else cs.surfaceContainerHighest, MaterialTheme.motionScheme.fastEffectsSpec(), label = "day")
+                Row(
+                    Modifier.onPlaced { chipX[d] = it.positionInParent().x.toInt() }
+                        .height(34.dp).clip(CircleShape).background(bg).squish { if (!on) { haptics(Haptic.Tick); onPick(d) } }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedVisibility(on) { LineIcon(Glyphs.check, cs.onSecondaryContainer, size = 15.dp, stroke = 2.4f, modifier = Modifier.padding(end = 5.dp)) }
+                    Text(day(d), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.sp, color = if (on) cs.onSecondaryContainer else cs.onSurface))
+                }
+            }
         }
     }
 }
 
 /** Where the day trip went, searched like a new stop, and on which day of the stay. */
 @Composable
-private fun DayTripPanel(trip: Trip, parent: String, from: LocalDate, nights: Int, taken: Set<String>, onPick: (Remote.Place, LocalDate) -> Unit, onClose: () -> Unit) {
+private fun DayTripPanel(
+    trip: Trip, parent: String, from: LocalDate, nights: Int, taken: Set<String>,
+    /** Where the stop's card starts on screen, so the field can bring the stop's own row along to the top. */
+    cardTop: () -> Float?,
+    onPick: (Remote.Place, LocalDate) -> Unit, onClose: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
     val days = (0 until nights.coerceAtLeast(1)).map { from.plusDays(it.toLong()) }
     var chosen by remember { mutableStateOf(days.first()) }
-    val haptics = rememberHaptics()
     val matches = placeMatches(trip, query, taken)
     val focus = remember { FocusRequester() }
-    val above = rememberAboveKeyboard()
     LaunchedEffect(Unit) { delay(320); runCatching { focus.requestFocus() } }
-    LaunchedEffect(matches.size, query.isNotEmpty(), above.keyboard) { delay(150); above.show() }
-    Column(Modifier.padding(top = 10.dp).fillMaxWidth().then(above.modifier)) {
-        SearchField(query, { query = it }, stringResource(R.string.planner_day_trip_where, parent), Modifier.focusRequester(focus))
-        if (days.size > 1) {
-            Text(stringResource(R.string.planner_which_day), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp))
-            // Out to the card's edges, so a day that scrolls past is cut by the card and not short of it.
-            Row(Modifier.bleedSides(12.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                days.forEach { d ->
-                    val on = d == chosen
-                    val bg by animateColorAsState(if (on) cs.secondaryContainer else cs.surfaceContainerHighest, MaterialTheme.motionScheme.fastEffectsSpec(), label = "day")
-                    Row(Modifier.height(34.dp).clip(CircleShape).background(bg).squish { if (!on) haptics(Haptic.Tick); chosen = d }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedVisibility(on) { LineIcon(Glyphs.check, cs.onSecondaryContainer, size = 15.dp, stroke = 2.4f, modifier = Modifier.padding(end = 5.dp)) }
-                        Text(day(d), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.sp, color = if (on) cs.onSecondaryContainer else cs.onSurface))
-                    }
-                }
-            }
-        }
+    Column(Modifier.padding(top = 10.dp).fillMaxWidth()) {
+        SearchField(query, { query = it }, stringResource(R.string.planner_day_trip_where, parent), Modifier.focusRequester(focus), place = Modifier.underTopBar(cardTop))
+        if (days.size > 1) DayChips(days, chosen, edge = 12.dp) { chosen = it }
         PlaceList(matches, trip) { onPick(it, chosen) }
         if (query.isBlank()) Text(
             stringResource(R.string.common_cancel), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.primary),
@@ -1206,6 +1304,10 @@ private fun Stepper(nights: Int, onChange: (Int) -> Unit) {
     val motion = MaterialTheme.motionScheme
     val haptics = rememberHaptics()
     fun step(by: Int) { haptics(if (nights + by in NightsRange) Haptic.Step else Haptic.Reject); onChange(by) }
+    // A livelier tone than the page's light tint, so it stands off the beige card: that tint melted into it (Mark).
+    // More colour, never a darker grey.
+    val dark = cs.background.luminance() < 0.5f
+    val (fill, ink) = remember(cs.primaryContainer, dark) { Vibe.strong(cs.primaryContainer, dark) }
     // A connected button group, as Material 3 Expressive and the trip page's top buttons do it: minus, the
     // count and plus as three pieces, round on the outside and tight where they meet. A pressed button turns
     // round, and back when let go.
@@ -1216,13 +1318,13 @@ private fun Stepper(nights: Int, onChange: (Int) -> Unit) {
         val shape = if (left) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = inner, bottomEnd = inner)
         else RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = 20.dp, bottomEnd = 20.dp)
         Box(
-            Modifier.size(width = 40.dp, height = 40.dp).clip(shape).background(cs.button).clickable(source, ripple(), onClick = onClick),
+            Modifier.size(width = 40.dp, height = 40.dp).clip(shape).background(fill).clickable(source, ripple(), onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { LineIcon(glyph, cs.onButton, size = 16.dp, stroke = 2.4f) }
+        ) { LineIcon(glyph, ink, size = 16.dp, stroke = 2.4f) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         Side(true, Glyphs.minus) { step(-1) }
-        Box(Modifier.height(40.dp).width(54.dp).clip(RoundedCornerShape(6.dp)).background(cs.button), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(40.dp).width(54.dp).clip(RoundedCornerShape(6.dp)).background(fill), contentAlignment = Alignment.Center) {
             AnimatedContent(
                 nights,
                 transitionSpec = {
@@ -1233,8 +1335,8 @@ private fun Stepper(nights: Int, onChange: (Int) -> Unit) {
                 label = "nights",
             ) { n ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$n", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 16.sp, lineHeight = 17.sp, color = cs.onButton))
-                    Text(if (n == 1) stringResource(R.string.planner_night) else stringResource(R.string.planner_nights), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 10.sp, lineHeight = 11.sp, color = cs.onButton.copy(alpha = 0.78f)))
+                    Text("$n", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 16.sp, lineHeight = 17.sp, color = ink))
+                    Text(if (n == 1) stringResource(R.string.planner_night) else stringResource(R.string.planner_nights), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 10.sp, lineHeight = 11.sp, color = ink.copy(alpha = 0.78f)))
                 }
             }
         }
@@ -1256,10 +1358,14 @@ private fun placeMatches(trip: Trip, query: String, taken: Set<String>): List<Re
 }
 
 @Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+private fun SearchField(
+    query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier,
+    /** How it keeps clear of the keyboard: with room for the first places under it, or [underTopBar]. */
+    place: Modifier = Modifier.clearOfKeyboard(room = 150.dp),
+) {
     val cs = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clearOfKeyboard(room = 150.dp).height(52.dp).clip(CircleShape).background(cs.surfaceContainerHighest).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().then(place).height(52.dp).clip(CircleShape).background(cs.surfaceContainerHighest).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LineIcon(Glyphs.search, cs.onSurfaceVariant, size = 20.dp)
@@ -1309,12 +1415,14 @@ private fun AddStop(trip: Trip, taken: Set<String>, onPickOnMap: (((Remote.Place
     val cs = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
     val matches = placeMatches(trip, query, taken)
-    // The card scrolls itself into view above the keyboard as places come in.
-    val above = rememberAboveKeyboard()
-    LaunchedEffect(matches.size, query.isNotEmpty(), above.keyboard) { if (query.isNotEmpty() || above.keyboard) { delay(120); above.show() } }
-    Column(Modifier.padding(top = 20.dp).fillMaxWidth().then(above.modifier).clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(14.dp)) {
+    // Once the keyboard is up the card stands just under the top bar, the places under it (see underTopBar).
+    var cardY by remember { mutableFloatStateOf(Float.NaN) }
+    Column(Modifier.padding(top = 20.dp).fillMaxWidth().onGloballyPositioned { cardY = it.positionInWindow().y }.clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(14.dp)) {
         Text(stringResource(R.string.planner_new_stop), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp, color = cs.onSurface), modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
-        SearchField(query, { query = it }, if (trip.remoteId != null) stringResource(R.string.planner_search_hanoi) else stringResource(R.string.planner_search_mestia))
+        SearchField(
+            query, { query = it }, if (trip.remoteId != null) stringResource(R.string.planner_search_hanoi) else stringResource(R.string.planner_search_mestia),
+            place = Modifier.underTopBar { cardY.takeIf { !it.isNaN() } },
+        )
         PlaceList(matches, trip) { onAdd(it); query = "" }
         // Or tap its place on a map, as the web's planner lets you tap its map.
         if (onPickOnMap != null && query.isBlank()) Row(
@@ -1823,22 +1931,75 @@ private fun Modifier.bleedSides(by: androidx.compose.ui.unit.Dp): Modifier = lay
 }
 
 /**
- * Brings something into view above the keyboard. The page scrolls under the keyboard rather than above it,
- * so "in view" alone could leave it behind the keys: the request reaches the keyboard's height further down.
+ * A search with places under it: once the keyboard is up, the page scrolls the field's card to just under the trip's
+ * top bar, so the places have all the room down to the keyboard (Mark, the photo with 8 nachten). It moves only then,
+ * never as places come and go while typing: asking for the whole card in view with every new list made the page jump
+ * up and down, and a list taller than the room left the field above the screen. A card whose field sits far down (day
+ * trips above it) brings the field itself to the top instead. Outside the trip page it keeps room for places under it.
  */
-private class AboveKeyboard(val modifier: Modifier, val keyboard: Boolean, val show: suspend () -> Unit)
-
 @Composable
-private fun rememberAboveKeyboard(): AboveKeyboard {
+private fun Modifier.underTopBar(cardTop: () -> Float?): Modifier {
+    val host = LocalTripPage.current ?: return clearOfKeyboard(room = 150.dp)
     val density = LocalDensity.current
-    val ime = WindowInsets.ime.getBottom(density)
-    val into = remember { BringIntoViewRequester() }
-    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val imeNow = androidx.compose.runtime.rememberUpdatedState(ime)
-    return AboveKeyboard(
-        Modifier.bringIntoViewRequester(into).onSizeChanged { size = it },
-        keyboard = ime > 0,
-    ) { into.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height + imeNow.value.toFloat())) }
+    val keyboard = WindowInsets.ime.getBottom(density)
+    val clock = WindowInsets.statusBars.getTop(density)
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    var focused by remember { mutableStateOf(false) }
+    var fieldY by remember { mutableFloatStateOf(Float.NaN) }
+    LaunchedEffect(focused, keyboard) {
+        if (!focused || keyboard == 0) return@LaunchedEffect
+        // Waits for the keyboard to stand still: every frame of its animation starts this again.
+        delay(120)
+        if (fieldY.isNaN()) return@LaunchedEffect
+        // The trip's top bar is 72 dp under the clock (TripPage); a little air under it.
+        val top = clock + with(density) { 80.dp.toPx() }
+        val card = cardTop()
+        val anchor = if (card != null && fieldY - card in 0f..with(density) { 150.dp.toPx() }) card else fieldY
+        val by = anchor - top
+        if (kotlin.math.abs(by) > with(density) { 4.dp.toPx() }) host.scroll.animateScrollBy(by, spec)
+    }
+    return onGloballyPositioned { fieldY = it.positionInWindow().y }.onFocusChanged { focused = it.hasFocus }
+}
+
+/**
+ * What the trip page lends its planner: its scroll, so a search can stand just under the top bar, and a place over the
+ * whole page, outside the scroll, for the undo pill (TripPage).
+ */
+class TripPageHost(val scroll: androidx.compose.foundation.ScrollState) {
+    var float by mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
+val LocalTripPage = androidx.compose.runtime.staticCompositionLocalOf<TripPageHost?> { null }
+
+/**
+ * The plan as the planner holds it, kept by the trip page while the timeline shows: switching tabs built the planner
+ * again from the trip as it was first read, so the last change looked lost until the trip was opened again (Mark).
+ */
+class PlannerMemory {
+    internal var ready = false
+    internal var stops = mutableStateListOf<PlanStop>()
+    internal val outbound = mutableStateOf<PlanLeg?>(null)
+    internal val back = mutableStateOf<PlanLeg?>(null)
+    internal val nextKey = mutableIntStateOf(0)
+    internal val dayTripKey = mutableIntStateOf(0)
+}
+
+/**
+ * The planner's writes to the server. They run outside the planner, so leaving it for the timeline no longer cuts one
+ * off; each time the last of them has landed, [settled] counts up and the trip page reads the trip again, so the
+ * timeline shows the change (Mark).
+ */
+object PlannerSync {
+    private val running = HashSet<Job>()
+    var settled by mutableIntStateOf(0)
+        private set
+    /** Sends [block] now; [after] hears whether it failed. */
+    fun run(block: suspend () -> Unit, after: (failed: Boolean) -> Unit = {}) {
+        val job = PlannerLeaveScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { after(runCatching { block() }.isFailure) }
+        running += job
+        job.invokeOnCompletion { running -= job; if (running.isEmpty()) settled++ }
+        job.start()
+    }
 }
 
 /** Writes the planner still owed when it was left (see the DisposableEffect in the planner). */

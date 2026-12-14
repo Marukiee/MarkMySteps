@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -118,13 +119,21 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     // A trip you follow (FollowStore): read only, from its link's own server; no editing, settings, people or tracking.
     val following = FollowIds.isFollow(base.id)
     // A trip from the server brings its stops and photos in only when it is opened.
-    val trip by androidx.compose.runtime.produceState(base, base.id, Data.version) {
+    // Read again once the route planner's writes have landed, so the timeline shows the change (PlannerSync); and
+    // which reload of the whole app it was read for, so the planner starts over only after one of those.
+    var readFor by remember { mutableIntStateOf(-1) }
+    val trip by androidx.compose.runtime.produceState(base, base.id, Data.version, PlannerSync.settled) {
+        val version = Data.version
         if (base.remoteId != null) runCatching { Remote.stops(base) }
             .onFailure { android.util.Log.w("MmsStops", "stops of ${base.remoteId} not loaded", it) }
             .getOrNull()?.let { (stops, legs) ->
             value = base.copy(stops = stops, outbound = legs.first, back = legs.second)
+            readFor = version
         }
     }
+    // The planner's plan, kept while the timeline shows (Planner.kt). Built again only when the trip was read anew for
+    // a reload of the app, never after the planner's own writes, so what you did stays as you left it.
+    val plannerMemory = remember(base.id, if (base.remoteId == null) 0 else readFor) { PlannerMemory() }
     // The id of the photo open in the viewer: the tapped photo itself, never a position in a list.
     var viewing by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     // A photo or a group tapped on the map: just those photos, paged through over the map; closing leaves the
@@ -177,6 +186,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
         if (following) FollowStore.markSeen(key, list.size, list.maxOfOrNull { it.at }?.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).toString() })
     }
     val scroll = rememberScrollState()
+    val host = remember(scroll) { TripPageHost(scroll) }
     val density = LocalDensity.current
     // Once the map has scrolled away, a bar with the trip's name takes its place under the buttons.
     val collapsed = scroll.value > with(density) { (mapH - 90.dp).toPx() }
@@ -419,13 +429,14 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                                     }
                                 } },
                                 talk = talk, onComments = { m -> viewingComments = true; viewing = m.id }, marks = marks,
-                            ) else if (following) FollowPlan(trip) else androidx.compose.runtime.key(trip.stops.size) {
-                                Planner(
+                            ) else if (following) FollowPlan(trip) else androidx.compose.runtime.key(plannerMemory) {
+                                androidx.compose.runtime.CompositionLocalProvider(LocalTripPage provides host) { Planner(
                                     trip, dark, media = media,
                                     // A tapped stop: up to the map, which flies there.
                                     onFlyTo = { at -> scope.launch { scroll.animateScrollTo(0); cameraInline?.flyTo(at, 10.0) } },
                                     onPickOnMap = if (trip.remoteId != null) ({ picked -> pickFor = picked }) else null,
-                                )
+                                    memory = plannerMemory,
+                                ) }
                             }
                         }
                     }
@@ -485,6 +496,21 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 }
             }
         }
+        // The route planner's undo pill, over the whole page: low on the screen, or just above the keyboard while it is
+        // up (Planner.kt). Clear of the navigation bar when that stays over the page ("Altijd").
+        val float = host.float
+        val lastFloat = remember { androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null) }
+        if (float != null) lastFloat.value = float
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        val keysUp = WindowInsets.isImeVisible
+        androidx.compose.animation.AnimatedVisibility(
+            float != null,
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .padding(horizontal = 16.dp).padding(bottom = if (keysUp) 12.dp else if (AppPrefs.navBarAlways) 96.dp else 16.dp),
+            enter = androidx.compose.animation.fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 },
+            exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 },
+        ) { lastFloat.value?.invoke() }
         // Back to the top once the map has scrolled away, as on the web; arriving there shows the whole trip again.
         // It steps aside while typing and at the very end, where it would sit on the search results and their buttons.
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -746,7 +772,12 @@ private fun Facts(
     /** A tap on a figure, by its label. */
     onFact: ((label: String) -> Unit)? = null,
 ) {
-    val items = chosenFacts(trip, photos, stopsKnown) ?: factsOf(trip, photos, stopsKnown)
+    val fresh = chosenFacts(trip, photos, stopsKnown) ?: factsOf(trip, photos, stopsKnown)
+    // Until the page's own stops and photos are in, the row this trip showed last time stands, so it opens with all
+    // its figures at once and never gets a fourth a moment later (Mark).
+    val loading = !stopsKnown || (trip.remoteId != null && photos == null)
+    val items = if (loading) FactsMemory.row(trip.id)?.takeIf { it.size >= fresh.size } ?: fresh else fresh
+    androidx.compose.runtime.LaunchedEffect(trip.id, loading, fresh) { if (!loading) FactsMemory.keepRow(trip.id, fresh) }
     // What this page counted, kept for the next time it opens, so its figures stand right from the first frame.
     androidx.compose.runtime.LaunchedEffect(trip.id, stopsKnown, trip.stops, photos) {
         if (stopsKnown && trip.remoteId != null) FactsMemory.keep(trip.id, stops = TripFigures.stopPlaceCount(trip.stops))
@@ -859,6 +890,21 @@ object FactsMemory {
     // kept before that is not shown for a moment and then corrected.
     fun stops(id: String): Int? = get("$id.places")
     fun photos(id: String): Int? = get("$id.photos")
+    private val rows = HashMap<String, String>()
+    /** The figures (value, label) this trip showed last time, in the language the app speaks now. */
+    fun row(id: String): List<Pair<String?, String>>? {
+        val raw = rows[id] ?: prefs?.getString("$id.row", null)?.also { rows[id] = it } ?: return null
+        if (raw.substringBefore('\u001D') != Lang.current) return null
+        val body = raw.substringAfter('\u001D').takeIf { it.isNotEmpty() } ?: return null
+        return body.split('\u001E').map { e -> e.substringBefore('\u001F').ifEmpty { null } to e.substringAfter('\u001F') }
+    }
+    fun keepRow(id: String, row: List<Pair<String?, String>>) {
+        if (row.isEmpty()) return
+        val raw = Lang.current + '\u001D' + row.joinToString("\u001E") { (v, l) -> (v ?: "") + '\u001F' + l }
+        if (rows[id] == raw) return
+        rows[id] = raw
+        prefs?.edit()?.putString("$id.row", raw)?.apply()
+    }
     fun keep(id: String, stops: Int? = null, photos: Int? = null) {
         val e = prefs?.edit() ?: return
         stops?.let { if (cache["$id.places"] != it) { cache["$id.places"] = it; e.putInt("$id.places", it) } }

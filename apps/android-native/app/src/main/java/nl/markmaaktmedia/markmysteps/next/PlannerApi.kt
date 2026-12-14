@@ -46,6 +46,11 @@ object PlannerRemote {
     fun cleanCode(code: String?): String? = code?.trim()?.uppercase()?.takeIf { it.matches(Regex("[A-Z]{3,4}")) }
     fun cleanNumber(number: String?): String? = number?.trim()?.uppercase()?.replace(" ", "")?.take(16)?.takeIf { it.isNotEmpty() }
 
+    /** A day trip moved to another day of its stay; the server puts it back in order of the days. */
+    suspend fun setDayTripDay(trip: Trip, id: String, day: java.time.LocalDate) {
+        Api.send("PATCH", "/api/trips/${trip.remoteId}/stops/$id", JSONObject().put("dayTripDate", day.toString()))
+    }
+
     /** An excursion from [parentId] and back the same day: no nights, and never a leg of the route. */
     suspend fun addDayTrip(trip: Trip, id: String, parentId: String, place: Remote.Place, day: java.time.LocalDate) {
         Api.send("POST", "/api/trips/${trip.remoteId}/stops", JSONObject().apply {
