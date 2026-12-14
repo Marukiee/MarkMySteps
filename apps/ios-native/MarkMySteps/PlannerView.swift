@@ -93,9 +93,18 @@ struct PlanState {
 final class PlanSaver {
     private var nightTasks: [Int: Task<Void, Never>] = [:]
     private var deleteTask: Task<Void, Never>?
+    /// Writes on their way to the server. The trip page reads the trip again once the last has landed, so the timeline
+    /// and map show the change; reading sooner could come back stale.
+    private(set) var running = 0
+    var onSettled: (() -> Void)?
 
     func run(_ plan: Binding<PlanState>, _ work: @escaping () async throws -> Void) {
+        running += 1
         Task {
+            defer {
+                running -= 1
+                if running == 0 { onSettled?() }
+            }
             // The error line slides in and out with the rows around it instead of popping.
             do {
                 try await work()
@@ -187,10 +196,12 @@ final class PlanSaver {
 struct PlannerRows: View {
     let trip: Trip
     @Binding var plan: PlanState
-    /// Called when the add-a-stop field gets the keyboard, so the page can lift it into view.
+    /// Called when the add-a-stop field gets the keyboard, so the page can stand its card under the top bar, once.
     var onFocusAdd: () -> Void = {}
+    /// Called when the add-a-stop field lets the keyboard go.
+    var onBlurAdd: () -> Void = {}
     var saver: PlanSaver
-    /// Brings a row into view above the keyboard, by its id.
+    /// Stands a row under the top bar once the keyboard is up, by its id; asked for once per opening, never as places change.
     var onReveal: (String) -> Void = { _ in }
     /// The trip's photos, when the page already has them; otherwise the planner fetches them itself for the
     /// stop thumbnails.
@@ -199,6 +210,8 @@ struct PlannerRows: View {
     @Environment(Store.self) private var store
     /// The stop whose day trip panel is open.
     @State private var dayTripFor: Int?
+    /// Per stop, the day trip whose day is being picked: one at a time, and never beside the search for a new one.
+    @State private var picking: [Int: Int] = [:]
     @State private var loadedMedia: [Media]?
     /// The photos of each place by name, chosen as the Plaatsen row does (a cover first, then taken nearest the
     /// place), computed once per trip and not per row.
@@ -337,15 +350,29 @@ struct PlannerRows: View {
                 color: color,
                 editable: trip.remoteId == nil || saves,
                 dayTripOpen: dayTripFor == stop.id,
+                days: stayDays(index),
+                picking: picking[stop.id],
                 onFlight: { openStopFlight(stop.id) },
                 onDayTrip: {
-                    withAnimation(.calm) { dayTripFor = dayTripFor == stop.id ? nil : stop.id }
+                    withAnimation(.calm) {
+                        dayTripFor = dayTripFor == stop.id ? nil : stop.id
+                        if dayTripFor == stop.id { stopPicking(stop.id) }
+                    }
+                    // Once, as the keyboard comes up: places coming and going never move the page again.
                     if dayTripFor == stop.id { onReveal("stop\(stop.id)") }
                 },
-                onRemoveDayTrip: { dt in removeDayTrip(stop.id, dt) },
+                onPickDayTrip: { dt in
+                    if picking[stop.id] == dt.id { withAnimation(.calm) { stopPicking(stop.id) } } else {
+                        withAnimation(.calm) { picking[stop.id] = dt.id; dayTripFor = nil }
+                    }
+                },
+                onDayTripDay: { dt, day in setDayTripDay(stop.id, dt, day) },
+                onRemoveDayTrip: { dt in
+                    if picking[stop.id] == dt.id { picking[stop.id] = nil }
+                    removeDayTrip(stop.id, dt)
+                },
                 panel: {
-                    DayTripPanel(trip: trip, parent: stop.name, days: stayDays(index), taken: Set(stop.dayTrips.map(\.trip.name)),
-                                 onResults: { onReveal("stop\(stop.id)") }) { place, day in
+                    DayTripPanel(trip: trip, parent: stop.name, days: stayDays(index), taken: Set(stop.dayTrips.map(\.trip.name))) { place, day in
                         addDayTrip(stop.id, place, day)
                     } onClose: {
                         withAnimation(.calm) { dayTripFor = nil }
@@ -386,7 +413,7 @@ struct PlannerRows: View {
         }
 
         if !trip.isFollowed {
-            AddStopCard(trip: trip, plan: $plan, saves: saves, saver: saver, onFocus: onFocusAdd)
+            AddStopCard(trip: trip, plan: $plan, saves: saves, saver: saver, onFocus: onFocusAdd, onBlur: onBlurAdd)
                 .plainRow(top: 20)
                 .id("add")
         }
@@ -427,6 +454,27 @@ struct PlannerRows: View {
         }
         if let id, let parent = plan.stops[i].serverId {
             saver.run($plan) { try await PlannerRemote.addDayTrip(trip, id: id, parentId: parent, place: place, day: day) }
+        }
+    }
+
+    /// Folds the days away and puts the stop's day trips back in order of their days, as the server lists them; not
+    /// while open, or the row would move from under the finger.
+    private func stopPicking(_ key: Int) {
+        picking[key] = nil
+        guard let i = plan.stops.firstIndex(where: { $0.id == key }) else { return }
+        let sorted = plan.stops[i].dayTrips.enumerated()
+            .sorted { ($0.element.trip.day ?? .distantPast, $0.offset) < ($1.element.trip.day ?? .distantPast, $1.offset) }
+            .map(\.element)
+        if sorted != plan.stops[i].dayTrips { plan.stops[i].dayTrips = sorted }
+    }
+
+    /// A day trip moved to another day of its stay; saved only for a trip that saves and a day trip the server knows.
+    private func setDayTripDay(_ key: Int, _ dt: PlanDayTrip, _ day: Date) {
+        guard !trip.isFollowed, let i = plan.stops.firstIndex(where: { $0.id == key }),
+              let j = plan.stops[i].dayTrips.firstIndex(where: { $0.id == dt.id }) else { return }
+        plan.stops[i].dayTrips[j].trip.day = day
+        if saves, let id = plan.stops[i].dayTrips[j].trip.serverId {
+            saver.run($plan) { try await PlannerRemote.setDayTripDay(trip, id: id, day: day) }
         }
     }
 
@@ -683,8 +731,14 @@ private struct StopRow<Panel: View>: View {
     let color: Color
     let editable: Bool
     let dayTripOpen: Bool
+    /// The days of the stay a day trip can move to.
+    var days: [Date] = []
+    /// The day trip whose days are open, if any.
+    var picking: Int?
     let onFlight: () -> Void
     let onDayTrip: () -> Void
+    var onPickDayTrip: (PlanDayTrip) -> Void = { _ in }
+    var onDayTripDay: (PlanDayTrip, Date) -> Void = { _, _ in }
     let onRemoveDayTrip: (PlanDayTrip) -> Void
     @ViewBuilder let panel: () -> Panel
 
@@ -753,7 +807,8 @@ private struct StopRow<Panel: View>: View {
                 }
                 .animation(.calm, value: editMode?.wrappedValue.isEditing == true)
                 ForEach(stop.dayTrips) { dt in
-                    DayTripRow(dt: dt, photo: dayTripPhotos[dt.trip.name] ?? [], editable: editable) { onRemoveDayTrip(dt) }
+                    DayTripRow(dt: dt, photo: dayTripPhotos[dt.trip.name] ?? [], editable: editable, days: days, open: picking == dt.id,
+                               onToggle: { onPickDayTrip(dt) }, onDay: { onDayTripDay(dt, $0) }) { onRemoveDayTrip(dt) }
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if dayTripOpen {
@@ -783,6 +838,7 @@ private struct StopRow<Panel: View>: View {
             .background(Brand.raised, in: .rect(cornerRadius: 22))
             .animation(.calm, value: stop.dayTrips.map(\.id))
             .animation(.calm, value: dayTripOpen)
+            .animation(.calm, value: picking)
             if lineBelow {
                 Rectangle().fill(color.opacity(0.35)).frame(width: 2, height: 14).padding(.leading, 33)
             }
@@ -876,6 +932,7 @@ private struct NightsStepper: View {
     let place: String
     var enabled = true
     let onStep: (Int) -> Void
+    @Environment(\.buttonPair) private var buttonPair
 
     private func step(_ by: Int) {
         guard (0...60).contains(nights + by) else { Haptic.reject(); return }
@@ -884,27 +941,29 @@ private struct NightsStepper: View {
     }
 
     var body: some View {
+        // A livelier tone of the page's tint, so it stands off the beige card: the light tint melted into it (Mark).
+        let strong = Vibe.strong(buttonPair.tint)
         HStack(spacing: 2) {
             // Someone who only looks (a guest) sees the count alone: no buttons that do nothing.
             if enabled {
                 Button { step(-1) } label: { Image(systemName: "minus") }
-                    .buttonStyle(StepSide(leading: true))
+                    .buttonStyle(StepSide(leading: true, fill: strong.tint, ink: strong.ink))
             }
             VStack(spacing: 0) {
                 Text("\(nights)")
                     .font(.outfit(16, 700))
-                    .foregroundStyle(Brand.ink)
+                    .foregroundStyle(strong.ink)
                     .contentTransition(.numericText(value: Double(nights)))
                 Text(nights == 1 ? "nacht" : "nachten")
                     .font(.inter(10, 500))
-                    .foregroundStyle(Brand.inkSoft)
+                    .foregroundStyle(strong.ink.opacity(0.85))
                     .contentTransition(.interpolate)
             }
             .frame(width: 52, height: 40)
-            .background(Brand.sunken, in: .rect(cornerRadius: enabled ? 6 : 20, style: .continuous))
+            .background(strong.tint, in: .rect(cornerRadius: enabled ? 6 : 20, style: .continuous))
             if enabled {
                 Button { step(1) } label: { Image(systemName: "plus") }
-                    .buttonStyle(StepSide(leading: false))
+                    .buttonStyle(StepSide(leading: false, fill: strong.tint, ink: strong.ink))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -924,6 +983,8 @@ private struct NightsStepper: View {
 /// One side of the nights stepper: round outside, its inner corners rounding fully while pressed.
 private struct StepSide: ButtonStyle {
     let leading: Bool
+    let fill: Color
+    let ink: Color
 
     func makeBody(configuration: Configuration) -> some View {
         let inner: CGFloat = configuration.isPressed ? 20 : 6
@@ -933,54 +994,132 @@ private struct StepSide: ButtonStyle {
         )
         configuration.label
             .font(.system(size: 14, weight: .bold))
-            .foregroundStyle(Brand.ink)
+            .foregroundStyle(ink)
             .frame(width: 40, height: 40)
-            .background(configuration.isPressed ? Brand.line : Brand.sunken, in: shape)
+            .background(configuration.isPressed ? fill.mix(with: ink, by: 0.18) : fill, in: shape)
             .contentShape(shape)
             .animation(.smooth(duration: 0.2), value: configuration.isPressed)
     }
 }
 
-/// A day trip under its stop: the place, "Dagtrip · 5 aug", and a cross to take it off.
+/// A day trip under its stop: the place, "Dagtrip · 5 aug", and a cross to take it off. A tap on the row opens the days
+/// of the stay to move it to, a second tap folds them away: a day trip added while the stop still had no nights no
+/// longer has to be removed and added again.
 private struct DayTripRow: View {
     let dt: PlanDayTrip
     /// The photos taken at the day trip's place, as the Plaatsen row shows; none keeps the flag.
     var photo: [String] = []
     let editable: Bool
+    /// The days of the stay it can move to; a stay of one day has nothing to pick.
+    var days: [Date] = []
+    var open = false
+    var onToggle: () -> Void = {}
+    var onDay: (Date) -> Void = { _ in }
     let onRemove: () -> Void
     @Environment(\.colorScheme) private var scheme
 
+    private var canPick: Bool { editable && days.count > 1 }
+
     var body: some View {
-        HStack(spacing: 10) {
-            if photo.isEmpty {
-                FlagView(flag: dt.trip.flag, height: 13)
-                    .frame(width: 40, height: 40)
-                    .background(Brand.raised, in: .rect(cornerRadius: 12))
-            } else {
-                StopThumb(candidates: photo, flag: dt.trip.flag, color: Brand.inkSoft, size: 40, flagHeight: 13, radius: 12)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(dt.trip.name).font(.outfit(15, 600)).foregroundStyle(Brand.ink).lineLimit(1)
-                Text("Dagtrip" + (dt.trip.day.map { " · \(Format.shortDay($0))" } ?? "")).font(.inter(12.5, 500)).foregroundStyle(Brand.inkSoft)
-            }
-            Spacer(minLength: 6)
-            if editable {
-                // A cross, as on the web: the rows are small, and a swipe on something this size is fiddly.
-                Button {
-                    Haptic.tap()
-                    onRemove()
-                } label: {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Brand.inkSoft)
-                        .frame(width: 32, height: 32)
-                        .background(Brand.raised, in: .circle)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                if photo.isEmpty {
+                    FlagView(flag: dt.trip.flag, height: 13)
+                        .frame(width: 40, height: 40)
+                        .background(Brand.raised, in: .rect(cornerRadius: 12))
+                } else {
+                    StopThumb(candidates: photo, flag: dt.trip.flag, color: Brand.inkSoft, size: 40, flagHeight: 13, radius: 12)
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("\(dt.trip.name) verwijderen")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(dt.trip.name).font(.outfit(15, 600)).foregroundStyle(Brand.ink).lineLimit(1)
+                    Text("Dagtrip" + (dt.trip.day.map { " · \(Format.shortDay($0))" } ?? "")).font(.inter(12.5, 500)).foregroundStyle(Brand.inkSoft)
+                }
+                Spacer(minLength: 6)
+                if editable {
+                    // A cross, as on the web: the rows are small, and a swipe on something this size is fiddly.
+                    Button {
+                        Haptic.tap()
+                        onRemove()
+                    } label: {
+                        Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Brand.inkSoft)
+                            .frame(width: 32, height: 32)
+                            .background(Brand.raised, in: .circle)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("\(dt.trip.name) verwijderen")
+                }
+            }
+            .padding(6)
+            .contentShape(.rect)
+            .onTapGesture {
+                guard canPick else { return }
+                Haptic.tap()
+                onToggle()
+            }
+            .accessibilityAddTraits(canPick ? .isButton : [])
+            .accessibilityHint(canPick ? "Kies een andere dag" : "")
+            if open && canPick {
+                DayChips(days: days, chosen: dt.trip.day, edge: 6, tight: true) { d in onDay(d) }
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 10)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(6)
+        .clipShape(.rect(cornerRadius: 18))
         .background(Brand.sunken, in: .rect(cornerRadius: 18))
         .padding(.top, 8)
+    }
+}
+
+/// "Welke dag?" and the days of the stay as chips, the chosen one ticked. The row reaches out to `edge` on both sides,
+/// so a day that scrolls past is cut by the card and not short of it, and it opens on the chosen day.
+private struct DayChips: View {
+    let days: [Date]
+    let chosen: Date?
+    var edge: CGFloat = 12
+    var tight = false
+    let onPick: (Date) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Welke dag?").font(.outfit(13.5, 600)).foregroundStyle(Brand.inkSoft)
+                .padding(.leading, tight ? 6 : 4).padding(.top, tight ? 2 : 0).padding(.bottom, 6)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(days, id: \.self) { d in
+                            let on = chosen.map { Format.calendar.isDate($0, inSameDayAs: d) } ?? false
+                            Button {
+                                guard !on else { return }
+                                Haptic.select()
+                                withAnimation(.calm) { onPick(d) }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)) }
+                                    Text(Format.shortDay(d)).font(.inter(13, 600))
+                                }
+                                .foregroundStyle(on ? Color.white : Brand.ink)
+                                .padding(.horizontal, 12)
+                                .frame(height: 34)
+                                // In a day trip's own row, which is already sunken, the days stand out lighter.
+                                .background(on ? Brand.accent : tight ? Brand.raised : Brand.sunken, in: .capsule)
+                            }
+                            .buttonStyle(.borderless)
+                            .id(d)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .contentMargins(.horizontal, edge, for: .scrollContent)
+                .padding(.horizontal, -edge)
+                .onAppear {
+                    // The chosen day in sight from the start.
+                    if let d = days.first(where: { day in chosen.map { Format.calendar.isDate($0, inSameDayAs: day) } ?? false }) {
+                        proxy.scrollTo(d, anchor: .center)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -990,7 +1129,6 @@ private struct DayTripPanel: View {
     let parent: String
     let days: [Date]
     let taken: Set<String>
-    var onResults: () -> Void = {}
     let onPick: (Remote.Place, Date) -> Void
     let onClose: () -> Void
     @State private var query = ""
@@ -1016,31 +1154,7 @@ private struct DayTripPanel: View {
             .frame(height: 44)
             .background(Brand.sunken, in: .capsule)
             if days.count > 1 {
-                Text("Welke dag?").font(.outfit(13.5, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 4)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 6) {
-                        ForEach(days, id: \.self) { d in
-                            let on = d == (chosen ?? days.first)
-                            Button {
-                                if !on { Haptic.select() }
-                                withAnimation(.calm) { chosen = d }
-                            } label: {
-                                HStack(spacing: 5) {
-                                    if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)) }
-                                    Text(Format.shortDay(d)).font(.inter(13, 600))
-                                }
-                                .foregroundStyle(on ? Color.white : Brand.ink)
-                                .padding(.horizontal, 12)
-                                .frame(height: 34)
-                                .background(on ? Brand.accent : Brand.sunken, in: .capsule)
-                            }
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                }
-                .scrollIndicators(.hidden)
-                .contentMargins(.horizontal, 12, for: .scrollContent)
-                .padding(.horizontal, -12)
+                DayChips(days: days, chosen: chosen ?? days.first) { chosen = $0 }
             }
             VStack(spacing: 0) {
                 ForEach(matches) { place in
@@ -1062,7 +1176,6 @@ private struct DayTripPanel: View {
                 }
             }
             .animation(.calm, value: matches.map(\.id))
-            .onChange(of: matches.count) { onResults() }
             if q.isEmpty {
                 Button("Annuleren", action: onClose).font(.outfit(14, 600)).foregroundStyle(Brand.accent).buttonStyle(.borderless).padding(.leading, 4)
             }
@@ -1088,6 +1201,7 @@ private struct AddStopCard: View {
     var saves = false
     var saver: PlanSaver
     var onFocus: () -> Void = {}
+    var onBlur: () -> Void = {}
     @FocusState private var focused: Bool
     @State private var found: [Remote.Place] = []
 
@@ -1111,7 +1225,7 @@ private struct AddStopCard: View {
                     .focused($focused)
                     .submitLabel(.done)
                     .autocorrectionDisabled()
-                    .onChange(of: focused) { _, on in if on { onFocus() } }
+                    .onChange(of: focused) { _, on in if on { onFocus() } else { onBlur() } }
                 if !plan.query.isEmpty {
                     Button { plan.query = "" } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(Brand.inkSoft)

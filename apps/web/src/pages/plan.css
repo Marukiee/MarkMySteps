@@ -356,11 +356,29 @@
 }
 
 /* The light, lively pair with a deep ink (the cover's tint on a trip page), not a darker beige (Mark). */
+.nights-group {
+  --step: var(--button);
+  --on-step: var(--on-button);
+}
+
+/* On a trip page a livelier tone of the cover than the light tint, which melted into
+   the beige card (Mark). More colour, never a darker grey; as Vibe.strong on Android. */
+.cover-toned .nights-group {
+  --step-sat: clamp(50%, var(--cover-s), 85%);
+  --step: hsl(var(--cover-h) var(--step-sat) 78%);
+  --on-step: hsl(var(--cover-h) min(calc(var(--step-sat) + 10%), 90%) 20%);
+}
+
+:root[data-theme='dark'] .cover-toned .nights-group {
+  --step: hsl(var(--cover-h) calc(var(--step-sat) * 0.7) 30%);
+  --on-step: hsl(var(--cover-h) var(--step-sat) 88%);
+}
+
 .nights-side,
 .nights-value {
   height: 40px;
-  background: var(--button);
-  color: var(--on-button);
+  background: var(--step);
+  color: var(--on-step);
 }
 
 .nights-side {
@@ -386,7 +404,7 @@
 
 @media (hover: hover) {
   .nights-side:hover {
-    background: color-mix(in srgb, var(--button) 88%, var(--on-button));
+    background: color-mix(in srgb, var(--step) 88%, var(--on-step));
   }
 }
 

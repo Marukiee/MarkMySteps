@@ -355,6 +355,17 @@ enum Vibe {
         return ButtonPair(tint: Color(uiColor: tint), ink: Color(uiColor: ink))
     }
 
+    /// A step livelier than [pair]'s light tint: a clear colour of the same hue that stands off a beige card, with a
+    /// deep ink. For a control that has to be seen on a card, such as the nights stepper, where the light tint melted
+    /// into the card (Mark). More colour, never a darker grey. `tint` is the page's tint; only its hue and strength count.
+    static func strong(_ tint: Color) -> ButtonPair {
+        let (h, s0, _) = hsl(tint)
+        let s = min(max(s0, 0.5), 0.85)
+        let fill = dynamic(light: color(h, s, 0.78), dark: color(h, s * 0.7, 0.3))
+        let ink = dynamic(light: color(h, min(s + 0.1, 0.9), 0.2), dark: color(h, s, 0.88))
+        return ButtonPair(tint: Color(uiColor: fill), ink: Color(uiColor: ink))
+    }
+
     /// What the map's ground leans towards for a cover colour (Mark): its hue, light on a light map and deep on a
     /// dark one, so the map keeps its brightness and only its temperature follows the photo. The same sums as
     /// GroundTint.kt and mapTint.ts; laid over the ground at `groundAmount`.

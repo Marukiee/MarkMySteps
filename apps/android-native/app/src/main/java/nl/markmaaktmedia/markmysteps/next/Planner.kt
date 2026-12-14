@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -1410,6 +1411,7 @@ private fun PlaceList(matches: List<Remote.Place>, trip: Trip, onPick: (Remote.P
 }
 
 /** A search field for a new stop; places that match open underneath, one tap adds it. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AddStop(trip: Trip, taken: Set<String>, onPickOnMap: (((Remote.Place) -> Unit) -> Unit)? = null, onAdd: (Remote.Place) -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -1417,7 +1419,12 @@ private fun AddStop(trip: Trip, taken: Set<String>, onPickOnMap: (((Remote.Place
     val matches = placeMatches(trip, query, taken)
     // Once the keyboard is up the card stands just under the top bar, the places under it (see underTopBar).
     var cardY by remember { mutableFloatStateOf(Float.NaN) }
-    Column(Modifier.padding(top = 20.dp).fillMaxWidth().onGloballyPositioned { cardY = it.positionInWindow().y }.clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(14.dp)) {
+    var cardH by remember { mutableIntStateOf(0) }
+    var typing by remember { mutableStateOf(false) }
+    Column(
+        Modifier.padding(top = 20.dp).fillMaxWidth().onGloballyPositioned { cardY = it.positionInWindow().y }.onSizeChanged { cardH = it.height }
+            .onFocusChanged { typing = it.hasFocus }.clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow).padding(14.dp),
+    ) {
         Text(stringResource(R.string.planner_new_stop), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp, color = cs.onSurface), modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
         SearchField(
             query, { query = it }, if (trip.remoteId != null) stringResource(R.string.planner_search_hanoi) else stringResource(R.string.planner_search_mestia),
@@ -1441,6 +1448,18 @@ private fun AddStop(trip: Trip, taken: Set<String>, onPickOnMap: (((Remote.Place
             ) { Text(stringResource(R.string.planner_add_query, query.trim()), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)) }
         }
     }
+    // The last card of the page: while you type in it, room under it, so it can go all the way up to the top bar and
+    // the places get the space down to the keyboard. The room only grows while you type: a card that gets shorter
+    // (fewer places) would otherwise shorten the page for a frame and pull it down under your thumb.
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.imeAnimationTarget.getBottom(density)
+    val clock = WindowInsets.statusBars.getTop(density)
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val active = typing && keyboard > 0
+    val want = if (active) (window - clock - with(density) { 80.dp.roundToPx() } - keyboard - cardH).coerceAtLeast(0) else 0
+    var room by remember { mutableIntStateOf(0) }
+    LaunchedEffect(active, want) { room = if (active) maxOf(room, want) else 0 }
+    if (room > 0) Spacer(Modifier.height(with(density) { room.toDp() }))
 }
 
 /**

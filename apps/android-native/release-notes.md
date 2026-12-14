@@ -1,3 +1,9 @@
+- Dagtrip zoeken springt niet meer
+- Tik op dagtrip om dag te kiezen
+- Ongedaan maken boven het toetsenbord
+- Nachtenblokje beter te zien
+- Planner en tijdlijn blijven gelijk
+- Vier statistieken meteen in beeld
 - Hele inlogkaart boven het toetsenbord
 - Scrollrondje zoals de knop naar boven
 - Kortere tekst voor de herstelcode

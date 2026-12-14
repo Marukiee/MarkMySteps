@@ -352,6 +352,7 @@ export function TripPlanner({
   } | null>(null);
   const undoTimer = useRef<number | null>(null);
   const [undoShown, undoClosing] = useExit(undo !== null, 240);
+  const keyboard = useKeyboardInset(undoShown);
   const lastUndoNameRef = useRef('');
   if (undo) lastUndoNameRef.current = undo.stop.name;
   const lastUndoName = lastUndoNameRef.current;
@@ -1042,7 +1043,11 @@ export function TripPlanner({
           tab bar and fades out after a few seconds. */}
       {undoShown &&
         createPortal(
-          <div className={`undo-pill ${undoClosing ? 'leaving' : ''}`}>
+          <div
+            className={`undo-pill ${undoClosing ? 'leaving' : ''}`}
+            // Just above the keyboard while it is up, instead of on it (Mark).
+            style={keyboard > 0 ? { bottom: `${keyboard + 12}px` } : undefined}
+          >
             <span className="undo-text">
               {tr(
                 'planner.undo.removed',
@@ -1391,6 +1396,24 @@ function ComposeSwipeToDelete({
  * to each day trip, so a second and third excursion simply extend the same
  * line instead of looking like new stops in the route.
  */
+/** How far the on-screen keyboard covers the bottom of the page, in px; 0 when it is down or [active] is off. */
+function useKeyboardInset(active: boolean): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv) return;
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, [active]);
+  return active ? inset : 0;
+}
+
 function DayTrips({
   parent,
   dayTrips,

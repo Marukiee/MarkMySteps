@@ -32,6 +32,10 @@ struct TripView: View {
     @State private var pastMap = false
     /// The up button steps aside while the keyboard is up, so it never covers a field's suggestions.
     @State private var keyboardUp = false
+    /// The planner row waiting to stand under the top bar once the keyboard is up (see revealUnderBar).
+    @State private var reveal: String?
+    /// The add-a-stop field has the keyboard: the list gets room under its last card (see the end of the list).
+    @State private var addRoom = false
     /// A followed trip whose link password has to be asked for again, or whose link has ended.
     @State private var askPassword = false
     @State private var linkGone = false
@@ -119,18 +123,16 @@ struct TripView: View {
                     }, stories: stories)
                 case .planner:
                     PlannerRows(trip: trip, plan: $plan, onFocusAdd: {
-                        // Lift the field and its suggestions above the keyboard.
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            withAnimation(.smooth) { proxy.scrollTo("add", anchor: .bottom) }
-                        }
-                    }, saver: saver, onReveal: { id in
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                            withAnimation(.smooth) { proxy.scrollTo(id, anchor: .bottom) }
-                        }
+                        addRoom = true
+                        revealUnderBar("add", proxy: proxy)
+                    }, onBlurAdd: { addRoom = false }, saver: saver, onReveal: { id in
+                        revealUnderBar(id, proxy: proxy)
                     }, media: media)
                 }
 
-                Color.clear.frame(height: 28).plainRow()
+                // While you type in the last card, room under it: it can stand under the bar, and fewer places do not
+                // shorten the list and pull it down under your thumb.
+                Color.clear.frame(height: addRoom && tab == .planner ? max(28, pageHeight * 0.5) : 28).plainRow()
             }
             .listStyle(.plain)
             .listRowSpacing(0)
@@ -204,12 +206,17 @@ struct TripView: View {
                     .contentShape(.capsule)
                     // The whole pill answers, so a slightly missed tap still brings the stop back.
                     .onTapGesture { saver.undo($plan) }
-                    // Clear of the tab bar's own touch area.
-                    .padding(.bottom, 64)
+                    // Low on the screen, clear of the tab bar's own touch area; with the keyboard up the overlay already
+                    // ends at the keyboard, so it sits just above it and not 64 points up the list.
+                    .padding(.bottom, keyboardUp ? 12 : 64)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                settleReveal(proxy: proxy)
+            }
             .onAppear {
+                saver.onSettled = { Task { await rereadStops() } }
                 if let anchor = Launch.scroll, Launch.page == "trip" || Launch.page == "planner" {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { proxy.scrollTo(anchor, anchor: UnitPoint(x: 0.5, y: 0.13)) }
                 }
@@ -327,6 +334,23 @@ struct TripView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { viewerCurrent = photos[0].id; viewer = ViewerItem(trip: trip, photos: photos, start: photos[0]) }
             }
         }
+    }
+
+    /// A search in the planner asks for its card to stand just under the top bar. It does so once, when the keyboard is
+    /// up, so the field and the places under it have all the room down to the keyboard; never again as places come
+    /// and go, which made the page jump and pushed a field under a tall list off the top.
+    private func revealUnderBar(_ id: String, proxy: ScrollViewProxy) {
+        reveal = id
+        // Already up (the keyboard moves from one field to the next): no notification is coming.
+        if keyboardUp { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { settleReveal(proxy: proxy) } }
+        // No keyboard at all (a hardware one): the request lapses, so a later keyboard never moves the page.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if reveal == id { reveal = nil } }
+    }
+
+    private func settleReveal(proxy: ScrollViewProxy) {
+        guard let id = reveal else { return }
+        reveal = nil
+        jump(to: id, proxy: proxy)
     }
 
     /// Scrolls the page so the row `id` stands just under the solid bar, in one glide. A List only lines rows up at
@@ -607,6 +631,21 @@ struct TripView: View {
             .matchedTransitionSource(id: "map", in: ns)
     }
 
+    /// The trip's stops read again after the planner's writes have landed, so the timeline, map and figures show the
+    /// change. The planner keeps its own plan (unlike loadMore): what you did stays as you left it, and the camera
+    /// stays where you put it. Only when no write is still running, or the read could come back before it landed.
+    private func rereadStops() async {
+        guard base.remoteId != nil, !trip.isFollowed, saver.running == 0 else { return }
+        guard let (stops, outbound, back) = try? await Remote.stops(trip) else { return }
+        // A write started while this was reading: its own landing reads again.
+        guard saver.running == 0 else { return }
+        var t = trip
+        t.stops = stops
+        t.outbound = outbound
+        t.back = back
+        trip = t
+    }
+
     /// A trip from the server brings its stops and photos in only when it is opened.
     private func loadMore() async {
         guard base.remoteId != nil else { return }
@@ -834,7 +873,11 @@ struct FactsRow: View {
 
     var body: some View {
         let _ = factsData
-        let fresh = FactsRow.facts(trip, photos: photos, stopsKnown: stopsKnown)
+        let known = FactsRow.facts(trip, photos: photos, stopsKnown: stopsKnown)
+        // Until the page's own stops and photos are in, the row this trip showed last time stands, so it opens with all
+        // its figures at once and never gets a fourth a moment later (Mark).
+        let loading = !stopsKnown || (trip.remoteId != nil && photos == nil)
+        let fresh = loading ? (FactsMemory.row(trip.id).flatMap { $0.count >= known.count ? $0 : nil } ?? known) : known
         let items: [(String?, String)] = fresh.enumerated().map { i, f in
             // Only the same figure (same label, same place) holds its old number; anything else shows as it is.
             guard let held, held.count == fresh.count, held[i].1 == f.1, let old = held[i].0, f.0 != nil else { return f }
@@ -872,8 +915,9 @@ struct FactsRow: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .animation(Date().timeIntervalSince(openedAt) < 4 ? nil : .calm, value: items.map { ($0.0 ?? "") + $0.1 })
-        .task(id: fresh.map { ($0.0 ?? "-") + $0.1 }.joined(separator: "|")) {
+        .task(id: (loading ? "wait|" : "done|") + fresh.map { ($0.0 ?? "-") + $0.1 }.joined(separator: "|")) {
             // Keep what this page counted for the next time it opens.
+            if !loading { FactsMemory.keepRow(trip.id, known) }
             if stopsKnown, trip.remoteId != nil { FactsMemory.keep(trip.id, stops: FactsRow.stopCount(trip)) }
             if let photos { FactsMemory.keep(trip.id, photos: photos) }
             let values = fresh
@@ -948,6 +992,27 @@ enum FactsMemory {
     // kept before that is not shown for a moment and then corrected.
     static func stops(_ id: String) -> Int? { d.object(forKey: "facts.\(id).places") as? Int }
     static func photos(_ id: String) -> Int? { d.object(forKey: "facts.\(id).photos") as? Int }
+    private static var rows: [String: String] = [:]
+    private static let unit = "\u{1F}", record = "\u{1E}", group = "\u{1D}"
+    private static var language: String { Locale.current.language.languageCode?.identifier ?? "nl" }
+    /// The figures (value, label) this trip showed last time, in the language the app speaks now.
+    static func row(_ id: String) -> [(String?, String)]? {
+        guard let raw = rows[id] ?? d.string(forKey: "facts.\(id).row") else { return nil }
+        rows[id] = raw
+        let parts = raw.components(separatedBy: group)
+        guard parts.count == 2, parts[0] == language, !parts[1].isEmpty else { return nil }
+        return parts[1].components(separatedBy: record).map { e in
+            let v = e.components(separatedBy: unit)
+            return (v.first.flatMap { $0.isEmpty ? nil : $0 }, v.count > 1 ? v[1] : "")
+        }
+    }
+    static func keepRow(_ id: String, _ row: [(String?, String)]) {
+        guard !row.isEmpty else { return }
+        let raw = language + group + row.map { ($0.0 ?? "") + unit + $0.1 }.joined(separator: record)
+        guard rows[id] != raw else { return }
+        rows[id] = raw
+        d.set(raw, forKey: "facts.\(id).row")
+    }
     static func keep(_ id: String, stops: Int? = nil, photos: Int? = nil) {
         if let stops, self.stops(id) != stops { d.set(stops, forKey: "facts.\(id).places") }
         if let photos, self.photos(id) != photos { d.set(photos, forKey: "facts.\(id).photos") }

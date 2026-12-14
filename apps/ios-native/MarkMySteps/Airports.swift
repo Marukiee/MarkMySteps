@@ -149,6 +149,12 @@ enum PlannerRemote {
         try await Api.shared.send("PATCH", "/api/trips/\(rid)/stops/\(stopId)", body: body)
     }
 
+    /// A day trip moved to another day of its stay; the server puts it back in order of the days.
+    static func setDayTripDay(_ trip: Trip, id: String, day: Date) async throws {
+        guard let rid = trip.remoteId else { return }
+        try await Api.shared.send("PATCH", "/api/trips/\(rid)/stops/\(id)", body: ["dayTripDate": isoDay(day)])
+    }
+
     /// An excursion from a stop and back the same day: no nights, and never a leg of the route.
     static func addDayTrip(_ trip: Trip, id: String, parentId: String, place: Remote.Place, day: Date) async throws {
         guard let rid = trip.remoteId else { return }
