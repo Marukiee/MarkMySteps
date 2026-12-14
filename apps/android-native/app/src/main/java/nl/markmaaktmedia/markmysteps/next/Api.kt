@@ -922,6 +922,7 @@ object Remote {
 
     private fun range(a: LocalDate, b: LocalDate, withYear: Boolean): String {
         val end = "${b.dayOfMonth} ${MonthsShort[b.monthValue - 1]}" + if (withYear) " ${b.year}" else ""
+        if (a == b) return end
         return if (a.month == b.month) "${a.dayOfMonth} t/m $end" else "${a.dayOfMonth} ${MonthsShort[a.monthValue - 1]} t/m $end"
     }
 

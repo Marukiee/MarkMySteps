@@ -321,7 +321,7 @@ fun Planner(
     val airports by produceState(FlightAirports.ready) { FlightAirports.load(context); value = true }
 
     // A trip of 19 days has 18 nights.
-    val totalNights = (trip.days - 1).coerceAtLeast(1)
+    val totalNights = (trip.days - 1).coerceAtLeast(0)
     // A trip from the server saves every change straight away, as the web planner does; a failure says so.
     val live = trip.remoteId != null
     val scope = rememberCoroutineScope()

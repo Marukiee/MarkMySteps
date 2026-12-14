@@ -581,4 +581,5 @@
 
     <!-- SettingsForms.kt -->
     <string name="forms_cancel">Annuleren</string>
+    <string name="trip_stops_retry">Opnieuw</string>
 </resources>

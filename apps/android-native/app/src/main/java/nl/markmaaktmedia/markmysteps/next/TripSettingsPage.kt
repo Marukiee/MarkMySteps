@@ -165,7 +165,7 @@ fun TripSettingsPage(trip: Trip, onBack: () -> Unit, onChanged: () -> Unit, onPe
         if (isOwner) {
             Header(stringResource(R.string.tripsettings_trip))
             Panel {
-                FormField(stringResource(R.string.tripsettings_name), title, { title = it.take(120) }, capitalize = true)
+                FormField(stringResource(R.string.tripsettings_name), title, { title = it.take(120) }, capitalize = true, autoCorrect = false)
                 DatesField(start, end) { s, e -> start = s; end = e }
                 Note(error, true)
             }
@@ -203,7 +203,7 @@ fun TripSettingsPage(trip: Trip, onBack: () -> Unit, onChanged: () -> Unit, onPe
         ))
 
         Header(stringResource(R.string.tripsettings_people))
-        Group(null, listOf(Item(Glyphs.friends, stringResource(R.string.tripsettings_people_item), stringResource(R.string.tripsettings_people_summary, trip.members.count { it.role != "GUEST" }, trip.members.count { it.role == "GUEST" }), action = onPeople)))
+        Group(null, listOf(Item(Glyphs.friends, stringResource(R.string.tripsettings_people_item), stringResource(R.string.tripsettings_people_summary, trip.members.count { it.role != "GUEST" && !it.pending }, trip.members.count { it.role == "GUEST" && !it.pending }), action = onPeople)))
 
         DangerPanel(trip, id, isOwner, canEdit, onGone)
     }
@@ -303,7 +303,7 @@ private fun CoverHeader(trip: Trip, coverId: String?, title: String, start: Stri
 private fun rangeText(start: String, end: String): String = runCatching {
     val a = LocalDate.parse(start); val b = LocalDate.parse(end)
     val tail = "${b.dayOfMonth} ${DateText.month(b.monthValue)} ${b.year}"
-    if (a.month == b.month && a.year == b.year) "${a.dayOfMonth} ${DateText.through} $tail" else "${a.dayOfMonth} ${DateText.month(a.monthValue)}${if (a.year != b.year) " ${a.year}" else ""} ${DateText.through} $tail"
+    if (a == b) tail else if (a.month == b.month && a.year == b.year) "${a.dayOfMonth} ${DateText.through} $tail" else "${a.dayOfMonth} ${DateText.month(a.monthValue)}${if (a.year != b.year) " ${a.year}" else ""} ${DateText.through} $tail"
 }.getOrDefault("")
 
 /** The trip's photos to pick the cover from; Automatisch lets the server choose. */

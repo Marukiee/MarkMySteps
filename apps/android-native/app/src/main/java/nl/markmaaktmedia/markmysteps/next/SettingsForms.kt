@@ -296,6 +296,8 @@ fun FormField(
     autofill: androidx.compose.ui.autofill.ContentType? = null, prefix: String? = null,
     done: (() -> Unit)? = null, enabled: Boolean = true, capitalize: Boolean = false,
     support: String? = null, supportError: Boolean = false,
+    /** Off for names of places, which autocorrect turns into other words. */
+    autoCorrect: Boolean = capitalize,
     /** The air kept under the field above the keyboard; a search asks for room for its first results. */
     room: androidx.compose.ui.unit.Dp = 24.dp,
 ) {
@@ -318,7 +320,7 @@ fun FormField(
                     keyboardOptions = KeyboardOptions(
                         keyboardType = if (secret && type == KeyboardType.Text) KeyboardType.Password else type,
                         imeAction = if (done != null) ImeAction.Done else ImeAction.Next,
-                        autoCorrectEnabled = !secret && capitalize,
+                        autoCorrectEnabled = !secret && autoCorrect,
                         capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
                     ),
                     keyboardActions = KeyboardActions(onDone = { done?.invoke() }),

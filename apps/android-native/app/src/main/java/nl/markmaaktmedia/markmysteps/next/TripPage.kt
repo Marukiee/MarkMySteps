@@ -110,6 +110,21 @@ fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? 
     ) { TripPageBody(base, dark, onBack, startExtra, onReach) }
 }
 
+/** Shown under the tabs when the stops could not be read: the reason and a way to try again. */
+@Composable
+private fun StopsRetryBar(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHigh).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        LineIcon(Glyphs.wifiOff, cs.onSurfaceVariant, size = 20.dp, stroke = 1.8f)
+        Text(message, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurface))
+        androidx.compose.material3.FilledTonalButton(onClick = onRetry) { Text(stringResource(R.string.trip_stops_retry), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
+    }
+}
+
 @Composable
 private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? = null, onReach: (() -> Unit)? = null) {
     val haptics = rememberHaptics()
@@ -121,15 +136,26 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     // Read again once the route planner's writes have landed, so the timeline shows the change (PlannerSync); and
     // which reload of the whole app it was read for, so the planner starts over only after one of those.
     var readFor by remember { mutableIntStateOf(-1) }
-    val trip by androidx.compose.runtime.produceState(base, base.id, Data.version, PlannerSync.settled) {
+    // A failed read is not an empty trip: the page says so and offers to try again (stopsTry).
+    var stopsError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var stopsTry by remember { mutableIntStateOf(0) }
+    val trip by androidx.compose.runtime.produceState(base, base.id, Data.version, PlannerSync.settled, stopsTry) {
         val version = Data.version
-        if (base.remoteId != null) runCatching { Remote.stops(base) }
-            .onFailure { android.util.Log.w("MmsStops", "stops of ${base.remoteId} not loaded", it) }
-            .getOrNull()?.let { (stops, legs) ->
-            value = base.copy(stops = stops, outbound = legs.first, back = legs.second)
-            readFor = version
+        if (base.remoteId != null) {
+            try {
+                val (stops, legs) = Remote.stops(base)
+                value = base.copy(stops = stops, outbound = legs.first, back = legs.second)
+                readFor = version
+                stopsError = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MmsStops", "stops of ${base.remoteId} not loaded", e)
+                stopsError = e.message?.takeIf { it.isNotBlank() } ?: Lang.text(R.string.common_unreachable)
+            }
         }
     }
+    val stopsKnown = base.remoteId == null || trip !== base
     // The planner's plan, kept while the timeline shows (Planner.kt). Built again only when the trip was read anew for
     // a reload of the app, never after the planner's own writes, so what you did stays as you left it.
     val plannerMemory = remember(base.id, if (base.remoteId == null) 0 else readFor) { PlannerMemory() }
@@ -370,7 +396,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(cs.outlineVariant))
                 CoverCard(trip, photos = media?.size, modifier = Modifier.padding(top = 14.dp), onPeople = if (trip.remoteId != null && !following) ({ people = true }) else null)
                 Facts(
-                    trip, Modifier.padding(top = 4.dp), photos = media?.size, stopsKnown = base.remoteId == null || trip !== base,
+                    trip, Modifier.padding(top = 4.dp), photos = media?.size, stopsKnown = stopsKnown,
                     // The kilometres open how far that would have been in one straight line (Reach.kt).
                     // From the home page it is a page of its own, opened and closed the way a trip is.
                     onFact = { label ->
@@ -394,6 +420,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                         ) { Text(label, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)) }
                     }
                 }
+
+                if (stopsError != null && !following) StopsRetryBar(stopsError ?: "", Modifier.padding(top = 12.dp)) { stopsError = null; stopsTry++ }
 
                 // No animateContentSize here: it clips, which cut the places row off before the screen edge.
                 Column(Modifier.padding(top = 16.dp)) {
@@ -429,7 +457,12 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                                     }
                                 } },
                                 talk = talk, onComments = { m -> viewingComments = true; viewing = m.id }, marks = marks,
-                            ) else if (following) FollowPlan(trip) else androidx.compose.runtime.key(plannerMemory) {
+                            ) else if (following) FollowPlan(trip) else if (!stopsKnown) {
+                                // The stops are not known yet, so no plan to start from scratch: wait, or the bar above says why not.
+                                if (stopsError == null) Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+                                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = cs.primary, strokeWidth = 3.dp)
+                                }
+                            } else androidx.compose.runtime.key(plannerMemory) {
                                 androidx.compose.runtime.CompositionLocalProvider(LocalTripPage provides host) { Planner(
                                     trip, dark, media = media,
                                     // A tapped stop: up to the map, which flies there.
@@ -704,7 +737,7 @@ private fun factsOf(trip: Trip, photos: Int?, stopsKnown: Boolean): List<Pair<St
     val beforeStart = trip.startsInDays != null
     // While the stops and photos are still on their way, their tiles already stand with their label and only
     // the number waits (null), guessed from what the trip list knows, so the labels never pop in afterwards.
-    val travellers = trip.members.count { it.role != "GUEST" }.takeIf { it > 0 } ?: (trip.people.size + trip.extraPeople)
+    val travellers = trip.members.count { it.role != "GUEST" && !it.pending }.takeIf { it > 0 } ?: (trip.people.size + trip.extraPeople)
     val stops = TripFigures.stopPlaceCount(trip.stops)
     val countries = TripFigures.countryCount(trip.stops)
     val photosWaiting = trip.remoteId != null && photos == null
