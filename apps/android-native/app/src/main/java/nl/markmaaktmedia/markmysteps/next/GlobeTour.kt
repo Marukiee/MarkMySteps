@@ -532,6 +532,10 @@ internal class GlobeMotion(startLon: Double) {
         // The first overview runs its full length from the first frame.
         if (now == 0.0) phaseStart = nowMs
         now = nowMs
+        // Set again below while the camera is heading for a trip.
+        aimId = null
+        settled = false
+        arrived = false
         this.dt = dt
         val idle = !dragging && now - lastInteract > IDLE_MS
 
@@ -614,12 +618,24 @@ internal class GlobeMotion(startLon: Double) {
                 } else max(1.5, min(3.4, 46 / (trip.spread + 9)))
                 // The finger is in charge while it is down.
                 if (!dragging) {
-                    val shortest = ((-mid.first - rotation + 540) % 360 + 360) % 360 - 180
+                    // The dot and its card in the middle together (not close up: there the photos stand around it).
+                    val shift = if (closeUp || radiusPx <= 0f || cardTripId != trip.id) 0.0 else {
+                        val s = (cardShiftPx / (radiusPx * zoom)).toDouble().coerceIn(-0.6, 0.6)
+                        Math.toDegrees(kotlin.math.asin(s)) / max(0.35, kotlin.math.cos(Math.toRadians(mid.second)))
+                    }
+                    val shortest = ((-(mid.first + shift) - rotation + 540) % 360 + 360) % 360 - 180
                     rotation = ease(rotation, rotV, rotation + shortest, 2.4, dt).also { rotV = easeV }
                     // A touch above centre: the fade eats the lower third. Close up the trip stands in the middle of
                     // what shows between the top row and the cards, its photos around it.
                     val lift = if (closeUp) 3 / zoom else -3.0
                     tilt = ease(tilt, tiltV, mid.second - CENTER_LAT + lift, 5.2, dt).also { tiltV = easeV }
+                    aimId = trip.id
+                    aimLon = mid.first
+                    aimLat = mid.second + lift
+                    aimScale = zoom
+                    val tiltOff = abs(tilt - (mid.second - CENTER_LAT + lift))
+                    settled = abs(shortest) < 1.5 && tiltOff < 1.5 && abs(scale - zoom) < zoom * 0.04
+                    arrived = abs(shortest) < 4 && tiltOff < 4 && abs(scale - zoom) < zoom * 0.1
                 }
                 targetScale = zoom
                 scale = ease(scale, scaleV, targetScale, 5.2, dt).also { scaleV = easeV }
@@ -788,6 +804,33 @@ internal class GlobeMotion(startLon: Double) {
     var cardY = 0f
     /** The side the trip's own lines leave free (-1 left, 1 right, 0 no clear answer), set by Globe.kt until the card shows. */
     var cardPref = 0
+    /**
+     * How far (px, + to the left) the trip moves over so its dot and card stand in the middle together, set by
+     * Globe.kt from the card's side and width: a card on the right no longer runs into the edge and the account
+     * button (Mark). [radiusPx] is the globe's radius on screen, to turn that into degrees.
+     */
+    var cardShiftPx = 0f
+    var radiusPx = 0f
+    /**
+     * Where the camera is heading for the trip on show ([aimId]): centre and zoom before the card's own shift, so
+     * Globe.kt can choose the card's side by how the trip will lie once it is there, not halfway through the turn.
+     * [settled]: the camera has arrived.
+     */
+    var aimId: String? = null
+    /** The name card's size on screen (px), as last laid out; 0 before it has been. */
+    var cardW = 0f
+    var cardH = 0f
+    /** The side the card took (-1 left, 1 right, 0 not yet), set by Globe.kt. */
+    var cardSide = 0
+    /** How far the trip's route reaches left ([spanLo], negative) and right of the card's dot once the camera is there (px). */
+    var spanLo = 0f
+    var spanHi = 0f
+    var aimLon = 0.0
+    var aimLat = 0.0
+    var aimScale = 1.0
+    var settled = false
+    /** Near enough to [settled] for the card to come: it no longer opens while the globe is still turning (Mark). */
+    var arrived = false
 
     private fun stepCard(activeId: String?, dt: Double) {
         if (activeId != cardTripId) {
@@ -797,9 +840,14 @@ internal class GlobeMotion(startLon: Double) {
                 cardTripId = activeId
                 cardOpacity = 0f
                 cardPref = 0
+                cardShiftPx = 0f
+                cardSide = 0
+                spanLo = 0f
+                spanHi = 0f
             }
         } else if (cardTripId != null) {
-            val target = if (cardVisible) 1f else 0f
+            // Only once the camera is (nearly) there: a card opening mid-turn stood over the top row (Mark).
+            val target = if (cardVisible && (aimId != cardTripId || arrived)) 1f else 0f
             // Eases in slower than it fades out: appearing was a pop.
             cardOpacity += (target - cardOpacity) * perFrame(if (target > cardOpacity) 0.055 else 0.13, dt)
         }
