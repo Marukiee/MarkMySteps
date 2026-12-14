@@ -780,7 +780,7 @@ fun tripFacts(trip: Trip, picked: Picked?): List<Pair<String, String>> {
     // Only known countries: a stop without one (its 📍) is not a second country.
     val countries = TripFigures.namedCountries(trip.stops)
     return buildList {
-        add("${trip.days}" to Lang.text(R.string.home_days))
+        add("${trip.days}" to Lang.text(if (trip.days == 1) R.string.home_day else R.string.home_days))
         trip.km?.takeIf { it > 0 }?.let { add("%,d".format(Lang.locale, it) to Lang.text(R.string.summary_fact_km)) }
         if (trip.stops.size > 1) add("${trip.stops.size}" to "stops")
         if (countries > 1) add("$countries" to Lang.text(R.string.summary_fact_countries))

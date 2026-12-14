@@ -1534,7 +1534,8 @@ export function TripDetailPage() {
               coverMediaId: s.coverMediaId,
             }))}
           />
-        ) : stopsFailed && stops.length === 0 ? (
+        ) : !stopsLoaded ? null : stopsFailed && stops.length === 0 ? (
+          // Until the stops are in, no planner that looks empty and invites a fresh start.
           <div className="plan-empty">
             <p className="error-text">{t('planner.loadFailed')}</p>
             <button className="btn btn-ghost" onClick={loadData}>

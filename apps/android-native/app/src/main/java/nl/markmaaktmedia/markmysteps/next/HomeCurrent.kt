@@ -225,7 +225,7 @@ private fun BigTripCard(trip: Trip) {
             Row(Modifier.padding(top = 8.8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Meta(DateText.longMonth(trip.month), trip.year)
                 Spacer(Modifier.width(12.dp))
-                Meta("${trip.days}", stringResource(R.string.home_days))
+                Meta("${trip.days}", stringResource(if (trip.days == 1) R.string.home_day else R.string.home_days))
                 if (trip.km != null) {
                     Spacer(Modifier.width(12.dp))
                     Meta("%,d".format(Lang.locale, trip.km), "km")

@@ -117,7 +117,7 @@
 
   "settings.globe.title": "Globe",
   "settings.globe.help": "Every stop from your route planner gets a dot on the globe. For the trip that's highlighted at that moment, that always happens. With “Always”, every other trip shows its stops too.",
-  "settings.globe.hint": "Stops on the globe: for the highlighted trip, or for every trip.",
+  "settings.globe.hint": "For the highlighted trip, or for every trip.",
   "settings.globe.highlight": "On highlight",
 
   "settings.statsPhotos.title": "Photos in your stats",

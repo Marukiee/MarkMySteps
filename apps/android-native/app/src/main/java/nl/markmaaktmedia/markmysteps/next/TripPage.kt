@@ -151,7 +151,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w("MmsStops", "stops of ${base.remoteId} not loaded", e)
-                stopsError = e.message?.takeIf { it.isNotBlank() } ?: Lang.text(R.string.common_unreachable)
+                // The server's own words, or the connection; never a parser's English.
+                stopsError = (e as? Api.Failure)?.message?.takeIf { it.isNotBlank() } ?: Lang.text(R.string.common_unreachable)
             }
         }
     }

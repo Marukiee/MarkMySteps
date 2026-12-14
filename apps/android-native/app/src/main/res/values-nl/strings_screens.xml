@@ -36,7 +36,7 @@
     <string name="settings_map_style">Kaartstijl</string>
     <string name="settings_map_style_hint">Voor alle kaarten. In het donker wordt Licht &amp; minimaal vanzelf donker.</string>
     <string name="settings_globe">Globe</string>
-    <string name="settings_globe_hint">Tussenstops op de globe: bij de uitgelichte reis, of bij elke reis.</string>
+    <string name="settings_globe_hint">Bij de uitgelichte reis, of bij elke reis.</string>
     <string name="settings_globe_highlight">Bij uitlichten</string>
     <string name="settings_globe_always">Altijd</string>
     <string name="settings_stats_photos">Foto\'s in je statistieken</string>
@@ -283,7 +283,7 @@
     <string name="account_sign_out_hint">Daarna log je opnieuw in</string>
     <string name="account_sign_in_hint">met je eigen server</string>
     <string name="account_sign_out_title">Uitloggen?</string>
-    <string name="account_sign_out_text">Je reizen blijven op je server. Daarna log je opnieuw in.</string>
+    <string name="account_sign_out_text">Je reizen blijven op de server. Daarna kom je op het inlogscherm.</string>
     <string name="account_delete">Account helemaal verwijderen</string>
     <string name="account_delete_hint">Je account en alles wat alleen van jou is</string>
     <string name="account_delete_title">Account verwijderen?</string>

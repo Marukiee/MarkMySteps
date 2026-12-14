@@ -36,7 +36,7 @@
     <string name="settings_map_style">Map style</string>
     <string name="settings_map_style_hint">For every map. In dark mode Light &amp; minimal turns dark by itself.</string>
     <string name="settings_globe">Globe</string>
-    <string name="settings_globe_hint">Stops on the globe: for the highlighted trip, or for every trip.</string>
+    <string name="settings_globe_hint">For the highlighted trip, or for every trip.</string>
     <string name="settings_globe_highlight">On highlight</string>
     <string name="settings_globe_always">Always</string>
     <string name="settings_stats_photos">Photos in your stats</string>
@@ -283,7 +283,7 @@
     <string name="account_sign_out_hint">You sign in again afterwards</string>
     <string name="account_sign_in_hint">with your own server</string>
     <string name="account_sign_out_title">Sign out?</string>
-    <string name="account_sign_out_text">Your trips stay on your server. Then you sign in again.</string>
+    <string name="account_sign_out_text">Your trips stay on the server. Then you are back on the sign-in page.</string>
     <string name="account_delete">Remove account completely</string>
     <string name="account_delete_hint">Your account and everything that is only yours</string>
     <string name="account_delete_title">Remove your account?</string>
