@@ -125,15 +125,14 @@ struct LoginView: View {
                     Haptic.tap()
                     withAnimation(.calm) { mfaToken = nil; code = ""; recovery = false; error = nil }
                 } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).frame(width: 26, height: 26)
+                    Image(systemName: "chevron.left").font(.system(size: 22, weight: .semibold)).frame(width: 30, height: 30)
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
-                .controlSize(.large)
+                .controlSize(.regular)
                 .tint(.primary)
                 .accessibilityLabel("Terug")
-                .padding(.leading, 16)
-                .padding(.top, 4)
+                .padding(.leading, 20)
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
         }

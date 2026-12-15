@@ -55,7 +55,9 @@ struct AccountPage: View {
                     twoFactorSection
                     Section {
                         Button(role: .destructive) { confirmSignOut = true } label: {
+                            // The whole row reacts, not only its words.
                             Label("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right").foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                         }
                         // On the button itself, so the question points at what was tapped, not at the top of the form.
                         .confirmationDialog("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
@@ -66,6 +68,7 @@ struct AccountPage: View {
                     Section {
                         Button(role: .destructive) { deletePassword = ""; deleteNote = nil; confirmDelete = true } label: {
                             Label("Account helemaal verwijderen", systemImage: "trash").foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                         }
                         .disabled(deleting)
                     } footer: {
@@ -440,7 +443,7 @@ struct AccountPage: View {
                     }
                     .padding(.vertical, 8)
                 } else {
-                    ActionButton(title: "Aanzetten", systemImage: "qrcode") { twoFactorFlow = .enable }
+                    ActionButton(title: "Aanzetten") { twoFactorFlow = .enable }
                         .padding(.vertical, 8)
                 }
             } else {
@@ -494,11 +497,21 @@ private struct TwoFactorSheet: View {
                             if codes.isEmpty {
                                 Text("Klaar.").font(.inter(15, 500))
                             } else {
-                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                                    ForEach(codes, id: \.self) { c in Text(c).font(.system(size: 16, weight: .medium, design: .monospaced)) }
+                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                                    // Each code on one line in its own tile, as on Android; they wrapped crooked before.
+                                    ForEach(codes, id: \.self) { c in
+                                        Text(c)
+                                            .font(.system(size: 15, weight: .medium, design: .monospaced))
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.7)
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 10)
+                                            .padding(.horizontal, 8)
+                                            .background(Brand.sunken, in: .rect(cornerRadius: 12))
+                                    }
                                 }
                                 .padding(.vertical, 6)
-                                ActionButton(title: copied ? "Gekopieerd" : "Kopieer alle codes", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                                ActionButton(title: copied ? "Gekopieerd" : "Kopieer alle codes", systemImage: copied ? "checkmark" : "doc.on.doc", kind: .second) {
                                     Api.copySecret(codes.joined(separator: "\n"))
                                     copied = true
                                     Haptic.tap()

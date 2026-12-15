@@ -563,6 +563,10 @@ Gekozen door Mark en gebouwd op iOS: 17b (zachte rand onder de klok), 22b (witte
 Ook gebouwd: tweestapscode in zes vakjes op iOS (inloggen, tweestaps aan- en uitzetten; plakken in elk vakje),
 en voor gasten alleen Reis volgen bovenaan, de lege kaart legt alleen uit (iOS en Android; web heeft die kaart niet).
 De routebalk "Route bijhouden?" bestaat op iOS niet; Android en web doet de ui-fix-sessie.
+Acties als echte knoppen (Mark, 15 dec): inloggen met code heeft een rond terugknopje linksboven zoals
+Instellingen (Ander account uit de kaart), Herstelcode gebruiken is een tweede knop. Tweestaps, Accounts en
+Diensten: tekstregels zijn nu knoppen (hoofd vol, tweede in Routeplanner-stijl, Uitzetten en Verbreken rood).
+Herstelcodes staan elk op een regel in een tegel, zoals Android.
 
 Nog open:
 - 2: keuzeknoppen: systeemknop met glazen bel, of overal een eigen rustige pil.
@@ -573,3 +577,4 @@ Nog open:
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
 - Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
+- Uitloggen, Account verwijderen, Back-up maken, Terugzetten en Route bijhouden zijn rijen met icoon: ook knoppen?

@@ -533,7 +533,7 @@ struct ActionButton: View {
     private func label(spinner: Color) -> some View {
         ZStack {
             Group {
-                if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+                if let systemImage { Label(title, systemImage: systemImage).labelStyle(.titleAndIcon) } else { Text(title) }
             }
             .font(.outfit(17, 650))
             .lineLimit(1)

@@ -740,6 +740,8 @@ struct AdminAccountsPage: View {
                             .font(.system(size: 16, design: .monospaced))
                         Button("Genereer") { newTemp = SettingsRemote.tempPassword() }.buttonStyle(.bordered).buttonBorderShape(.capsule)
                     }
+                    // The line under this row runs as wide as the others, not only under Genereer.
+                    .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
                     ActionButton(title: "Aanmaken", busy: busy,
                                  enabled: !(busy || newEmail.isEmpty || newName.isEmpty || newUsername.count < 3 || newTemp.count < 10)) { create() }
                         .padding(.vertical, 6)
