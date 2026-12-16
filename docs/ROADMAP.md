@@ -577,14 +577,25 @@ Acties als echte knoppen (Mark, 15 dec): inloggen met code heeft een rond terugk
 Instellingen (Ander account uit de kaart), Herstelcode gebruiken is een tweede knop. Tweestaps, Accounts en
 Diensten: tekstregels zijn nu knoppen (hoofd vol, tweede in Routeplanner-stijl, Uitzetten en Verbreken rood).
 Herstelcodes staan elk op een regel in een tegel, zoals Android.
+16 dec, op de branch en nog niet uitgebracht (wacht op Marks ja op de beelden 38 tot en met 45):
+- Hernoemen en Reis volgen hebben de maten van het Android-voorstel: hoeken 28, 12 ruimte opzij en boven het
+  toetsenbord, titel 26, Annuleren en Opslaan even breed. Het paneel schuift als een geheel met het toetsenbord mee.
+- De overige tekstacties zijn knoppen: Account maken en Inloggen, back-up, Polarsteps, route-bestanden, foto-cache,
+  foto's syncen, bolletje op de globe, tracking starten en stoppen, kaartkeuzes wissen, Genereer, Toelaten, Kopieer.
+- Herstelcode gebruiken staat als kleine knop direct onder het codeveld.
+- Het groene bolletje voor "Actief voor ..." is weg, en het is "1 reiziger" in plaats van "1 reizigers".
+- Wisselen tussen code en herstelcode, en tussen wachtwoord en code, gaat zonder teksten door elkaar.
 
 Nog open:
 - 2: keuzeknoppen: systeemknop met glazen bel, of overal een eigen rustige pil.
 - 25: vluchtbogen over klok, logo en gezichtje: nog geen variant gemaakt.
 - 17b op Android home: Mark vindt de rand goed, de ui-fix-sessie bouwt hem (19A).
-- Reis volgen op Android ook als zwevend paneel? Nu een vel van onder (hernoemen is daar al een klein venster).
+- Reis volgen en Hernoemen op Android als zwevend paneel: voorstel van de ui-fix-sessie wacht op Marks ja.
+- De naam voor reacties van een gast ("Hoe heet je?") is op iOS nog een systeemvenster; het Android-voorstel maakt er
+  een zwevend paneel van.
+- Android: "1 reizigers" in de reisinstellingen, en het gekleurde bolletje voor "Actief voor ..." (ook op het web).
 - Zes codevakjes ook op Android en web: de ui-fix-sessie bouwt ze op claude/ui-fouten.
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
 - Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
-- Uitloggen, Account verwijderen, Back-up maken, Terugzetten en Route bijhouden zijn rijen met icoon: ook knoppen?
+- Uitloggen en Account verwijderen zijn op iOS en Android nog rijen met icoon: ook knoppen? Zelfde antwoord voor beide.
