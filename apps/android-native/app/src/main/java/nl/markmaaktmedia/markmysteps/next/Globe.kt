@@ -253,11 +253,8 @@ internal class Ortho {
         return false
     }
 
-    /**
-     * [project] for a lifted point, with px, py where it really is: 2 on the near side, 1 behind but standing out
-     * over the rim (a high flight bow is seen there), 0 hidden behind the globe.
-     */
-    fun projectSeen(lon: Double, lat: Double, lift: Double): Int {
+    /** [project] for a point of a flight bow, with px, py where it really is; how much of it shows ([bowShow]). */
+    fun projectSeen(lon: Double, lat: Double, lift: Double): Float {
         val l = (lon - lon0) * RAD
         val p = lat * RAD
         val cosP = cos(p)
@@ -267,11 +264,7 @@ internal class Ortho {
         val k = 1 + lift
         px = cx + (x * r * k).toFloat()
         py = cy - (y * r * k).toFloat()
-        return when {
-            near >= 0 -> 2
-            hypot(x, y) * k > 1 -> 1
-            else -> 0
-        }
+        return bowShow(near, k).toFloat()
     }
 
     /**
@@ -547,8 +540,11 @@ private fun buildScene(trips: List<Trip>, dark: Boolean): GlobeScene {
 internal class Pens(d: Float, routeWidth: Float) {
     val land = Path().apply { fillType = PathFillType.EvenOdd }
     val path = Path()
-    /** The part of a flight bow behind the globe, drawn faintly. */
-    val hidden = Path()
+    /** The dashes of a flight bow going over the horizon, sorted by how much of them shows. */
+    val fading = Array(BOW_LEVELS + 1) { Path() }
+    val bowFading = Stroke(width = 1.2f * d, cap = StrokeCap.Round)
+    /** How much of each point of a flight bow shows. */
+    var show = FloatArray(256)
     var scratch = FloatArray(4096)
     var zones = IntArray(4096)
     /** A ring's points as projected, and which of them are on the near side. */
@@ -1371,28 +1367,38 @@ private fun DrawScope.drawScene(scene: GlobeScene, proj: Ortho, style: GlobeStyl
         val st = bow.tripIds.maxOf { stand(it) }
         val k = 0.3f + 0.7f * st
         val bowColor = if (dark) Color(165, 175, 187, (0.9f * k * 255).roundToInt()) else Color(105, 115, 128, (0.85f * k * 255).roundToInt())
-        // Over the edge a high bow stays in sight; behind the globe it goes on faintly instead of breaking off,
-        // so a long flight can still be followed to where it lands (Mark).
-        val path = pens.path
-        val hidden = pens.hidden
-        path.rewind()
-        hidden.rewind()
-        var was = -1
-        var lx = 0f
-        var ly = 0f
-        for (i in bow.lift.indices) {
-            val seen = proj.projectSeen(bow.pts[i * 2], bow.pts[i * 2 + 1], bow.lift[i]) > 0
-            val now = if (seen) 1 else 0
-            val into = if (seen) path else hidden
-            // A change of side joins on at the last point, so the dashes run on without a gap.
-            if (now != was) { into.moveTo(if (was < 0) proj.px else lx, if (was < 0) proj.py else ly) }
-            into.lineTo(proj.px, proj.py)
-            was = now
-            lx = proj.px
-            ly = proj.py
+        // Going over the horizon a bow fades away slowly, and behind the globe there is nothing (Mark): it used to go on
+        // faintly there, which read as a line right through the earth.
+        val n = bow.lift.size
+        if (pens.show.size < n) pens.show = FloatArray(n)
+        if (pens.scratch.size < n * 2) pens.scratch = FloatArray(n * 2)
+        val show = pens.show
+        val at = pens.scratch
+        var most = 0f
+        var least = 1f
+        for (i in 0 until n) {
+            show[i] = proj.projectSeen(bow.pts[i * 2], bow.pts[i * 2 + 1], bow.lift[i])
+            at[i * 2] = proj.px
+            at[i * 2 + 1] = proj.py
+            most = max(most, show[i])
+            least = min(least, show[i])
         }
-        drawPath(hidden, bowColor.copy(alpha = bowColor.alpha * 0.28f), style = pens.bow)
-        drawPath(path, bowColor, style = pens.bow)
+        if (most <= 0f) continue
+        if (least >= 1f) {
+            val path = pens.path
+            path.rewind()
+            for (i in 0 until n) if (i == 0) path.moveTo(at[0], at[1]) else path.lineTo(at[i * 2], at[i * 2 + 1])
+            drawPath(path, bowColor, style = pens.bow)
+        } else {
+            for (p in pens.fading) p.rewind()
+            fadingDashes(at, show, n, 2f * density, 7f * density) { level, x1, y1, x2, y2 ->
+                pens.fading[level].moveTo(x1, y1)
+                pens.fading[level].lineTo(x2, y2)
+            }
+            for (level in 1..BOW_LEVELS) if (!pens.fading[level].isEmpty) {
+                drawPath(pens.fading[level], bowColor.copy(alpha = bowColor.alpha * level / BOW_LEVELS), style = pens.bowFading)
+            }
+        }
     }
 
     // Airports with no dot of their own nearby: a small grey point.
