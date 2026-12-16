@@ -19,6 +19,8 @@ struct AccountPage: View {
     @State private var savingProfile = false
     @State private var photo: PhotosPickerItem?
     @State private var photoBusy = false
+    @State private var photoNote: (String, Bool)?
+    @State private var faceFrame = FaceFrame()
     @State private var confirmRemovePhoto = false
     @State private var choosingPhoto = false
     @State private var current = ""
@@ -46,30 +48,28 @@ struct AccountPage: View {
                     Section {
                         Text(Guest.on ? "Je gebruikt de app als gast. Log in om je profiel, wachtwoord en tweestapsverificatie te beheren." : "Je bekijkt de voorbeelden. Log in om je profiel, wachtwoord en tweestapsverificatie te beheren.")
                             .font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
-                        Button("Inloggen", systemImage: "person.badge.key", action: onSignIn)
+                        ActionButton(title: "Inloggen of account maken", action: onSignIn).padding(.vertical, 6)
                     }
                 } else {
                     photoSection
                     profileSection
                     passwordSection
                     twoFactorSection
+                    // Two real buttons straight on the page, as on Android (Mark): signing out is ordinary, so it has the
+                    // quiet look; only deleting is red. Deleting sits at the very bottom (Apple wants it in the app).
                     Section {
-                        Button(role: .destructive) { confirmSignOut = true } label: {
-                            Label("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right").foregroundStyle(.red)
+                        VStack(spacing: 10) {
+                            ActionButton(title: "Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", kind: .second) { confirmSignOut = true }
+                            ActionButton(title: "Account helemaal verwijderen", systemImage: "trash", kind: .danger, busy: deleting) {
+                                guard !deleting else { return }
+                                deletePassword = ""; deleteNote = nil; confirmDelete = true
+                            }
                         }
-                        // On the button itself, so the question points at what was tapped, not at the top of the form.
-                        .confirmationDialog("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                            Button("Uitloggen", role: .destructive, action: onSignIn)
-                        } message: { Text("Je reizen blijven op de server. Daarna kom je op het inlogscherm.") }
-                    } footer: { Text("Ingelogd op \(Api.shared.host).") }
-                    // At the very bottom (Mark; Apple wants it in the app): the account and everything only yours.
-                    Section {
-                        Button(role: .destructive) { deletePassword = ""; deleteNote = nil; confirmDelete = true } label: {
-                            Label("Account helemaal verwijderen", systemImage: "trash").foregroundStyle(.red)
-                        }
-                        .disabled(deleting)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                     } footer: {
-                        if let deleteNote { Text(deleteNote).foregroundStyle(.red) } else { Text("Je account en alles wat alleen van jou is.") }
+                        // A refused deletion says why in the line that is already there, so it is always in view.
+                        if let deleteNote { Text(deleteNote).foregroundStyle(Brand.danger) } else { Text("Ingelogd op \(Api.shared.host).") }
                     }
                 }
             }
@@ -85,6 +85,12 @@ struct AccountPage: View {
         // A saved or failed note under a section slides in and out instead of popping.
         .animation(.calm, value: profileNote?.0)
         .animation(.calm, value: passwordNote?.0)
+        // Questions are alerts in the middle of the screen, everywhere in the app: a confirmationDialog is a balloon
+        // hanging off the button these days, without Annuleren (Mark).
+        .alert("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut) {
+            Button("Annuleren", role: .cancel) {}
+            Button("Uitloggen", role: .destructive, action: onSignIn)
+        } message: { Text("Je reizen blijven op de server. Daarna kom je op het inlogscherm.") }
         // The password once more, so a phone left unlocked cannot do it.
         .alert("Account verwijderen?", isPresented: $confirmDelete) {
             SecureField("Je wachtwoord", text: $deletePassword)
@@ -97,7 +103,8 @@ struct AccountPage: View {
         .sheet(item: $twoFactorFlow) { flow in
             TwoFactorSheet(flow: flow) { Task { twoFactor = try? await SettingsRemote.twoFactor() } }
         }
-        .task {
+        // Again once your own trips are in: opened right after signing in, the page stood there without a name.
+        .task(id: live) {
             if Launch.menuPreview && !store.live { name = "Mark"; username = "mark"; account.displayName = "Mark"; account.username = "mark"; account.email = "mark@voorbeeld.nl"; twoFactor = .init(enabled: false, codesLeft: 0); return }
             guard live, !loaded else { return }
             if let me = store.me { account.id = me.id; account.displayName = me.name; account.username = me.username; account.hasAvatar = me.hasAvatar }
@@ -121,53 +128,69 @@ struct AccountPage: View {
             free = await SettingsRemote.usernameFree(username)
             checking = false
         }
-        .onChange(of: photo) { _, item in if let item { upload(item) } }
+        .onChange(of: photo) { _, item in if let item { pick(item) } }
     }
 
     // MARK: Photo
 
     /// As on Android: the face with a small camera on it, your name and username beside it. A tap on the face picks
-    /// a photo; with one there, a menu offers another one or taking it away.
+    /// a photo; with one there, a menu offers looking at it, another one, cutting it again or taking it away.
     private var photoSection: some View {
         Section {
             HStack(spacing: 16) {
                 photoButton
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.displayName.isEmpty ? name : account.displayName)
-                        .font(.outfit(20, 650)).foregroundStyle(Brand.ink).lineLimit(1)
+                        .font(.outfit(20, 650)).foregroundStyle(Brand.ink).lineLimit(2).minimumScaleFactor(0.85)
                     Text("@\(account.username)").font(.inter(15)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 6)
             .photosPicker(isPresented: $choosingPhoto, selection: $photo, matching: .images)
-            .confirmationDialog("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto, titleVisibility: .visible) {
-                Button("Foto verwijderen", role: .destructive) { removePhoto() }
+            .alert("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto) {
+                Button("Annuleren", role: .cancel) {}
+                Button("Verwijderen", role: .destructive) { removePhoto() }
             } message: { Text("Je initiaal komt er weer voor in de plaats.") }
-        } header: { Text("Profielfoto") } footer: { Text("Zo zien reisgenoten je op kaarten en in tijdlijnen. Tik op je foto om hem te wijzigen.") }
+        } header: { Text("Profielfoto") } footer: {
+            // What came of it stands in the place of the line that is already there, so nothing below it moves.
+            ZStack(alignment: .topLeading) {
+                Text("Zo zien reisgenoten je op kaarten en in tijdlijnen. Tik op je foto om hem te wijzigen.")
+                    .opacity(photoNote == nil ? 1 : 0)
+                    .accessibilityHidden(photoNote != nil)
+                if let photoNote { Text(photoNote.0).foregroundStyle(photoNote.1 ? Brand.danger : Brand.inkSoft) }
+            }
+        }
     }
 
+    private var myId: String? { account.id.isEmpty ? store.me?.id : account.id }
+
     private var face: some View {
-        Avatar(userId: account.id.isEmpty ? store.me?.id : account.id, hasAvatar: account.hasAvatar, initial: String((name.isEmpty ? "?" : name).prefix(1)).uppercased(),
+        Avatar(userId: myId, hasAvatar: account.hasAvatar, initial: String((name.isEmpty ? "?" : name).prefix(1)).uppercased(),
                color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 76)
-            .overlay { if photoBusy { Circle().fill(.black.opacity(0.35)); ProgressView().tint(.white) } }
-            // The camera says the face can be changed; a ring of the card's colour keeps it apart from the face.
-            .overlay(alignment: .bottomTrailing) {
-                Image(systemName: "camera").font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(ButtonPair.app.ink)
-                    .frame(width: 28, height: 28)
-                    .background(ButtonPair.app.tint, in: .circle)
-                    .padding(3)
-                    .background(Brand.raised, in: .circle)
-                    .offset(x: 4, y: 4)
-            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { faceFrame.rect = $0 }
+            .overlay(alignment: .bottomTrailing) { CameraBadge(busy: photoBusy) }
     }
 
     @ViewBuilder private var photoButton: some View {
         if account.hasAvatar {
             Menu {
-                Button("Andere foto kiezen", systemImage: "camera") { choosingPhoto = true }
-                Button("Foto verwijderen", systemImage: "trash", role: .destructive) { confirmRemovePhoto = true }
+                Section {
+                    Button("Foto bekijken", systemImage: "photo") {
+                        withPhoto { image in
+                            // The menu folds back into the face first; its words ran through the photo growing out of it.
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(200))
+                                Panels.shared.peek = PeekPhoto(image: image, from: faceFrame.rect)
+                            }
+                        }
+                    }
+                    Button("Andere foto kiezen", systemImage: "camera") { choosingPhoto = true }
+                    Button("Foto bijsnijden", systemImage: "crop") { withPhoto(crop) }
+                }
+                Section {
+                    Button("Foto verwijderen", systemImage: "trash", role: .destructive) { confirmRemovePhoto = true }
+                }
             } label: { face }
             .disabled(photoBusy)
             .accessibilityLabel("Profielfoto wijzigen")
@@ -179,51 +202,65 @@ struct AccountPage: View {
         }
     }
 
-    private func upload(_ item: PhotosPickerItem) {
-        photoBusy = true
+    /// The photo as it is now, from memory or else from the server.
+    private func withPhoto(_ use: @escaping (UIImage) -> Void) {
+        guard let myId else { return }
         Task {
-            defer { photoBusy = false; photo = nil }
-            guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data), let jpeg = Self.square(image) else {
-                profileNote = ("Deze foto kon niet gelezen worden", true)
-                return
-            }
-            do {
-                try await SettingsRemote.uploadAvatar(jpeg)
-                account.hasAvatar = true
-                ImageLoader.shared.forget("avatar/\(account.id)")
-                Haptic.tap()
-                await store.load()
-            } catch {
-                profileNote = ((error as? Api.Failure)?.message ?? "Uploaden lukte niet", true)
-            }
+            var image = ImageLoader.shared.cached("avatar", myId)
+            if image == nil { image = await ImageLoader.shared.avatar(myId) }
+            if let image { use(image) } else { photoNote = ("Deze foto kon niet gelezen worden", true) }
         }
     }
 
-    /// The middle square of a photo, 512 by 512, as a JPEG.
-    static func square(_ image: UIImage) -> Data? {
-        let side = min(image.size.width, image.size.height)
-        guard side > 0 else { return nil }
-        let target = CGSize(width: 512, height: 512)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let scaled = UIGraphicsImageRenderer(size: target, format: format).image { _ in
-            let k = 512 / side
-            let w = image.size.width * k, h = image.size.height * k
-            image.draw(in: CGRect(x: (512 - w) / 2, y: (512 - h) / 2, width: w, height: h))
+    private func pick(_ item: PhotosPickerItem) {
+        photoBusy = true
+        photoNote = nil
+        Task {
+            var image: UIImage?
+            if let data = try? await item.loadTransferable(type: Data.self) { image = await PickedPhoto.read(data) }
+            photoBusy = false
+            photo = nil
+            if let image { crop(image) } else { photoNote = ("Deze foto kon niet gelezen worden", true) }
         }
-        return scaled.jpegData(compressionQuality: 0.86)
+    }
+
+    /// A new photo, or the one there is, is first put in the circle.
+    private func crop(_ image: UIImage) {
+        // Without the keyboard: the panel needs the room.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Panels.shared.crop = CropAsk(image: image, onDone: upload)
+    }
+
+    private func upload(_ jpeg: Data) {
+        photoBusy = true
+        photoNote = nil
+        Task {
+            do {
+                try await SettingsRemote.uploadAvatar(jpeg)
+                account.hasAvatar = true
+                if let myId { await ImageLoader.shared.replaceAvatar(myId, with: jpeg) }
+                Haptic.tap()
+                photoNote = ("Profielfoto opgeslagen.", false)
+                await store.load()
+            } catch {
+                photoNote = ((error as? Api.Failure)?.message ?? "Uploaden lukte niet", true)
+            }
+            photoBusy = false
+        }
     }
 
     private func removePhoto() {
         photoBusy = true
+        photoNote = nil
         Task {
             do {
                 try await SettingsRemote.removeAvatar()
                 account.hasAvatar = false
-                ImageLoader.shared.forget("avatar/\(account.id)")
+                if let myId { ImageLoader.shared.forget("avatar/\(myId)") }
+                photoNote = ("Profielfoto verwijderd.", false)
                 await store.load()
             } catch {
-                profileNote = ((error as? Api.Failure)?.message ?? "Verwijderen lukte niet", true)
+                photoNote = ((error as? Api.Failure)?.message ?? "Verwijderen lukte niet", true)
             }
             photoBusy = false
         }
@@ -237,17 +274,18 @@ struct AccountPage: View {
     }
 
     private var usernameBinding: Binding<String> {
-        Binding(get: { username }, set: { username = String($0.lowercased().filter { !$0.isWhitespace }.prefix(30)) })
+        Binding(get: { username }, set: { username = $0.lowercased().filter { !$0.isWhitespace } })
     }
 
     @ViewBuilder private var usernameState: some View {
         if usernameChanged {
             Group {
                 if checking { ProgressView().controlSize(.small) }
-                else if free == true { Label("Vrij", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                else if free == false { Label("Bezet", systemImage: "xmark.circle.fill").foregroundStyle(.red) }
+                else if free == true { HStack(spacing: 4) { Image(systemName: "checkmark.circle.fill"); Text("Vrij") }.foregroundStyle(.green) }
+                else if free == false { HStack(spacing: 4) { Image(systemName: "xmark.circle.fill"); Text("Bezet") }.foregroundStyle(Brand.danger) }
             }
-            .font(.inter(13, 600))
+            .font(.inter(13, 600)).fixedSize()
+            .padding(.leading, 6)
             .transition(.opacity)
         }
     }
@@ -269,28 +307,20 @@ struct AccountPage: View {
         .disabled(!enabled)
     }
 
-    /// A field as on the sign-in page: its name above it, the field in a sunken box.
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
-            content()
-                .font(.inter(17))
-                .padding(.leading, 16)
-                .padding(.trailing, 12)
-                .frame(height: 50)
-                .background(Brand.sunken, in: .rect(cornerRadius: 16))
-        }
+        accountField(label, content: content)
     }
 
     /// As on the sign-in page and on Android: each field with its name above it, the main button under them.
     private var profileSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
-                field("Naam") { TextField("", text: $name).textContentType(.name) }
+                field("Naam") { TextField("", text: $name).textContentType(.name).nameLimit($name, NameLimit.person) }
                 field("Gebruikersnaam") {
                     HStack(spacing: 2) {
                         Text("@").foregroundStyle(Brand.inkSoft)
                         TextField("", text: usernameBinding).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .nameLimit($username, NameLimit.username)
                         usernameState
                     }
                 }
@@ -305,7 +335,7 @@ struct AccountPage: View {
             }
             .padding(.vertical, 8)
         } header: { Text("Naam en gebruikersnaam") } footer: {
-            if let profileNote { Text(profileNote.0).foregroundStyle(profileNote.1 ? .red : Brand.inkSoft) }
+            if let profileNote { Text(profileNote.0).foregroundStyle(profileNote.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Met je gebruikersnaam vinden anderen je om je aan een reis toe te voegen.") }
         }
         .animation(.calm, value: free)
@@ -350,8 +380,8 @@ struct AccountPage: View {
 
     private var passwordFooter: some View {
         Group {
-            if let passwordNote { Text(passwordNote.0).foregroundStyle(passwordNote.1 ? .red : Brand.inkSoft) }
-            else if !repeatNew.isEmpty && new != repeatNew { Text("De twee nieuwe wachtwoorden zijn niet gelijk.").foregroundStyle(.red) }
+            if let passwordNote { Text(passwordNote.0).foregroundStyle(passwordNote.1 ? Brand.danger : Brand.inkSoft) }
+            else if !repeatNew.isEmpty && new != repeatNew { Text("De twee nieuwe wachtwoorden zijn niet gelijk.").foregroundStyle(Brand.danger) }
             else { Text("Minstens 10 tekens. Je blijft op dit toestel ingelogd.") }
         }
     }
@@ -379,7 +409,7 @@ struct AccountPage: View {
         if p.rangeOfCharacter(from: .uppercaseLetters) != nil && p.rangeOfCharacter(from: .lowercaseLetters) != nil { score += 1 }
         if p.rangeOfCharacter(from: .decimalDigits) != nil { score += 1 }
         if p.rangeOfCharacter(from: CharacterSet.alphanumerics.inverted) != nil { score += 1 }
-        if p.count < 10 { return Strength(share: 0.2, label: "Te kort", color: .red) }
+        if p.count < 10 { return Strength(share: 0.2, label: "Te kort", color: Brand.danger) }
         switch score {
         case ...2: return Strength(share: 0.45, label: "Zwak", color: .orange)
         case 3: return Strength(share: 0.7, label: "Redelijk", color: Color(hex: 0xD9A441))
@@ -440,12 +470,19 @@ struct AccountPage: View {
                 } label: {
                     Label("Tweestapsverificatie", systemImage: twoFactor.enabled ? "checkmark.shield.fill" : "shield")
                 }
+                // The line under it from the card's edge, as the one after it.
+                .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
+                // Real buttons, not lines of coloured text (Mark): a second one, and turning off in red.
                 if twoFactor.enabled {
                     LabeledContent("Herstelcodes over") { Text("\(twoFactor.codesLeft)").foregroundStyle(Brand.inkSoft) }
-                    Button("Nieuwe herstelcodes") { twoFactorFlow = .newCodes }
-                    Button("Uitzetten", role: .destructive) { twoFactorFlow = .disable }
+                    VStack(spacing: 10) {
+                        ActionButton(title: "Nieuwe herstelcodes", kind: .second) { twoFactorFlow = .newCodes }
+                        ActionButton(title: "Uitzetten", kind: .danger) { twoFactorFlow = .disable }
+                    }
+                    .padding(.vertical, 8)
                 } else {
-                    Button("Aanzetten", systemImage: "qrcode") { twoFactorFlow = .enable }
+                    ActionButton(title: "Aanzetten") { twoFactorFlow = .enable }
+                        .padding(.vertical, 8)
                 }
             } else {
                 HStack { Text("Tweestapsverificatie"); Spacer(); ProgressView().controlSize(.small) }
@@ -455,6 +492,23 @@ struct AccountPage: View {
         }
     }
 }
+
+/// A field as on the sign-in page: its name above it, the field in a sunken box.
+private func accountField<Content: View>(_ label: String, height: CGFloat = 50, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+        Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+        content()
+            .font(.inter(17))
+            .padding(.leading, 16)
+            .padding(.trailing, 12)
+            .frame(height: height)
+            .background(Brand.sunken, in: .rect(cornerRadius: 16))
+            .nameLimitNote()
+    }
+}
+
+/// Where the face is on the screen. Not a state: it changes with every step of scrolling, and nothing is drawn from it.
+private final class FaceFrame { var rect = CGRect.zero }
 
 enum TwoFactorFlow: String, Identifiable {
     case enable, disable, newCodes
@@ -485,15 +539,26 @@ private struct TwoFactorSheet: View {
                             if codes.isEmpty {
                                 Text("Klaar.").font(.inter(15, 500))
                             } else {
-                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                                    ForEach(codes, id: \.self) { c in Text(c).font(.system(size: 16, weight: .medium, design: .monospaced)) }
+                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                                    // Each code on one line in its own tile, as on Android; they wrapped crooked before.
+                                    ForEach(codes, id: \.self) { c in
+                                        Text(c)
+                                            .font(.system(size: 15, weight: .medium, design: .monospaced))
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.7)
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 10)
+                                            .padding(.horizontal, 8)
+                                            .background(Brand.sunken, in: .rect(cornerRadius: 12))
+                                    }
                                 }
                                 .padding(.vertical, 6)
-                                Button(copied ? "Gekopieerd" : "Kopieer alle codes", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                                ActionButton(title: copied ? "Gekopieerd" : "Kopieer alle codes", systemImage: copied ? "checkmark" : "doc.on.doc", kind: .second) {
                                     Api.copySecret(codes.joined(separator: "\n"))
                                     copied = true
                                     Haptic.tap()
                                 }
+                                .padding(.vertical, 8)
                             }
                         } header: { Text(codes.isEmpty ? "Tweestapsverificatie" : "Herstelcodes") } footer: {
                             // Turned off there are no codes: it said how to keep codes that were not there.
@@ -505,46 +570,59 @@ private struct TwoFactorSheet: View {
                             HStack {
                                 Text(setup.secret).font(.system(size: 14, weight: .medium, design: .monospaced)).lineLimit(2).textSelection(.enabled)
                                 Spacer()
-                                Button(copied ? "Gekopieerd" : "Kopieer") {
+                                SmallActionButton(title: copied ? "Gekopieerd" : "Kopieer", longest: "Gekopieerd") {
                                     Api.copySecret(setup.secret)
                                     copied = true
                                     Haptic.tap()
                                 }
-                                .buttonStyle(.bordered).buttonBorderShape(.capsule)
                             }
                         } header: { Text("Scan met je authenticator-app") } footer: { Text("Of vul de sleutel met de hand in.") }
                         Section {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
-                                CodeBoxes(code: $code, autoFocus: false)
+                            VStack(alignment: .leading, spacing: 14) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+                                    CodeBoxes(code: $code, autoFocus: false)
+                                }
+                                ActionButton(title: "Aanzetten", busy: busy, enabled: code.filter(\.isNumber).count >= 6 && !busy) {
+                                    run { codes = try await SettingsRemote.twoFactorEnable(code: code) }
+                                }
                             }
-                            .padding(.vertical, 6)
-                            Button("Aanzetten") { run { codes = try await SettingsRemote.twoFactorEnable(code: code) } }
-                                .disabled(code.filter(\.isNumber).count < 6 || busy)
-                        } footer: { if let error { Text(error).foregroundStyle(.red) } }
+                            .padding(.vertical, 8)
+                        } footer: { if let error { Text(error).foregroundStyle(Brand.danger) } }
                     } else {
                         Section {
-                            SecureField("Wachtwoord", text: $password).textContentType(.password)
-                            if flow != .enable {
-                                // The app's code in six boxes, as when signing in; a recovery code as typed.
-                                if recovery {
-                                    TextField("Herstelcode", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                                } else {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
-                                        CodeBoxes(code: $code, autoFocus: false)
+                            // Fields with their name above them and real buttons under them, as on the account page and
+                            // the sign-in page (Mark): no lines of coloured text.
+                            VStack(alignment: .leading, spacing: 14) {
+                                accountField("Wachtwoord") { SecureField("", text: $password).textContentType(.password) }
+                                if flow != .enable {
+                                    // The app's code in six boxes, as when signing in; a recovery code as typed.
+                                    if recovery {
+                                        accountField("Herstelcode", height: 56) {
+                                            TextField("XXXX-XXXX-XXXX-XXXX", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                                        }
+                                        .transition(.identity)
+                                    } else {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
+                                            CodeBoxes(code: $code, autoFocus: false)
+                                        }
+                                        .transition(.identity)
                                     }
-                                    .padding(.vertical, 6)
+                                    // Under the field it changes, as when signing in.
+                                    CodeKindLink(recovery: recovery) { recovery.toggle(); code = "" }
+                                        .padding(.leading, 6)
+                                        .padding(.vertical, -8)
                                 }
-                                Button(recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken") {
-                                    withAnimation(.calm) { recovery.toggle(); code = "" }
-                                }
-                                .font(.inter(15, 550))
+                                ActionButton(
+                                    title: flow == .enable ? "Verder" : flow == .disable ? "Uitzetten" : "Nieuwe codes maken",
+                                    kind: flow == .disable ? .dangerMain : .main, busy: busy,
+                                    enabled: !password.isEmpty && (flow == .enable || code.trimmingCharacters(in: .whitespaces).count >= 6) && !busy
+                                ) { go() }
                             }
-                            Button(flow == .enable ? "Verder" : flow == .disable ? "Uitzetten" : "Nieuwe codes maken", role: flow == .disable ? .destructive : nil) { go() }
-                                .disabled(password.isEmpty || (flow != .enable && code.trimmingCharacters(in: .whitespaces).count < 6) || busy)
+                            .padding(.vertical, 8)
                         } header: { Text(flow == .enable ? "Bevestig met je wachtwoord" : "Bevestig dat jij het bent") } footer: {
-                            if let error { Text(error).foregroundStyle(.red) }
+                            if let error { Text(error).foregroundStyle(Brand.danger) }
                             else if flow == .disable { Text("Daarna log je weer in met alleen je wachtwoord.") }
                             else if flow == .newCodes { Text("Je oude herstelcodes werken daarna niet meer.") }
                         }

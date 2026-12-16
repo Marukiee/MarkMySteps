@@ -130,7 +130,7 @@ struct SettingsView: View {
                             Avatar(userId: store.me?.id, hasAvatar: store.me?.hasAvatar ?? false, initial: String(name.prefix(1)),
                                    color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 58, person: Guest.on && !store.live)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(name).font(.outfit(20, 650)).foregroundStyle(Brand.ink)
+                                Text(name).font(.outfit(20, 650)).foregroundStyle(Brand.ink).lineLimit(2)
                                 Text(store.live ? "@\(store.me?.username ?? "") · \(Api.shared.host)" : Guest.on ? "Gast, niet ingelogd" : "Voorbeelden, niet ingelogd")
                                     .font(.inter(13.5, 500))
                                     .foregroundStyle(Brand.inkSoft)
@@ -217,7 +217,7 @@ struct SignInFirst: View {
     var body: some View {
         Section {
             Text(text).font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
-            Button("Inloggen", systemImage: "person.badge.key", action: onSignIn)
+            ActionButton(title: "Inloggen of account maken", action: onSignIn).padding(.vertical, 6)
         }
         .listRowBackground(Brand.raised)
     }
@@ -279,28 +279,18 @@ private struct AppearancePage: View {
                 } header: { Text("Reiskaarten op de homepage") }
                 Section {
                     // With nothing to wipe the row says so in muted words instead of a grey button that only
-                    // looks broken; with choices it is a red action with how many trips it resets.
+                    // looks broken; with choices it is a second button, as on Android, with how many it resets.
                     let count = sizes.overrides.count
-                    Button(role: .destructive) {
-                        withAnimation(.calm) { sizes.clear() }
-                        Haptic.tap()
-                    } label: {
-                        HStack {
-                            if count == 0 {
-                                Label("Geen handmatige keuzes", systemImage: "checkmark.circle")
-                                    .foregroundStyle(Brand.inkSoft.opacity(0.75))
-                            } else {
-                                Label("Handmatige keuzes wissen", systemImage: "trash").foregroundStyle(.red)
-                                Spacer()
-                                Text(count == 1 ? "1 reis" : "\(count) reizen")
-                                    .font(.inter(15, 500))
-                                    .foregroundStyle(Brand.inkSoft)
-                                    .contentTransition(.numericText())
-                            }
+                    if count == 0 {
+                        Label("Geen handmatige keuzes", systemImage: "checkmark.circle")
+                            .foregroundStyle(Brand.inkSoft.opacity(0.75))
+                    } else {
+                        ActionButton(title: count == 1 ? "1 handmatige keuze wissen" : "\(count) handmatige keuzes wissen", systemImage: "trash", kind: .second) {
+                            withAnimation(.calm) { sizes.clear() }
+                            Haptic.tap()
                         }
-                        .animation(.calm, value: count)
+                        .padding(.vertical, 6)
                     }
-                    .disabled(count == 0)
                 } footer: {
                     Text("Automatisch: aankomende reizen en de laatste groot. Per reis kies je het in het menu van de reis.")
                 }
@@ -443,7 +433,7 @@ private struct PrivacyPage: View {
             ("Plaatsen zoeken", "Photon van Komoot: wat je intypt, en voor de plaats onder een foto de coördinaten."),
             ("Weer", "Open-Meteo: de coördinaten van een plaats."),
         ]),
-        ("Waar het staat en hoe lang", [(nil, "Alles staat op de server van MarkMySteps en gaat er versleuteld (https) naartoe. Je gegevens blijven bewaard zolang je account bestaat.")]),
+        ("Waar het staat en hoe lang", [(nil, "Alles staat op de server waarmee je bent verbonden en gaat er versleuteld (https) naartoe. Je gegevens blijven bewaard zolang je account bestaat.")]),
         ("Je rechten", [(nil, "Je mag je gegevens inzien en laten verbeteren: mail daarvoor, het is binnen een maand geregeld. Je account met alles erop verwijder je zelf, onderaan Instellingen › Account.")]),
     ]
 
@@ -472,7 +462,18 @@ private struct PrivacyPage: View {
                     }
                 }
             }
-            .listRowBackground(Brand.raised)
+            if !Api.shared.base.isEmpty, let url = URL(string: Api.shared.base + "/privacy") {
+                Section {
+                    Link(destination: url) {
+                        HStack {
+                            Label("Privacyverklaring op het web", systemImage: "safari").foregroundStyle(Brand.ink)
+                            Spacer()
+                            Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Brand.inkSoft)
+                        }
+                    }
+                }
+                .listRowBackground(Brand.raised)
+            }
         }
         .settingsPage("Privacy")
     }

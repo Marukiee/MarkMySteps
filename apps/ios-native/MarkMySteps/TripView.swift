@@ -295,14 +295,14 @@ struct TripView: View {
             }
         }
         .sheet(item: $storyEditor) { editor in StorySheet(editor: editor) { text in await saveStory(editor, text) } }
-        .confirmationDialog("Je verhaal van deze dag verwijderen?", isPresented: Binding(get: { deletingNote != nil }, set: { if !$0 { deletingNote = nil } }), titleVisibility: .visible) {
+        .alert("Je verhaal van deze dag verwijderen?", isPresented: Binding(get: { deletingNote != nil }, set: { if !$0 { deletingNote = nil } }), presenting: deletingNote) { note in
+            Button("Annuleren", role: .cancel) {}
             Button("Verwijderen", role: .destructive) {
-                guard let note = deletingNote else { return }
                 let before = notes
                 withAnimation(.calm) { notes.removeAll { $0.id == note.id } }
                 Task { do { try await Remote.deleteNote(trip, note.id) } catch { notes = before } }
             }
-        } message: { Text("Dit kan niet ongedaan worden gemaakt.") }
+        } message: { _ in Text("Dit kan niet ongedaan worden gemaakt.") }
         .sheet(isPresented: $showPeople) { PeopleSheet(trip: trip) }
         .onChange(of: askPassword) { _, ask in
             guard ask else { return }
@@ -793,7 +793,8 @@ struct CoverCard: View {
                 LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.62), location: 1)], startPoint: .top, endPoint: .bottom)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(trip.title).font(.outfit(32, 700)).tracking(-0.6).foregroundStyle(.white).lineLimit(2)
+                // A long name gets smaller before it is cut: 40 characters stay whole on the narrowest iPhone.
+                Text(trip.title).font(.outfit(32, 700)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.75)
                 Text(trip.dates).font(.inter(15, 500)).foregroundStyle(.white.opacity(0.88))
             }
             .padding(20)

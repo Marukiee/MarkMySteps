@@ -48,6 +48,11 @@ enum Brand {
     static let line = Color(light: 0xDCD1C0, dark: 0x3A444F)
     static let ink = Color(light: 0x1B2530, dark: 0xEEF1F4)
     static let inkSoft = Color(light: 0x5E6B77, dark: 0xA7B2BD)
+    /// The red of everything that deletes, stops or went wrong: Android's error colour in light and dark (Mark). The
+    /// system's red was too bright to read on the beige.
+    static let danger = Color(light: 0xB3261E, dark: 0xF2B8B5)
+    /// What stands on a full red button, as Android's onError.
+    static let onDanger = Color(light: 0xFFFFFF, dark: 0x601410)
 }
 
 // MARK: Fonts
@@ -462,17 +467,253 @@ struct ButtonPair: Equatable {
 /// beige a step deeper than what it sits on, with grey-blue text (Mark). The pale peach melted into the beige.
 struct TonalButtonStyle: ButtonStyle {
     var fill = true
+    var height: CGFloat = 44
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(Brand.inkSoft)
             .frame(maxWidth: fill ? .infinity : nil)
             .padding(.horizontal, 18)
-            .frame(minHeight: 44)
+            .frame(minHeight: height)
             .background(Brand.sunken, in: .capsule)
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.smooth(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+/// A dangerous action that is not the main one of its screen (Uitzetten, Verbreken, Stop tracking): red words in a red
+/// outline, as Android's QuietDangerButton. On a light red fill the pill could hardly be told from the card (Mark).
+struct DangerButtonStyle: ButtonStyle {
+    var height: CGFloat = 52
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Brand.danger)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .frame(minHeight: height)
+            .overlay { Capsule().strokeBorder(Brand.danger.opacity(0.7), lineWidth: 1.5) }
+            .contentShape(.capsule)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.smooth(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+/// An action as a real button, never a bare line of coloured text in a list (Mark): the main one full in the
+/// brand colour, a second one in the look of the unselected Routeplanner tab, a dangerous one in red (full when it
+/// is what the screen is for, an outline when it sits beside others). All as tall as the main button.
+struct ActionButton: View {
+    enum Kind { case main, second, danger, dangerMain }
+
+    let title: String
+    var systemImage: String?
+    var kind: Kind = .main
+    var busy = false
+    var enabled = true
+    let action: () -> Void
+
+    var body: some View {
+        // In a list the line under its row runs from the card's edge, as the others: it started at the words.
+        button.alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
+    }
+
+    @ViewBuilder private var button: some View {
+        switch kind {
+        case .main:
+            Button(action: action) { label(spinner: .white) }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                // Always the app's orange, as on Android: white on a trip's own colour is too faint on many of them.
+                .tint(Brand.accent)
+                .disabled(!enabled)
+        case .dangerMain:
+            Button(action: action) {
+                // Its own words on the red: in dark the red is light, and the system kept them white on it.
+                label(spinner: Brand.onDanger).foregroundStyle(enabled ? Brand.onDanger : Color(.tertiaryLabel))
+            }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .tint(Brand.danger)
+                .disabled(!enabled)
+        case .second:
+            Button(action: action) { label(spinner: Brand.inkSoft) }
+                .buttonStyle(TonalButtonStyle(height: 52))
+                .disabled(!enabled)
+                .opacity(enabled ? 1 : 0.5)
+        case .danger:
+            Button(role: .destructive, action: action) { label(spinner: Brand.danger) }
+                .buttonStyle(DangerButtonStyle())
+                .disabled(!enabled)
+                .opacity(enabled ? 1 : 0.5)
+        }
+    }
+
+    private func label(spinner: Color) -> some View {
+        ZStack {
+            IconText(title, systemImage: systemImage)
+            .font(.outfit(17, 650))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .opacity(busy ? 0 : 1)
+            ProgressView().controlSize(.small).tint(spinner).opacity(busy ? 1 : 0)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 22)
+        .animation(.easeInOut(duration: 0.2), value: busy)
+    }
+}
+
+/// An icon and its words on a button. Not a Label: in a form that puts the icon a list row's width away from the words.
+struct IconText: View {
+    let title: String
+    let systemImage: String?
+
+    init(_ title: String, systemImage: String?) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let systemImage { Image(systemName: systemImage).contentTransition(.symbolEffect(.replace)).accessibilityHidden(true) }
+            Text(title)
+        }
+    }
+}
+
+/// A small second button beside or under what it belongs to (Kopieer, Genereer, Opnieuw): the same quiet beige as
+/// the large one, never the pale orange of the system's bordered button (Mark).
+struct SmallActionButton: View {
+    let title: String
+    /// The longest it can say, where its words change: it keeps that width, so nothing beside it moves.
+    var longest: String?
+    var height: CGFloat = 36
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if let longest { Text(longest).hidden() }
+                // New words stand in their place at once, without sliding or fading over the old ones.
+                Text(title).id(title).transition(.identity)
+            }
+            .font(.outfit(15, 600)).lineLimit(1)
+        }
+        .buttonStyle(TonalButtonStyle(fill: false, height: height))
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// Switches between the app's code and a recovery code: an underlined link, as on Android and the web. Mark tried it as
+/// a button and kept the link. When signing in it stands in the card under the main button, in Account under the field.
+struct CodeKindLink: View {
+    let recovery: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        UnderlinedLink(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", action: onToggle)
+    }
+}
+
+private extension UIResponder {
+    private static weak var found: UIResponder?
+    /// The text field being typed in.
+    static var typing: UITextField? {
+        found = nil
+        UIApplication.shared.sendAction(#selector(reportTyping), to: nil, from: nil, for: nil)
+        return found as? UITextField
+    }
+    @objc private func reportTyping() { UIResponder.found = self }
+}
+
+/// Set by a field whose name did not fit: how long it may be.
+private struct NameTooLong: PreferenceKey {
+    static let defaultValue: Int? = nil
+    static func reduce(value: inout Int?, nextValue: () -> Int?) { value = value ?? nextValue() }
+}
+
+/// A name being typed stops at its limit. Nothing says so beforehand, no count either: that read as a length you had to
+/// reach (Mark). Only when more is typed or pasted than fits does `nameLimitNote` say how long it may be, until it is
+/// shorter again. Only while typing: a longer name from before, filled in by the app, stays as it is.
+private struct LimitedName: ViewModifier {
+    @Binding var text: String
+    let max: Int
+    @FocusState private var typing: Bool
+    @State private var tooLong = false
+
+    func body(content: Content) -> some View {
+        content
+            .focused($typing)
+            .onChange(of: text) { old, new in
+                guard typing else { return }
+                let fitted = NameLimit.fit(new, after: old, max: max)
+                guard fitted != new else {
+                    if new.count < max { tooLong = false }
+                    return
+                }
+                tooLong = true
+                // A field given other text puts its cursor at the end; it goes back to what it stood in front of.
+                let field = UIResponder.typing
+                let behind = field.flatMap { f in f.selectedTextRange.map { f.offset(from: $0.end, to: f.endOfDocument) } }
+                text = fitted
+                DispatchQueue.main.async {
+                    guard let field, let behind, let at = field.position(from: field.endOfDocument, offset: -behind) else { return }
+                    field.selectedTextRange = field.textRange(from: at, to: at)
+                }
+            }
+            .onChange(of: typing) { if !typing { tooLong = false } }
+            .preference(key: NameTooLong.self, value: tooLong ? max : nil)
+    }
+}
+
+/// Under the box of a name field: "Maximaal 20 tekens", when what was typed did not fit.
+private struct NameLimitNote: ViewModifier {
+    let inset: CGFloat
+    @State private var max: Int?
+
+    func body(content: Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            content
+            if let max {
+                Text("Maximaal \(max) tekens").font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).padding(.leading, inset)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }
+        .onPreferenceChange(NameTooLong.self) { new in
+            if max == nil, let new { UIAccessibility.post(notification: .announcement, argument: "Maximaal \(new) tekens") }
+            withAnimation(.calm) { max = new }
+        }
+    }
+}
+
+extension View {
+    /// On a field for a name; `text` is what the field holds.
+    func nameLimit(_ text: Binding<String>, _ max: Int) -> some View { modifier(LimitedName(text: text, max: max)) }
+    /// On the box round such a field: room under it for the one line that says it is too long.
+    func nameLimitNote(inset: CGFloat = 6) -> some View { modifier(NameLimitNote(inset: inset)) }
+}
+
+/// A small way aside from what a card is for (Account maken, Herstelcode gebruiken): an underlined link in the accent
+/// colour. The tap target is at least 44 pt high without showing it.
+struct UnderlinedLink: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptic.tap()
+            withAnimation(.calm) { action() }
+        } label: {
+            // New words stand in their place at once, without fading over the old ones.
+            Text(title).id(title).transition(.identity)
+                .font(.inter(15, 600)).underline().foregroundStyle(Brand.accent)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 }
 

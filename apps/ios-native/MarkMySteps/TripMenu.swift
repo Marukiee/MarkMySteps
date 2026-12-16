@@ -139,19 +139,20 @@ struct DeleteTripSheet: View {
                     .frame(height: 54)
                     .background(Brand.raised, in: .rect(cornerRadius: 18))
                 if let error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.top, 8).padding(.leading, 4)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.top, 8).padding(.leading, 4)
                 }
                 Button(role: .destructive, action: delete) {
                     ZStack {
                         Text("Reis verwijderen").opacity(busy ? 0 : 1)
-                        ProgressView().controlSize(.small).tint(.white).opacity(busy ? 1 : 0)
+                        ProgressView().controlSize(.small).tint(Brand.onDanger).opacity(busy ? 1 : 0)
                     }
+                    .foregroundStyle(matches ? Brand.onDanger : Color(.tertiaryLabel))
                     .font(.outfit(17, 600))
                     .frame(maxWidth: .infinity)
                     .frame(height: 30)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(.red)
+                .tint(Brand.danger)
                 .controlSize(.large)
                 .disabled(!matches || busy)
                 .animation(.calm, value: matches)

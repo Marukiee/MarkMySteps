@@ -652,7 +652,7 @@ final class FollowFlow {
     var field = ""
     var password = ""
     var error: String?
-    /// After the first follow of this phone: "Wil je een melding als er nieuwe foto's zijn?"
+    /// After the first follow of this phone, and only before iOS has asked: what a notification is for.
     var askNotify = false
     private var pending: FollowLogic.Link?
 
@@ -676,27 +676,38 @@ final class FollowFlow {
 
     // MARK: The clipboard
 
-    /// "Link gekopieerd? Volg de reis": offered when a new link is on the clipboard.
+    /// "Link gekopieerd?": offered when a new link is on the clipboard.
     var clipOffer = false
-    private var clipCount: Int?
+    private var clipChecked = false
     private static let clipKey = "follow.clipHandled"
 
     /// Looks at the clipboard without reading it (no paste notice): has it a link, and is it a new one?
     func checkClipboard() async {
         let board = UIPasteboard.general
+        clipChecked = true
         guard !presented, !clipOffer else { return }
         let count = board.changeCount
         let handled = UserDefaults.standard.object(forKey: Self.clipKey) as? Int
         guard FollowLogic.offerClipboard(hasLink: true, changeCount: count, lastHandled: handled) else { return }
         let found = (try? await board.detectedPatterns(for: [\.probableWebURL])) ?? []
         guard board.hasURLs || found.contains(\.probableWebURL), !presented else { return }
-        clipCount = count
         clipOffer = true
+    }
+
+    /// The app goes to the background: what is on the clipboard by now was seen or copied in the app itself (your own
+    /// share link), so only something copied elsewhere after this is offered.
+    func leftApp() {
+        guard clipChecked, !clipOffer else { return }
+        markClipboard()
+    }
+
+    private func markClipboard() {
+        UserDefaults.standard.set(UIPasteboard.general.changeCount, forKey: Self.clipKey)
     }
 
     /// "Niet nu": this clipboard is not asked about again.
     func dismissClipboard() {
-        UserDefaults.standard.set(clipCount ?? UIPasteboard.general.changeCount, forKey: Self.clipKey)
+        markClipboard()
         clipOffer = false
     }
 
@@ -708,7 +719,7 @@ final class FollowFlow {
                 if p.canLoadObject(ofClass: URL.self), let url = await Self.loadURL(p) { text = url.absoluteString; break }
                 if p.canLoadObject(ofClass: String.self), let s = await Self.loadString(p) { text = s; break }
             }
-            UserDefaults.standard.set(clipCount ?? UIPasteboard.general.changeCount, forKey: Self.clipKey)
+            markClipboard()
             clipOffer = false
             // After the small sheet has gone, so the next one can come up.
             try? await Task.sleep(for: .milliseconds(450))
@@ -799,13 +810,17 @@ final class FollowFlow {
     private func askNotifyOnce() {
         guard !UserDefaults.standard.bool(forKey: "follow.notifyAsked") else { return }
         UserDefaults.standard.set(true, forKey: "follow.notifyAsked")
-        // After the trip has opened, so the question lands on it.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { self.askNotify = true }
+        Task {
+            // Once iOS has its answer there is nothing left to ask.
+            guard await Notices.undecided() else { return Notices.schedule() }
+            // After the trip has opened, so the question lands on it.
+            try? await Task.sleep(for: .milliseconds(900))
+            askNotify = true
+        }
     }
 
-    func answerNotify(_ yes: Bool) {
+    func allowNotify() {
         askNotify = false
-        guard yes else { return }
         Task {
             _ = await Notices.requestPermission()
             Notices.schedule()
