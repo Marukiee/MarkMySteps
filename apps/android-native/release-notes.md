@@ -1,3 +1,6 @@
+- Kleine panelen zweven boven het toetsenbord
+- Uitloggen is een echte knop
+- Herstelcode gebruiken staat in de kaart
 - Tweestapscode in zes losse vakjes
 - Toetsenbord bedekt geen velden meer
 - Plakken vult alle zes vakjes

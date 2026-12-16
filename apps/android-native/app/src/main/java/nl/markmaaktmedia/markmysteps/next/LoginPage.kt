@@ -46,7 +46,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -294,16 +293,9 @@ fun LoginPage(
                     AnimatedVisibility(mfaToken == null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                         SwitchLine(androidx.compose.ui.res.stringResource(R.string.login_no_account), androidx.compose.ui.res.stringResource(R.string.auth_create_account)) { mode = 1 }
                     }
-                }
-                // On the second step: switch between the app's code and a recovery code.
-                AnimatedVisibility(mfaToken != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut(), modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    val haptics = rememberHaptics()
-                    TextButton(onClick = { haptics(Haptic.Tick); recovery = !recovery; code = ""; error = null }, modifier = Modifier.padding(top = 10.dp)) {
-                        Text(
-                            androidx.compose.ui.res.stringResource(if (recovery) R.string.auth_use_app_code else R.string.auth_use_recovery),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp),
-                        )
+                    // On the second step the app's code or a recovery code, in the same place, as on the web.
+                    AnimatedVisibility(mfaToken != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CodeKindLink(recovery) { recovery = !recovery; code = ""; error = null } }
                     }
                 }
                         }

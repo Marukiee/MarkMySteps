@@ -136,17 +136,23 @@ fun FollowPlan(trip: Trip) {
 fun GuestNameHost() {
     val ask = GuestName.request ?: return
     var name by remember(ask) { mutableStateOf(FollowStore.guestName) }
-    androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
-        onDismissRequest = { GuestName.answer(null) },
-        title = { Text(stringResource(R.string.follow_name_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
-        text = { FormField(stringResource(R.string.follow_name_field), name, { name = it.take(60) }, capitalize = true, done = { if (name.isNotBlank()) GuestName.answer(name) }) },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TonalButton(stringResource(R.string.forms_cancel), { GuestName.answer(null) }, height = 44.dp)
-                MainButton(stringResource(R.string.follow_name_ok), { GuestName.answer(name) }, Modifier.height(44.dp), enabled = name.isNotBlank())
+    // The name chosen, handed over once the panel has slid away; a swipe, back or a tap beside it hands over none.
+    var chosen by remember(ask) { mutableStateOf<String?>(null) }
+    val cs = MaterialTheme.colorScheme
+    // A small floating panel just above the keyboard, as Reis volgen (Mark), not a dialog.
+    AppSheet(onDismiss = { GuestName.answer(chosen) }, floating = true) {
+        val sheet = this
+        val ok = { if (name.isNotBlank()) { chosen = name; sheet.close() } }
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Text(stringResource(R.string.follow_name_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
+            Spacer(Modifier.height(16.dp))
+            FormField(stringResource(R.string.follow_name_field), name, { name = it.take(60) }, capitalize = true, done = ok)
+            Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TonalButton(stringResource(R.string.forms_cancel), { sheet.close() }, Modifier.weight(1f))
+                MainButton(stringResource(R.string.follow_name_ok), ok, Modifier.weight(1f), enabled = name.isNotBlank())
             }
-        },
-    )
+        }
+    }
 }
 
 /** "Reis volgen": a field for the link (filled in when the clipboard holds one) and Volgen. */
@@ -159,7 +165,7 @@ fun FollowPasteSheet(onDismiss: () -> Unit, onLink: (FollowLink) -> Unit) {
         mutableStateOf(clip?.takeIf { FollowLink.parse(it) != null }.orEmpty())
     }
     var error by remember { mutableStateOf(false) }
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, floating = true) {
         val sheet = this
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.follow_button), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
@@ -173,8 +179,6 @@ fun FollowPasteSheet(onDismiss: () -> Unit, onLink: (FollowLink) -> Unit) {
                 support = if (error) stringResource(R.string.follow_not_trip) else null, supportError = true,
             )
             MainButton(stringResource(R.string.follow_go), go, Modifier.padding(top = 18.dp).fillMaxWidth(), enabled = text.isNotBlank())
-            Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }
@@ -187,7 +191,7 @@ fun FollowPasswordSheet(key: String, onDismiss: () -> Unit, onOpened: () -> Unit
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, floating = true) {
         val sheet = this
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.follow_pw_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
@@ -205,8 +209,6 @@ fun FollowPasswordSheet(key: String, onDismiss: () -> Unit, onOpened: () -> Unit
             }
             FormField(stringResource(R.string.follow_pw_field), password, { password = it; error = null }, secret = true, done = go, support = error, supportError = true)
             MainButton(stringResource(R.string.follow_pw_open), go, Modifier.padding(top = 18.dp).fillMaxWidth(), busy = busy, enabled = password.isNotEmpty())
-            Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }

@@ -401,9 +401,20 @@ fun SummaryVersionsSheet(trip: Trip, onDismiss: () -> Unit) {
         }
     }
     renaming?.let { v ->
-        Confirm(stringResource(R.string.summary_rename), "", stringResource(R.string.summary_rename), danger = false,
-            onConfirm = { scope.launch { runCatching { SummaryRemote.rename(trip, v.id, name) }; stamp++ } }, onDismiss = { renaming = null },
-            extra = { FormField(stringResource(R.string.summary_name), name, { name = it }) }, confirmEnabled = name.isNotBlank())
+        // A small floating panel just above the keyboard, as Hernoemen on a trip (Mark), not a dialog.
+        AppSheet(onDismiss = { renaming = null }, floating = true) {
+            val sheet = this
+            val save = { if (name.isNotBlank()) { scope.launch { runCatching { SummaryRemote.rename(trip, v.id, name) }; stamp++ }; sheet.close() } }
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                Text(stringResource(R.string.summary_rename), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurface))
+                Spacer(Modifier.height(16.dp))
+                FormField(stringResource(R.string.summary_name), name, { name = it }, done = save)
+                Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TonalButton(stringResource(R.string.forms_cancel), { sheet.close() }, Modifier.weight(1f))
+                    MainButton(stringResource(R.string.home_save), save, Modifier.weight(1f), enabled = name.isNotBlank())
+                }
+            }
+        }
     }
     deleting?.let { v ->
         Confirm(stringResource(R.string.summary_delete_title), stringResource(R.string.summary_delete_body, v.title), stringResource(R.string.summary_delete),

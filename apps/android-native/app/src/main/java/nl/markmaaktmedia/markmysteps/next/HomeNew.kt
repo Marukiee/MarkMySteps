@@ -1025,17 +1025,27 @@ private fun MenuDots(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
     if (renaming) {
         var title by remember { mutableStateOf(trip.title) }
         var busy by remember { mutableStateOf(false) }
-        androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
-            onDismissRequest = { if (!busy) renaming = false },
-            title = { Text(stringResource(R.string.home_rename), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
-            text = { TripField(title, { title = it.take(120) }) },
-            confirmButton = {
-                DialogButtons(stringResource(R.string.home_save), danger = false, enabled = !busy && title.isNotBlank() && title.trim() != trip.title, onConfirm = {
+        // A small floating panel just above the keyboard, the same as Reis volgen (Mark), not a dialog.
+        AppSheet(onDismiss = { renaming = false }, floating = true) {
+            val sheet = this
+            val ready = !busy && title.isNotBlank() && title.trim() != trip.title
+            val save = {
+                if (ready) {
                     busy = true
-                    scope.launch { runCatching { Remote.renameTrip(trip, title) }; Data.load(); busy = false; renaming = false }
-                }, onDismiss = { renaming = false })
-            },
-        )
+                    scope.launch { runCatching { Remote.renameTrip(trip, title) }; Data.load(); busy = false; sheet.close() }
+                }
+            }
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                Text(stringResource(R.string.home_rename), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
+                Spacer(Modifier.height(16.dp))
+                // With its label, so the panel is exactly as tall as Reis volgen and sits in the same place.
+                FormField(stringResource(R.string.tripsettings_delete_name), title, { title = it.take(120) }, done = { save() }, capitalize = true, autoCorrect = false)
+                Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TonalButton(stringResource(R.string.forms_cancel), { if (!busy) sheet.close() }, Modifier.weight(1f))
+                    MainButton(stringResource(R.string.home_save), { save() }, Modifier.weight(1f), busy = busy, enabled = ready)
+                }
+            }
+        }
     }
     if (deleting) {
         // As on the web: the trip's name typed out first, because it cannot be undone.

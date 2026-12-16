@@ -577,9 +577,20 @@ De routebalk "Route bijhouden?" bestaat op iOS niet; Android en web doet de ui-f
 Nog open:
 - 2: keuzeknoppen: systeemknop met glazen bel, of overal een eigen rustige pil.
 - 25: vluchtbogen over klok, logo en gezichtje: nog geen variant gemaakt.
-- 17b op Android home: Mark vindt de rand goed, de ui-fix-sessie bouwt hem (19A).
-- Reis volgen op Android ook als zwevend paneel? Nu een vel van onder (hernoemen is daar al een klein venster).
-- Zes codevakjes ook op Android en web: de ui-fix-sessie bouwt ze op claude/ui-fouten.
+- 17b op Android: doorzichtige blur onder de klok is gebouwd als voorstel (A kort, B lang); Mark kiest nog.
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
 - Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
+
+## Knoppen, links en zwevende panelen (16 december 2026, branch claude/ui-fouten)
+
+- [x] Android: Reis volgen, wachtwoord bij volgen, Hernoemen, naam voor reacties en Samenvatting
+      hernoemen zweven als kaart boven het toetsenbord. Reis volgen en Hernoemen staan op dezelfde plek.
+      Naam voor reacties en Samenvatting hernoemen nog niet op het scherm gezien.
+- [x] Android: Uitloggen en Account helemaal verwijderen zijn echte knoppen. Herstelcode gebruiken is een
+      onderstreepte link, bij inloggen in de kaart. Bewaar bij de samenvatting is beige.
+- [x] Web: tweestaps met een leesbare pil en knoppen op eigen regels, terug als rond knopje linksboven,
+      Reis verlaten als knop, Overslaan naast Volgende.
+- [x] Web: uitnodiging met de naam over de hele breedte, Nee en Meedoen eronder, zoals Android en iPhone;
+      een lange lijst scrollt. Mark kijkt nog.
+- [ ] Web: alle andere tweede knoppen (Annuleren, Nee) beige in plaats van perzik? Mark kiest nog.

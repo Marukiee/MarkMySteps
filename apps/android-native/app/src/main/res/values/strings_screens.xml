@@ -280,12 +280,9 @@
     <string name="account_title">Account</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_in">Sign in</string>
-    <string name="account_sign_out_hint">You sign in again afterwards</string>
-    <string name="account_sign_in_hint">with your own server</string>
     <string name="account_sign_out_title">Sign out?</string>
     <string name="account_sign_out_text">Your trips stay on the server. Then you are back on the sign-in page.</string>
     <string name="account_delete">Remove account completely</string>
-    <string name="account_delete_hint">Your account and everything that is only yours</string>
     <string name="account_delete_title">Remove your account?</string>
     <string name="account_delete_text">This cannot be undone. Your account, your own trips, routes and comments go from the server. A trip others are on stays for them. Your photos in Immich stay where they are.</string>
     <string name="account_delete_password">Your password</string>

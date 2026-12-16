@@ -23,6 +23,12 @@ gaat. Opgeschreven uit Marks keuzes bij de aanpassingen uit Simons fork
 - **Bestaande knoppen.** `.btn`, `.btn-ghost`, `.btn-primary` en de pill-switch:
   zelfde hoogte, rondheid, lettergrootte en icoongrootte (15 tot 17 px). Geen
   kale tekst als knop, geen nieuwe vorm voor één scherm.
+- **Wat een tekst mag blijven (Mark, 16 dec 2026).** Een kleine zijweg onder een
+  veld of hoofdknop is een onderstreepte link: Herstelcode gebruiken, Account
+  maken, Zonder server beginnen. Op Android staan ook Later (Route bijhouden),
+  Wijzig (station) en Versie opslaan als tekst, zonder pil. Uitloggen, Account
+  verwijderen, Uitschakelen en Reis verlaten zijn wel echte knoppen. Terug is
+  een rond knopje linksboven (`.round-back`), niet een tekst in de kaart.
 - **Icoon waar het icoon het zegt.** Een like is een hartje met het aantal
   ernaast, geen "Vind ik leuk". Elk icoon heeft een `aria-label`.
 - **Kaarten.** Een eigen vlak alleen voor wat een eigen ding is (een

@@ -155,15 +155,12 @@ fun CodeOrRecovery(value: String, onChange: (String) -> Unit, recovery: Boolean,
         )
         else CodeBoxes(value, onChange, label = androidx.compose.ui.res.stringResource(R.string.account_2fa_code), room = room)
         // The words start where the label above the field starts.
-        androidx.compose.material3.TextButton(
-            onClick = { haptics(Haptic.Tick); onChange(""); onRecovery(!recovery) },
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 6.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-            modifier = Modifier.padding(top = 2.dp),
-        ) {
-            Text(
-                androidx.compose.ui.res.stringResource(if (recovery) R.string.auth_use_app_code else R.string.auth_use_recovery),
-                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp),
-            )
-        }
+        CodeKindLink(recovery, Modifier.padding(start = 2.dp)) { onChange(""); onRecovery(!recovery) }
     }
 }
+
+/** Switches between the app's code and a recovery code: an underlined link in the primary colour, on the sign-in step
+ *  and in Account alike (Mark, 16 dec: not a pill). */
+@Composable
+fun CodeKindLink(recovery: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) =
+    LinkText(androidx.compose.ui.res.stringResource(if (recovery) R.string.auth_use_app_code else R.string.auth_use_recovery), onToggle, modifier)

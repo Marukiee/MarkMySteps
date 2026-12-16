@@ -94,13 +94,14 @@ fun AccountPage(onBack: () -> Unit, onSignIn: () -> Unit) {
         PasswordPanel(account, onSignIn)
         TwoFactorPanel()
         Spacer(Modifier.size(24.dp))
-        Group(null, listOfNotNull(
-            Item(if (live) Glyphs.signOut else Glyphs.arrowRight, if (live) stringResource(R.string.account_sign_out) else stringResource(R.string.account_sign_in), if (live) stringResource(R.string.account_sign_out_hint) else stringResource(R.string.account_sign_in_hint), plain = true, danger = live,
-                action = { if (live) confirmSignOut = true else onSignIn() }),
-            // At the very bottom (Mark; Apple wants it in the app): the account and everything only yours, for good.
-            if (live) Item(Glyphs.trash, stringResource(R.string.account_delete), stringResource(R.string.account_delete_hint), plain = true, danger = true,
-                action = { confirmDelete = true }) else null,
-        ))
+        // Real buttons, each on its own line, not red words in a list (Mark: an action is a button).
+        if (live) SoftButton(stringResource(R.string.account_sign_out), { confirmSignOut = true }, Modifier.fillMaxWidth(), icon = Glyphs.signOut)
+        else MainButton(stringResource(R.string.account_sign_in), onSignIn, Modifier.fillMaxWidth(), icon = Glyphs.arrowRight)
+        // At the very bottom (Mark; Apple wants it in the app): the account and everything only yours, for good.
+        if (live) {
+            Spacer(Modifier.size(8.dp))
+            QuietDangerButton(stringResource(R.string.account_delete), { confirmDelete = true }, Modifier.fillMaxWidth(), icon = Glyphs.trash)
+        }
     }
     if (confirmSignOut) Confirm(
         stringResource(R.string.account_sign_out_title), stringResource(R.string.account_sign_out_text), stringResource(R.string.account_sign_out),

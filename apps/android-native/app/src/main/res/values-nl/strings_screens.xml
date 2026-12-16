@@ -280,12 +280,9 @@
     <string name="account_title">Account</string>
     <string name="account_sign_out">Uitloggen</string>
     <string name="account_sign_in">Inloggen</string>
-    <string name="account_sign_out_hint">Daarna log je opnieuw in</string>
-    <string name="account_sign_in_hint">met je eigen server</string>
     <string name="account_sign_out_title">Uitloggen?</string>
     <string name="account_sign_out_text">Je reizen blijven op de server. Daarna kom je op het inlogscherm.</string>
     <string name="account_delete">Account helemaal verwijderen</string>
-    <string name="account_delete_hint">Je account en alles wat alleen van jou is</string>
     <string name="account_delete_title">Account verwijderen?</string>
     <string name="account_delete_text">Dit kan niet ongedaan worden. Je account, je eigen reizen, routes en reacties gaan van de server. Een reis waar anderen ook op staan, blijft voor hen bestaan. Je foto\'s in Immich blijven staan.</string>
     <string name="account_delete_password">Je wachtwoord</string>

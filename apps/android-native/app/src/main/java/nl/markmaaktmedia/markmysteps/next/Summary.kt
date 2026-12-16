@@ -585,8 +585,8 @@ private fun BigButton(label: String, glyph: List<Shape24>, tonal: Boolean, modif
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val radius by androidx.compose.animation.core.animateDpAsState(if (pressed) 14.dp else 28.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "btn")
-    val bg = if (tonal) cs.secondaryContainer else cs.primary
-    val fg = if (tonal) cs.onSecondaryContainer else cs.onPrimary
+    val bg = if (tonal) secondaryButtonContainer() else cs.primary
+    val fg = if (tonal) secondaryButtonInk() else cs.onPrimary
     Row(
         modifier.height(56.dp).clip(RoundedCornerShape(radius)).background(bg).clickable(source, ripple(), onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
