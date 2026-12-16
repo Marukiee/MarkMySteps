@@ -198,16 +198,18 @@ struct PeopleSheet: View {
                 }
                 suggestions = (try? await Remote.suggestions(query)) ?? []
             }
-            .confirmationDialog("Deze deellink intrekken?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), titleVisibility: .visible) {
+            .alert("Deze deellink intrekken?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), presenting: revoking) { link in
+                Button("Annuleren", role: .cancel) {}
                 Button("Intrekken", role: .destructive) {
-                    if let link = revoking { act("revoke\(link.id)") { try await Remote.revokeShareLink(current, link); await loadLinks() } }
+                    act("revoke\(link.id)") { try await Remote.revokeShareLink(current, link); await loadLinks() }
                 }
-            } message: {
+            } message: { _ in
                 Text("Wie de link heeft, kan de reis daarna niet meer bekijken.")
             }
-            .confirmationDialog("\(removing?.name ?? "") van de reis halen?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-                Button("Van de reis halen", role: .destructive) {
-                    if let p = removing, let id = p.userId { act("remove\(id)") { try await Remote.removeMember(current, userId: id) } }
+            .alert("\(removing?.name ?? "") van de reis halen?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { p in
+                Button("Annuleren", role: .cancel) {}
+                Button("Weghalen", role: .destructive) {
+                    if let id = p.userId { act("remove\(id)") { try await Remote.removeMember(current, userId: id) } }
                 }
             }
         }

@@ -295,14 +295,14 @@ struct TripView: View {
             }
         }
         .sheet(item: $storyEditor) { editor in StorySheet(editor: editor) { text in await saveStory(editor, text) } }
-        .confirmationDialog("Je verhaal van deze dag verwijderen?", isPresented: Binding(get: { deletingNote != nil }, set: { if !$0 { deletingNote = nil } }), titleVisibility: .visible) {
+        .alert("Je verhaal van deze dag verwijderen?", isPresented: Binding(get: { deletingNote != nil }, set: { if !$0 { deletingNote = nil } }), presenting: deletingNote) { note in
+            Button("Annuleren", role: .cancel) {}
             Button("Verwijderen", role: .destructive) {
-                guard let note = deletingNote else { return }
                 let before = notes
                 withAnimation(.calm) { notes.removeAll { $0.id == note.id } }
                 Task { do { try await Remote.deleteNote(trip, note.id) } catch { notes = before } }
             }
-        } message: { Text("Dit kan niet ongedaan worden gemaakt.") }
+        } message: { _ in Text("Dit kan niet ongedaan worden gemaakt.") }
         .sheet(isPresented: $showPeople) { PeopleSheet(trip: trip) }
         .onChange(of: askPassword) { _, ask in
             guard ask else { return }

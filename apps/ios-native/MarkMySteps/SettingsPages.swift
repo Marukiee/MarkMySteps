@@ -368,9 +368,10 @@ struct DataPage: View {
             let n = (pendingRestore?["trips"] as? [Any])?.count ?? 0
             Text("Deze back-up bevat \(n) \(n == 1 ? "reis" : "reizen"). Wat je al hebt blijft zoals het is; de rest wordt toegevoegd.")
         }
-        .confirmationDialog("Route exporteren als", isPresented: $askFormat, titleVisibility: .visible) {
+        .alert("Route exporteren als", isPresented: $askFormat) {
             Button("GPX") { export("gpx") }
             Button("KML") { export("kml") }
+            Button("Annuleren", role: .cancel) {}
         }
         .onAppear { if trackTrip == nil { trackTrip = trips.first?.remoteId } }
     }
@@ -535,8 +536,11 @@ struct DataPage: View {
         trackNote = nil
         Task {
             do {
+                // The question goes away first: a save window asked for while it is still closing never comes.
+                async let closed: Void = Task.sleep(for: .milliseconds(500))
                 let file = try await SettingsRemote.exportTrack(tripId: id, format: format)
                 let data = try Data(contentsOf: file)
+                try await closed
                 let title = trips.first { $0.remoteId == id }?.title ?? "route"
                 exportFile = DataFile(data: data)
                 exportType = UTType(filenameExtension: format) ?? .xml
