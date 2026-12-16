@@ -53,26 +53,25 @@ struct AccountPage: View {
                     profileSection
                     passwordSection
                     twoFactorSection
+                    // Two real buttons straight on the page, as on Android (Mark): signing out is ordinary, so it has the
+                    // quiet look; only deleting is red. Deleting sits at the very bottom (Apple wants it in the app).
                     Section {
-                        Button(role: .destructive) { confirmSignOut = true } label: {
-                            // The whole row reacts, not only its words.
-                            Label("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right").foregroundStyle(.red)
-                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                        VStack(spacing: 10) {
+                            ActionButton(title: "Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", kind: .second) { confirmSignOut = true }
+                                // On the button itself, so the question points at what was tapped, not at the top of the form.
+                                .confirmationDialog("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                                    Button("Uitloggen", role: .destructive, action: onSignIn)
+                                } message: { Text("Je reizen blijven op de server. Daarna kom je op het inlogscherm.") }
+                            ActionButton(title: "Account helemaal verwijderen", systemImage: "trash", kind: .danger, busy: deleting) {
+                                guard !deleting else { return }
+                                deletePassword = ""; deleteNote = nil; confirmDelete = true
+                            }
                         }
-                        // On the button itself, so the question points at what was tapped, not at the top of the form.
-                        .confirmationDialog("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                            Button("Uitloggen", role: .destructive, action: onSignIn)
-                        } message: { Text("Je reizen blijven op de server. Daarna kom je op het inlogscherm.") }
-                    } footer: { Text("Ingelogd op \(Api.shared.host).") }
-                    // At the very bottom (Mark; Apple wants it in the app): the account and everything only yours.
-                    Section {
-                        Button(role: .destructive) { deletePassword = ""; deleteNote = nil; confirmDelete = true } label: {
-                            Label("Account helemaal verwijderen", systemImage: "trash").foregroundStyle(.red)
-                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                        }
-                        .disabled(deleting)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                     } footer: {
-                        if let deleteNote { Text(deleteNote).foregroundStyle(.red) } else { Text("Je account en alles wat alleen van jou is.") }
+                        // A refused deletion says why in the line that is already there, so it is always in view.
+                        if let deleteNote { Text(deleteNote).foregroundStyle(.red) } else { Text("Ingelogd op \(Api.shared.host).") }
                     }
                 }
             }
@@ -100,7 +99,8 @@ struct AccountPage: View {
         .sheet(item: $twoFactorFlow) { flow in
             TwoFactorSheet(flow: flow) { Task { twoFactor = try? await SettingsRemote.twoFactor() } }
         }
-        .task {
+        // Again once your own trips are in: opened right after signing in, the page stood there without a name.
+        .task(id: live) {
             if Launch.menuPreview && !store.live { name = "Mark"; username = "mark"; account.displayName = "Mark"; account.username = "mark"; account.email = "mark@voorbeeld.nl"; twoFactor = .init(enabled: false, codesLeft: 0); return }
             guard live, !loaded else { return }
             if let me = store.me { account.id = me.id; account.displayName = me.name; account.username = me.username; account.hasAvatar = me.hasAvatar }

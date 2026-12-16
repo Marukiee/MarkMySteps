@@ -74,12 +74,23 @@ struct LoginView: View {
                     }
                     switch mfaToken == nil ? mode : .login {
                     case .login:
-                        card
-                            .id("account")
-                            .transition(accountEntry)
+                        VStack(spacing: 0) {
+                            card
+                            if mfaToken == nil {
+                                SwitchLine(question: "Nog geen account?", action: "Account maken") { go(.register) }
+                                    .padding(.top, 4)
+                                    .transition(onlyIn)
+                            }
+                        }
+                        .id("account")
+                        .transition(accountEntry)
                     case .register:
-                        RegisterCard(onApproved: onDone, onPending: onPending, onSwitch: { go(.login) }) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
-                            .transition(accountEntry)
+                        VStack(spacing: 0) {
+                            RegisterCard(onApproved: onDone, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
+                            SwitchLine(question: "Heb je al een account?", action: "Inloggen") { go(.login) }
+                                .padding(.top, 4)
+                        }
+                        .transition(accountEntry)
                     case .guest:
                         // As on Android: the new content comes in from the side of the chosen half, every time.
                         guestCard.transition(.asymmetric(insertion: .offset(x: 72).combined(with: .opacity), removal: .identity))
@@ -322,11 +333,6 @@ struct LoginView: View {
             // Stays in its own colour while busy; a second tap is ignored in submit().
             .disabled(!canSubmit && !busy)
             .id("submit")
-
-            if mfaToken == nil {
-                SwitchButton(title: "Account maken") { go(.register) }
-                    .transition(onlyIn)
-            }
         }
         .padding(16)
         .background(Brand.raised, in: .rect(cornerRadius: 26))
@@ -451,18 +457,27 @@ private struct SpinningCookie: View {
     }
 }
 
-/// The quiet second way under the card's main button: turns the sign-in card into the registration form and back. It was
-/// an underlined link with the question before it, but an action is a button (Mark), as on Android and the web.
-struct SwitchButton: View {
-    let title: String
+/// "Nog geen account? Account maken": the question and the action as one line, the action an underlined link in the
+/// accent colour right after it. Not a button: tried on both phones, and Mark kept the link. The tap target is at least
+/// 44 pt high without showing it.
+struct SwitchLine: View {
+    let question: String
+    let action: String
     let onTap: () -> Void
 
     var body: some View {
-        ActionButton(title: title, kind: .second) {
-            Haptic.tap()
-            withAnimation(.calm) { onTap() }
+        HStack(spacing: 0) {
+            Text(question + " ").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
+            Button {
+                Haptic.tap()
+                withAnimation(.calm) { onTap() }
+            } label: {
+                Text(action).font(.inter(15, 600)).underline().foregroundStyle(Brand.accent)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
         }
-        // Closer to the main button than the fields are to each other: the two belong together.
-        .padding(.top, -4)
+        .frame(maxWidth: .infinity)
     }
 }

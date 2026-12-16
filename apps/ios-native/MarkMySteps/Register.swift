@@ -37,10 +37,10 @@ struct RegisterView: View {
                         .padding(.top, 10)
                         .padding(.bottom, 20)
 
-                    RegisterCard(onApproved: onApproved, onPending: onPending, scroll: { id, anchor in proxy.scrollTo(id, anchor: anchor) })
+                    RegisterCard(onApproved: onApproved, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
 
-                    ActionButton(title: "Ik heb al een account", kind: .second) { dismiss() }
-                        .padding(.top, 14)
+                    SwitchLine(question: "Heb je al een account?", action: "Inloggen") { dismiss() }
+                        .padding(.top, 4)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -57,8 +57,6 @@ struct RegisterView: View {
 struct RegisterCard: View {
     let onApproved: () -> Void
     let onPending: () -> Void
-    /// Back to signing in, on the sign-in page, where this card takes the place of that one.
-    var onSwitch: (() -> Void)?
     /// Brings a field (or "submit") into view above the keyboard.
     var scroll: (AnyHashable, UnitPoint) -> Void = { _, _ in }
     @State private var server = Api.shared.base
@@ -185,8 +183,6 @@ struct RegisterCard: View {
             .controlSize(.large)
             .disabled(!ready && !busy)
             .id("submit")
-
-            if let onSwitch { SwitchButton(title: "Inloggen", onTap: onSwitch) }
         }
         .padding(16)
         .background(Brand.raised, in: .rect(cornerRadius: 26))

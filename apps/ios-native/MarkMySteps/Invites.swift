@@ -46,15 +46,9 @@ struct InviteSheet: View {
                 }
             }
             .padding(.top, 18)
-            Button { dismiss() } label: {
-                Text("Later")
-                    .font(.outfit(15, 600))
-                    .foregroundStyle(ButtonPair.app.ink)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(ButtonPair.app.tint, in: .capsule)
-            }
-            .buttonStyle(PressStyle(scale: 0.97))
-            .padding(.top, 20)
+            Button { dismiss() } label: { Text("Later").font(.outfit(15, 600)) }
+                .buttonStyle(TonalButtonStyle(height: 50))
+                .padding(.top, 20)
         }
         .padding(.horizontal, 22)
         .padding(.bottom, 16)
@@ -83,7 +77,8 @@ struct InviteSheet: View {
                 .frame(width: 44, height: 44)
                 .clipShape(.rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(invite.title).font(.outfit(16, 600)).foregroundStyle(Brand.ink).lineLimit(2)
+                    // You decide on this name, so a long one gets a third line before it is cut.
+                    Text(invite.title).font(.outfit(16, 600)).foregroundStyle(Brand.ink).lineLimit(3)
                     Text(failed == invite.id ? "Dat lukte niet, probeer het opnieuw" : "door \(invite.owner)")
                         .font(.inter(13, 500))
                         .foregroundStyle(failed == invite.id ? Color.red : Brand.inkSoft)
@@ -92,11 +87,9 @@ struct InviteSheet: View {
                 Spacer(minLength: 0)
             }
             HStack(spacing: 6) {
-                Button { answer(invite, join: false) } label: {
-                    Text("Nee").font(.outfit(15, 600)).foregroundStyle(ButtonPair.app.ink)
-                        .frame(maxWidth: .infinity, minHeight: 42).background(ButtonPair.app.tint, in: .capsule)
-                }
-                .buttonStyle(PressStyle(scale: 0.96))
+                // The calm beige of every second button, as on Android: the pale peach melted into the card (Mark).
+                Button { answer(invite, join: false) } label: { Text("Nee").font(.outfit(15, 600)) }
+                    .buttonStyle(TonalButtonStyle(height: 42))
                 Button { answer(invite, join: true) } label: {
                     Text("Meedoen").font(.outfit(15, 600)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 42).background(Brand.accent, in: .capsule)
