@@ -255,10 +255,10 @@ struct TripSettingsPage: View {
         .animation(.easeInOut(duration: 0.5), value: color)
         .sheet(isPresented: $pickDates) { DatesSheet(start: $start, end: $end) }
         .alert("Locatie voor je route", isPresented: $explainTracking) {
-            Button("Niet nu", role: .cancel) {}
+            // One button and no way out: Apple wants every explanation to lead to the system's own question.
             Button("Verder") { startTracking() }
         } message: {
-            Text("Om je route bij te houden heeft de app je locatie nodig, ook als het scherm uit is. iOS vraagt je zo om toestemming: kies eerst Tijdens gebruik en daarna Altijd. Je locatie gaat naar de server waarmee je bent verbonden.")
+            Text("Om je route bij te houden gebruikt de app je locatie, ook als het scherm uit is. iOS vraagt je zo om toestemming. Je locatie gaat naar de server waarmee je bent verbonden.")
         }
         .alert("Stoppen met tracken?", isPresented: $confirmStopTracking) {
             Button("Annuleren", role: .cancel) {}
@@ -303,7 +303,7 @@ struct TripSettingsPage: View {
             // Grey for whoever may not, and only a tap says why.
             let why: String? = mine?.role == "GUEST" ? "Als gast kijk je mee; je route bijhouden doen de reisgenoten."
                 : mine?.canTrack == false ? "De organisator heeft route-tracking voor jou uitgezet." : nil
-            Button { explainTracking = true } label: { Label("Route nu bijhouden", systemImage: "location.fill") }
+            Button { if tracker.authorization == .notDetermined { explainTracking = true } else { startTracking() } } label: { Label("Route nu bijhouden", systemImage: "location.fill") }
                 .locked(why, title: "Route bijhouden")
         }
     }

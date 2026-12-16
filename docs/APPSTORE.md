@@ -99,8 +99,8 @@ MarkMySteps is a client for a self-hosted, open source server
 Assistant apps. The interface is in Dutch; the button names are given below.
 
 1. FOLLOW A TRIP, NO ACCOUNT NEEDED
-On the first screen choose "Als gast" (as a guest), tap "Reis volgen" (follow a
-trip) and paste this link:
+On the first screen choose "Als gast" (as a guest), tap "Verder als gast"
+(continue as a guest), then "Reis volgen" (follow a trip) and paste this link:
 <SHARE LINK>
 
 2. SIGN IN WITH THE DEMO ACCOUNT

@@ -395,7 +395,8 @@ struct TrackingSettings: View {
                             ForEach(candidates) { t in Text(t.title).tag(Optional(t.remoteId ?? t.id)) }
                         }
                         Button {
-                            explainLocation = true
+                            // The explanation only belongs before iOS asks; after that a tap simply starts.
+                            if tracker.authorization == .notDetermined { explainLocation = true } else { startTracking() }
                         } label: {
                             Label("Start tracking", systemImage: "location.fill").font(.outfit(15, 650)).foregroundStyle(.white)
                                 .frame(maxWidth: .infinity).frame(height: 46).background(Brand.accent, in: .capsule)
@@ -450,10 +451,10 @@ struct TrackingSettings: View {
             } header: { Text("Meldingen op je telefoon") }
         }
         .alert("Locatie voor je route", isPresented: $explainLocation) {
-            Button("Niet nu", role: .cancel) {}
+            // One button and no way out: Apple wants every explanation to lead to the system's own question.
             Button("Verder") { startTracking() }
         } message: {
-            Text("Om je route bij te houden heeft de app je locatie nodig, ook als het scherm uit is. iOS vraagt je zo om toestemming: kies eerst Tijdens gebruik en daarna Altijd. Je locatie gaat naar de server waarmee je bent verbonden.")
+            Text("Om je route bij te houden gebruikt de app je locatie, ook als het scherm uit is. iOS vraagt je zo om toestemming. Je locatie gaat naar de server waarmee je bent verbonden.")
         }
         .alert("Meldingen toestaan?", isPresented: $explainNotify) {
             Button("Niet nu", role: .cancel) {}
