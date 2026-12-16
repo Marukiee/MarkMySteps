@@ -23,7 +23,8 @@ function build(options: { dead?: typeof DEAD | null; heir?: string | null; updat
     $transaction: jest.fn(async (ops: unknown[]) => Promise.all(ops)),
   };
   const trips = { getForEditor: jest.fn(async () => ({ id: 't1' })) };
-  return { service: new MediaService(prisma as never, trips as never), prisma, trips };
+  const sync = { syncForMissing: jest.fn(async () => undefined) };
+  return { service: new MediaService(prisma as never, trips as never, sync as never), prisma, trips, sync };
 }
 
 describe('MediaService.setCaption', () => {
@@ -69,9 +70,17 @@ describe('MediaService.forgetMissing', () => {
     expect(prisma.mediaRef.deleteMany).toHaveBeenCalledWith({ where: { id: 'old' } });
   });
 
-  it('keeps a photo with a story until its replacement is known', async () => {
-    const { service, prisma } = build({ dead: DEAD, heir: null });
+  it('leaves a photo with a story to a sync of its trip while no replacement is known', async () => {
+    const { service, prisma, sync } = build({ dead: DEAD, heir: null });
     await service.forgetMissing('old');
     expect(prisma.mediaRef.deleteMany).not.toHaveBeenCalled();
+    expect(sync.syncForMissing).toHaveBeenCalledWith('t1');
+  });
+
+  it('drops a photo without a story at once', async () => {
+    const { service, prisma, sync } = build({ dead: { ...DEAD, caption: '' }, heir: null });
+    await service.forgetMissing('old');
+    expect(prisma.mediaRef.deleteMany).toHaveBeenCalledWith({ where: { id: 'old' } });
+    expect(sync.syncForMissing).not.toHaveBeenCalled();
   });
 });

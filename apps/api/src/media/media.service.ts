@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { MediaRef } from '@prisma/client';
+import { ImmichSyncService } from '../immich/immich-sync.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
 import { coverSuccessor, passCaptionOn } from './cover-succession';
@@ -24,6 +25,7 @@ export class MediaService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly trips: TripsService,
+    private readonly sync: ImmichSyncService,
   ) {}
 
   /**
@@ -96,10 +98,14 @@ export class MediaService {
     // A photo that was re-edited and re-added is the same photograph under a
     // new id, and a cover that pointed at the old one follows it there.
     const heir = await coverSuccessor(this.prisma, dead);
-    // Somebody wrote a story with it and the replacement is not here yet: the
-    // next sync brings that in and moves the words over. A photo missing for
-    // that long can be put right, lost words cannot.
-    if (dead.caption && !heir) return;
+    // Somebody wrote a story with it and no replacement is known yet: a sync
+    // brings that in and moves the words over, or drops the photo when there is
+    // none. Asked for right away, since an old trip is not synced by itself and
+    // would keep showing a hole.
+    if (dead.caption && !heir) {
+      void this.sync.syncForMissing(dead.tripId);
+      return;
+    }
     await passCaptionOn(this.prisma, dead, heir);
     await this.prisma.$transaction([
       this.prisma.trip.updateMany({

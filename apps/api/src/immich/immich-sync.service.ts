@@ -28,6 +28,8 @@ const DAY_MS = 86_400_000;
 export class ImmichSyncService {
   private readonly logger = new Logger(ImmichSyncService.name);
   private running = false;
+  /** When a trip was last synced because a photo turned out to be missing. */
+  private readonly askedAt = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -60,6 +62,20 @@ export class ImmichSyncService {
     } finally {
       this.running = false;
     }
+  }
+
+  /**
+   * Syncs a trip because one of its photos is gone from Immich, also a trip
+   * that ended long ago and that the periodic sync passes over. Every photo on
+   * a page can ask for this at once, so a trip gets it at most every ten minutes.
+   */
+  async syncForMissing(tripId: string): Promise<void> {
+    const now = Date.now();
+    if (now - (this.askedAt.get(tripId) ?? 0) < 10 * 60_000) return;
+    this.askedAt.set(tripId, now);
+    await this.syncTrip(tripId).catch((err) => {
+      this.logger.error(`Sync failed for trip ${tripId}: ${String(err)}`);
+    });
   }
 
   /**
