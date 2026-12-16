@@ -30,6 +30,8 @@ struct PhotoViewer: View {
     @State private var noteSticky = false
     @State private var sharing: SharedFile?
     @State private var video = VideoHandle()
+    /// The story of a photo being written.
+    @State private var captionAsk: CaptionAsk?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -90,6 +92,8 @@ struct PhotoViewer: View {
         .overlay(alignment: .top) { if chrome { topBar.transition(.opacity) } }
         .overlay(alignment: .bottom) { if chrome && !zoomed { bottomBar.transition(.opacity) } }
         .overlay(alignment: .top) { noteView }
+        // The small panel above the keyboard for the story under a photo, as the comments' sheet holds its own.
+        .overlay { PanelHost(wanted: captionAsk, close: { captionAsk = nil }) { ask in CaptionPanel(ask: ask) { captionAsk = nil } } }
         // The buttons come in at a calm pace and go a little quicker, as on Android.
         .animation(chrome ? .easeOut(duration: 0.22) : .easeIn(duration: 0.15), value: chrome)
         .animation(.calm, value: zoomed)
@@ -281,7 +285,14 @@ struct PhotoViewer: View {
         let mine = reactions.mine[id]
         let counts = reactions.counts[id] ?? [:]
         let said = comments.filter { $0.mediaId == id }.count
+        let story = media.flatMap { Captions.shared.text($0) }
         return VStack(alignment: .leading, spacing: 12) {
+            // The story first, above the film's controls and the strip.
+            if let story {
+                CaptionBlock(text: story, maxOpen: UIScreen.main.bounds.height * 0.4)
+                    .id(media?.id)
+                    .transition(.opacity)
+            }
             if media?.video == true {
                 VideoControls(handle: video)
                     .transition(.opacity)
@@ -302,14 +313,43 @@ struct PhotoViewer: View {
             }
             ReactionBar(
                 mine: mine, counts: counts, names: reactions.names[id] ?? [], comments: said, enabled: live,
-                picking: $picking, onReact: react, onComments: { showComments = true }
+                picking: $picking, onReact: react, onComments: { showComments = true },
+                onCaption: canWriteCaption ? { openCaption() } : nil, hasCaption: story != nil
             )
             .opacity(live ? 1 : 0.5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
+        // Dark enough behind white words on a light photo too (at least 4.5 to 1): about 60 percent black from the story's
+        // first line down, fading in above it; only when there is a story.
+        .background(alignment: .bottom) {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom).frame(height: 48)
+                Color.black.opacity(0.62).ignoresSafeArea(edges: .bottom)
+            }
+            .padding(.top, -48)
+            .opacity(story == nil ? 0 : 1)
+            .allowsHitTesting(false)
+        }
         .animation(.calm, value: media?.video)
+        .animation(.calm, value: story == nil)
+    }
+
+    /// Who may write the day stories may write a photo's too, on a photo that is on the server and a server that
+    /// knows stories under photos.
+    private var canWriteCaption: Bool {
+        guard let media, item.trip.remoteId != nil, media.captionKnown else { return false }
+        return item.trip.mayWriteStories(me: store.me?.id)
+    }
+
+    private func openCaption() {
+        guard let media, canWriteCaption else { return }
+        Haptic.tap()
+        picking = false
+        captionAsk = CaptionAsk(trip: item.trip, mediaId: media.id, video: media.video, current: Captions.shared.text(media)) { kept in
+            Captions.shared.set(media.id, kept)
+        }
     }
 
     /// Your reaction, shown at once and then sent; put back if the server refuses.
@@ -326,6 +366,82 @@ struct PhotoViewer: View {
         Task {
             do { try await Remote.setReaction(item.trip, mediaId: id, kind: kind) } catch { reactions = before }
         }
+    }
+}
+
+/// The story under a photo, white on the dark of the viewer: three lines when closed, with dots when there is more; a tap
+/// opens it (the height glides) up to `maxOpen`, then it scrolls, and another tap closes it. Only tappable when there is
+/// more to read. Its line breaks stay.
+private struct CaptionBlock: View {
+    let text: String
+    let maxOpen: CGFloat
+    @State private var open = false
+    @State private var full: CGFloat = 0
+    @State private var closed: CGFloat = 0
+
+    private var more: Bool { full > closed + 1 }
+
+    @State private var width: CGFloat = 0
+
+    /// What the closed story shows and over how many lines. Three lines, with dots when it goes on; but never ending on an
+    /// empty line (a blank third line shows two) and, cut at the end of a paragraph, ending on its last word and the dots
+    /// ("ook zo…", not "ook zo.…"). Cut in the middle of a paragraph the system's own dots at the end of line three do.
+    private var closedText: (text: String, lines: Int) {
+        guard width > 0 else { return (text, 3) }
+        let storage = NSTextStorage(string: text, attributes: [.font: Fonts.ui("Inter", 16, 450)])
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        var lines: [NSRange] = []
+        layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, _, _, glyphs, stop in
+            lines.append(layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil))
+            if lines.count == 4 { stop.pointee = true }
+        }
+        let ns = text as NSString
+        guard lines.count > 3 else { return (text, 3) }
+        func cut(_ upTo: NSRange) -> String {
+            var s = ns.substring(to: NSMaxRange(upTo)).trimmingCharacters(in: .whitespacesAndNewlines)
+            while let last = s.last, ".,;:!?…".contains(last) { s.removeLast() }
+            return s + "…"
+        }
+        let third = ns.substring(with: lines[2])
+        if third.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return (cut(lines[1]), 2) }
+        if third.hasSuffix("\n") { return (cut(lines[2]), 3) }
+        return (text, 3)
+    }
+
+    private func label(_ limit: Int?) -> some View {
+        let closed = closedText
+        return Text(limit == nil ? text : closed.text).font(.inter(16, 450)).lineSpacing(3.6).lineLimit(limit == nil ? nil : closed.lines).foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    var body: some View {
+        let height = open && more ? min(full, maxOpen) : closed
+        ScrollView(.vertical) {
+            label(open ? nil : 3)
+        }
+        .scrollDisabled(!(open && more))
+        .scrollIndicators(.hidden)
+        .frame(height: closed == 0 ? nil : height, alignment: .top)
+        .background {
+            // The two heights, measured on copies nobody sees.
+            label(nil).hidden().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
+            label(3).hidden().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { closed = $0 }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .contentShape(.rect)
+        .onTapGesture {
+            guard more else { return }
+            withAnimation(.smooth(duration: 0.3)) { open.toggle() }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .accessibilityHint(more ? (open ? "Tik om in te klappen" : "Tik om alles te lezen") : "")
+        .accessibilityAddTraits(more ? .isButton : [])
     }
 }
 
@@ -599,6 +715,9 @@ private struct ReactionBar: View {
     @Binding var picking: Bool
     let onReact: (String?) -> Void
     let onComments: () -> Void
+    /// The pencil for the story under the photo; nil where you may not write one.
+    var onCaption: (() -> Void)? = nil
+    var hasCaption = false
     /// The one just picked, held while it lifts and the row folds away.
     @State private var picked: String?
     @State private var pop: CGFloat = 1
@@ -669,6 +788,19 @@ private struct ReactionBar: View {
                 .buttonStyle(PressStyle(scale: 0.94))
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .accessibilityLabel("Opmerkingen")
+
+                if let onCaption {
+                    Spacer(minLength: 0)
+                    Button(action: onCaption) {
+                        Image(systemName: "pencil").font(.system(size: 18, weight: .semibold))
+                            .frame(width: 48, height: 48)
+                            .contentShape(.circle)
+                    }
+                    .buttonStyle(PressStyle(scale: 0.94))
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel(hasCaption ? "Verhaaltje aanpassen" : "Verhaaltje schrijven")
+                    .transition(.opacity)
+                }
             }
             .foregroundStyle(.white)
         }

@@ -406,10 +406,7 @@ struct TripView: View {
     }
 
     /// Your role on the trip; none on a followed one, whoever is on its member list.
-    private var role: String? {
-        if trip.isFollowed { return nil }
-        return trip.members.first { $0.userId == store.me?.id }?.role ?? (trip.ownerId == store.me?.id ? "OWNER" : nil)
-    }
+    private var role: String? { trip.role(of: store.me?.id) }
 
     /// The ⋯ of a followed trip, as on its card: the link to share and letting it go.
     private var followMenu: some View {
@@ -708,6 +705,8 @@ struct TripView: View {
         withAnimation(.calm) { stopsError = nil; stopsKnown = true }
         let loaded = (try? await Remote.media(base)) ?? []
         // The days fade in where the waiting block was, instead of popping in at once.
+        // What the server sends now is the truth again: a story kept from saving in the viewer is no longer needed.
+        Captions.shared.forget(loaded.map(\.id))
         withAnimation(.smooth(duration: 0.35)) { media = loaded }
         // Opened: whatever is on the trip now counts as seen, so "n nieuw" starts again from here.
         if let key = base.followKey {

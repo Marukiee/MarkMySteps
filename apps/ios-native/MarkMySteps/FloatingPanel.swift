@@ -153,14 +153,27 @@ struct PanelHost<Shown: Identifiable, Panel: View>: View {
 /// it. It closes with a pull down or a tap beside it, and where there is something to cancel with Annuleren.
 struct FloatingPanel<Content: View, Buttons: View>: View {
     let title: String
+    /// With a name, a round cross in the corner closes the panel (what it says for VoiceOver); without, there is none.
+    var closeLabel: String?
     let onClose: () -> Void
     @ViewBuilder var content: Content
     @ViewBuilder var buttons: Buttons
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.outfit(26, 650)).foregroundStyle(Brand.ink).lineLimit(1).minimumScaleFactor(0.8)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 12) {
+                Text(title).font(.outfit(26, 650)).foregroundStyle(Brand.ink).lineLimit(1).minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+                if let closeLabel {
+                    Spacer(minLength: 0)
+                    Button(action: onClose) {
+                        Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(Brand.ink).frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel(closeLabel)
+                }
+            }
             content.padding(.top, 16)
             HStack(spacing: 8) { buttons }.padding(.top, 18)
         }
@@ -193,6 +206,85 @@ struct PanelField<Content: View>: View {
                 .nameLimitNote()
         }
     }
+}
+
+/// The story under one photo or film being written (an empty one removes it).
+struct CaptionAsk: Identifiable {
+    let trip: Trip
+    let mediaId: String
+    let video: Bool
+    /// What is there now; nil for none yet.
+    let current: String?
+    let onSaved: (String?) -> Void
+    var id: String { mediaId }
+}
+
+/// The story under a photo: a few lines that grow, and one wide button. Emptied again, the button takes the story away
+/// and turns red; unchanged, it is off.
+struct CaptionPanel: View {
+    let ask: CaptionAsk
+    let onClose: () -> Void
+    @State private var text: String
+    @State private var busy = false
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    init(ask: CaptionAsk, onClose: @escaping () -> Void) {
+        self.ask = ask
+        self.onClose = onClose
+        _text = State(initialValue: ask.current ?? "")
+    }
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var before: String { (ask.current ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var removing: Bool { trimmed.isEmpty && !before.isEmpty }
+    private var canSave: Bool { trimmed != before }
+
+    var body: some View {
+        FloatingPanel(title: ask.video ? "Verhaaltje bij deze video" : "Verhaaltje bij deze foto", closeLabel: "Sluiten", onClose: onClose) {
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Wat gebeurde hier?", text: $text, axis: .vertical)
+                    .font(.inter(17))
+                    .lineLimit(3...7)
+                    .focused($focused)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 13)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Brand.sunken, in: .rect(cornerRadius: 16))
+                    .nameLimit($text, CaptionAsk.limit)
+                    .nameLimitNote()
+                    .onChange(of: text) { error = nil }
+                if let error {
+                    Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 6).transition(.opacity)
+                }
+            }
+            .animation(.calm, value: error)
+        } buttons: {
+            ActionButton(title: removing ? "Verhaaltje weghalen" : "Opslaan", kind: removing ? .dangerMain : .main, busy: busy, enabled: canSave, action: save)
+        }
+        .onAppear { focused = true }
+    }
+
+    private func save() {
+        guard canSave, !busy else { return }
+        busy = true
+        Task {
+            do {
+                let kept = try await Remote.setCaption(ask.trip, mediaId: ask.mediaId, text: trimmed)
+                Haptic.tap()
+                ask.onSaved(kept)
+                onClose()
+            } catch {
+                self.error = (error as? Api.Failure)?.message ?? "Opslaan lukte niet"
+            }
+            busy = false
+        }
+    }
+}
+
+extension CaptionAsk {
+    /// As many characters as the server takes.
+    static let limit = 1000
 }
 
 /// A new name for a trip: the field already filled in, Opslaan once it is different.

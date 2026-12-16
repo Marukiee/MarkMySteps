@@ -1010,8 +1010,10 @@ enum Remote {
             // Where it was taken, for the photos on the trip map.
             let lat = (o["latitude"] as? NSNumber)?.doubleValue, lon = (o["longitude"] as? NSNumber)?.doubleValue
             let asset = (o["immichAssetId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            // A missing `caption` key is an older server; null is a photo without a story.
+            let caption = (o["caption"] as? String).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
             return Media(id: id, takenAt: taken, video: (o["assetType"] as? String) == "VIDEO", ratio: w > 0 && h > 0 ? w / h : 1, lat: lat, lon: lon,
-                         userId: o["userId"] as? String, immichAssetId: asset)
+                         userId: o["userId"] as? String, immichAssetId: asset, captionKnown: o.keys.contains("caption"), caption: caption)
         }
         // By day; within a day the server's order stands, which is the order they were taken in.
         .enumerated().sorted { ($0.element.takenAt, $0.offset) < ($1.element.takenAt, $1.offset) }.map(\.element)

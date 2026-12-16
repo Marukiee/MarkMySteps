@@ -201,3 +201,48 @@ enum ViewerApi {
         }
     }
 }
+
+extension Trip {
+    /// Your role on the trip; none on a followed one, whoever is on its member list.
+    func role(of me: String?) -> String? {
+        if isFollowed { return nil }
+        return members.first { $0.userId == me }?.role ?? (ownerId == me ? "OWNER" : nil)
+    }
+
+    /// Who may write the day stories may also write the story under a photo (organiser and travelling companions).
+    func mayWriteStories(me: String?) -> Bool {
+        let r = role(of: me)
+        return r == "OWNER" || r == "MEMBER"
+    }
+}
+
+/// The stories under photos as just saved. The viewer and the timeline read them from here before the list the trip page
+/// holds, so the flag in the timeline and a reopened photo are right at once, without loading the trip again.
+@Observable
+final class Captions {
+    static let shared = Captions()
+    private var saved: [String: String?] = [:]
+    private init() {}
+
+    /// The story of a photo: the one just saved, else what the server sent.
+    func text(_ media: Media) -> String? {
+        if let kept = saved[media.id] { return kept }
+        return media.caption
+    }
+
+    func set(_ id: String, _ text: String?) { saved[id] = .some(text) }
+
+    func forget(_ ids: [String]) { for id in ids where saved[id] != nil { saved[id] = nil } }
+}
+
+extension Remote {
+    /// The story under a photo, new, changed or (empty) removed; answers what the server kept.
+    static func setCaption(_ trip: Trip, mediaId: String, text: String) async throws -> String? {
+        guard let rid = trip.remoteId else { return nil }
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let data = try await Api.shared.send("PUT", "/api/trips/\(rid)/media/\(mediaId)/caption", body: ["body": body])
+        let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        if let o, o.keys.contains("caption") { return (o["caption"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+        return body.isEmpty ? nil : body
+    }
+}

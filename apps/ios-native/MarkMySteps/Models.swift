@@ -211,6 +211,10 @@ struct Media: Identifiable, Hashable {
     /// Whose photo it is, and its id in their Immich, for "Openen in Immich" on your own.
     var userId: String? = nil
     var immichAssetId: String? = nil
+    /// The story under the photo. `captionKnown` is whether the server sent the key at all: an older server does not,
+    /// and then there is no pencil (a missing key is not the same as a null one).
+    var captionKnown = false
+    var caption: String? = nil
 }
 
 // MARK: Geometry, ported from Globe.kt
