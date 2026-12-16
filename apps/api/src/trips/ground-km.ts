@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { notFlown } from './flown-fixes';
 import { kmLngLat } from './trip-schedule';
 
 /**
@@ -91,9 +92,10 @@ export function trackedLine(row: TrackedLineRow): TrackedLine {
 /**
  * Every traveller's recorded line on the trips [where] picks, one row each, with
  * its long steps (see [isFlown]). The steps run fix to fix in time order, as the
- * line ST_MakeLine draws, so the sum is that line's length.
+ * line ST_MakeLine draws, so the sum is that line's length. [flown] are the points
+ * made in the air (flown-fixes.ts), which that line leaves out.
  */
-export function trackedLinesSql(where: Prisma.Sql): Prisma.Sql {
+export function trackedLinesSql(where: Prisma.Sql, flown: string[] = []): Prisma.Sql {
   return Prisma.sql`
     SELECT "tripId", "userId",
            COALESCE(SUM(meters), 0) AS meters,
@@ -111,7 +113,7 @@ export function trackedLinesSql(where: Prisma.Sql): Prisma.Sql {
                LAG(geom) OVER w AS prev,
                LAG("recordedAt") OVER w AS "prevAt"
         FROM location_points
-        WHERE geom IS NOT NULL AND ${where}
+        WHERE geom IS NOT NULL AND ${where} ${notFlown(flown)}
         WINDOW w AS (PARTITION BY "tripId", "userId" ORDER BY "recordedAt")
       ) fixes
       WHERE prev IS NOT NULL

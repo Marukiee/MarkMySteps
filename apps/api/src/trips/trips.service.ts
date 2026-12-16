@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { airportCoord } from '../common/airports';
 import { isoDay, kmLngLat, LEG_NAMES, PLAN_STOP_SELECT, type PlanStop, planTrip } from './trip-schedule';
 import { type TrackedLine, trackedLine, type TrackedLineRow, trackedLinesSql, travellerKm } from './ground-km';
+import { flownIds, notFlown } from './flown-fixes';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
 import { coded } from '../common/i18n';
@@ -438,6 +439,29 @@ export class TripsService {
     });
     if (trips.length === 0) return [];
 
+    const tripIds = trips.map((t) => t.id);
+    const plannedStops = await this.prisma.stop.findMany({
+      where: { tripId: { in: tripIds } },
+      orderBy: [{ tripId: 'asc' }, { orderIndex: 'asc' }],
+      select: {
+        ...PLAN_STOP_SELECT,
+        tripId: true,
+        viaAirports: true,
+        hideLeg: true,
+      },
+    });
+    const rawByTrip = new Map<string, (typeof plannedStops)[number][]>();
+    for (const s of plannedStops) {
+      const list = rawByTrip.get(s.tripId) ?? [];
+      list.push(s);
+      rawByTrip.set(s.tripId, list);
+    }
+    // What was recorded in the air is the flight's own dotted line, not the trip's (flown-fixes.ts).
+    const flown = await flownIds(
+      this.prisma,
+      trips.map((t) => ({ id: t.id, startDate: t.startDate, stops: rawByTrip.get(t.id) ?? [] })),
+    );
+
     // One grouped query for route distance per trip (cheap panel stat).
     // One traveller's line, the one who covered the most ground: everyone's points
     // in one line by time zigzag between phones whose tracks do not line up
@@ -445,7 +469,7 @@ export class TripsService {
     // stray line on the globe and counted the stretch double (Mark). The trip
     // page draws each traveller apart and was right all along.
     const distances = await this.prisma.$queryRaw<TrackedLineRow[]>(
-      trackedLinesSql(Prisma.sql`"tripId" = ANY(${trips.map((t) => t.id)}::uuid[])`),
+      trackedLinesSql(Prisma.sql`"tripId" = ANY(${tripIds}::uuid[])`, flown),
     );
     // Tracked kilometres only; the plan's own extras are added once the stops
     // are read below, so the card says what the trip's page says (getStats).
@@ -462,12 +486,11 @@ export class TripsService {
     // drawn over looks stranger than coarser does — a route threading past
     // headlands the land outline does not have reads as a mistake — and the
     // home screen asks for every trip at once, so the line has to stay cheap.
-    const tripIds = trips.map((t) => t.id);
     const routeRows = await this.prisma.$queryRaw<{ tripId: string; geojson: string | null }[]>`
       SELECT DISTINCT ON ("tripId") "tripId",
              ST_AsGeoJSON(ST_Simplify(ST_MakeLine(geom ORDER BY "recordedAt"), 0.05)) AS geojson
       FROM location_points
-      WHERE "tripId" = ANY(${tripIds}::uuid[])
+      WHERE "tripId" = ANY(${tripIds}::uuid[]) ${notFlown(flown)}
       GROUP BY "tripId", "userId"
       ORDER BY "tripId", ST_Length(ST_MakeLine(geom ORDER BY "recordedAt")::geography) DESC NULLS LAST, "userId"
     `;
@@ -490,24 +513,8 @@ export class TripsService {
     // Planned route for trips without a tracked route. Flight legs are drawn as
     // great-circle arcs (through any airports/layovers) so they read as flights,
     // even standalone heen-/terugvlucht stops that have no city coordinates.
-    const plannedStops = await this.prisma.stop.findMany({
-      where: { tripId: { in: tripIds } },
-      orderBy: [{ tripId: 'asc' }, { orderIndex: 'asc' }],
-      select: {
-        ...PLAN_STOP_SELECT,
-        tripId: true,
-        viaAirports: true,
-        hideLeg: true,
-      },
-    });
     const asLngLat = (c: [number, number] | null): [number, number] | null =>
       c ? [c[1], c[0]] : null; // airportCoord is [lat,lon]
-    const rawByTrip = new Map<string, (typeof plannedStops)[number][]>();
-    for (const s of plannedStops) {
-      const list = rawByTrip.get(s.tripId) ?? [];
-      list.push(s);
-      rawByTrip.set(s.tripId, list);
-    }
     // Planned ground route as connected segments, broken at each flight leg.
     const stopsByTrip = new Map<string, [number, number][][]>();
     // Flight legs kept separately so the globe draws them as thin dashed arcs.
@@ -746,20 +753,21 @@ export class TripsService {
   /** Same numbers without a membership check — for share links. */
   async getStatsUnchecked(tripId: string): Promise<TripStats> {
     const trip = await this.prisma.trip.findUniqueOrThrow({ where: { id: tripId } });
+    const orderedStops = await this.prisma.stop.findMany({ where: { tripId }, select: PLAN_STOP_SELECT });
+    const flown = await flownIds(this.prisma, [{ id: tripId, startDate: trip.startDate, stops: orderedStops }]);
 
     // The same traveller as the trips list and the globe (listForUser).
     const lines = (
-      await this.prisma.$queryRaw<TrackedLineRow[]>(trackedLinesSql(Prisma.sql`"tripId" = ${tripId}::uuid`))
+      await this.prisma.$queryRaw<TrackedLineRow[]>(trackedLinesSql(Prisma.sql`"tripId" = ${tripId}::uuid`, flown))
     ).map(trackedLine);
 
-    const [photoCount, stopCountries, orderedStops] = await Promise.all([
+    const [photoCount, stopCountries] = await Promise.all([
       this.prisma.mediaRef.count({ where: { tripId } }),
       this.prisma.stop.findMany({
         where: { tripId, countryCode: { not: null } },
         select: { countryCode: true },
         distinct: ['countryCode'],
       }),
-      this.prisma.stop.findMany({ where: { tripId }, select: PLAN_STOP_SELECT }),
     ]);
 
 

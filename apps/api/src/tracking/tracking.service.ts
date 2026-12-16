@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { randomUUID } from 'crypto';
 import { LocationPoint, PointSource, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { flownIds, notFlown } from '../trips/flown-fixes';
+import { PLAN_STOP_SELECT } from '../trips/trip-schedule';
 import { TripsService } from '../trips/trips.service';
 import { ManualPointDto, TrackPointDto } from './dto/track-points.dto';
 import { coded } from '../common/i18n';
@@ -648,12 +650,19 @@ export class TrackingService {
       ? Prisma.sql`AND "takenAt" >= ${day.from} AND "takenAt" < ${day.to}`
       : Prisma.empty;
 
+    // What was recorded in the air is the flight's own dotted line, not this one (flown-fixes.ts).
+    const trip = await this.prisma.trip.findUnique({
+      where: { id: tripId },
+      select: { id: true, startDate: true, stops: { select: PLAN_STOP_SELECT } },
+    });
+    const onGround = notFlown(trip ? await flownIds(this.prisma, [trip]) : []);
+
     const photoSource = includePhotos
       ? Prisma.sql`
           UNION ALL
           SELECT "userId", "takenAt" AS t, geom
           FROM media_refs
-          WHERE "tripId" = ${tripId}::uuid AND geom IS NOT NULL ${userFilter} ${photoDayFilter}`
+          WHERE "tripId" = ${tripId}::uuid AND geom IS NOT NULL ${userFilter} ${photoDayFilter} ${onGround}`
       : Prisma.empty;
 
     const rows = await this.prisma.$queryRaw<
@@ -662,7 +671,7 @@ export class TrackingService {
       WITH pts AS (
         SELECT "userId", "recordedAt" AS t, geom
         FROM location_points
-        WHERE "tripId" = ${tripId}::uuid ${userFilter} ${pointDayFilter}
+        WHERE "tripId" = ${tripId}::uuid ${userFilter} ${pointDayFilter} ${onGround}
         ${photoSource}
       )
       SELECT

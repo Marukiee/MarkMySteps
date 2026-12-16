@@ -77,6 +77,10 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Vlucht is alleen de stippellijn (16 dec, Mark; branch
+  claude/vlucht-alleen-stippellijn): een punt of foto die tijdens een vlucht
+  uit het plan is vastgelegd, telt niet mee voor de lijn en de kilometers.
+  Het punt blijft bewaard. Zit in de server, dus meteen goed in alle apps.
 - [x] Verhaaltje bij een foto (16 dec, akkoord en uitgebracht; Mark: zoals de notities in Google
   Photos), op alle drie: te lezen onderin de foto (drie regels, tik voor
   alles), schrijven met het potlood rechtsonder (organisator en
