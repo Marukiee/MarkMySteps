@@ -380,8 +380,9 @@ final class GlobeScene {
     let freeStops: [String: [LonLat]]
     private var colors: [String: Color] = [:]
 
+    /// What the globe shows of the trips: with the name and the dates in it, or the card kept an old name after Hernoemen.
     static func key(_ trips: [Trip]) -> String {
-        trips.map { "\($0.id):\($0.segments.count):\($0.route.count):\($0.flights.count):\($0.stops.count):\($0.stopPoints.count):\($0.journey.count):\($0.marker.map { "\($0.lon),\($0.lat)" } ?? "")" }.joined(separator: ",")
+        trips.map { "\($0.id):\($0.title):\($0.dates):\($0.notStarted):\($0.segments.count):\($0.route.count):\($0.flights.count):\($0.stops.count):\($0.stopPoints.count):\($0.journey.count):\($0.marker.map { "\($0.lon),\($0.lat)" } ?? "")" }.joined(separator: ",")
     }
 
     init(trips: [Trip]) {
@@ -596,12 +597,10 @@ final class GlobeMotion {
     var goalKey = ""
     /// Where the camera is heading for the trip on show ([aimId]): centre and zoom before it makes room for the card, so
     /// the view can choose the card's side by how the trip will lie once it is there, not halfway through the turn.
-    /// [settled]: the camera has arrived.
     var aimId: String?
     var aimLon = 0.0, aimLat = 0.0
     var aimZoom: CGFloat = 1
-    var settled = false
-    /// Near enough to [settled] for the card to come: it no longer opens while the globe is still turning (Mark).
+    /// Near enough for the card to come: it no longer opens while the globe is still turning (Mark).
     var arrived = false
 
     /// Close up (the guest home, Mark): the trip on the ground, not the flight from home, with the camera in far
@@ -662,7 +661,6 @@ final class GlobeMotion {
         if first { phaseStart = now }
         // Set again below while the camera is heading for a trip.
         aimId = nil
-        settled = false
         arrived = false
         let idle = tour && !touching && now - lastInteract > idleSeconds
 
@@ -746,7 +744,6 @@ final class GlobeMotion {
                     aimLat = plainLat
                     aimZoom = CGFloat(z)
                     let tiltOff = abs(lat - wantLat), zoomOff = abs(Double(zoom) - z)
-                    settled = abs(shortest) < 1.5 && tiltOff < 1.5 && zoomOff < z * 0.04
                     arrived = abs(shortest) < 4 && tiltOff < 4 && zoomOff < z * 0.1
                 }
                 targetZoom = CGFloat(z)
@@ -1484,17 +1481,18 @@ struct GlobeHero<Overlay: View>: View {
                     if motion.cardOpacity > CardSide.lock { motion.cardSideLocked = true }
                 }
                 // The camera can move the dot after the side was chosen: when the card no longer fits there it would
-                // slide over its own dot (Mark), so it goes to the other side, where it does fit. Not while the camera is
-                // still on its way to make that room.
-                if motion.cardWidth > 0 && motion.cardSide != 0 && !(coming && !motion.settled) {
+                // slide over its own dot (Mark), so it goes to the other side, where it does fit. Not while the camera
+                // holds the trip: it makes that room itself, and flipped in its last few points the card lies over the route.
+                if motion.cardWidth > 0 && motion.cardSide != 0 && !coming {
                     let fit = NameCard.side(prefer: motion.cardSide, dotX: pt.x, width: motion.cardWidth, screen: size.width, gap: gap, margin: margin)
                     if fit != motion.cardSide { motion.cardSide = fit }
                 }
             }()
             let side = motion.cardSide == 0 ? 1 : motion.cardSide
-            // A long name is cut early: the card is at most about half the screen wide, so the trip stays what you look at
-            // (Mark). Beside a dot that stands nearer the edge than that, what there is room for.
-            let widest = size.width * 0.52
+            // A small card (Mark: they were far too wide): one line, a long name ends in dots. Beside a dot that stands
+            // near the edge, what there is room for.
+            let name = NameLimit.short(tour.trip.title, max: NameLimit.globe)
+            let widest = size.width * 0.7
             let room = coming ? widest : min(widest, max(pt.x, size.width - pt.x) - gap - margin)
             let textMax = max(70, room - NameCard.chrome(arrow: onOpen != nil))
             let _ = {
@@ -1505,25 +1503,25 @@ struct GlobeHero<Overlay: View>: View {
             Button { if o > 0.6 { onOpen?(id) } } label: {
                 HStack(spacing: 5) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(tour.trip.title).font(.outfit(14, 600)).foregroundStyle(Brand.ink).lineLimit(1)
-                        Text(tour.trip.dates).font(.inter(11, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
+                        Text(name).font(.outfit(12.5, 600)).foregroundStyle(Brand.ink).lineLimit(1)
+                        Text(tour.trip.dates).font(.inter(10.5, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                     }
                     .frame(maxWidth: textMax, alignment: .leading)
                     if onOpen != nil {
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Brand.inkSoft)
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Brand.inkSoft)
                     }
                 }
                 .padding(.leading, NameCard.inset + (side > 0 ? NameCard.point : 0))
                 .padding(.trailing, NameCard.inset - 2 + (side < 0 ? NameCard.point : 0))
-                .padding(.vertical, 6)
+                .padding(.vertical, 5)
                 .glassEffect(.regular.interactive(), in: NameCardShape(side: side, point: NameCard.point))
                 .fixedSize()
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { motion.cardWidth = $0.width; motion.cardHeight = $0.height }
                 // The width its name wants, however little room it is given now.
                 .background(alignment: .leading) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(tour.trip.title).font(.outfit(14, 600)).lineLimit(1)
-                        Text(tour.trip.dates).font(.inter(11, 500)).lineLimit(1)
+                        Text(name).font(.outfit(12.5, 600)).lineLimit(1)
+                        Text(tour.trip.dates).font(.inter(10.5, 500)).lineLimit(1)
                     }
                     .fixedSize()
                     .opacity(0)
@@ -1547,7 +1545,7 @@ struct GlobeHero<Overlay: View>: View {
 enum NameCard {
     /// How far the point sticks out, and the card's own inner edge.
     static let point: CGFloat = 6
-    static let inset: CGFloat = 10
+    static let inset: CGFloat = 9
 
     /// Everything around the name: both edges, the point, and the arrow with its spacing.
     static func chrome(arrow: Bool) -> CGFloat { inset * 2 - 2 + point + (arrow ? 5 + 8 : 0) }

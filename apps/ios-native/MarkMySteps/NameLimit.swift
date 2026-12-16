@@ -7,6 +7,17 @@ enum NameLimit {
     static let username = 20
     static let person = 30
     static let guest = 30
+    /// How much of a trip's name its small card on the globe shows: "ZomerZwedenVakantie 2026" and a few more (Mark: the
+    /// cards were far too wide). A longer name ends in dots there.
+    static let globe = 27
+
+    /// A name of at most `max` characters as you see them; a longer one ends in dots.
+    static func short(_ name: String, max: Int) -> String {
+        if name.count <= max { return name }
+        var cut = name.prefix(max - 1)
+        while cut.last?.isWhitespace == true { cut.removeLast() }
+        return cut + "…"
+    }
 
     /// The text after an edit, kept within `max` characters as you see them (an emoji is one, and never cut in half).
     /// What was put in is cut, not what already stood around it. From a longer name from before you can only take away,
