@@ -64,4 +64,10 @@ class NameLimitsTest {
         assertEquals(a(50), inSentence(a(50), NameLimit.Stop))
         assertEquals(a(39) + "\u2026", inSentence(a(120)))
     }
+
+    @Test
+    fun theGlobeShowsMarksLongestNameWholeWithThreeCharactersToSpare() {
+        for (name in listOf("ZomerZwedenVakantie 2026", "ZomerZwedenVakantie 2026 en")) assertEquals(name, inSentence(name, GLOBE_NAME))
+        assertEquals("ZomerZwedenVakantie 2026 m\u2026", inSentence("ZomerZwedenVakantie 2026 met", GLOBE_NAME))
+    }
 }

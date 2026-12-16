@@ -534,7 +534,6 @@ internal class GlobeMotion(startLon: Double) {
         now = nowMs
         // Set again below while the camera is heading for a trip.
         aimId = null
-        settled = false
         arrived = false
         this.dt = dt
         val idle = !dragging && now - lastInteract > IDLE_MS
@@ -631,7 +630,6 @@ internal class GlobeMotion(startLon: Double) {
                     aimLat = mid.second + lift
                     aimScale = zoom
                     val tiltOff = abs(tilt - (mid.second - CENTER_LAT + lift))
-                    settled = abs(shortest) < 1.5 && tiltOff < 1.5 && abs(scale - zoom) < zoom * 0.04
                     arrived = abs(shortest) < 4 && tiltOff < 4 && abs(scale - zoom) < zoom * 0.1
                 }
                 targetScale = zoom
@@ -813,7 +811,6 @@ internal class GlobeMotion(startLon: Double) {
     /**
      * Where the camera is heading for the trip on show ([aimId]): centre and zoom before the card's own shift, so
      * Globe.kt can choose the card's side by how the trip will lie once it is there, not halfway through the turn.
-     * [settled]: the camera has arrived.
      */
     var aimId: String? = null
     /** The name card's size on screen (px), as last laid out; 0 before it has been. */
@@ -827,8 +824,7 @@ internal class GlobeMotion(startLon: Double) {
     var aimLon = 0.0
     var aimLat = 0.0
     var aimScale = 1.0
-    var settled = false
-    /** Near enough to [settled] for the card to come: it no longer opens while the globe is still turning (Mark). */
+    /** Near enough for the card to come: it no longer opens while the globe is still turning (Mark). */
     var arrived = false
 
     private fun stepCard(activeId: String?, dt: Double) {

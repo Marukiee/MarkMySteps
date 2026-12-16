@@ -1184,10 +1184,10 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                     }
                     // The camera can move the dot after the side was chosen (it zooms in on the trip): when the card no
                     // longer fits there it would slide over its own dot and point at nothing (Mark), so it goes to the
-                    // other side, where it does fit. Not while the camera is still on its way to make that room.
-                    val waiting = coming && !motion.settled
-                    if (!waiting && side.intValue > 0 && !fitsRight && fitsLeft) side.intValue = -1
-                    else if (!waiting && side.intValue < 0 && !fitsLeft && fitsRight) side.intValue = 1
+                    // other side, where it does fit. Not while the camera holds the trip: it makes that room itself, and
+                    // flipped on its last few dp the card lay over the route.
+                    if (!coming && side.intValue > 0 && !fitsRight && fitsLeft) side.intValue = -1
+                    else if (!coming && side.intValue < 0 && !fitsLeft && fitsRight) side.intValue = 1
                     // For the frame loop, which moves the trip over so its route stands in the middle and the card still
                     // fits; by the card's full width, not what fits now, so it settles instead of chasing its own room.
                     if (mine && side.intValue != 0) {
@@ -1219,15 +1219,16 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
             // A small card with a point towards its dot, as on iOS and the web.
             .drawBehind { drawPath(nameCardPath(size, side.intValue, 12.dp.toPx(), NAME_CARD_POINT * density, density), cs.surface.copy(alpha = 0.96f)) }
             .clickable(remember { MutableInteractionSource() }, indication = null) { if (motion.cardOpacity > 0.6f) { haptics(Haptic.Tap); onTap() } }
-            .padding(horizontal = 11.dp, vertical = 7.dp),
+            .padding(horizontal = 9.dp, vertical = 5.dp),
     ) {
+        // A small card (Mark: they were far too wide): one line, a long name ends in dots.
         Text(
-            trip.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 17.sp, color = cs.onSurface),
+            inSentence(trip.title, GLOBE_NAME), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 12.5.sp, lineHeight = 15.sp, color = cs.onSurface),
         )
         Text(
             "${trip.month} ${trip.year}", maxLines = 1,
-            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 11.5.sp, color = cs.onSurfaceVariant),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 10.5.sp, color = cs.onSurfaceVariant),
         )
     }
 }

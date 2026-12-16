@@ -49,6 +49,12 @@ object NameLimit {
     const val Subtitle = 60
 }
 
+/**
+ * How much of a trip's name its small card on the globe shows: "ZomerZwedenVakantie 2026" and a few more (Mark: the
+ * cards were far too wide). A longer name ends in dots there.
+ */
+const val GLOBE_NAME = 27
+
 /** The characters as you see them: an emoji of a family or a flag is one, as on the iPhone. */
 fun characters(text: String): List<String> {
     val edges = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(text) }

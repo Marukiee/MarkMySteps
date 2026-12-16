@@ -604,5 +604,7 @@ Nog open:
 - [x] Android: de routeplanner van een reis zonder stops bleef laden, dus een eerste stop toevoegen kon niet.
 - [x] Wereldbol op Android en web, zoals iPhone (3c048082): de route zelf staat in het midden en het naamkaartje mag tot
       de rand. Op het web ligt een lang kaartje niet meer over zijn eigen stip.
+- [x] Android en web: het naamkaartje op de wereldbol is veel smaller (Mark): een regel van hooguit 27 tekens, genoeg voor
+      "ZomerZwedenVakantie 2026", langer eindigt op puntjes. iPhone nog gelijk maken.
 - [ ] De titel van een dagverhaal (grens 60) heeft in Android en web nog geen veld.
 - [ ] Een samenvatting heet vanzelf "reisnaam · Hele reis" en is met een reisnaam van 40 dus langer dan 40.
