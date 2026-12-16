@@ -132,10 +132,10 @@ struct DayStoryRow: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(notes) { n in
                 VStack(alignment: .leading, spacing: 4) {
-                    if let title = n.title { Text(title).font(.outfit(16, 650)).foregroundStyle(Brand.ink) }
+                    if let title = n.title { Text(title).font(.outfit(16, 650)).foregroundStyle(Brand.ink).lineLimit(2) }
                     Text(n.body).font(.inter(15, 450)).foregroundStyle(Brand.ink).lineSpacing(3)
                     HStack {
-                        Text(n.author).font(.inter(12.5, 500)).foregroundStyle(Brand.inkSoft)
+                        Text(n.author).font(.inter(12.5, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                         Spacer()
                         if n.id == own?.id && canWrite {
                             Menu {

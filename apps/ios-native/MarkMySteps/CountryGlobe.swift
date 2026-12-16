@@ -110,9 +110,9 @@ struct CompanionView: View {
                 HStack(spacing: 14) {
                     Avatar(userId: friend.id, hasAvatar: friend.hasAvatar, initial: String(friend.name.prefix(1)).uppercased(), color: Color(hex: 0x5B8DEF), size: 64)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(friend.name).font(.outfit(24, 650)).foregroundStyle(Brand.ink)
+                        Text(friend.name).font(.outfit(24, 650)).foregroundStyle(Brand.ink).lineLimit(2)
                         Text("@\(friend.username) · \(friend.sharedTrips) \(friend.sharedTrips == 1 ? "gedeelde reis" : "gedeelde reizen")")
-                            .font(.inter(13.5, 500)).foregroundStyle(Brand.inkSoft)
+                            .font(.inter(13.5, 500)).foregroundStyle(Brand.inkSoft).lineLimit(2)
                     }
                 }
                 .padding(.top, 8)

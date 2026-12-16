@@ -71,7 +71,7 @@ struct RegisterCard: View {
 
     private enum Field { case server, name, username, email, password }
 
-    private var usernameOk: Bool { username.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[a-zA-Z0-9._-]{3,30}/) != nil }
+    private var usernameOk: Bool { username.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[a-zA-Z0-9._-]{3,}/) != nil && username.count <= NameLimit.username }
     private var emailOk: Bool { email.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil }
     private var ready: Bool {
         !server.trimmingCharacters(in: .whitespaces).isEmpty && !name.trimmingCharacters(in: .whitespaces).isEmpty
@@ -110,9 +110,10 @@ struct RegisterCard: View {
                     .focused($focus, equals: .name)
                     .submitLabel(.next)
                     .onSubmit { focus = .username }
+                    .nameLimit($name, NameLimit.person)
             }
             .id(Field.name)
-            AuthField("Gebruikersnaam", hint: "Hiermee voegen vrienden je toe aan reizen. 3 tot 30 letters, cijfers, punt, streepje of underscore.",
+            AuthField("Gebruikersnaam", hint: "Hiermee voegen vrienden je toe aan reizen. 3 tot \(NameLimit.username) letters, cijfers, punt, streepje of underscore.",
                       hintIsError: !username.isEmpty && !usernameOk) {
                 HStack(spacing: 2) {
                     Text("@").foregroundStyle(Brand.inkSoft)
@@ -123,9 +124,10 @@ struct RegisterCard: View {
                         .submitLabel(.next)
                         .onSubmit { focus = .email }
                         .onChange(of: username) { _, v in
-                            let clean = String(v.trimmingCharacters(in: .whitespaces).prefix(30))
+                            let clean = v.trimmingCharacters(in: .whitespaces)
                             if clean != v { username = clean }
                         }
+                        .nameLimit($username, NameLimit.username)
                 }
             }
             .id(Field.username)
@@ -238,6 +240,7 @@ struct AuthField<Content: View>: View {
                 .padding(.trailing, 8)
                 .frame(height: 50)
                 .background(Brand.sunken, in: .rect(cornerRadius: 16))
+                .nameLimitNote()
             if let hint {
                 Text(hint)
                     .font(.inter(12.5, 500))

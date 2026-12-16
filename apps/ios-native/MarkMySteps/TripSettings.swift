@@ -145,9 +145,11 @@ struct TripSettingsPage: View {
             }
             if isOwner {
                 Section("Reis") {
-                    TextField("Naam", text: Binding(get: { title }, set: { title = String($0.prefix(120)) }))
+                    TextField("Naam", text: $title)
                         .font(.inter(17))
                         .textInputAutocapitalization(.sentences)
+                        .nameLimit($title, NameLimit.trip)
+                        .nameLimitNote(inset: 0)
                     Button { pickDates = true } label: {
                         HStack {
                             Label("Datums", systemImage: "calendar").foregroundStyle(Brand.ink)
@@ -364,6 +366,7 @@ struct TripSettingsPage: View {
                     .tracking(-0.64)
                     .foregroundStyle(.white)
                     .lineLimit(2)
+                    .minimumScaleFactor(0.75)
                     .shadow(color: .black.opacity(0.3), radius: 5)
                 Text(rangeText).font(.inter(15, 500)).foregroundStyle(.white.opacity(0.88))
             }

@@ -38,9 +38,11 @@ struct NewTripSheet: View {
                     // A name is often a place: no correction into another word.
                     .autocorrectionDisabled()
                     .submitLabel(.done)
+                    .nameLimit($title, NameLimit.trip)
                     .padding(.horizontal, 16)
                     .frame(height: 52)
                     .background(Brand.raised, in: .rect(cornerRadius: 18))
+                    .nameLimitNote(inset: 4)
                 Text("Wanneer").font(.inter(13, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 4).padding(.top, 18).padding(.bottom, 6)
                 VStack(spacing: 8) {
                     RangeCalendar(start: $start, end: $end)

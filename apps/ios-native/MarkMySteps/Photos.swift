@@ -233,11 +233,15 @@ final class ImageLoader {
 struct RemotePhoto: View {
     let ids: [String]
     var size = "thumbnail"
+    /// Stands in, as a cover in this colour, when the photo cannot be loaded.
+    var missing: Color?
     @State private var image: UIImage?
+    @State private var failed = false
 
-    init(id: String, size: String = "thumbnail") {
+    init(id: String, size: String = "thumbnail", missing: Color? = nil) {
         self.ids = [id]
         self.size = size
+        self.missing = missing
         _image = State(initialValue: ImageLoader.shared.cached(id, size))
     }
 
@@ -254,6 +258,8 @@ struct RemotePhoto: View {
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
+                } else if failed, let missing {
+                    ColourCover(color: missing)
                 }
             }
             .clipped()
@@ -269,6 +275,7 @@ struct RemotePhoto: View {
                     }
                     return
                 }
+                failed = !Task.isCancelled
             }
     }
 }

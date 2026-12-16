@@ -22,20 +22,12 @@ struct FollowPasswordAsk: Identifiable {
     let onDone: () -> Void
 }
 
-/// The layer over the app that shows the open panel: the dim, and the panel on top of the keyboard.
+/// The layer over the app with its panels.
 struct PanelLayer: View {
     @Bindable var flow: FollowFlow
     private let panels = Panels.shared
-    /// The panel on screen. It outlives the question it was opened for until it has slid away: SwiftUI's own transition
-    /// left it standing at the bottom once the keyboard went down with it.
-    @State private var shown: Shown?
-    /// Below the screen: where it comes from and goes to.
-    @State private var away = true
-    /// How far the panel is pulled down: it follows the thumb and closes when let go far enough, as a sheet does.
-    @State private var drag: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Shown {
+    private enum Shown: Identifiable {
         case follow, rename(Trip), password(FollowPasswordAsk)
 
         var id: String {
@@ -55,19 +47,44 @@ struct PanelLayer: View {
     }
 
     var body: some View {
+        PanelHost(wanted: wanted, close: close) { shown in
+            switch shown {
+            case .follow: FollowPanel(flow: flow)
+            case .rename(let trip): RenamePanel(trip: trip) { panels.renaming = nil }
+            case .password(let ask): FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
+            }
+        }
+    }
+
+    private func close() {
+        flow.presented = false
+        panels.renaming = nil
+        panels.followPassword = nil
+    }
+}
+
+/// Shows the panel that is wanted: the dim, and the panel on top of the keyboard.
+struct PanelHost<Shown: Identifiable, Panel: View>: View {
+    let wanted: Shown?
+    let close: () -> Void
+    @ViewBuilder let panel: (Shown) -> Panel
+    /// The panel on screen. It outlives the question it was opened for until it has slid away: SwiftUI's own transition
+    /// left it standing at the bottom once the keyboard went down with it.
+    @State private var shown: Shown?
+    /// Below the screen: where it comes from and goes to.
+    @State private var away = true
+    /// How far the panel is pulled down: it follows the thumb and closes when let go far enough, as a sheet does.
+    @State private var drag: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
         ZStack(alignment: .bottom) {
             if let shown {
                 Color.black.opacity(away ? 0 : 0.22 * max(0, 1 - drag / 300))
                     .ignoresSafeArea()
                     .onTapGesture(perform: close)
                     .allowsHitTesting(!away)
-                Group {
-                    switch shown {
-                    case .follow: FollowPanel(flow: flow)
-                    case .rename(let trip): RenamePanel(trip: trip) { panels.renaming = nil }
-                    case .password(let ask): FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
-                    }
-                }
+                panel(shown)
                 .id(shown.id)
                 // One piece: a button just pressed moved on its own clock and came loose from the panel.
                 .geometryGroup()
@@ -114,12 +131,6 @@ struct PanelLayer: View {
                 }
             }
     }
-
-    private func close() {
-        flow.presented = false
-        panels.renaming = nil
-        panels.followPassword = nil
-    }
 }
 
 /// The panel itself, in the sizes of the Android one: the title large on the left, the field, and the buttons under
@@ -163,6 +174,7 @@ struct PanelField<Content: View>: View {
                 .padding(.trailing, 8)
                 .frame(height: 50)
                 .background(Brand.sunken, in: .rect(cornerRadius: 16))
+                .nameLimitNote()
         }
     }
 }
@@ -196,10 +208,8 @@ struct RenamePanel: View {
                         .focused($focused)
                         .submitLabel(.done)
                         .onSubmit(save)
-                        .onChange(of: title) { _, t in
-                            error = nil
-                            if t.count > 120 { title = String(t.prefix(120)) }
-                        }
+                        .onChange(of: title) { error = nil }
+                        .nameLimit($title, NameLimit.trip)
                 }
                 if let error {
                     Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 6).transition(.opacity)
@@ -228,6 +238,46 @@ struct RenamePanel: View {
             }
             busy = false
         }
+    }
+}
+
+/// What a visitor is called under a comment, asked once on a followed trip.
+struct GuestNamePanel: View {
+    let onClose: () -> Void
+    let onName: (String) -> Void
+    @State private var name: String
+    @FocusState private var focused: Bool
+
+    init(name: String, onClose: @escaping () -> Void, onName: @escaping (String) -> Void) {
+        self.onClose = onClose
+        self.onName = onName
+        _name = State(initialValue: name)
+    }
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        FloatingPanel(title: "Hoe heet je?", onClose: onClose) {
+            PanelField(label: "Zo staat je naam bij je reactie") {
+                TextField("Je naam", text: $name)
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit(done)
+                    .nameLimit($name, NameLimit.guest)
+            }
+        } buttons: {
+            ActionButton(title: "Annuleren", kind: .second, action: onClose)
+            ActionButton(title: "Versturen", enabled: !trimmed.isEmpty, action: done)
+        }
+        .onAppear { focused = true }
+    }
+
+    private func done() {
+        guard !trimmed.isEmpty else { return }
+        onName(trimmed)
     }
 }
 

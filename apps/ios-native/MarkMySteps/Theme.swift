@@ -618,6 +618,84 @@ struct CodeKindLink: View {
     }
 }
 
+private extension UIResponder {
+    private static weak var found: UIResponder?
+    /// The text field being typed in.
+    static var typing: UITextField? {
+        found = nil
+        UIApplication.shared.sendAction(#selector(reportTyping), to: nil, from: nil, for: nil)
+        return found as? UITextField
+    }
+    @objc private func reportTyping() { UIResponder.found = self }
+}
+
+/// Set by a field whose name did not fit: how long it may be.
+private struct NameTooLong: PreferenceKey {
+    static let defaultValue: Int? = nil
+    static func reduce(value: inout Int?, nextValue: () -> Int?) { value = value ?? nextValue() }
+}
+
+/// A name being typed stops at its limit. Nothing says so beforehand, no count either: that read as a length you had to
+/// reach (Mark). Only when more is typed or pasted than fits does `nameLimitNote` say how long it may be, until it is
+/// shorter again. Only while typing: a longer name from before, filled in by the app, stays as it is.
+private struct LimitedName: ViewModifier {
+    @Binding var text: String
+    let max: Int
+    @FocusState private var typing: Bool
+    @State private var tooLong = false
+
+    func body(content: Content) -> some View {
+        content
+            .focused($typing)
+            .onChange(of: text) { old, new in
+                guard typing else { return }
+                let fitted = NameLimit.fit(new, after: old, max: max)
+                guard fitted != new else {
+                    if new.count < max { tooLong = false }
+                    return
+                }
+                tooLong = true
+                // A field given other text puts its cursor at the end; it goes back to what it stood in front of.
+                let field = UIResponder.typing
+                let behind = field.flatMap { f in f.selectedTextRange.map { f.offset(from: $0.end, to: f.endOfDocument) } }
+                text = fitted
+                DispatchQueue.main.async {
+                    guard let field, let behind, let at = field.position(from: field.endOfDocument, offset: -behind) else { return }
+                    field.selectedTextRange = field.textRange(from: at, to: at)
+                }
+            }
+            .onChange(of: typing) { if !typing { tooLong = false } }
+            .preference(key: NameTooLong.self, value: tooLong ? max : nil)
+    }
+}
+
+/// Under the box of a name field: "Maximaal 20 tekens", when what was typed did not fit.
+private struct NameLimitNote: ViewModifier {
+    let inset: CGFloat
+    @State private var max: Int?
+
+    func body(content: Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            content
+            if let max {
+                Text("Maximaal \(max) tekens").font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).padding(.leading, inset)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }
+        .onPreferenceChange(NameTooLong.self) { new in
+            if max == nil, let new { UIAccessibility.post(notification: .announcement, argument: "Maximaal \(new) tekens") }
+            withAnimation(.calm) { max = new }
+        }
+    }
+}
+
+extension View {
+    /// On a field for a name; `text` is what the field holds.
+    func nameLimit(_ text: Binding<String>, _ max: Int) -> some View { modifier(LimitedName(text: text, max: max)) }
+    /// On the box round such a field: room under it for the one line that says it is too long.
+    func nameLimitNote(inset: CGFloat = 6) -> some View { modifier(NameLimitNote(inset: inset)) }
+}
+
 /// A small way aside from what a card is for (Account maken, Herstelcode gebruiken): an underlined link in the accent
 /// colour. The tap target is at least 44 pt high without showing it.
 struct UnderlinedLink: View {

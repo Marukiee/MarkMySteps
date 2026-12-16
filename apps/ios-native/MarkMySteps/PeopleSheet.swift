@@ -82,8 +82,8 @@ struct PeopleSheet: View {
                                 HStack(spacing: 12) {
                                     Avatar(userId: s.id, hasAvatar: s.hasAvatar, initial: String(s.name.prefix(1)).uppercased(), color: Color(hex: 0x5B8DEF), size: 36)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(s.name).font(.inter(16, 550)).foregroundStyle(Brand.ink)
-                                        Text("@\(s.username)").font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
+                                        Text(s.name).font(.inter(16, 550)).foregroundStyle(Brand.ink).lineLimit(2)
+                                        Text("@\(s.username)").font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                                     }
                                     Spacer()
                                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -262,12 +262,12 @@ struct PeopleSheet: View {
                 // Invited, no answer yet: there, quieter, until they join.
                 .opacity(p.pending ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 1) {
-                Text(p.name.isEmpty ? p.initial : p.name).font(.inter(16, 550)).foregroundStyle(p.pending ? Brand.inkSoft : Brand.ink).lineLimit(1)
+                Text(p.name.isEmpty ? p.initial : p.name).font(.inter(16, 550)).foregroundStyle(p.pending ? Brand.inkSoft : Brand.ink).lineLimit(2)
                 let extra = p.pending
                     ? [p.username.isEmpty ? nil : "@\(p.username)", "uitgenodigd, nog geen antwoord"].compactMap { $0 }
                     : [p.username.isEmpty ? nil : "@\(p.username)", along(p), p.role == "MEMBER" && !p.canTrack ? "tracken uit" : nil].compactMap { $0 }
                 if !extra.isEmpty {
-                    Text(extra.joined(separator: " · ")).font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(1)
+                    Text(extra.joined(separator: " · ")).font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(2)
                 }
             }
             Spacer(minLength: 8)

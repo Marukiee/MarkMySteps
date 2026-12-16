@@ -137,7 +137,7 @@ struct AccountPage: View {
                 photoButton
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.displayName.isEmpty ? name : account.displayName)
-                        .font(.outfit(20, 650)).foregroundStyle(Brand.ink).lineLimit(1)
+                        .font(.outfit(20, 650)).foregroundStyle(Brand.ink).lineLimit(2).minimumScaleFactor(0.85)
                     Text("@\(account.username)").font(.inter(15)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -240,17 +240,18 @@ struct AccountPage: View {
     }
 
     private var usernameBinding: Binding<String> {
-        Binding(get: { username }, set: { username = String($0.lowercased().filter { !$0.isWhitespace }.prefix(30)) })
+        Binding(get: { username }, set: { username = $0.lowercased().filter { !$0.isWhitespace } })
     }
 
     @ViewBuilder private var usernameState: some View {
         if usernameChanged {
             Group {
                 if checking { ProgressView().controlSize(.small) }
-                else if free == true { Label("Vrij", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                else if free == false { Label("Bezet", systemImage: "xmark.circle.fill").foregroundStyle(Brand.danger) }
+                else if free == true { HStack(spacing: 4) { Image(systemName: "checkmark.circle.fill"); Text("Vrij") }.foregroundStyle(.green) }
+                else if free == false { HStack(spacing: 4) { Image(systemName: "xmark.circle.fill"); Text("Bezet") }.foregroundStyle(Brand.danger) }
             }
-            .font(.inter(13, 600))
+            .font(.inter(13, 600)).fixedSize()
+            .padding(.leading, 6)
             .transition(.opacity)
         }
     }
@@ -280,11 +281,12 @@ struct AccountPage: View {
     private var profileSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
-                field("Naam") { TextField("", text: $name).textContentType(.name) }
+                field("Naam") { TextField("", text: $name).textContentType(.name).nameLimit($name, NameLimit.person) }
                 field("Gebruikersnaam") {
                     HStack(spacing: 2) {
                         Text("@").foregroundStyle(Brand.inkSoft)
                         TextField("", text: usernameBinding).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .nameLimit($username, NameLimit.username)
                         usernameState
                     }
                 }
@@ -467,6 +469,7 @@ private func accountField<Content: View>(_ label: String, height: CGFloat = 50, 
             .padding(.trailing, 12)
             .frame(height: height)
             .background(Brand.sunken, in: .rect(cornerRadius: 16))
+            .nameLimitNote()
     }
 }
 

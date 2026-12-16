@@ -27,6 +27,11 @@ struct InviteSheet: View {
     @State private var trips: CGFloat?
     @State private var bottom: CGFloat = 38
 
+    /// The room the system keeps at the bottom of the screen: none on an iPhone with a home button.
+    private static var homeBar: CGFloat {
+        UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom }.first ?? 0
+    }
+
     /// Until the trips have been laid out: what they come to, so the sheet opens at its own height.
     private var tripsHeight: CGFloat {
         trips ?? (invites.count == 1 ? 272 : CGFloat(invites.count) * 234 - 22)
@@ -70,7 +75,8 @@ struct InviteSheet: View {
                 .buttonStyle(PressStyle(scale: 0.96))
                 .padding(.top, 8)
                 // Only words, so it may stand lower than a button would: as far from the edge as from the buttons (Mark).
-                .padding(.bottom, -14)
+                // On an iPhone with a home button there is no room under it to stand in.
+                .padding(.bottom, Self.homeBar > 0 ? -14 : 8)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottom = $0 }
         }
@@ -82,21 +88,21 @@ struct InviteSheet: View {
     }
 
     /// One trip: its cover with the name and who asks on it, as the trips on the home page, and the two answers under it
-    /// on the sheet itself. On a beige card the beige button could hardly be told from what it stood on (Mark).
+    /// on the sheet itself.
     private func row(_ invite: Remote.Invite) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Color.clear
                 .frame(height: asked == 1 ? 210 : 150)
                 .overlay {
-                    if let cover = invite.coverId { RemotePhoto(id: cover, size: "preview") } else { ColourCover(color: Self.colour(invite.id)) }
+                    let colour = invite.color ?? Self.colour(invite.id)
+                    if let cover = invite.coverId { RemotePhoto(id: cover, size: "preview", missing: colour) } else { ColourCover(color: colour) }
                 }
                 .overlay {
                     LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: Color(hex: 0x10151B, alpha: 0.75), location: 1)], startPoint: .top, endPoint: .bottom)
                 }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 4) {
-                        // You decide on this name, so a long one gets a third line before it is cut.
-                        Text(invite.title).font(.outfit(asked == 1 ? 24 : 20, 600)).tracking(-0.3).foregroundStyle(.white).lineLimit(3).minimumScaleFactor(0.85)
+                        Text(invite.title).font(.outfit(asked == 1 ? 24 : 20, 600)).tracking(-0.3).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.85)
                         Text("van \(invite.owner)").font(.inter(14, 500)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                     }
                     .padding(18)
@@ -110,8 +116,12 @@ struct InviteSheet: View {
                     .transition(.opacity)
             }
             HStack(spacing: 8) {
-                Button { answer(invite, join: false) } label: { Text("Afwijzen").font(.outfit(16, 600)) }
-                    .buttonStyle(TonalButtonStyle(height: 50))
+                // Words without a tint behind them, so Meedoen is the one button (Mark).
+                Button { answer(invite, join: false) } label: {
+                    Text("Afwijzen").font(.outfit(16, 600)).foregroundStyle(Brand.inkSoft)
+                        .padding(.horizontal, 28).frame(minHeight: 50).contentShape(.rect)
+                }
+                .buttonStyle(PressStyle(scale: 0.96))
                 Button { answer(invite, join: true) } label: {
                     Text("Meedoen").font(.outfit(16, 600)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 50).background(Brand.accent, in: .capsule)
@@ -123,7 +133,8 @@ struct InviteSheet: View {
         }
     }
 
-    /// The invitation does not say which colour the trip has: one of the app's own, always the same for one trip.
+    /// For a trip without a colour of its own, or a server that does not send it yet: one of the app's, always the same
+    /// for one trip.
     private static func colour(_ id: String) -> Color {
         let choices: [UInt32] = [0x2BB6A8, 0xD08A2A, 0x7A5BD6, 0x5B8DEF, 0xC9772E]
         return Color(hex: choices[id.utf8.reduce(0) { ($0 &* 31 &+ Int($1)) & 0xFFFF } % choices.count])

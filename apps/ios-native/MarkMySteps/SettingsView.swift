@@ -130,7 +130,7 @@ struct SettingsView: View {
                             Avatar(userId: store.me?.id, hasAvatar: store.me?.hasAvatar ?? false, initial: String(name.prefix(1)),
                                    color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 58, person: Guest.on && !store.live)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(name).font(.outfit(20, 650)).foregroundStyle(Brand.ink)
+                                Text(name).font(.outfit(20, 650)).foregroundStyle(Brand.ink).lineLimit(2)
                                 Text(store.live ? "@\(store.me?.username ?? "") · \(Api.shared.host)" : Guest.on ? "Gast, niet ingelogd" : "Voorbeelden, niet ingelogd")
                                     .font(.inter(13.5, 500))
                                     .foregroundStyle(Brand.inkSoft)

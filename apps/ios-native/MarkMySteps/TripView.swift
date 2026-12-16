@@ -793,7 +793,8 @@ struct CoverCard: View {
                 LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.62), location: 1)], startPoint: .top, endPoint: .bottom)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(trip.title).font(.outfit(32, 700)).tracking(-0.6).foregroundStyle(.white).lineLimit(2)
+                // A long name gets smaller before it is cut: 40 characters stay whole on the narrowest iPhone.
+                Text(trip.title).font(.outfit(32, 700)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.75)
                 Text(trip.dates).font(.inter(15, 500)).foregroundStyle(.white.opacity(0.88))
             }
             .padding(20)

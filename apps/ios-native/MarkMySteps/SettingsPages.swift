@@ -717,12 +717,14 @@ struct AdminAccountsPage: View {
                 } header: { Text("Accounts") } footer: { if let note { Text(note.0).foregroundStyle(note.1 ? Brand.danger : Brand.inkSoft) } }
                 Section {
                     TextField("E-mail", text: $newEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Naam", text: $newName).textInputAutocapitalization(.words)
+                    TextField("Naam", text: $newName).textInputAutocapitalization(.words).nameLimit($newName, NameLimit.person).nameLimitNote(inset: 0)
                     HStack(spacing: 2) {
                         Text("@").foregroundStyle(Brand.inkSoft)
-                        TextField("gebruikersnaam", text: Binding(get: { newUsername }, set: { newUsername = String($0.filter { !$0.isWhitespace }.prefix(30)) }))
+                        TextField("gebruikersnaam", text: Binding(get: { newUsername }, set: { newUsername = $0.filter { !$0.isWhitespace } }))
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .nameLimit($newUsername, NameLimit.username)
                     }
+                    .nameLimitNote(inset: 0)
                     HStack {
                         TextField("Tijdelijk wachtwoord", text: $newTemp).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .font(.system(size: 16, design: .monospaced))
@@ -757,7 +759,7 @@ struct AdminAccountsPage: View {
     private func userLine(_ u: SettingsRemote.AdminUser) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(u.displayName).font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(1)
+                Text(u.displayName).font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(2)
                 if u.admin { tag("admin", Brand.accent) }
                 if u.tempPassword { tag("tijdelijk wachtwoord", .orange) }
                 if u.status == "REJECTED" { tag("afgewezen", Brand.danger) }
@@ -768,7 +770,7 @@ struct AdminAccountsPage: View {
     }
 
     private func tag(_ text: String, _ tint: Color) -> some View {
-        Text(text).font(.inter(11, 650)).foregroundStyle(tint).padding(.horizontal, 6).padding(.vertical, 1).background(tint.opacity(0.12), in: .capsule)
+        Text(text).font(.inter(11, 650)).foregroundStyle(tint).fixedSize().padding(.horizontal, 6).padding(.vertical, 1).background(tint.opacity(0.12), in: .capsule)
     }
 
     private var askTitle: String {
