@@ -58,10 +58,6 @@ struct AccountPage: View {
                     Section {
                         VStack(spacing: 10) {
                             ActionButton(title: "Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", kind: .second) { confirmSignOut = true }
-                                // On the button itself, so the question points at what was tapped, not at the top of the form.
-                                .confirmationDialog("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                                    Button("Uitloggen", role: .destructive, action: onSignIn)
-                                } message: { Text("Je reizen blijven op de server. Daarna kom je op het inlogscherm.") }
                             ActionButton(title: "Account helemaal verwijderen", systemImage: "trash", kind: .danger, busy: deleting) {
                                 guard !deleting else { return }
                                 deletePassword = ""; deleteNote = nil; confirmDelete = true
@@ -87,6 +83,12 @@ struct AccountPage: View {
         // A saved or failed note under a section slides in and out instead of popping.
         .animation(.calm, value: profileNote?.0)
         .animation(.calm, value: passwordNote?.0)
+        // Questions are alerts in the middle of the screen, everywhere in the app: a confirmationDialog is a balloon
+        // hanging off the button these days, without Annuleren (Mark).
+        .alert("Uitloggen van \(Api.shared.host)?", isPresented: $confirmSignOut) {
+            Button("Annuleren", role: .cancel) {}
+            Button("Uitloggen", role: .destructive, action: onSignIn)
+        } message: { Text("Je reizen blijven op de server. Daarna kom je op het inlogscherm.") }
         // The password once more, so a phone left unlocked cannot do it.
         .alert("Account verwijderen?", isPresented: $confirmDelete) {
             SecureField("Je wachtwoord", text: $deletePassword)
@@ -144,8 +146,9 @@ struct AccountPage: View {
             }
             .padding(.vertical, 6)
             .photosPicker(isPresented: $choosingPhoto, selection: $photo, matching: .images)
-            .confirmationDialog("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto, titleVisibility: .visible) {
-                Button("Foto verwijderen", role: .destructive) { removePhoto() }
+            .alert("Profielfoto verwijderen?", isPresented: $confirmRemovePhoto) {
+                Button("Annuleren", role: .cancel) {}
+                Button("Verwijderen", role: .destructive) { removePhoto() }
             } message: { Text("Je initiaal komt er weer voor in de plaats.") }
         } header: { Text("Profielfoto") } footer: { Text("Zo zien reisgenoten je op kaarten en in tijdlijnen. Tik op je foto om hem te wijzigen.") }
     }

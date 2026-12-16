@@ -596,6 +596,8 @@ Herstelcodes staan elk op een regel in een tegel, zoals Android.
 - Uitnodiging: Afwijzen als losse tekst zonder vlak, en zonder foto de eigen kleur van de reis (als de server die
   meestuurt).
 - Nieuwe reis: met het toetsenbord open schuift "Naam" niet meer onder de kop.
+- Vragen zoals Uitloggen, Reis verlaten en Profielfoto verwijderen zijn overal een gewone pop-up in het midden met
+  Annuleren, geen ballonnetje meer aan de knop (Mark).
 - Grens aan namen die je typt (NameLimit.swift): reisnaam 40, gebruikersnaam 20, je naam en de naam van een gast 30.
   Typen stopt daar; pas als er meer wordt getypt of geplakt staat onder het veld "Maximaal 20 tekens", geen teller (Mark).
   Een oude langere naam blijft en kan alleen korter. Controle: `apps/ios-native/Tests/run-name-limit.sh`.

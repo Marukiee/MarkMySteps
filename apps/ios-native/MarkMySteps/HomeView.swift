@@ -209,7 +209,8 @@ struct HomeView: View {
         .transition(.push(from: tab == 1 ? .trailing : .leading))
         .padding(.bottom, 24)
         .sheet(item: $deleting) { DeleteTripSheet(trip: $0) }
-        .confirmationDialog("Reis verlaten?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { trip in
+        .alert("Reis verlaten?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { trip in
+            Button("Annuleren", role: .cancel) {}
             Button("Verlaten", role: .destructive) {
                 Task {
                     try? await Remote.leaveTrip(trip, me: store.me?.id ?? "")
