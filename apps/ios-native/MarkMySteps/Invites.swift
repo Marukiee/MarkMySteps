@@ -8,8 +8,8 @@ struct InviteBatch: Identifiable {
 
 /// The trips you were invited to, each with Afwijzen and Meedoen, as Android and the web. Being put on somebody's trip is
 /// an invitation: until you join, the trip is not yours and nothing of yours (photos, route) goes into it. An answered
-/// row folds away and the rest close up; joining the one trip you were asked to opens it. Later keeps them for the next
-/// launch. `preview` (launch argument -invitePreview) shows it with your own trips and never sends anything.
+/// row folds away and the rest close up; joining the one trip you were asked to opens it. The cross keeps them for the
+/// next launch. `preview` (launch argument -invitePreview) shows it with your own trips and never sends anything.
 struct InviteSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -22,10 +22,11 @@ struct InviteSheet: View {
     @State private var failed: String?
     @State private var joined: [String] = []
     /// The sheet is as tall as what is on it, and shrinks with it as rows fold away. With more invitations than fit,
-    /// the trips scroll and Later stays in view.
-    @State private var top: CGFloat = 96
+    /// the trips scroll under the title and the cross.
+    @State private var top: CGFloat = 92
     @State private var trips: CGFloat?
-    @State private var bottom: CGFloat = 38
+    /// As far from the edge at the bottom as at the sides.
+    private static let edge: CGFloat = 22
 
     /// The room the system keeps at the bottom of the screen: none on an iPhone with a home button.
     private static var homeBar: CGFloat {
@@ -39,16 +40,27 @@ struct InviteSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 6) {
-                Text(asked == 1 ? "Je bent uitgenodigd" : "Je bent uitgenodigd voor \(asked) reizen")
-                    .font(.outfit(24, 650))
-                    .foregroundStyle(Brand.ink)
-                Text("Je foto's komen er pas bij als je meedoet.")
-                    .font(.inter(14, 500))
-                    .foregroundStyle(Brand.inkSoft)
+            // Later was a third answer in words under the two others; a cross in the corner says it better (Mark). As the
+            // head of the bell's panel.
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(asked == 1 ? "Je bent uitgenodigd" : "Je bent uitgenodigd voor \(asked) reizen")
+                        .font(.outfit(24, 650))
+                        .foregroundStyle(Brand.ink)
+                    Text("Je foto's komen er pas bij als je meedoet.")
+                        .font(.inter(14, 500))
+                        .foregroundStyle(Brand.inkSoft)
+                }
+                .padding(.leading, 4)
+                Spacer(minLength: 0)
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(Brand.ink).frame(width: 30, height: 30)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Later")
             }
-            .multilineTextAlignment(.center)
-            .padding(.top, 28)
+            .padding(.top, Self.edge)
             .padding(.bottom, 18)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { top = $0 }
@@ -62,26 +74,15 @@ struct InviteSheet: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
                     if trips == nil { trips = new } else { withAnimation(.calm) { trips = new } }
                 }
+                .padding(.bottom, Self.edge)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
-            .frame(maxHeight: tripsHeight)
-            // Loose words, not a third pill (Mark): the two answers are the buttons here. As Later on Android's Route
-            // bijhouden.
-            Button { dismiss() } label: {
-                Text("Later").font(.outfit(16, 600)).foregroundStyle(Brand.inkSoft)
-                    .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
-            }
-                .buttonStyle(PressStyle(scale: 0.96))
-                .padding(.top, 8)
-                // Only words, so it may stand lower than a button would: as far from the edge as from the buttons (Mark).
-                // On an iPhone with a home button there is no room under it to stand in.
-                .padding(.bottom, Self.homeBar > 0 ? -14 : 8)
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottom = $0 }
+            .frame(maxHeight: tripsHeight + Self.edge)
         }
-        .padding(.horizontal, 22)
-        .modifier(SheetHeight(height: top + tripsHeight + bottom))
+        .padding(.horizontal, Self.edge)
+        .ignoresSafeArea(.container, edges: .bottom)
+        .modifier(SheetHeight(height: top + tripsHeight + Self.edge - Self.homeBar))
         .presentationBackground(Brand.paper)
         .onAppear { if asked == 0 { asked = invites.count } }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -159,7 +160,7 @@ struct InviteSheet: View {
                 withAnimation(.calm) { invites.removeAll { $0.id == invite.id } }
                 return
             }
-            // The last one goes with the sheet: folding it away first left a title and Later over nothing.
+            // The last one goes with the sheet: folding it away first left a title over nothing.
             dismiss()
             if !preview, asked == 1, joined.count == 1 { onOpen(joined[0]) }
         }

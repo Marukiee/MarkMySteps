@@ -74,7 +74,9 @@ struct NewTripSheet: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top } action: { new in
                 withAnimation(.calm) { height = new }
             }
-            .frame(maxHeight: .infinity, alignment: .top)
+            // No taller than the room there is: with the keyboard up the overflow was shared out over top and bottom, and
+            // "Naam" slid under the bar.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
             .background(Brand.paper)
             .navigationTitle("Nieuwe reis")
             .navigationBarTitleDisplayMode(.inline)

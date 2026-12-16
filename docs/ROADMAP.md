@@ -591,10 +591,11 @@ Herstelcodes staan elk op een regel in een tegel, zoals Android.
 - Rode knoppen hebben het rood van Android (donkerder in licht, zachtroze in donker) met een rand in plaats van een bleke
   vulling: Uitzetten, Verbreken, Stop tracking, Wissen en Account verwijderen. Foutmeldingen hebben hetzelfde rood.
 - Uitnodiging opnieuw gemaakt: de omslag van de reis groot in beeld (zonder foto een kleurvlak met het kompas) met de naam
-  en wie je uitnodigt erop, een korte regel uitleg, Afwijzen en Meedoen eronder, Later als losse tekst. Met veel
-  uitnodigingen scrollen de reizen en blijft Later in beeld. Android en web nog niet.
-- Uitnodiging: Afwijzen als losse tekst zonder vlak, zonder foto de eigen kleur van de reis (als de server die meestuurt),
-  en Later valt op een iPhone met thuisknop niet meer tegen de onderrand.
+  en wie je uitnodigt erop, een korte regel uitleg, Afwijzen en Meedoen eronder, en een kruisje rechtsboven in plaats van
+  Later. Met veel uitnodigingen scrollen de reizen onder de titel door. Android en web nog niet.
+- Uitnodiging: Afwijzen als losse tekst zonder vlak, en zonder foto de eigen kleur van de reis (als de server die
+  meestuurt).
+- Nieuwe reis: met het toetsenbord open schuift "Naam" niet meer onder de kop.
 - Grens aan namen die je typt (NameLimit.swift): reisnaam 40, gebruikersnaam 20, je naam en de naam van een gast 30.
   Typen stopt daar; pas als er meer wordt getypt of geplakt staat onder het veld "Maximaal 20 tekens", geen teller (Mark).
   Een oude langere naam blijft en kan alleen korter. Controle: `apps/ios-native/Tests/run-name-limit.sh`.
@@ -616,7 +617,7 @@ Nog open:
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
 - Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
-- Uitnodiging op Android en web gelijk maken aan de nieuwe op iOS (omslag groot, Afwijzen, Later zonder pil).
+- Uitnodiging op Android en web gelijk maken aan de nieuwe op iOS (omslag groot, Afwijzen zonder pil, kruisje in plaats van Later).
 - Grens aan namen en de melding zonder teller op Android en web (doorgegeven). De getallen 40, 20 en 30 moet Mark nog bevestigen.
 - iOS met de grootste tekst op de smalste iPhone: "reizigers" breekt af in de cijfers op de reispagina.
   Nu kiest iOS zelf een vaste kleur per reis.
