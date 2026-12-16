@@ -555,6 +555,10 @@ iPhone
 
 - [ ] **Website markmysteps.nl**: een showcase in de stijl van de app, gehost
       op Bunny. Plan in [WEBSITE.md](WEBSITE.md).
+- [ ] **Bestemmingen als stop of dagtrip** (Mark, 16 dec; later, nog niet bouwen): niet alleen plaatsen kunnen
+      kiezen, maar ook een pretpark, museum of natuurgebied, zoals Energylandia. Het zoekveld vraagt Photon nu met
+      `osm_tag=place`, en dat geeft alleen plaatsen. Plaatsen blijven bovenaan, bestemmingen eronder met een eigen
+      icoon en de plaats waar ze liggen. Bij stops en dagtrips, op Android, iPhone en web.
 
 ## Website markmysteps.nl
 
