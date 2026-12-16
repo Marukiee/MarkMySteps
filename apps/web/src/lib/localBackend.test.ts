@@ -100,3 +100,40 @@ describe('notes', () => {
     expect(note.body).toBe('x');
   });
 });
+
+describe('photo stories', () => {
+  it('every photo says whether it has a story', async () => {
+    const list = await localRequest<{ id: string; caption: string | null }[]>('/trips/t1/media');
+    expect(list[0]).toMatchObject({ id: 'm1', caption: null });
+  });
+
+  it('PUT saves a story and the list carries it', async () => {
+    const saved = await localRequest<{ id: string; caption: string | null }>('/trips/t1/media/m1/caption', {
+      method: 'PUT',
+      body: { body: 'Rain on the roof.\n\nThen tea.' },
+    });
+    expect(saved).toEqual({ id: 'm1', caption: 'Rain on the roof.\n\nThen tea.' });
+    const list = await localRequest<{ caption: string | null }[]>('/trips/t1/media');
+    expect(list[0]!.caption).toBe('Rain on the roof.\n\nThen tea.');
+  });
+
+  it('an empty text takes the story away', async () => {
+    await localRequest('/trips/t1/media/m1/caption', { method: 'PUT', body: { body: 'x' } });
+    const saved = await localRequest<{ caption: string | null }>('/trips/t1/media/m1/caption', {
+      method: 'PUT',
+      body: { body: '   ' },
+    });
+    expect(saved.caption).toBeNull();
+    expect(stores.data.media!.get('m1').caption).toBeNull();
+  });
+
+  it('refuses more than 1000 characters and an unknown photo', async () => {
+    await expect(
+      localRequest('/trips/t1/media/m1/caption', { method: 'PUT', body: { body: 'a'.repeat(1001) } }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      localRequest('/trips/t1/media/nope/caption', { method: 'PUT', body: { body: 'a' } }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(stores.data.media!.get('m1').caption).toBeUndefined();
+  });
+});

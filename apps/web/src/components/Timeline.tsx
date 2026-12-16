@@ -7,6 +7,7 @@ import { DayNote, TripNote } from './DayNote';
 import { Icon } from './Icon';
 import { CommentFlag, DayComments, PhotoCommentsAdapter } from './PhotoComments';
 import { ReactionBadge } from './PhotoReactions';
+import { StoryFlag } from './PhotoStory';
 import { isPanorama, PhotoGrid } from './PhotoGrid';
 import { StopJump } from './StopJump';
 import { WeatherBadge } from './WeatherBadge';
@@ -259,6 +260,7 @@ export function Timeline({
                 {/* Top right, side by side: liked, and talked about. The owner's
                     dot keeps its own corner and the flags line up beside it. */}
                 <span className={`photo-flags ${showOwner && manyOwners ? 'beside-owner' : ''}`}>
+                  <StoryFlag caption={item.caption} />
                   {reactionSummary && <ReactionBadge summary={reactionSummary(item.id)} />}
                   <CommentFlag
                     count={commentCounts?.get(item.id)?.length ?? 0}

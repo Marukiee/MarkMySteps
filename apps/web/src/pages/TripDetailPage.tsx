@@ -11,6 +11,7 @@ import { FastScroll } from '../components/FastScroll';
 import { Lightbox } from '../components/Lightbox';
 import { groupComments, type PhotoCommentsAdapter } from '../components/PhotoComments';
 import { useReactions, type ReactionsView } from '../components/PhotoReactions';
+import type { StoryAdapter } from '../components/PhotoStory';
 import { MapLayersSheet } from '../components/MapLayersSheet';
 import { TrainRouteSheet, type Station } from '../components/TrainRouteSheet';
 import { MembersPanel } from '../components/MembersPanel';
@@ -654,6 +655,24 @@ export function TripDetailPage() {
       },
     }),
     [grouped, tripId, reactions],
+  );
+
+  // The story with a photo: saved on the server, then put on the photo in place, so the flag in the timeline and a
+  // reopened viewer are right without a reload. Only those who may write the days' stories get the pencil.
+  const stories = useMemo<StoryAdapter | undefined>(
+    () =>
+      canEdit && tripId
+        ? {
+            save: async (item, text) => {
+              const saved = await api<{ id: string; caption: string | null }>(
+                `/trips/${tripId}/media/${item.id}/caption`,
+                { method: 'PUT', body: { body: text } },
+              );
+              setMedia((list) => list.map((m) => (m.id === saved.id ? { ...m, caption: saved.caption } : m)));
+            },
+          }
+        : undefined,
+    [canEdit, tripId],
   );
 
   useEffect(loadData, [loadData]);
@@ -1694,6 +1713,7 @@ export function TripDetailPage() {
           comments={commentsAdapter}
           startWithComments={lightboxComments}
           reactions={reactions}
+          stories={stories}
           coverTripId={trip?.ownerId === user?.id ? tripId : undefined}
           onCoverSet={loadData}
           stopCoverFor={trip?.ownerId === user?.id ? stopForPhoto : undefined}

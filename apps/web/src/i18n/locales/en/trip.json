@@ -143,5 +143,14 @@
   "trip.reach.sea.atlantic": "Atlantic Ocean",
   "trip.reach.sea.southChina": "South China Sea",
   "trip.reach.sea.indian": "Indian Ocean",
-  "trip.reach.sea.pacific": "Pacific Ocean"
+  "trip.reach.sea.pacific": "Pacific Ocean",
+  "trip.story.titlePhoto": "Story with this photo",
+  "trip.story.titleVideo": "Story with this video",
+  "trip.story.placeholder": "What happened here?",
+  "trip.story.write": "Write a story",
+  "trip.story.edit": "Edit story",
+  "trip.story.remove": "Remove story",
+  "trip.story.flag": "Has a story",
+  "trip.story.more": "Expand story",
+  "trip.story.less": "Collapse story"
 }

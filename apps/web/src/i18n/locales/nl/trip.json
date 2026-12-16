@@ -143,5 +143,14 @@
   "trip.reach.sea.atlantic": "Atlantische Oceaan",
   "trip.reach.sea.southChina": "Zuid-Chinese Zee",
   "trip.reach.sea.indian": "Indische Oceaan",
-  "trip.reach.sea.pacific": "Stille Oceaan"
+  "trip.reach.sea.pacific": "Stille Oceaan",
+  "trip.story.titlePhoto": "Verhaaltje bij deze foto",
+  "trip.story.titleVideo": "Verhaaltje bij deze video",
+  "trip.story.placeholder": "Wat gebeurde hier?",
+  "trip.story.write": "Verhaaltje schrijven",
+  "trip.story.edit": "Verhaaltje aanpassen",
+  "trip.story.remove": "Verhaaltje weghalen",
+  "trip.story.flag": "Met verhaaltje",
+  "trip.story.more": "Verhaaltje openklappen",
+  "trip.story.less": "Verhaaltje dichtklappen"
 }

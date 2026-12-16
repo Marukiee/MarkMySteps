@@ -1,0 +1,256 @@
+/* The story at the bottom of the viewer (PhotoStory.tsx). It sits above the strip and the buttons, on a veil that
+   starts well above the text, so white stays readable on a pale photo. No shadow, no card. */
+.lightbox {
+  /* From the bottom of the screen to the top of the strip (or of the buttons while there is no strip). */
+  --lb-below: calc(1rem + 40px + 12px + var(--safe-bottom, 0px));
+}
+
+.lightbox.has-strip {
+  --lb-below: calc(1rem + 40px + 12px + 64px + 6px + var(--safe-bottom, 0px));
+}
+
+.lightbox-story {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 200;
+  /* The veil: clear at the top, about 60% black at the first line of text (3.4rem down) and darker below it. */
+  padding: 3.4rem max(1rem, var(--lb-edge, 0px)) var(--lb-below);
+  background: linear-gradient(
+    to bottom,
+    rgb(10 13 18 / 0) 0,
+    rgb(10 13 18 / 0.2) 1rem,
+    rgb(10 13 18 / 0.42) 2.2rem,
+    rgb(10 13 18 / 0.6) 3.4rem,
+    rgb(10 13 18 / 0.8) 6.4rem,
+    rgb(10 13 18 / 0.86) 100%
+  );
+  /* The photo underneath keeps its own taps; only the text answers. */
+  pointer-events: none;
+  animation: storyIn 0.3s var(--ease) both;
+}
+
+@keyframes storyIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.lightbox-story-text {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  line-height: 23px;
+  text-align: left;
+  /* The writer's line breaks stay. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  pointer-events: auto;
+  transition: height 0.28s var(--ease);
+}
+
+button.lightbox-story-text {
+  cursor: pointer;
+}
+
+button.lightbox-story-text:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.lightbox-story-text.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 3);
+  line-clamp: var(--lines, 3);
+}
+
+/* Cut at the end of a paragraph: whole lines, no dots to hang on its last word. */
+.lightbox-story-text.cut {
+  height: calc(var(--lines, 3) * 23px);
+}
+
+.lightbox-story-text.scrolls {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Hidden with the other bars (a tap on the photo), and while the panel to write is open. */
+.lightbox.chrome-off .lightbox-story,
+.lightbox.story-editing .lightbox-story {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+}
+
+.lightbox.chrome-off .lightbox-story-text,
+.lightbox.story-editing .lightbox-story-text {
+  pointer-events: none;
+}
+
+.lightbox .lightbox-story {
+  transition: opacity 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* On a phone the story stands where the counter under a tall photo does; the strip already shows the place. */
+@media (max-width: 720px) {
+  .lightbox.has-story .lightbox-count {
+    visibility: hidden;
+  }
+}
+
+/* The pencil: the same round button as the others, helemaal rechts; the comments button steps aside. */
+.lightbox .lightbox-story-btn {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + var(--safe-bottom));
+  z-index: 201;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(6px);
+  color: rgb(255 255 255 / 0.9);
+  animation: fadeIn 0.2s var(--ease);
+  transition-property: opacity, transform, color;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.lightbox.chrome-off .lightbox-story-btn {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lightbox.has-pencil .lightbox-comments-btn {
+  right: calc(1rem + 40px + 8px);
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .lightbox .lightbox-story-btn {
+    right: var(--lb-edge);
+  }
+
+  .lightbox.has-pencil .lightbox-comments-btn {
+    right: calc(var(--lb-edge) + 40px + 8px);
+  }
+}
+
+/* The panel to write: the comments' dark sheet, with its own head and one wide button. */
+.story-panel {
+  gap: 0.6rem;
+}
+
+.story-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.2rem;
+}
+
+.story-head strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+/* A round cross, as in the viewer's own corner. */
+.story-panel .story-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.9);
+}
+
+.story-panel .story-close:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.story-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+/* Three lines to start with; it grows with the text to this much and then scrolls. */
+.story-form textarea {
+  min-height: 5.6rem;
+  max-height: min(14rem, 32dvh);
+  resize: none;
+  field-sizing: content;
+  line-height: 1.4;
+  overscroll-behavior: contain;
+}
+
+/* The wide button, in the app's own: filled, or red when the story is about to go. */
+.story-panel .story-save {
+  width: 100%;
+  min-height: 46px;
+  justify-content: center;
+}
+
+.story-panel .story-save.btn-danger {
+  background: #c8432b;
+  border-color: #c8432b;
+  color: #fff;
+}
+
+/* The app's own dark-theme rule for a danger button is more specific than the one above: this is a bit more. */
+:root[data-theme] .photo-comments.story-panel .story-save.btn-danger {
+  background: #c8432b;
+  border-color: #c8432b;
+  color: #fff;
+}
+
+:root[data-theme] .photo-comments.story-panel .btn.story-save.btn-danger:hover:not(:disabled) {
+  background: #b3402a;
+  border-color: #b3402a;
+}
+
+/* The small flag on a photo in the timeline, first in the row: the same pill as the hearts. */
+.story-flag {
+  display: inline-flex;
+  align-items: center;
+  /* As tall as the hearts and the comments beside it (their line of text plus the same padding). */
+  height: calc(0.72rem * 1.4 + 0.3rem);
+  padding: 0 0.45rem 0 0.35rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(4px);
+  color: #fff;
+  pointer-events: none;
+}
+
+.story-flag svg {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox-story,
+  .lightbox .lightbox-story-btn {
+    animation: none;
+  }
+
+  .lightbox-story-text {
+    transition: none;
+  }
+}

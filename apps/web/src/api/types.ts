@@ -125,6 +125,8 @@ export interface MediaItem {
    *  photos that never left the phone; the gallery falls back to a square. */
   width?: number | null;
   height?: number | null;
+  /** The story with this photo. null = none yet; undefined = an older server that has no stories (no pencil). */
+  caption?: string | null;
 }
 
 export interface RouteFeature {

@@ -61,6 +61,7 @@ export type IconName =
   | 'settings'
   | 'hourglass'
   | 'cloud-off'
+  | 'lines'
   | 'copy';
 
 // Single source of truth for line icons. 24×24 viewbox, 2px stroke,
@@ -162,6 +163,14 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="m13 11.4-.6 4 2.6 5.3" />
       <path d="m12.4 15.4-3.2 1.5-1 4.3" />
       <path d="M18.4 8.6 20 21" />
+    </>
+  ),
+  // Text lines, the last one shorter: a story with a photo.
+  lines: (
+    <>
+      <path d="M4 6h16" />
+      <path d="M4 12h16" />
+      <path d="M4 18h10" />
     </>
   ),
   pencil: (
