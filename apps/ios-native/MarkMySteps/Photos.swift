@@ -188,6 +188,13 @@ final class ImageLoader {
         await load(key: "avatar/\(userId)", path: "/api/users/\(userId)/avatar", original: false)
     }
 
+    /// Your own new photo: shown from memory at once, and asked of the server itself once. A face may be kept for an
+    /// hour, and the system then went on answering with the old one, also after the app was closed.
+    func replaceAvatar(_ userId: String, with jpeg: Data) async {
+        if let image = UIImage(data: jpeg) { keep(image, "avatar/\(userId)") }
+        _ = await Api.shared.bytes("/api/users/\(userId)/avatar", fresh: true)
+    }
+
     private func load(key: String, path: String, original: Bool) async -> UIImage? {
         if let hit = cache.object(forKey: key as NSString) { return hit }
         if let task = inFlight[key] { return await task.value }

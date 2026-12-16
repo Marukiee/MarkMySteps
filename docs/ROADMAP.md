@@ -604,6 +604,9 @@ Herstelcodes staan elk op een regel in een tegel, zoals Android.
 - Nieuwe reis: met het toetsenbord open schuift "Naam" niet meer onder de kop.
 - Vragen zoals Uitloggen, Reis verlaten en Profielfoto verwijderen zijn overal een gewone pop-up in het midden met
   Annuleren, geen ballonnetje meer aan de knop (Mark).
+- Profielfoto zoals Android: het menu heeft ook Foto bekijken en Foto bijsnijden, en een gekozen foto zet je eerst zelf in
+  de cirkel (slepen en knijpen).
+- Een nieuwe profielfoto staat er meteen: de oude bleef tot een uur staan, ook na opnieuw opstarten.
 - Grens aan namen die je typt (NameLimit.swift): reisnaam 40, gebruikersnaam 20, je naam en de naam van een gast 30.
   Typen stopt daar; pas als er meer wordt getypt of geplakt staat onder het veld "Maximaal 20 tekens", geen teller (Mark).
   Een oude langere naam blijft en kan alleen korter. Controle: `apps/ios-native/Tests/run-name-limit.sh`.
@@ -627,7 +630,6 @@ Nog open:
 - Android: "1 reizigers" in de reisinstellingen, en het gekleurde bolletje voor "Actief voor ..." (ook op het web).
 - Zes codevakjes ook op Android en web: de ui-fix-sessie bouwt ze op claude/ui-fouten.
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
-- Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
 - Uitnodiging op Android en web gelijk maken aan de nieuwe op iOS (omslag groot, Afwijzen zonder pil, kruisje in plaats van Later).
 - Grens aan namen en de melding zonder teller op Android en web (doorgegeven). De getallen 40, 20 en 30 moet Mark nog bevestigen.

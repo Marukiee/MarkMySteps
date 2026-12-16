@@ -11,6 +11,10 @@ import SwiftUI
     var renaming: Trip?
     /// A followed trip whose link asks its password again.
     var followPassword: FollowPasswordAsk?
+    /// A photo being cut to your profile photo.
+    var crop: CropAsk?
+    /// Your profile photo, looked at large.
+    var peek: PeekPhoto?
 
     private init() {}
 }
@@ -28,31 +32,39 @@ struct PanelLayer: View {
     private let panels = Panels.shared
 
     private enum Shown: Identifiable {
-        case follow, rename(Trip), password(FollowPasswordAsk)
+        case follow, rename(Trip), password(FollowPasswordAsk), crop(CropAsk)
 
         var id: String {
             switch self {
             case .follow: "follow"
             case .rename(let trip): "rename/\(trip.id)"
             case .password(let ask): "password/\(ask.id)"
+            case .crop(let ask): "crop/\(ask.id)"
             }
         }
+
+        var holdsPhoto: Bool { if case .crop = self { true } else { false } }
     }
 
     private var wanted: Shown? {
         if flow.presented { return .follow }
         if let trip = panels.renaming { return .rename(trip) }
         if let ask = panels.followPassword { return .password(ask) }
+        if let ask = panels.crop { return .crop(ask) }
         return nil
     }
 
     var body: some View {
-        PanelHost(wanted: wanted, close: close) { shown in
-            switch shown {
-            case .follow: FollowPanel(flow: flow)
-            case .rename(let trip): RenamePanel(trip: trip) { panels.renaming = nil }
-            case .password(let ask): FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
+        ZStack {
+            PanelHost(wanted: wanted, close: close, holdsPhoto: \.holdsPhoto) { shown in
+                switch shown {
+                case .follow: FollowPanel(flow: flow)
+                case .rename(let trip): RenamePanel(trip: trip) { panels.renaming = nil }
+                case .password(let ask): FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
+                case .crop(let ask): CropPanel(ask: ask) { panels.crop = nil }
+                }
             }
+            PeekLayer()
         }
     }
 
@@ -60,6 +72,7 @@ struct PanelLayer: View {
         flow.presented = false
         panels.renaming = nil
         panels.followPassword = nil
+        panels.crop = nil
     }
 }
 
@@ -67,6 +80,9 @@ struct PanelLayer: View {
 struct PanelHost<Shown: Identifiable, Panel: View>: View {
     let wanted: Shown?
     let close: () -> Void
+    /// A panel with a photo to move: a drag in it is for the photo, not for closing. It has no keyboard to stand on, so
+    /// it comes up to the middle of the screen, as on Android; lower down it covered half of the tab bar.
+    var holdsPhoto: (Shown) -> Bool = { _ in false }
     @ViewBuilder let panel: (Shown) -> Panel
     /// The panel on screen. It outlives the question it was opened for until it has slid away: SwiftUI's own transition
     /// left it standing at the bottom once the keyboard went down with it.
@@ -78,7 +94,7 @@ struct PanelHost<Shown: Identifiable, Panel: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: shown.map(holdsPhoto) == true ? .center : .bottom) {
             if let shown {
                 Color.black.opacity(away ? 0 : 0.22 * max(0, 1 - drag / 300))
                     .ignoresSafeArea()
@@ -93,9 +109,9 @@ struct PanelHost<Shown: Identifiable, Panel: View>: View {
                 .padding(.bottom, 12)
                 // Up from below with the keyboard and down with it again, solid all the way: while it faded, the words of
                 // the card behind it showed through its own.
-                .offset(y: away && !reduceMotion ? 360 : drag)
+                .offset(y: away && !reduceMotion ? (holdsPhoto(shown) ? 900 : 360) : drag)
                 .opacity(away && reduceMotion ? 0 : 1)
-                .simultaneousGesture(pull)
+                .simultaneousGesture(pull, isEnabled: !holdsPhoto(shown))
                 .allowsHitTesting(!away)
             }
         }

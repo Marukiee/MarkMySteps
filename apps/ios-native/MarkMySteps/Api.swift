@@ -243,7 +243,8 @@ final class Api {
     }
 
     /// An image from the server, with the token; nil when it cannot be had.
-    func bytes(_ path: String) async -> Data? { try? await request("GET", path, accept: "image/*") }
+    /// `fresh`: from the server itself, also when the system still keeps an answer it may use.
+    func bytes(_ path: String, fresh: Bool = false) async -> Data? { try? await request("GET", path, accept: "image/*", fresh: fresh) }
 
     /// A whole file from the server (an original photo or a film), streamed to a temporary file instead of held in
     /// memory, with the token and one retry after a refresh. Answers the file and the server's response.
@@ -341,7 +342,7 @@ final class Api {
         return o
     }
 
-    private func request(_ method: String, _ path: String, body: [String: Any]? = nil, auth: Bool = true, accept: String = "application/json", retried: Bool = false) async throws -> Data {
+    private func request(_ method: String, _ path: String, body: [String: Any]? = nil, auth: Bool = true, accept: String = "application/json", fresh: Bool = false, retried: Bool = false) async throws -> Data {
         // The one door every call of the app goes through: a path with a followed trip or photo in it is answered by
         // the follow backend, from the share link, or refused there. It never reaches the user's own server.
         if FollowLogic.concerns(path) { return try await FollowBackend.data(method, path, body: body) }
@@ -349,6 +350,7 @@ final class Api {
         // Signing in answers quickly or not at all: 15 seconds, then a clear message instead of a spinner.
         var req = URLRequest(url: url, timeoutInterval: auth ? 30 : 15)
         req.httpMethod = method
+        if fresh { req.cachePolicy = .reloadIgnoringLocalCacheData }
         req.setValue(accept, forHTTPHeaderField: "Accept")
         if auth, let access { req.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization") }
         if let body {
@@ -370,7 +372,7 @@ final class Api {
             let before = epoch
             switch await renew() {
             case .renewed where before == epoch:
-                return try await request(method, path, body: body, auth: auth, accept: accept, retried: true)
+                return try await request(method, path, body: body, auth: auth, accept: accept, fresh: fresh, retried: true)
             case .renewed: break
             case .unreachable: throw Failure(message: "Kan de server niet bereiken")
             case .rejected: break
