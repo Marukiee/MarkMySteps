@@ -28,11 +28,6 @@ struct InviteSheet: View {
     /// As far from the edge at the bottom as at the sides.
     private static let edge: CGFloat = 22
 
-    /// The room the system keeps at the bottom of the screen: none on an iPhone with a home button.
-    private static var homeBar: CGFloat {
-        UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom }.first ?? 0
-    }
-
     /// Until the trips have been laid out: what they come to, so the sheet opens at its own height.
     private var tripsHeight: CGFloat {
         trips ?? (invites.count == 1 ? 272 : CGFloat(invites.count) * 234 - 22)
@@ -40,26 +35,9 @@ struct InviteSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Later was a third answer in words under the two others; a cross in the corner says it better (Mark). As the
-            // head of the bell's panel.
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(asked == 1 ? "Je bent uitgenodigd" : "Je bent uitgenodigd voor \(asked) reizen")
-                        .font(.outfit(24, 650))
-                        .foregroundStyle(Brand.ink)
-                    Text("Je foto's komen er pas bij als je meedoet.")
-                        .font(.inter(14, 500))
-                        .foregroundStyle(Brand.inkSoft)
-                }
-                .padding(.leading, 4)
-                Spacer(minLength: 0)
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(Brand.ink).frame(width: 30, height: 30)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("Later")
-            }
+            // Later was a third answer in words under the two others; a cross in the corner says it better (Mark).
+            SheetHead(title: asked == 1 ? "Je bent uitgenodigd" : "Je bent uitgenodigd voor \(asked) reizen",
+                      text: "Je foto's komen er pas bij als je meedoet.", close: "Later") { dismiss() }
             .padding(.top, Self.edge)
             .padding(.bottom, 18)
             .fixedSize(horizontal: false, vertical: true)
@@ -84,7 +62,7 @@ struct InviteSheet: View {
         }
         .padding(.horizontal, Self.edge)
         .ignoresSafeArea(.container, edges: .bottom)
-        .modifier(SheetHeight(height: top + tripsHeight + Self.edge - Self.homeBar))
+        .modifier(SheetHeight(height: top + tripsHeight + Self.edge - SheetHeight.homeBar))
         .presentationBackground(Brand.paper)
         .onAppear { if asked == 0 { asked = invites.count } }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -169,8 +147,40 @@ struct InviteSheet: View {
     }
 }
 
+/// The top of a small sheet that asks something: what it is about, a line under it and a cross in the corner, as the head
+/// of the bell's panel.
+struct SheetHead: View {
+    let title: String
+    let text: String
+    /// What the cross means, for VoiceOver.
+    let close: String
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.outfit(24, 650)).foregroundStyle(Brand.ink)
+                Text(text).font(.inter(14, 500)).foregroundStyle(Brand.inkSoft)
+            }
+            .padding(.leading, 4)
+            Spacer(minLength: 0)
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(Brand.ink).frame(width: 30, height: 30)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel(close)
+        }
+    }
+}
+
 /// A sheet's height, taken there step by step: given only the new height, the system jumped to it in one frame.
-private struct SheetHeight: ViewModifier, Animatable {
+struct SheetHeight: ViewModifier, Animatable {
+    /// The room the system keeps at the bottom of the screen: none on an iPhone with a home button.
+    static var homeBar: CGFloat {
+        UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom }.first ?? 0
+    }
+
     var height: CGFloat
     var animatableData: CGFloat {
         get { height }

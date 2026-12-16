@@ -101,6 +101,7 @@ struct RootView: View {
     @State private var flow = FollowFlow.shared
     @State private var follows = FollowStore.shared
     @Environment(\.scenePhase) private var phase
+    @State private var wasAway = false
     /// The iPhone's text size: the fonts are made at a size (`Fonts.ui`), so a new text size builds the pages anew.
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -169,9 +170,11 @@ struct RootView: View {
         // Following a trip: the offer when a link was copied, the question about notifications. The paste panel
         // itself is in the PanelLayer above.
         .sheet(isPresented: $flow.clipOffer, onDismiss: { flow.dismissClipboard() }) { FollowClipboardSheet(flow: flow) }
-        .alert("Wil je een melding als er nieuwe foto's zijn?", isPresented: $flow.askNotify) {
-            Button("Ja") { flow.answerNotify(true) }
-            Button("Nu niet", role: .cancel) { flow.answerNotify(false) }
+        .alert("Melding bij nieuwe foto's", isPresented: $flow.askNotify) {
+            // One button and no way out, as Apple wants: the choice itself is iOS's own question.
+            Button("Verder") { flow.allowNotify() }
+        } message: {
+            Text("De app kan het laten weten als er nieuwe foto's op de reis staan. iOS vraagt je zo om toestemming.")
         }
         .onOpenURL { url in handle(url) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
@@ -192,6 +195,10 @@ struct RootView: View {
             await flow.checkClipboard()
         }
         .onChange(of: phase) { _, now in
+            if now == .background {
+                wasAway = true
+                flow.leftApp()
+            }
             // Back in the app: tracking picks up (or stops after the trip's last day), the notifications look again.
             guard now == .active else { return }
             if store.live { Tracker.shared.autoStart(store.trips, me: store.me?.id) }
@@ -199,7 +206,11 @@ struct RootView: View {
                 await Notices.check(foreground: true)
                 await follows.refreshAll()
             }
-            Task { await flow.checkClipboard() }
+            // Only after really being away: a question from iOS over the app makes it active again too.
+            if wasAway {
+                wasAway = false
+                Task { await flow.checkClipboard() }
+            }
         }
         // A session the server no longer accepts goes back to signing in, never on to the demo's trips.
         .onChange(of: signedOut) { _, out in if out { session += 1 } }

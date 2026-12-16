@@ -286,6 +286,11 @@ enum Notices {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
+    /// Whether iOS still has to ask: only then does an explanation make sense.
+    static func undecided() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+    }
+
     static func permitted() async -> Bool {
         let s = await UNUserNotificationCenter.current().notificationSettings()
         return s.authorizationStatus == .authorized || s.authorizationStatus == .provisional
@@ -494,11 +499,7 @@ struct TrackingSettings: View {
     /// The explanation only belongs before iOS asks; after that the switch simply turns on.
     private func askNotify() {
         Task {
-            if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined {
-                explainNotify = true
-            } else {
-                enableNotify()
-            }
+            if await Notices.undecided() { explainNotify = true } else { enableNotify() }
         }
     }
 

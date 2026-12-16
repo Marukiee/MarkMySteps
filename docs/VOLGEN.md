@@ -228,10 +228,12 @@ iOS gebruikt Nederlandse teksten direct in de code, zoals de rest van de iOS-app
      dialoog: titel **"Reis volgen?"**, de naam van de reis, "Je hebt een link gekopieerd. Wil je deze reis
      volgen?", knoppen **"Niet nu"** en **"Volgen"** (dan de volgstroom).
    - iOS: niet zelf het klembord lezen (dat geeft de systeemvraag "Plakken toestaan?"). Wel kijken of er
-     een link op staat zonder te lezen (`UIPasteboard.general.hasURLs` of `detectPatterns`, en
-     `changeCount` om dezelfde niet twee keer te melden) en dan een kaartje of sheet tonen: "Link
-     gekopieerd? Volg de reis" met de systeem-`PasteButton` ("Plakken en volgen"); daarna de volgstroom, of
-     "Dit is geen link van een reis".
+     een link op staat zonder te lezen (`UIPasteboard.general.hasURLs` of `detectPatterns`) en dan een laag
+     paneel tonen: kop **"Link gekopieerd?"**, "Plak hem om de reis te volgen.", een kruisje rechtsboven en
+     de plakknop van het systeem over de hele breedte; daarna de volgstroom, of "Dit is geen link van een
+     reis". Alleen bij het starten en na echt weggeweest te zijn. Wat bij het weggaan al op het klembord
+     stond (ook je eigen deellink uit de app) telt niet als nieuw.
+   - Android krijgt hetzelfde paneel in plaats van de dialoog (Mark, 16 dec; ui-fix-sessie).
 4. **Reiskaarten met een bijna grijze omslag** (Mark: "te donker"): de rijen kleuren met een tint van de
    omslag, en een grijze omslag gaf een grauw, donkerder vlak. Overal waar een reiskaart de omslagtint
    gebruikt: een bijna grijze omslag (verzadiging onder 0,12) valt terug op de reiskleur (zoals

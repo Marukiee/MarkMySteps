@@ -606,6 +606,10 @@ Herstelcodes staan elk op een regel in een tegel, zoals Android.
 - Naamkaartje op de wereldbol: blijft altijd aan zijn stip, ook als de bol nog draait, kapt een lange naam eerder af, en
   de reis staat met het kaartje in het midden onder het logo. Android en web hebben dezelfde rekenfout nog.
 - De accountpagina bleef leeg als je hem direct na het inloggen opende.
+- Paneel voor een gekopieerde link opnieuw gemaakt (Mark: "nog lelijk"): kop links, kruisje rechtsboven, een brede
+  plakknop en geen lege ruimte. Het kwam ook terug na een vraag van iOS of na je eigen deellink; dat is opgelost.
+- Uitleg voor een toestemming (locatie, meldingen) heeft een enkele knop "Verder" en komt alleen voordat iOS het vraagt,
+  zoals Apple wil.
 
 Nog open:
 - 2: keuzeknoppen: systeemknop met glazen bel, of overal een eigen rustige pil.
@@ -622,5 +626,6 @@ Nog open:
 - iOS met de grootste tekst op de smalste iPhone: "reizigers" breekt af in de cijfers op de reispagina.
   Nu kiest iOS zelf een vaste kleur per reis.
 - Naamkaartje op de wereldbol op Android en web: zelfde fix als iOS (beginstip niet in het midden van de reis).
+- Paneel voor een gekopieerde link ook op Android zo maken (doorgegeven aan de ui-fix-sessie).
 - Foutmeldingen van de server staan op iOS in het Engels, zoals "Current password is incorrect" bij Tweestaps uitzetten.
   Het web vertaalt ze al; Android nakijken.
