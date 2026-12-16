@@ -391,8 +391,12 @@ struct DataPage: View {
                     Text(progress.1.isEmpty ? "Verzamelen" : progress.1).font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                 }
             }
-            Button { makeBackup() } label: { Label("Back-up maken", systemImage: "arrow.down.doc") }.disabled(busy != nil)
-            Button { importKind = .backup } label: { Label("Terugzetten", systemImage: "arrow.up.doc") }.disabled(busy != nil)
+            // Two real buttons side by side, as on Android: putting back second, making one the main action.
+            HStack(spacing: 10) {
+                ActionButton(title: "Terugzetten", kind: .second, enabled: busy == nil) { importKind = .backup }
+                ActionButton(title: "Back-up maken", enabled: busy == nil) { makeBackup() }
+            }
+            .padding(.vertical, 6)
         } header: { Text("Back-up") } footer: {
             if let backupNote { Text(backupNote.0).foregroundStyle(backupNote.1 ? .red : Brand.inkSoft) }
             else { Text("Je reizen, routes, notities en instellingen in één bestand. Terugzetten vult alleen aan.") }

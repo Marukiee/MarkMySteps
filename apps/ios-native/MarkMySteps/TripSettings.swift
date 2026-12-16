@@ -298,13 +298,16 @@ struct TripSettingsPage: View {
         let mine = trip.members.first { $0.userId == me }
         let tracker = Tracker.shared
         if tracker.active && tracker.tripId == trip.remoteId {
-            Button(role: .destructive) { confirmStopTracking = true } label: { Label("Stop met bijhouden", systemImage: "location.slash") }
+            // Real buttons, as on Android: stopping in red, starting as the main button (Mark).
+            ActionButton(title: "Stop met bijhouden", systemImage: "location.slash", kind: .danger) { confirmStopTracking = true }
+                .padding(.vertical, 6)
         } else if !ended && live {
             // Grey for whoever may not, and only a tap says why.
             let why: String? = mine?.role == "GUEST" ? "Als gast kijk je mee; je route bijhouden doen de reisgenoten."
                 : mine?.canTrack == false ? "De organisator heeft route-tracking voor jou uitgezet." : nil
-            Button { explainTracking = true } label: { Label("Route nu bijhouden", systemImage: "location.fill") }
+            ActionButton(title: "Route nu bijhouden", systemImage: "location.fill") { explainTracking = true }
                 .locked(why, title: "Route bijhouden")
+                .padding(.vertical, 6)
         }
     }
 

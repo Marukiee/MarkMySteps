@@ -136,7 +136,6 @@ struct LoginView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
         }
-        .animation(.calm, value: mfaToken == nil)
         .onAppear { if startsOnRegister { mode = .register } }
         // An error belongs to what was typed when it came: typing again clears it, as on Android.
         .onChange(of: server) { error = nil }
