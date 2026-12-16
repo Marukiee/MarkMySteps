@@ -100,6 +100,44 @@ func slerp(_ a: LonLat, _ b: LonLat, _ f: Double) -> LonLat {
 /// How high a flight's bow is at t of the way: higher for a longer flight.
 func bowLift(_ span: Double, _ t: Double) -> Double { min(0.22, span / 180 * 0.9) * sin(.pi * t) }
 
+/// How much of a flight bow shows at a point `k` times as far from the globe's middle as the ground, with `near` the way it
+/// faces (1 straight at us, 0 on the horizon, below 0 past it). The higher the bow, the further past the horizon the globe
+/// gets in front of it, but never further than a short way: a bow hanging in the sky all along the rim is no flight any more.
+func bowShow(near: Double, k: Double) -> Double {
+    // Well before the globe really covers it, so coming down to land past the horizon is a slow fade as well.
+    let gone = -0.18 * min(1, (k - 1) / 0.1)
+    let t = min(1, max(0, (near - gone) / 0.36))
+    return t * t * (3 - 2 * t)
+}
+
+/// In how many steps a bow fades.
+let bowLevels = 10
+
+/// The dashes of a bow that goes over the horizon (2 long, 5 apart, as the dashed line of the others), laid out one by one
+/// from where the flight leaves and sorted by how much of each shows: index 1 is hardly there, `bowLevels` is whole.
+func fadingDashes(_ points: [(CGPoint, Double)]) -> [Path] {
+    var out = [Path](repeating: Path(), count: bowLevels + 1)
+    var gone: CGFloat = 0, next: CGFloat = 0
+    for i in 1..<max(1, points.count) {
+        let (a, showA) = points[i - 1], (b, showB) = points[i]
+        let len = hypot(b.x - a.x, b.y - a.y)
+        guard len > 0 else { continue }
+        let ux = (b.x - a.x) / len, uy = (b.y - a.y) / len
+        while next < gone + len {
+            let d = next - gone
+            let level = Int((showA + (showB - showA) * Double(d / len)) * Double(bowLevels) + 0.5)
+            if level > 0 {
+                let from = CGPoint(x: a.x + ux * d, y: a.y + uy * d)
+                out[level].move(to: from)
+                out[level].addLine(to: CGPoint(x: from.x + ux * 2, y: from.y + uy * 2))
+            }
+            next += 7
+        }
+        gone += len
+    }
+    return out
+}
+
 /// A trip as the tour sees it: where to look, how far in, and its journey in order.
 final class TourTrip {
     let trip: Trip
@@ -1014,26 +1052,19 @@ struct GlobeCanvas {
                 let k = 0.3 + 0.7 * (bow.tripIds.map { motion.standing($0) }.max() ?? 1)
                 let rgb = dark ? Color(red: 165 / 255, green: 175 / 255, blue: 187 / 255) : Color(red: 105 / 255, green: 115 / 255, blue: 128 / 255)
                 let alpha = (dark ? 0.9 : 0.85) * k
-                // Over the edge a high bow stays in sight; behind the globe it goes on faintly instead of breaking off,
-                // so a long flight can still be followed to where it lands (Mark).
-                var path = Path(), hidden = Path()
-                var was = -1
-                var last = CGPoint.zero
-                for (i, p) in bow.pts.enumerated() {
-                    let (pt, seen) = proj.projectSeen(p.lon, p.lat, lift: bow.lifts[i])
-                    let now = seen ? 1 : 0
-                    // A change of side joins on at the last point, so the dashes run on without a gap.
-                    if now != was {
-                        let from = was < 0 ? pt : last
-                        if seen { path.move(to: from) } else { hidden.move(to: from) }
+                // Going over the horizon a bow fades away slowly, and behind the globe there is nothing (Mark): it used
+                // to go on faintly there, which read as a line right through the earth.
+                let seen = bow.pts.indices.map { proj.projectSeen(bow.pts[$0].lon, bow.pts[$0].lat, lift: bow.lifts[$0]) }
+                guard seen.contains(where: { $0.1 > 0 }) else { continue }
+                if seen.allSatisfy({ $0.1 >= 1 }) {
+                    var path = Path()
+                    path.addLines(seen.map(\.0))
+                    ctx.stroke(path, with: .color(rgb.opacity(alpha)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [2, 5]))
+                } else {
+                    for (level, path) in fadingDashes(seen).enumerated() where !path.isEmpty {
+                        ctx.stroke(path, with: .color(rgb.opacity(alpha * Double(level) / Double(bowLevels))), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
                     }
-                    if seen { path.addLine(to: pt) } else { hidden.addLine(to: pt) }
-                    was = now
-                    last = pt
                 }
-                let dash = StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [2, 5])
-                ctx.stroke(hidden, with: .color(rgb.opacity(alpha * 0.28)), style: dash)
-                ctx.stroke(path, with: .color(rgb.opacity(alpha)), style: dash)
             }
         }
 
@@ -1615,16 +1646,15 @@ extension Trip {
 }
 
 extension Ortho {
-    /// [project] for a lifted point, where it really is: seen when on the near side, or behind but standing out over the
-    /// rim (a high flight bow is seen there); false when hidden behind the globe. As Android's projectSeen.
-    func projectSeen(_ lon: Double, _ lat: Double, lift: Double) -> (CGPoint, Bool) {
+    /// Where a lifted point of a flight bow really is, and how much of it shows: 1 on our side, less and less over the
+    /// horizon, 0 from where the globe is in front of it. As Android's projectSeen.
+    func projectSeen(_ lon: Double, _ lat: Double, lift: Double) -> (CGPoint, Double) {
         let l = (lon - lon0) * Geo.rad, p = lat * Geo.rad
         let cosP = cos(p)
         let x = cosP * sin(l)
         let y = cosLat0 * sin(p) - sinLat0 * cosP * cos(l)
         let near = sinLat0 * sin(p) + cosLat0 * cosP * cos(l)
         let k = 1 + lift
-        let pt = CGPoint(x: cx + CGFloat(x * k) * r, y: cy - CGFloat(y * k) * r)
-        return (pt, near >= 0 || hypot(x, y) * k > 1)
+        return (CGPoint(x: cx + CGFloat(x * k) * r, y: cy - CGFloat(y * k) * r), bowShow(near: near, k: k))
     }
 }
