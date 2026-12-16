@@ -149,7 +149,8 @@ fun StorySheet(trip: Trip, photo: Media, onDismiss: () -> Unit) {
     AppSheet(onDismiss = onDismiss, floating = true) {
         val sheet = this
         // The floating panel keeps 20 under its content; two more and it is as far from the edge as at the sides.
-        Column(Modifier.padding(start = PanelEdge, end = PanelEdge, bottom = 2.dp)) {
+        // With the phone on its side there is hardly any room above the keyboard: then it scrolls, and the button stays in reach.
+        Column(Modifier.padding(start = PanelEdge, end = PanelEdge, bottom = 2.dp).verticalScroll(rememberScrollState())) {
             PanelHead(
                 stringResource(if (photo.video) R.string.photostory_title_video else R.string.photostory_title), null,
                 stringResource(R.string.common_close), { sheet.close() },
