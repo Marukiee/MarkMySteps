@@ -611,8 +611,6 @@ Nog open:
 - 25: vluchtbogen over klok, logo en gezichtje: nog geen variant gemaakt.
 - 17b op Android home: Mark vindt de rand goed, de ui-fix-sessie bouwt hem (19A).
 - Reis volgen en Hernoemen op Android als zwevend paneel: voorstel van de ui-fix-sessie wacht op Marks ja.
-- De naam voor reacties van een gast ("Hoe heet je?") is op iOS nog een systeemvenster; het Android-voorstel maakt er
-  een zwevend paneel van.
 - Android: "1 reizigers" in de reisinstellingen, en het gekleurde bolletje voor "Actief voor ..." (ook op het web).
 - Zes codevakjes ook op Android en web: de ui-fix-sessie bouwt ze op claude/ui-fouten.
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
