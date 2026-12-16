@@ -86,20 +86,6 @@
   padding-inline: 1.3rem;
 }
 
-/* The second button looks like the unselected Routeplanner tab: a calm beige a step deeper than the dialog,
-   grey-blue text (Mark). The pale peach melted into the beige. */
-.confirm-actions .btn-ghost {
-  background: var(--surface-highest);
-  border-color: var(--surface-highest);
-  color: var(--ink-soft);
-}
-
-.confirm-actions .btn-ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
-  border-color: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
-  color: var(--ink);
-}
-
 .confirm-actions .btn-danger {
   background: #c8432b;
   border-color: #c8432b;

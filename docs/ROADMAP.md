@@ -577,7 +577,7 @@ De routebalk "Route bijhouden?" bestaat op iOS niet; Android en web doet de ui-f
 Nog open:
 - 2: keuzeknoppen: systeemknop met glazen bel, of overal een eigen rustige pil.
 - 25: vluchtbogen over klok, logo en gezichtje: nog geen variant gemaakt.
-- 17b op Android: doorzichtige blur onder de klok is gebouwd als voorstel (A kort, B lang); Mark kiest nog.
+- 17b op Android: klaar. Doorzichtige blur onder de klok, variant A (kort), op alle pagina's.
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
 - Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
@@ -594,5 +594,6 @@ Nog open:
 - [x] Uitnodiging op Android en web: de omslag van de reis op een grotere tegel, en zonder foto's de kleur
       van de reis met het witte kompas, zoals de reiskaart (server stuurt `color` mee). Paneel breder, naam op drie regels,
       Afwijzen als kale tekst naast Meedoen, een lange lijst scrollt. iPhone doet de iPhone-sessie. Mark kijkt nog.
-- [ ] Web: de losse tweede knoppen die nog perzik zijn (ongeveer 60 plekken, zoals Profiel opslaan) ook
-      beige? In bevestigingen en bij de uitnodiging is het al zo. Mark kiest nog.
+- [x] Web: alle losse tweede knoppen (ongeveer 60 plekken, zoals Profiel opslaan) beige, net als in
+      bevestigingen. Een deelpagina met omslagfoto houdt de tint van die foto. Gekozen door Mark.
+- [x] Web: Herstelcode gebruiken bij tweestaps uitzetten is een onderstreepte link, zoals overal.

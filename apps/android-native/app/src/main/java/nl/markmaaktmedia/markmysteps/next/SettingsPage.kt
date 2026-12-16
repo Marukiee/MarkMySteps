@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -129,8 +130,9 @@ fun AccountHost(onSignIn: () -> Unit, content: @Composable (openAccount: () -> U
 private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit, guest: Boolean = false, onSignIn: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val pageScroll = rememberScrollState()
+    val haze = dev.chrisbanes.haze.rememberHazeState()
     Box(Modifier.fillMaxSize().background(cs.background)) {
-        Column(Modifier.fillMaxSize().verticalScroll(pageScroll).padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().hazeSource(haze).verticalScroll(pageScroll).padding(horizontal = 16.dp)) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Text(
                 stringResource(R.string.settings_title),
@@ -177,7 +179,7 @@ private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit, gues
             Spacer(Modifier.height(120.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
-        StatusScrim(pageScroll)
+        StatusScrim(pageScroll, haze)
     }
 }
 

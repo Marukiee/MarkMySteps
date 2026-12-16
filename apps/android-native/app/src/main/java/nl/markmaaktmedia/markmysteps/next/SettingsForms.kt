@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.CubicBezierEasing
@@ -473,9 +474,10 @@ fun DialogButtons(confirm: String, danger: Boolean, enabled: Boolean = true, onC
 fun SettingsScaffold(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
+    val haze = dev.chrisbanes.haze.rememberHazeState()
     Box(Modifier.fillMaxSize().background(cs.background)) {
         // The scroll ends at the keyboard, so a focused field scrolls above it and not behind it.
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().hazeSource(haze).imePadding().verticalScroll(scroll).padding(horizontal = 16.dp)) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -494,7 +496,7 @@ fun SettingsScaffold(title: String, onBack: () -> Unit, trailing: (@Composable (
             Spacer(Modifier.height(120.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
-        StatusScrim(scroll)
+        StatusScrim(scroll, haze)
     }
 }
 

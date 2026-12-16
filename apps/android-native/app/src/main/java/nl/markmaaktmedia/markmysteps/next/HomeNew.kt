@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -520,9 +521,10 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
     var globeScale by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     var newTrip by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    val pageHaze = dev.chrisbanes.haze.rememberHazeState()
 
     Box(Modifier.fillMaxSize().background(cs.background)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        Column(Modifier.fillMaxSize().hazeSource(pageHaze).verticalScroll(scroll)) {
             Box(Modifier.fillMaxWidth().height(heroH)) {
                 Globe(
                     tour = true,
@@ -682,7 +684,8 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
             newTrip = false
             Data.all.firstOrNull { it.id == id }?.let(onOpenTrip)
         })
-        // No band behind the clock here: the homepage runs full screen under it (Mark found the fading band ugly).
+        // Under the clock the cards blur softly as they pass (Mark found the cream band that was here once ugly).
+        StatusScrim(scroll, pageHaze)
 
     }
 }
@@ -1451,8 +1454,10 @@ private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -
     val cs = MaterialTheme.colorScheme
     val heroH = (LocalConfiguration.current.screenHeightDp * 0.5f).coerceIn(320f, 560f).dp
     var globeScale by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val scroll = rememberScrollState()
+    val pageHaze = dev.chrisbanes.haze.rememberHazeState()
     Box(Modifier.fillMaxSize().background(cs.background)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().hazeSource(pageHaze).verticalScroll(scroll)) {
             // The same globe as the home page with an account, touring the followed trips with their names (Mark).
             Box(Modifier.fillMaxWidth().height(heroH)) {
                 Globe(
@@ -1490,6 +1495,7 @@ private fun GuestHome(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Trip) -
             Spacer(Modifier.height(56.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
+        StatusScrim(scroll, pageHaze)
     }
 }
 
@@ -1595,17 +1601,34 @@ private fun EmptyTrips() {
 }
 
 
-/** The web's "onderweg" dot: green, its halo breathing out every 1.8 s. */
-/** Behind the clock and the battery once a page scrolls under them: the page colour, fading out below. */
+/**
+ * Behind the clock and the battery once a page scrolls under them: what passes under the clock blurs, see-through,
+ * strongest at the very top and easing out well below the clock, like iOS's soft edge. It replaced a cream band that
+ * Mark found ugly and too hard at its lower edge. The page marks what it scrolls with Modifier.hazeSource([haze]).
+ */
 @Composable
-fun StatusScrim(scroll: androidx.compose.foundation.ScrollState) {
+fun StatusScrim(scroll: androidx.compose.foundation.ScrollState, haze: dev.chrisbanes.haze.HazeState) {
     val cs = MaterialTheme.colorScheme
     val shown by animateFloatAsState(if (scroll.value > 20) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "statusScrim")
-    Column(Modifier.fillMaxWidth().alpha(shown)) {
-        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(cs.background))
-        Spacer(Modifier.fillMaxWidth().height(18.dp).background(Brush.verticalGradient(listOf(cs.background, Color.Transparent))))
-    }
+    if (shown == 0f) return
+    val page = cs.background
+    Spacer(
+        Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars.add(WindowInsets(top = ClockBlurTail))).hazeEffect(haze) {
+            alpha = shown
+            backgroundColor = page
+            blurRadius = 14.dp
+            noiseFactor = 0f
+            // A breath of the page colour right under the clock only, so it stays readable over a bright card.
+            tints = listOf(dev.chrisbanes.haze.HazeTint(Brush.verticalGradient(0f to page.copy(alpha = 0.28f), 0.55f to Color.Transparent)))
+            progressive = dev.chrisbanes.haze.HazeProgressive.verticalGradient(
+                easing = androidx.compose.animation.core.EaseInOutSine, startIntensity = 1f, endIntensity = 0f,
+            )
+        },
+    )
 }
+
+/** How far below the clock the blur runs out: just past it, as on the iPhone, so the line under the clock stays sharp. */
+private val ClockBlurTail = 20.dp
 
 
 /** The colour scheme glides to a new theme instead of every colour switching in one frame. */

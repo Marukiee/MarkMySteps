@@ -132,7 +132,7 @@ export function CodeOrRecovery({
       )}
       <button
         type="button"
-        className="btn btn-tonal btn-compact"
+        className="login-nolink"
         onClick={() => {
           onChange("");
           onRecovery(!recovery);

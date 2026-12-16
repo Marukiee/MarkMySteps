@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.semantics.contentDescription
@@ -153,8 +154,10 @@ fun LoginPage(
     // The server is set once and rarely changed: shown as one line you can tap to change, a field only then.
     var editServer by rememberSaveable { mutableStateOf(server.isBlank()) }
     // imePadding shrinks the page above the keyboard, so the focused field is scrolled into view.
+    val pageScroll = rememberScrollState()
+    val haze = dev.chrisbanes.haze.rememberHazeState()
     Box(Modifier.fillMaxSize().background(cs.background)) {
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().hazeSource(haze).imePadding().verticalScroll(pageScroll)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         // No globe: the brand on its own, the compass in a slowly turning expressive shape, the name and one line.
         Column(Modifier.fillMaxWidth().padding(top = 44.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -306,6 +309,8 @@ fun LoginPage(
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
+        // What scrolls up under the clock for the keyboard blurs softly, as on every other page.
+        StatusScrim(pageScroll, haze)
         // On the code step a way back to the password you can see, in the place and look of the back button in
         // Instellingen (Mark). Fixed under the status bar, over the brand's own top margin, so nothing moves when it
         // comes and it stays put when the page scrolls up for the keyboard.

@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
@@ -154,6 +155,7 @@ private fun TravellersList(
     onOpenTrip: (String) -> Unit, onOpenRequests: () -> Unit, profile: SocialRemote.Profile? = null,
 ) {
     val cs = MaterialTheme.colorScheme
+    val pageHaze = dev.chrisbanes.haze.rememberHazeState()
     val trips = Data.past
     // The list behind a tile, when the server sent the lists.
     var list by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<StatsKind?>(null) }
@@ -178,7 +180,7 @@ private fun TravellersList(
     val countryFlags = live?.countries?.map { Remote.flag(it) to java.util.Locale("", it).getDisplayCountry(java.util.Locale.forLanguageTag(Lang.current)) }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(cs.background).verticalScroll(pageScroll).padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().hazeSource(pageHaze).background(cs.background).verticalScroll(pageScroll).padding(horizontal = 16.dp)) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -309,7 +311,7 @@ private fun TravellersList(
             Spacer(Modifier.height(120.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
-        StatusScrim(pageScroll)
+        StatusScrim(pageScroll, pageHaze)
     }
     val lists = profile?.lists
     list?.let { k -> if (lists != null) StatsListSheet(k, lists, onDismiss = { list = null }, onGo = onOpenTrip) }
@@ -377,8 +379,9 @@ private fun FriendPage(f: Friend, onBack: () -> Unit, onOpenTrip: (String) -> Un
     val stats = profile?.stats
     var list by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<StatsKind?>(null) }
     val scroll = rememberScrollState()
+    val haze = dev.chrisbanes.haze.rememberHazeState()
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(cs.background).verticalScroll(scroll).padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().hazeSource(haze).background(cs.background).verticalScroll(scroll).padding(horizontal = 16.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Box(Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(cs.button).tap(onBack), contentAlignment = Alignment.Center) {
             LineIcon(listOf(P("M19 12H5"), P("m12 19-7-7 7-7")), cs.onButton, size = 22.dp, stroke = 2.2f)
@@ -426,7 +429,7 @@ private fun FriendPage(f: Friend, onBack: () -> Unit, onOpenTrip: (String) -> Un
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
     // Behind the clock once the page scrolls under it, as on every other page.
-    StatusScrim(scroll)
+    StatusScrim(scroll, haze)
     }
     val lists = profile?.lists
     list?.let { k -> if (lists != null) StatsListSheet(k, lists, onDismiss = { list = null }, onGo = onOpenTrip) }

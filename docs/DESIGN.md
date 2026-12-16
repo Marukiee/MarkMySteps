@@ -29,6 +29,11 @@ gaat. Opgeschreven uit Marks keuzes bij de aanpassingen uit Simons fork
   Wijzig (station) en Versie opslaan als tekst, zonder pil. Uitloggen, Account
   verwijderen, Uitschakelen en Reis verlaten zijn wel echte knoppen. Terug is
   een rond knopje linksboven (`.round-back`), niet een tekst in de kaart.
+- **De tweede knop is beige.** Niet nu, Annuleren, Profiel opslaan: het beige van
+  de niet gekozen tab Routeplanner met grijsblauwe tekst, nooit bleek perzik.
+- **De klok blijft leesbaar.** Wat onder de klok door schuift wordt daar wazig: een
+  korte, doorzichtige blur die vlak onder de klok uitloopt, op elke pagina. Geen
+  gekleurde waas.
 - **Icoon waar het icoon het zegt.** Een like is een hartje met het aantal
   ernaast, geen "Vind ik leuk". Elk icoon heeft een `aria-label`.
 - **Kaarten.** Een eigen vlak alleen voor wat een eigen ding is (een
