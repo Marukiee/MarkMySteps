@@ -309,7 +309,8 @@
     <string name="account_name_title">Naam en gebruikersnaam</string>
     <string name="account_name">Naam</string>
     <string name="account_username">Gebruikersnaam</string>
-    <string name="account_username_invalid">3 tot 30 tekens: letters, cijfers, punt, streepje of underscore</string>
+    <string name="name_too_long">Maximaal %1$d tekens</string>
+    <string name="account_username_invalid">3 tot 20 tekens: letters, cijfers, punt, streepje of underscore</string>
     <string name="account_username_checking">Even kijken of deze vrij is</string>
     <string name="account_username_free">Vrij. Daarna log je in met deze naam of met je e-mailadres.</string>
     <string name="account_username_taken">Deze gebruikersnaam is al bezet</string>

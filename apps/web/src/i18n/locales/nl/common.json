@@ -9,6 +9,7 @@
   "common.done": "Klaar",
   "common.ok": "OK",
   "common.yes": "Ja",
+  "common.nameTooLong": "Maximaal {max} tekens",
   "common.no": "Nee",
   "common.edit": "Bewerken",
   "common.add": "Toevoegen",

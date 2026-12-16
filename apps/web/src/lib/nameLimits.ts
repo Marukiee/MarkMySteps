@@ -13,9 +13,6 @@ export const NAME_LIMITS = {
   subtitle: 60,
 } as const;
 
-/** The counter only shows for the last so many characters. */
-export const COUNTER_FROM = 10;
-
 const segmenter =
   typeof Intl !== 'undefined' && 'Segmenter' in Intl
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -29,7 +26,8 @@ export function characters(text: string): string[] {
 /**
  * What a field keeps of an edit. Taking something away is always fine, also in a name from before that is too
  * long. What is put in only goes as far as there is room: typing stops, and a paste is cut, never the text that
- * was already there. `caret` is where the cursor belongs, in the units of a string.
+ * was already there. `caret` is where the cursor belongs (in the units of a
+ * string) when something did not fit, else null.
  */
 export function fitName(before: string, after: string, limit: number): { text: string; caret: number | null } {
   const was = characters(before);
@@ -50,12 +48,6 @@ export function fitName(before: string, after: string, limit: number): { text: s
   }
   const kept = put.slice(0, room).join('');
   return { text: start + kept + now.slice(now.length - tail).join(''), caret: start.length + kept.length };
-}
-
-/** "34/40" once the end is near (or past it, for a name from before), else nothing. */
-export function nameCounter(text: string, limit: number): string | null {
-  const n = characters(text).length;
-  return n >= limit - COUNTER_FROM ? `${n}/${limit}` : null;
 }
 
 /** A name inside a sentence (a dialog, a notice). One from before the limits is cut there, so the rest can be read. */

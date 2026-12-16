@@ -1370,20 +1370,22 @@ private fun SearchField(
     limit: Int? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    var typing by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().then(place).height(52.dp).clip(CircleShape).background(cs.surfaceContainerHighest).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LineIcon(Glyphs.search, cs.onSurfaceVariant, size = 20.dp)
-        Box(Modifier.weight(1f).padding(start = 12.dp)) {
-            if (query.isEmpty()) Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = cs.onSurfaceVariant))
-            val style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = cs.onSurface)
-            val line = Modifier.fillMaxWidth().onFocusChanged { typing = it.isFocused }.then(modifier)
-            if (limit != null) NameLine(query, onQuery, limit, style, line)
-            else BasicTextField(query, onQuery, singleLine = true, textStyle = style, cursorBrush = SolidColor(cs.primary), modifier = line)
+    val nameRoom = rememberNameRoom()
+    Column {
+        Row(
+            Modifier.fillMaxWidth().then(place).height(52.dp).clip(CircleShape).background(cs.surfaceContainerHighest).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LineIcon(Glyphs.search, cs.onSurfaceVariant, size = 20.dp)
+            Box(Modifier.weight(1f).padding(start = 12.dp)) {
+                if (query.isEmpty()) Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = cs.onSurfaceVariant))
+                val style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = cs.onSurface)
+                val line = Modifier.fillMaxWidth().then(modifier)
+                if (limit != null) NameLine(query, onQuery, limit, nameRoom, style, line)
+                else BasicTextField(query, onQuery, singleLine = true, textStyle = style, cursorBrush = SolidColor(cs.primary), modifier = line)
+            }
         }
-        if (limit != null) NameCounter(query, limit, typing)
+        if (limit != null) NameNote(nameRoom, limit, start = 16.dp)
     }
 }
 

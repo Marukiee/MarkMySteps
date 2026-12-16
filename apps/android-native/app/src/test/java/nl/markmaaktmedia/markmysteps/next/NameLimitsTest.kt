@@ -1,6 +1,7 @@
 package nl.markmaaktmedia.markmysteps.next
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -51,10 +52,11 @@ class NameLimitsTest {
         assertEquals("z".repeat(40), fit(old, "z".repeat(60)))
     }
 
-    @Test fun theCounterShowsForTheLastTenOnly() {
-        assertNull(nameCounter(a(29), 40))
-        assertEquals("30/40", nameCounter(a(30), 40))
-        assertEquals("120/40", nameCounter(a(120), 40))
+    @Test fun onlySaysSoWhenSomethingDidNotFit() {
+        assertNull(fitName(a(39), a(40), 40).caret)
+        assertNotNull(fitName(a(40), a(41), 40).caret)
+        assertNotNull(fitName("", a(60), 40).caret)
+        assertNull(fitName(a(120), a(119), 40).caret)
     }
 
     @Test fun inASentenceOnlyANameFromBeforeIsCut() {

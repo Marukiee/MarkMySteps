@@ -1,4 +1,5 @@
-- Namen hebben een maximale lengte
+- Melding als een naam te lang is
+- Eerste stop toevoegen werkt weer
 - Lange namen passen overal
 - Later bij uitnodiging zonder pil
 - Zachte blur onder de klok

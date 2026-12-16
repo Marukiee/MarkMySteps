@@ -597,8 +597,10 @@ Nog open:
 - [x] Web: alle losse tweede knoppen (ongeveer 60 plekken, zoals Profiel opslaan) beige, net als in
       bevestigingen. Een deelpagina met omslagfoto houdt de tint van die foto. Gekozen door Mark.
 - [x] Web: Herstelcode gebruiken bij tweestaps uitzetten is een onderstreepte link, zoals overal.
-- [x] Android en web: een grens aan elke naam die je typt, met een tellertje bij de laatste tien tekens, en
-      lange oude namen overal op hooguit twee regels (docs/DESIGN.md, Namen). iPhone doet de iPhone-sessie.
-      Mark kijkt nog naar het tellertje.
+- [x] Android en web: een grens aan elke naam die je typt, en lange oude namen overal op hooguit twee regels
+      (docs/DESIGN.md, Namen). Geen tellertje (Mark): pas bij te veel tekens staat er "Maximaal 40 tekens"
+      onder het veld. iPhone doet de iPhone-sessie.
+- [x] Web: een reiskaart met aftelling groeit mee met een naam van twee regels en met het veld om te hernoemen.
+- [x] Android: de routeplanner van een reis zonder stops bleef laden, dus een eerste stop toevoegen kon niet.
 - [ ] De titel van een dagverhaal (grens 60) heeft in Android en web nog geen veld.
 - [ ] Een samenvatting heet vanzelf "reisnaam · Hele reis" en is met een reisnaam van 40 dus langer dan 40.

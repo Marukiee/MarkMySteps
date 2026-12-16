@@ -2301,29 +2301,32 @@ function ProfileSection() {
           {!local && (
             <div className="field">
               <label htmlFor="pr-user">{t('settings.profile.name.username')}</label>
-              <div className="username-input">
-                <span aria-hidden="true">@</span>
-                {/* The pattern still takes 30: a username from before may stay as it is. */}
-                <NameInput
-                  id="pr-user"
-                  limit={NAME_LIMITS.username}
-                  required
-                  pattern="[a-z0-9._\-]{3,30}"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-describedby="pr-user-hint"
-                  aria-invalid={check === 'invalid' || check === 'taken'}
-                  value={username}
-                  // Stored in small letters anyway: typed that way, what is
-                  // seen is what friends will search for.
-                  onValue={(name) => {
-                    setUsername(name.toLowerCase().replace(/\s/g, ''));
-                    setNameMessage(null);
-                  }}
-                />
-              </div>
+              {/* The pattern still takes 30: a username from before may stay as it is. */}
+              <NameInput
+                id="pr-user"
+                limit={NAME_LIMITS.username}
+                frame={(line) => (
+                  <div className="username-input">
+                    <span aria-hidden="true">@</span>
+                    {line}
+                  </div>
+                )}
+                required
+                pattern="[a-z0-9._\-]{3,30}"
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby="pr-user-hint"
+                aria-invalid={check === 'invalid' || check === 'taken'}
+                value={username}
+                // Stored in small letters anyway: typed that way, what is
+                // seen is what friends will search for.
+                onValue={(name) => {
+                  setUsername(name.toLowerCase().replace(/\s/g, ''));
+                  setNameMessage(null);
+                }}
+              />
               <span id="pr-user-hint" className={`username-hint ${check}`} aria-live="polite">
                 {t(USERNAME_HINT[check])}
               </span>

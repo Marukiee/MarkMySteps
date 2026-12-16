@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { characters, fitName, inSentence, nameCounter } from './nameLimits';
+import { characters, fitName, inSentence } from './nameLimits';
 
 const family = '👨‍👩‍👧';
 const a = (n: number) => 'a'.repeat(n);
@@ -51,11 +51,12 @@ describe('fitName', () => {
   });
 });
 
-describe('nameCounter', () => {
-  it('shows for the last ten characters only', () => {
-    expect(nameCounter(a(29), 40)).toBeNull();
-    expect(nameCounter(a(30), 40)).toBe('30/40');
-    expect(nameCounter(a(120), 40)).toBe('120/40');
+describe('caret', () => {
+  it('is only there when something did not fit, which is when the field says so', () => {
+    expect(fitName(a(39), a(40), 40).caret).toBeNull();
+    expect(fitName(a(40), a(41), 40).caret).not.toBeNull();
+    expect(fitName('', a(60), 40).caret).not.toBeNull();
+    expect(fitName(a(120), a(119), 40).caret).toBeNull();
   });
 });
 

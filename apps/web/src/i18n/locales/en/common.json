@@ -9,6 +9,7 @@
   "common.done": "Done",
   "common.ok": "OK",
   "common.yes": "Yes",
+  "common.nameTooLong": "At most {max} characters",
   "common.no": "No",
   "common.edit": "Edit",
   "common.add": "Add",

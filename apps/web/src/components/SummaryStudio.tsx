@@ -590,20 +590,23 @@ export function SummaryStudio({
               </button>
             ))}
           </div>
-          <div className="summary-input">
-            <Icon name="pencil" size={15} />
-            <NameInput
-              limit={NAME_LIMITS.subtitle}
-              value={subtitleText}
-              onValue={setSubtitleText}
-              placeholder={t('summary.subtitle.placeholder')}
-            />
-            {subtitleText && (
-              <button type="button" aria-label={t('summary.subtitle.clear')} onClick={() => setSubtitleText('')}>
-                <Icon name="close" size={14} />
-              </button>
+          <NameInput
+            limit={NAME_LIMITS.subtitle}
+            frame={(line) => (
+              <div className="summary-input">
+                <Icon name="pencil" size={15} />
+                {line}
+                {subtitleText && (
+                  <button type="button" aria-label={t('summary.subtitle.clear')} onClick={() => setSubtitleText('')}>
+                    <Icon name="close" size={14} />
+                  </button>
+                )}
+              </div>
             )}
-          </div>
+            value={subtitleText}
+            onValue={setSubtitleText}
+            placeholder={t('summary.subtitle.placeholder')}
+          />
           <span className="muted summary-note">
             {t('summary.subtitle.hint')}
           </span>
@@ -641,18 +644,17 @@ export function SummaryStudio({
 
         <section className="summary-field">
           <label htmlFor="summary-title">{t('summary.name.label')}</label>
-          <div className="summary-input">
-            <NameInput
-              id="summary-title"
-              limit={NAME_LIMITS.summary}
-              value={titleTouched ? title : effectiveTitle}
-              onValue={(name) => {
-                setTitleTouched(true);
-                setTitle(name);
-              }}
-              placeholder={`${trip.title} · ${label}`}
-            />
-          </div>
+          <NameInput
+            id="summary-title"
+            limit={NAME_LIMITS.summary}
+            frame={(line) => <div className="summary-input">{line}</div>}
+            value={titleTouched ? title : effectiveTitle}
+            onValue={(name) => {
+              setTitleTouched(true);
+              setTitle(name);
+            }}
+            placeholder={`${trip.title} · ${label}`}
+          />
         </section>
 
         {error && <p className="error-text">{error}</p>}

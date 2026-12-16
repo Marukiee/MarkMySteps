@@ -174,11 +174,9 @@
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-l);
-  /* A touch shorter than 3/2 — the cards were reading as too tall. */
-  aspect-ratio: 16 / 10;
-  /* It grows when the countdown and a name of two lines need more, as the apps. */
+  /* As tall as what is on it: at least 16 : 10 (the overlay below), more when the countdown and a name of two
+     lines or the field to rename it need it, as the apps. An aspect-ratio here would not let it grow. */
   display: grid;
-  min-height: min-content;
   /* Its text scales with its own width, so a narrow card in a row of three still fits its pills and faces. */
   container-type: inline-size;
   cursor: pointer;
@@ -277,6 +275,8 @@
 .trip-card-overlay {
   position: relative;
   min-width: 0;
+  /* A touch shorter than 3/2: the cards were reading as too tall. */
+  min-height: 62.5cqi;
   z-index: 1;
   border-radius: inherit;
   display: flex;
@@ -643,12 +643,15 @@
 }
 
 .trip-rename {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
   gap: 0.4rem;
 }
 
 .trip-rename input {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   padding: 0.4rem 0.6rem;
   border: 1.5px solid var(--accent);

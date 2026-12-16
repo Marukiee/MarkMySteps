@@ -67,7 +67,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextDecoration
@@ -302,12 +301,12 @@ fun FormField(
     autoCorrect: Boolean = capitalize,
     /** The air kept under the field above the keyboard; a search asks for room for its first results. */
     room: androidx.compose.ui.unit.Dp = 24.dp,
-    /** For a name: one of [NameLimit]. Typing stops there, with a counter in the field for the last ten characters. */
+    /** For a name: one of [NameLimit]. Typing stops there, and then [NameNote] says so under the field. */
     limit: Int? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     var show by remember { mutableStateOf(false) }
-    var typing by remember { mutableStateOf(false) }
+    val nameRoom = rememberNameRoom()
     Column {
         Text(label, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
         Row(
@@ -325,15 +324,14 @@ fun FormField(
                     capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
                 )
                 val actions = KeyboardActions(onDone = { done?.invoke() })
-                val line = Modifier.fillMaxWidth().onFocusChanged { typing = it.isFocused }.then(if (autofill != null) Modifier.semantics { contentType = autofill } else Modifier)
-                if (limit != null) NameLine(value, onChange, limit, style, line, enabled, options, actions)
+                val line = Modifier.fillMaxWidth().then(if (autofill != null) Modifier.semantics { contentType = autofill } else Modifier)
+                if (limit != null) NameLine(value, onChange, limit, nameRoom, style, line, enabled, options, actions)
                 else BasicTextField(
                     value, onChange, singleLine = true, enabled = enabled, textStyle = style, cursorBrush = SolidColor(cs.primary),
                     visualTransformation = if (secret && !show) PasswordVisualTransformation() else VisualTransformation.None,
                     keyboardOptions = options, keyboardActions = actions, modifier = line,
                 )
             }
-            if (limit != null) NameCounter(value, limit, typing)
             if (secret) {
                 Box(Modifier.size(42.dp).clip(CircleShape).clickable { show = !show }, contentAlignment = Alignment.Center) {
                     LineIcon(
@@ -344,6 +342,7 @@ fun FormField(
                 }
             } else Spacer(Modifier.size(10.dp))
         }
+        if (limit != null) NameNote(nameRoom, limit)
         if (support != null) {
             androidx.compose.animation.Crossfade(support to supportError, animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(), label = "support") { (s, err) ->
                 Text(s, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.5.sp, color = if (err) cs.error else cs.onSurfaceVariant), modifier = Modifier.padding(start = 6.dp, top = 6.dp))

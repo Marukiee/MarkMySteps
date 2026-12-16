@@ -80,9 +80,10 @@ gaat. Opgeschreven uit Marks keuzes bij de aanpassingen uit Simons fork
   reacties zelf houden hun eigen grens. De getallen staan per app op een plek:
   `lib/nameLimits.ts` en `NameLimits.kt`. De server blijft ruimer.
 - **Typen stopt gewoon.** Plakken wordt afgekapt, nooit midden in een emoji. Een
-  teken telt zoals je het ziet. Alleen bij de laatste tien tekens staat er klein
-  en grijs "34/40" achter in het veld. Geen rode melding, geen uitleg vooraf, en
-  er verschuift niets.
+  teken telt zoals je het ziet. Nergens een tellertje: "18/20" leest alsof je de
+  20 moet halen (Mark, 16 dec 2026). Pas wie eroverheen typt of plakt ziet een
+  gewone grijze regel onder het veld: "Maximaal 20 tekens". Niet rood. Hij gaat
+  weg zodra er weer ruimte is of je het veld verlaat.
 - **Oude, langere namen blijven geldig.** Ze worden nooit vanzelf ingekort; je
   kunt er alleen tekens afhalen. Opslaan zonder iets te veranderen, inloggen,
   zoeken, importeren en een back-up terugzetten blijven werken. Gebruik de grens

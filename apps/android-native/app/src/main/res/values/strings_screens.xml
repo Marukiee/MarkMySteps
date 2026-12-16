@@ -309,7 +309,8 @@
     <string name="account_name_title">Name and username</string>
     <string name="account_name">Name</string>
     <string name="account_username">Username</string>
-    <string name="account_username_invalid">3 to 30 characters: letters, digits, dot, hyphen or underscore</string>
+    <string name="name_too_long">At most %1$d characters</string>
+    <string name="account_username_invalid">3 to 20 characters: letters, digits, dot, hyphen or underscore</string>
     <string name="account_username_checking">Checking whether it\'s free</string>
     <string name="account_username_free">Free. After that you sign in with this name or with your email address.</string>
     <string name="account_username_taken">This username is taken</string>
