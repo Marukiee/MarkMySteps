@@ -601,6 +601,9 @@ Herstelcodes staan elk op een regel in een tegel, zoals Android.
 - Profielfoto zoals Android: het menu heeft ook Foto bekijken en Foto bijsnijden, en een gekozen foto zet je eerst zelf in
   de cirkel (slepen en knijpen).
 - Een nieuwe profielfoto staat er meteen: de oude bleef tot een uur staan, ook na opnieuw opstarten.
+- Naamkaartje op de wereldbol smaller, zoals Android en web (Mark): een regel van hooguit 27 tekens en daarna puntjes,
+  kleinere letters, en het wisselt niet meer van kant terwijl de camera de reis vasthoudt.
+- Na Hernoemen staat de nieuwe naam ook meteen op de wereldbol; daar bleef de oude tot je de app opnieuw opende.
 - Grens aan namen die je typt (NameLimit.swift): reisnaam 40, gebruikersnaam 20, je naam en de naam van een gast 30.
   Typen stopt daar; pas als er meer wordt getypt of geplakt staat onder het veld "Maximaal 20 tekens", geen teller (Mark).
   Een oude langere naam blijft en kan alleen korter. Controle: `apps/ios-native/Tests/run-name-limit.sh`.

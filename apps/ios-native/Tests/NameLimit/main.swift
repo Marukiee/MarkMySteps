@@ -30,5 +30,10 @@ check("a word in an old name is not swapped", NameLimit.fit("abcXghijk", after: 
 check("a paste over the rest of an old name is cut", NameLimit.fit("abXYZWVU", after: "abcdefghij", max: 5), "abXYZ")
 check("an old name to nothing", NameLimit.fit("", after: old, max: 5), "")
 
+for name in ["ZomerZwedenVakantie 2026", "ZomerZwedenVakantie 2026 en"] { check("whole on the globe", NameLimit.short(name, max: NameLimit.globe), name) }
+check("dots on the globe", NameLimit.short("ZomerZwedenVakantie 2026 met", max: NameLimit.globe), "ZomerZwedenVakantie 2026 m…")
+check("no space before the dots", NameLimit.short("ZomerZwedenVakantie 202 en nog meer", max: 24), "ZomerZwedenVakantie 202…")
+check("a family is not cut in half", NameLimit.short("ab👨‍👩‍👧‍👦cd", max: 4), "ab👨‍👩‍👧‍👦…")
+
 print(failed == 0 ? "name limit: all good" : "name limit: \(failed) failed")
 exit(failed == 0 ? 0 : 1)
