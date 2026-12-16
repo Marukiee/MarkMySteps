@@ -156,7 +156,9 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
             }
         }
     }
-    val stopsKnown = base.remoteId == null || trip !== base
+    // Read once, also when there are none: a trip without stops comes back equal to [base], so comparing the two kept
+    // its planner loading for good.
+    val stopsKnown = base.remoteId == null || readFor >= 0
     // The planner's plan, kept while the timeline shows (Planner.kt). Built again only when the trip was read anew for
     // a reload of the app, never after the planner's own writes, so what you did stays as you left it.
     val plannerMemory = remember(base.id, if (base.remoteId == null) 0 else readFor) { PlannerMemory() }
