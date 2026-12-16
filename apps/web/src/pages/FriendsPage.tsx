@@ -83,8 +83,8 @@ export function FriendsPage() {
             </div>
             {!!mine?.ongoing && (
               <span className="stats-ongoing">
-                <span className="stats-ongoing-dot" />
-                {t('social.ongoing', { count: mine.ongoing })}
+                <Icon name="logo" size={13} strokeWidth={2.2} />
+                <span className="ongoing-label">{t('social.ongoing', { count: mine.ongoing })}</span>
               </span>
             )}
           </header>
@@ -127,7 +127,8 @@ export function FriendsPage() {
                 <div className="friend-card-body">
                   <strong>{friend.displayName}</strong>
                   <p className="muted">
-                    @{friend.username} · {t('social.friends.sharedTrips', { count: friend.sharedTrips })}
+                    <span className="handle-text">@{friend.username}</span> ·{' '}
+                    {t('social.friends.sharedTrips', { count: friend.sharedTrips })}
                   </p>
                 </div>
                 <Icon name="chevron-right" size={18} className="friend-card-caret" />

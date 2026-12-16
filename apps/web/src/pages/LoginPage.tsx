@@ -7,6 +7,7 @@ import { DEFAULT_SERVER_URL } from '../config';
 import { isNative } from '../tracking/tracker';
 import { signInProblem } from '../lib/twoFactor';
 import { LocalModeSheet } from '../components/LocalModeSheet';
+import { CodeBoxes } from '../components/CodeBoxes';
 import { LogoMark } from '../components/Logo';
 import { PasswordInput } from '../components/PasswordInput';
 import { PasswordStrength } from '../components/PasswordStrength';
@@ -131,26 +132,29 @@ export function LoginPage() {
           </p>
           <div className="field">
             <label htmlFor="mfa-code">{recovery ? t('auth.mfa.recoveryLabel') : t('auth.mfa.codeLabel')}</label>
-            <input
-              id="mfa-code"
-              required
-              autoFocus
-              autoComplete="one-time-code"
-              inputMode={recovery ? 'text' : 'numeric'}
-              autoCapitalize="characters"
-              spellCheck={false}
-              maxLength={recovery ? 24 : 7}
-              placeholder={recovery ? 'XXXX-XXXX-XXXX-XXXX' : '123 456'}
-              value={code}
-              onChange={(e) => {
-                const value = e.target.value;
-                setCode(value);
-                // Six digits is a complete code: no need for another tap.
-                if (!recovery && /^\d{6}$/.test(value.replace(/\s/g, ''))) {
-                  void submitCode(undefined, value);
-                }
-              }}
-            />
+            {recovery ? (
+              <input
+                id="mfa-code"
+                required
+                autoFocus
+                autoComplete="one-time-code"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={24}
+                placeholder="XXXX-XXXX-XXXX-XXXX"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            ) : (
+              // Six boxes; the sixth digit is a complete code, no need for another tap.
+              <CodeBoxes
+                id="mfa-code"
+                autoFocus
+                value={code}
+                onChange={setCode}
+                onComplete={(value) => void submitCode(undefined, value)}
+              />
+            )}
           </div>
           {error && <p className="error-text">{error}</p>}
           <button className="btn btn-primary" disabled={busy}>

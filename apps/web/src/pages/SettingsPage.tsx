@@ -2701,7 +2701,7 @@ function PendingRequests({
           <li key={row.id} className="admin-request">
             <div className="admin-user-info">
               <strong>
-                {row.displayName} <small className="muted">@{row.username}</small>
+                {row.displayName} <small className="muted handle-text">@{row.username}</small>
               </strong>
               <span className="muted">
                 {row.email} · {t('settings.accounts.pending.signedUp', { date: formatDate(row.createdAt) })}
@@ -2875,7 +2875,8 @@ function AccountsSection() {
       const typed = await promptModal({
         title: t('settings.accounts.adminConfirm.title', { name: row.displayName }),
         body: t(hasApp ? 'settings.accounts.adminConfirm.bodyCode' : 'settings.accounts.adminConfirm.bodyPassword'),
-        label: t(hasApp ? 'settings.accounts.adminConfirm.code' : 'settings.accounts.adminConfirm.password'),
+        // The code as six boxes with the switch to a recovery code under it, so the label names only the code.
+        label: t(hasApp ? 'settings.twoFactor.appCode' : 'settings.accounts.adminConfirm.password'),
         minLength: hasApp ? 6 : 1,
         confirmLabel: t('settings.accounts.row.makeAdmin'),
         secret: !hasApp,
@@ -3008,7 +3009,7 @@ function AccountsSection() {
             <li key={row.id}>
               <div className="admin-user-info">
                 <strong>
-                  {row.displayName} <small className="muted">@{row.username}</small>
+                  {row.displayName} <small className="muted handle-text">@{row.username}</small>
                 </strong>
                 <span className="muted">
                   {row.email} · {t('common.trips', { count: row.tripCount })}

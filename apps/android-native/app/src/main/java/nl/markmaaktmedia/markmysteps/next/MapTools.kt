@@ -524,34 +524,41 @@ fun canTrack(trip: Trip): Boolean {
     return m.role == "OWNER" || (m.role == "MEMBER" && m.canTrack)
 }
 
-/** The question on an ongoing trip you are not recording yet, as the web's tracking prompt; Later keeps it away for this trip. */
+/**
+ * The question on an ongoing trip you are not recording yet, as the web's tracking prompt; Later keeps it away for
+ * this trip. In the page above Tijdlijn and Routeplanner, not floating over them (Mark): it opens in its place and
+ * pushes what is under it down, and folds away the same way.
+ * On the neutral card tone of the page, as Material puts a question like this: a coloured surface is for what needs
+ * extra attention. Later is plain text in the grey blue of the second buttons, 4.7:1 on it.
+ */
 @Composable
 fun TrackPrompt(trip: Trip, visible: Boolean, onLater: () -> Unit, onStart: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible, modifier = modifier,
-        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + androidx.compose.animation.slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 },
-        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + androidx.compose.animation.slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 },
+        enter = fadeIn(motion.defaultEffectsSpec()) + androidx.compose.animation.expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top),
+        exit = fadeOut(motion.fastEffectsSpec()) + androidx.compose.animation.shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = Alignment.Top),
     ) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cs.secondaryContainer).padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
+            Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow)
+                .padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LineIcon(Glyphs.pin, cs.onSecondaryContainer, size = 20.dp, stroke = 2f)
+                LineIcon(Glyphs.pin, cs.primary, size = 20.dp, stroke = 2f)
                 Text(
                     androidx.compose.ui.text.buildAnnotatedString {
                         pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight(700))); append(trip.title); pop()
                         append(stringResource(R.string.map_busy_track))
                     },
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 20.sp, color = cs.onSecondaryContainer),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 20.sp, color = cs.onSurface),
                     modifier = Modifier.padding(start = 10.dp),
                 )
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 val label = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp)
-                // Plain text, as on the web: the beige pill under it melted into the pink card (Mark).
                 androidx.compose.material3.TextButton(onClick = onLater, shapes = androidx.compose.material3.ButtonDefaults.shapes(), modifier = Modifier.height(44.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = cs.onSecondaryContainer)) { Text(stringResource(R.string.access_later), style = label) }
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = cs.onSurfaceVariant)) { Text(stringResource(R.string.access_later), style = label) }
                 androidx.compose.material3.Button(onClick = onStart, shapes = androidx.compose.material3.ButtonDefaults.shapes(), modifier = Modifier.height(44.dp)) { Text(stringResource(R.string.map_start_tracking), style = label) }
             }
         }

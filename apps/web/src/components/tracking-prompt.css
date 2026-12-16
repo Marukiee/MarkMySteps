@@ -5,8 +5,11 @@
   right: max(1.25rem, env(safe-area-inset-right));
   bottom: calc(76px + var(--safe-bottom));
   z-index: 60;
-  background: var(--ink);
-  color: var(--paper);
+  /* The neutral card tone with the page's own ink, as the apps (Mark): the
+     page's colours turned around drew too much attention and Later melted into it. */
+  background: var(--surface-low);
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: var(--radius-m);
   padding: 0.85rem 1rem;
   box-shadow: var(--shadow-l);
@@ -52,9 +55,8 @@
   border-radius: 999px;
   font-weight: 600;
   font-size: 0.85rem;
-  /* The prompt is the page's colours turned around, so in dark mode it is a
-     light card: a fixed white made "Later" disappear into it. */
-  color: color-mix(in srgb, var(--paper) 72%, transparent);
+  /* Plain text in the grey blue of the second buttons: 5.4:1 on the card. */
+  color: var(--ink-soft);
 }
 
 .track-prompt-actions button.primary {

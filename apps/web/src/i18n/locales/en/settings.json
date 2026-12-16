@@ -423,7 +423,6 @@
   "settings.accounts.adminConfirm.title": "Make {name} admin?",
   "settings.accounts.adminConfirm.bodyCode": "An admin manages the whole server. Confirm with the code from your authenticator app.",
   "settings.accounts.adminConfirm.bodyPassword": "An admin manages the whole server. Confirm with your password.",
-  "settings.accounts.adminConfirm.code": "Code from the app, or a recovery code",
   "settings.accounts.adminConfirm.password": "Your password",
   "settings.accounts.madeAdmin": "@{username} is now an admin",
   "settings.accounts.demoted": "@{username} is no longer an admin"

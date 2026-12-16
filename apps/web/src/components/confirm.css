@@ -188,7 +188,7 @@
 .choice-hint {
   font-size: 0.8rem;
   line-height: 1.35;
-  color: var(--ink-faint);
+  color: var(--ink-note);
 }
 
 /* A choice that had to wait on the server: it drops in under the ones that
@@ -231,7 +231,7 @@
   align-items: center;
   gap: 0.3rem;
   font-size: 0.8rem;
-  color: var(--ink-faint);
+  color: var(--ink-note);
   transition: color 0.2s var(--ease);
 }
 

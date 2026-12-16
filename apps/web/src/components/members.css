@@ -35,7 +35,7 @@
 }
 
 .members-sub {
-  color: var(--ink-faint);
+  color: var(--ink-note);
   font-size: 0.82rem;
 }
 
@@ -127,7 +127,7 @@
 }
 
 .members-name small {
-  color: var(--ink-faint);
+  color: var(--ink-handle);
 }
 
 .members-hint {

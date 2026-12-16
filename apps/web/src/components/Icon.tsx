@@ -30,6 +30,7 @@ export type IconName =
   | 'walk'
   | 'pencil'
   | 'compass'
+  | 'logo'
   | 'distance'
   | 'globe'
   | 'world'
@@ -173,6 +174,13 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="m15.5 8.5-2 5-5 2 2-5Z" />
+    </>
+  ),
+  // The brand compass (LogoMark): a bigger needle than the plain compass. Beside "onderweg", as in the apps.
+  logo: (
+    <>
+      <circle cx="12" cy="12" r="9.4" />
+      <path d="m16.4 7.6-2.5 6.3-6.3 2.5 2.5-6.3Z" />
     </>
   ),
   // A measure between two ends, the way a ruler reads — two dots joined by a

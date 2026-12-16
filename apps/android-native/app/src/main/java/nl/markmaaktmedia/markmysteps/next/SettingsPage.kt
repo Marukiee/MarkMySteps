@@ -963,6 +963,7 @@ private fun AccountsPage(onBack: () -> Unit) {
     var tempForReset by remember { mutableStateOf("") }
     // Making someone admin: the code from your own app, or your password when you have no app (Mark).
     var proof by remember { mutableStateOf("") }
+    var proofRecovery by remember { mutableStateOf(false) }
     val meHasApp = users.orEmpty().firstOrNull { it.id == meId }?.twoFactor == true
     DisposableEffect(Unit) { onDispose { tempForReset = ""; proof = "" } }
     fun act(done: String, block: suspend () -> Unit) {
@@ -1020,7 +1021,7 @@ private fun AccountsPage(onBack: () -> Unit) {
                                 if (u.twoFactor) MenuEntry(stringResource(R.string.settings_accounts_reset_2fa), Glyphs.shield) { ask = "2fa" to u } else null,
                                 MenuEntry(if (u.admin) stringResource(R.string.settings_accounts_demote) else stringResource(R.string.settings_accounts_make_admin), Glyphs.person) {
                                     if (u.admin) act(Lang.text(R.string.settings_accounts_demoted, u.username)) { SettingsRemote.setRole(u.id, false) }
-                                    else { proof = ""; ask = "admin" to u }
+                                    else { proof = ""; proofRecovery = false; ask = "admin" to u }
                                 },
                             ),
                             listOf(MenuEntry(stringResource(R.string.settings_accounts_delete), Glyphs.trash, danger = true) { ask = "delete" to u }),
@@ -1052,9 +1053,8 @@ private fun AccountsPage(onBack: () -> Unit) {
                 confirmEnabled = if (meHasApp) proof.count { it.isLetterOrDigit() } >= 6 else proof.isNotEmpty(),
                 extra = {
                     SecureWhile(true)
-                    // Letters too: a recovery code is not only digits (as Account's own code field).
-                    if (meHasApp) FormField(stringResource(R.string.account_2fa_code_or_recovery), proof, { proof = it.take(24) }, secret = true,
-                        type = KeyboardType.Password, autofill = androidx.compose.ui.autofill.ContentType.SmsOtpCode)
+                    // The six boxes, or a recovery code after the switch (as Account's own code).
+                    if (meHasApp) CodeOrRecovery(proof, { proof = it }, proofRecovery, { proofRecovery = it })
                     else FormField(stringResource(R.string.settings_admin_password), proof, { proof = it }, secret = true,
                         type = KeyboardType.Password, autofill = androidx.compose.ui.autofill.ContentType.Password)
                 })

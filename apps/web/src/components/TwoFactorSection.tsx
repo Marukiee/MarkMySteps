@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { CodeBoxes, CodeOrRecovery } from './CodeBoxes';
 import { api } from '../api/client';
 import type { TwoFactorSetup, TwoFactorStatus } from '../api/types';
 import { copyText } from '../lib/copyText';
@@ -29,6 +30,8 @@ export function TwoFactorSection() {
   const [step, setStep] = useState<Step>({ name: 'idle' });
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  // Turning off or new recovery codes: the six boxes, or a recovery code after the switch.
+  const [recovery, setRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -50,6 +53,7 @@ export function TwoFactorSection() {
     setStep(next);
     setPassword('');
     setCode('');
+    setRecovery(false);
     setError(null);
     setCopied(false);
     setKeyCopied(false);
@@ -227,17 +231,7 @@ export function TwoFactorSection() {
           </div>
           <div className="field">
             <label htmlFor="tf-code">{t('settings.twoFactor.appCode')}</label>
-            <input
-              id="tf-code"
-              className="tf-code-input"
-              required
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              maxLength={7}
-              placeholder="123 456"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
+            <CodeBoxes id="tf-code" value={code} onChange={setCode} />
           </div>
           {error && <p className="error-text">{error}</p>}
           <div className="settings-actions">
@@ -290,18 +284,14 @@ export function TwoFactorSection() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-          <div className="field">
-            <label htmlFor="tf-code2">{t('settings.twoFactor.codeOrRecovery')}</label>
-            <input
-              id="tf-code2"
-              className="tf-code-input"
-              required
-              autoComplete="one-time-code"
-              maxLength={24}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          </div>
+          <CodeOrRecovery
+            id="tf-code2"
+            label={t('settings.twoFactor.appCode')}
+            value={code}
+            onChange={setCode}
+            recovery={recovery}
+            onRecovery={setRecovery}
+          />
           {error && <p className="error-text">{error}</p>}
           <div className="settings-actions">
             <button className="btn btn-primary" disabled={busy}>

@@ -274,6 +274,23 @@ internal class Ortho {
         }
     }
 
+    /**
+     * Where the line from unit point [a] to [b] (indices into [xyz], one near and one far) crosses the horizon, as an
+     * angle around the rim (counterclockwise from the right, as the screen shows it).
+     */
+    fun horizonAngle(xyz: FloatArray, a: Int, b: Int): Double {
+        val ax = xyz[a * 3].toDouble(); val ay = xyz[a * 3 + 1].toDouble(); val az = xyz[a * 3 + 2].toDouble()
+        val bx = xyz[b * 3].toDouble(); val by = xyz[b * 3 + 1].toDouble(); val bz = xyz[b * 3 + 2].toDouble()
+        val da = sinLat0 * az + cosLat0 * (ax * cosLon0 + ay * sinLon0)
+        val db = sinLat0 * bz + cosLat0 * (bx * cosLon0 + by * sinLon0)
+        val t = if (da != db) (da / (da - db)).coerceIn(0.0, 1.0) else 0.5
+        val ux = ax + (bx - ax) * t
+        val uy = ay + (by - ay) * t
+        val uz = az + (bz - az) * t
+        val c = ux * cosLon0 + uy * sinLon0
+        return atan2(cosLat0 * uz - sinLat0 * c, uy * cosLon0 - ux * sinLon0)
+    }
+
     /** Dot of the view centre with a unit vector: above minus sin(reach) it can show. */
     fun facing(vx: Double, vy: Double, vz: Double): Double {
         val lo = lon0 * RAD
@@ -534,6 +551,17 @@ internal class Pens(d: Float, routeWidth: Float) {
     val hidden = Path()
     var scratch = FloatArray(4096)
     var zones = IntArray(4096)
+    /** A ring's points as projected, and which of them are on the near side. */
+    var raw = FloatArray(4096)
+    var near = BooleanArray(2048)
+
+    /** Puts point [m] of a land outline into [scratch], growing it when full; the next index. */
+    fun put(m: Int, x: Float, y: Float): Int {
+        if (scratch.size < (m + 1) * 2) scratch = scratch.copyOf(max(scratch.size * 2, (m + 1) * 2))
+        scratch[m * 2] = x
+        scratch[m * 2 + 1] = y
+        return m + 1
+    }
     val route = Stroke(width = routeWidth * d, cap = StrokeCap.Round, join = StrokeJoin.Round)
     val upcoming = Stroke(
         width = 1.8f * d, cap = StrokeCap.Round, join = StrokeJoin.Round,
@@ -1187,6 +1215,9 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
     }
 }
 
+/** Steps of the horizon where land goes round the back: about 4 degrees. */
+private const val RIM_STEP = 4 * PI / 180
+
 internal fun DrawScope.drawLand(rings: List<LandRing>, proj: Ortho, color: Color, pens: Pens) {
     val path = pens.land
     path.rewind()
@@ -1206,26 +1237,66 @@ internal fun DrawScope.drawLand(rings: List<LandRing>, proj: Ortho, color: Color
         val facing = proj.facing(ring.vx, ring.vy, ring.vz)
         if (facing <= ring.minDot) continue
         if (view < PI / 2 && facing <= cos(min(PI, view + ring.reach + 0.035))) continue
-        val n = ring.pts.size / 2
-        if (pens.scratch.size < n * 2) pens.scratch = FloatArray(n * 2)
+        val n0 = ring.pts.size / 2
+        if (pens.raw.size < n0 * 2) pens.raw = FloatArray(n0 * 2)
+        if (pens.near.size < n0) pens.near = BooleanArray(n0)
+        val raw = pens.raw
+        val near = pens.near
+        val xyz = ring.xyz
+        var nearCount = 0
+        for (i in 0 until n0) {
+            val v = proj.projectUnit(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2])
+            near[i] = v
+            if (v) nearCount++
+            raw[i * 2] = proj.px
+            raw[i * 2 + 1] = proj.py
+        }
+        if (nearCount == 0) continue
+        // The outline as it shows: the near points, and where it goes round the back, the horizon from where it
+        // leaves to where it comes back, the short way (no stretch of coast on Earth runs along more than half of
+        // it). Pushing each hidden point onto the rim went wrong for land around the point straight behind the globe
+        // (the Americas seen from East Asia): its rim ran all the way round, and Siberia and the Pacific under it
+        // showed in each other's colours (Mark).
+        var n = 0
+        if (nearCount == n0) {
+            for (i in 0 until n0) n = pens.put(n, raw[i * 2], raw[i * 2 + 1])
+        } else {
+            // Start on a near point that follows a hidden one, so each hidden run is met whole.
+            var s = 0
+            while (!(near[s] && !near[(s + n0 - 1) % n0])) s++
+            for (k in 0 until n0) {
+                val i = (s + k) % n0
+                if (!near[i]) continue
+                n = pens.put(n, raw[i * 2], raw[i * 2 + 1])
+                val out = (i + 1) % n0
+                if (near[out]) continue
+                var back = out
+                while (!near[back]) back = (back + 1) % n0
+                val from = proj.horizonAngle(xyz, i, out)
+                val to = proj.horizonAngle(xyz, (back + n0 - 1) % n0, back)
+                val turn = ((to - from) % (2 * PI) + 3 * PI) % (2 * PI) - PI
+                val steps = max(1, kotlin.math.ceil(abs(turn) / RIM_STEP).toInt())
+                for (q in 0..steps) {
+                    val a = from + turn * q / steps
+                    n = pens.put(n, proj.cx + (cos(a) * proj.r).toFloat(), proj.cy - (sin(a) * proj.r).toFloat())
+                }
+            }
+        }
         if (pens.zones.size < n) pens.zones = IntArray(n)
         val pts = pens.scratch
         val zones = pens.zones
-        val xyz = ring.xyz
-        var anyNear = false
         var common = 15
         for (i in 0 until n) {
-            if (proj.projectUnit(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2])) anyNear = true
-            val x = proj.px
-            val y = proj.py
+            val x = pts[i * 2]
+            val y = pts[i * 2 + 1]
             val zone = (if (x < minX) 1 else if (x > maxX) 2 else 0) or (if (y < minY) 4 else if (y > maxY) 8 else 0)
             zones[i] = zone
             common = common and zone
             pts[i * 2] = x.coerceIn(minX, maxX)
             pts[i * 2 + 1] = y.coerceIn(minY, maxY)
         }
-        // Nothing on the near side, or all of it beyond one edge of the band.
-        if (!anyNear || common != 0) continue
+        // All of it beyond one edge of the band.
+        if (common != 0) continue
         var started = false
         for (i in 0 until n) {
             val z = zones[i]

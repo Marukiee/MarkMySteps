@@ -1,12 +1,27 @@
+- Tweestapscode in zes losse vakjes
 - Toetsenbord bedekt geen velden meer
-- Terugvegen werkt op elk paneel en menu
+- Plakken vult alle zes vakjes
+- Terugknop bij de tweestapscode
+- Terugvegen werkt op elk paneel
 - Draaien bewaart je nieuwe reis
+- Kompas bij reizen die onderweg zijn
+- Route bijhouden staat in de reis
+- Ledenmenu helemaal wit
+- Ongedaan maken beter leesbaar
+- Eén knop Reis volgen voor gasten
+- Landen staan meteen op de reis
+- Wereldbol houdt overal zijn kleur
+- Vluchtlijnen lopen door achter de bol
+- Naamkaartje wacht tot de bol stilstaat
+- Gesleepte stop schuift eroverheen
+- Vliegtuigje mooi in het midden
 - Snel vegen over de kalender scrollt
 - Lange titels eindigen netjes op puntjes
 - Geen lege stopstegel bij één stop
 - Reisdatums kloppen meteen na nieuwe stop
 - Eén reis, één vlucht, één land
 - Landen staan op alfabet
+- Grote luchthaven binnen 50 km eerst
 - Herstellink vrij boven het toetsenbord
 - Nieuwe reisgenoot staat meteen in lijst
 - Knoppen van de deellink heel
@@ -16,22 +31,3 @@
 - Nachtenblokje beter te zien
 - Planner en tijdlijn blijven gelijk
 - Vier statistieken meteen in beeld
-- Hele inlogkaart boven het toetsenbord
-- Scrollrondje zoals de knop naar boven
-- Kortere tekst voor de herstelcode
-- Km-tegel opent kaart met rechte lijn
-- Citytrip toont kilometers van huis
-- Vluchten tellen niet mee in kilometers
-- Account helemaal verwijderen onder Account
-- Deellinks openen ook op markmysteps.nl
-- Volgen blijft werken op vast adres
-- Tegels op de reispagina gelijk verdeeld
-- Accentkleur staat nu onder Thema
-- Admin maken vraagt je code
-- Eigen locatie staat nu onder Globe
-- Polarsteps.com is nu een link
-- Menu sluit en scrolt meteen
-- Naamlabel op de globe slimmer geplaatst
-- Geen losse lijnen meer op de globe
-- Nieuw app-icoon, hele logo zichtbaar
-- Kortere teksten in de instellingen

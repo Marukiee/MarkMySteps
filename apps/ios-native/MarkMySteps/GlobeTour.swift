@@ -932,16 +932,48 @@ struct GlobeCanvas {
         for ring in Land.rings {
             let n = ring.count / 2
             guard n > 2 else { continue }
-            var anyNear = false
             var points: [CGPoint] = []
             points.reserveCapacity(n)
+            var near = [Bool](repeating: false, count: n)
+            var nearCount = 0
             for i in 0..<n {
-                let (pt, near) = proj.project(ring[i * 2], ring[i * 2 + 1])
-                if near { anyNear = true }
+                let (pt, v) = proj.project(ring[i * 2], ring[i * 2 + 1])
+                near[i] = v
+                if v { nearCount += 1 }
                 points.append(pt)
             }
-            guard anyNear else { continue }
-            path.addLines(points)
+            guard nearCount > 0 else { continue }
+            if nearCount == n {
+                path.addLines(points)
+                path.closeSubpath()
+                continue
+            }
+            // As on Android: the near points, and where the land goes round the back, the horizon from where it leaves
+            // to where it comes back, the short way. Pushing each hidden point onto the rim went wrong for land around
+            // the point straight behind the globe (the Americas seen from East Asia): its rim ran all the way round,
+            // and Siberia and the Pacific under it showed in each other's colours (Mark).
+            var out: [CGPoint] = []
+            out.reserveCapacity(n + 64)
+            var s = 0
+            while !(near[s] && !near[(s + n - 1) % n]) { s += 1 }
+            for k in 0..<n {
+                let i = (s + k) % n
+                guard near[i] else { continue }
+                out.append(points[i])
+                let leave = (i + 1) % n
+                if near[leave] { continue }
+                var back = leave
+                while !near[back] { back = (back + 1) % n }
+                let from = proj.horizonAngle(ring, i, leave)
+                let to = proj.horizonAngle(ring, (back + n - 1) % n, back)
+                let turn = ((to - from).truncatingRemainder(dividingBy: 2 * .pi) + 3 * .pi).truncatingRemainder(dividingBy: 2 * .pi) - .pi
+                let steps = max(1, Int((abs(turn) / (4 * .pi / 180)).rounded(.up)))
+                for q in 0...steps {
+                    let a = from + turn * Double(q) / Double(steps)
+                    out.append(CGPoint(x: proj.cx + CGFloat(cos(a)) * proj.r, y: proj.cy - CGFloat(sin(a)) * proj.r))
+                }
+            }
+            path.addLines(out)
             path.closeSubpath()
         }
         ctx.fill(path, with: .color(style.land), style: FillStyle(eoFill: true))

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -160,6 +161,9 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
       androidx.compose.foundation.layout.Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).widthIn(min = 200.dp, max = 300.dp)) {
         val text = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp)
         val edge = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f))
+        // White in light mode, the highest tone in dark: the menu stands off the beige rows and cards it opens over
+        // (Mark, choice A in the UI hunt). In the same tone as the menu the first group blended into the card under it.
+        val menuTone = if (cs.background.luminance() > 0.5f) cs.surfaceContainerLowest else cs.surfaceContainerHighest
         shown.forEachIndexed { g, entries ->
             if (g > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
             val outer = 28.dp; val tight = 10.dp
@@ -171,7 +175,7 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
                 shapes = androidx.compose.material3.MenuGroupShapes(groupShape, groupShape),
                 // Room to breathe: the choices side by side never squeeze.
                 modifier = Modifier.fillMaxWidth().widthIn(min = 248.dp),
-                containerColor = cs.surfaceContainerHigh,
+                containerColor = menuTone,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
                 border = edge,
@@ -251,7 +255,7 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
                         // polygon whose corners measured flatter (about 21 dp) than asked, so they did not run
                         // alongside the menu's corner.
                         modifier = run {
-                            val fill = if (on) cs.primaryContainer else cs.surfaceContainerLow
+                            val fill = if (on) cs.primaryContainer else menuTone
                             Modifier.drawBehind {
                                 // The item's own margin inside the group, as Material leaves it (measured on screen).
                                 val ix = 4.dp.toPx(); val iy = 2.dp.toPx()

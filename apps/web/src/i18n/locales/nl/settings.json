@@ -423,7 +423,6 @@
   "settings.accounts.adminConfirm.title": "{name} admin maken?",
   "settings.accounts.adminConfirm.bodyCode": "Een admin beheert de hele server. Bevestig met de code uit je authenticator-app.",
   "settings.accounts.adminConfirm.bodyPassword": "Een admin beheert de hele server. Bevestig met je wachtwoord.",
-  "settings.accounts.adminConfirm.code": "Code uit de app, of een herstelcode",
   "settings.accounts.adminConfirm.password": "Je wachtwoord",
   "settings.accounts.madeAdmin": "@{username} is nu admin",
   "settings.accounts.demoted": "@{username} is geen admin meer"
