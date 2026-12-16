@@ -81,6 +81,10 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
   herstart van de telefoon, terwijl de app zei dat het aan stond (16 dec;
   branch claude/volgen-na-update). Nu gaat het verder zodra de app opengaat,
   en een melding zegt dat het stilstaat.
+- [x] Android en iPhone: lukte het versturen van een punt een keer niet, dan
+  bleef het wachten tot je meer dan 40 meter verder was (16 dec, na de
+  herstart van de server; zelfde branch). Nu gaat het bij de volgende
+  plaatsbepaling mee, ook als je stilstaat. Web deed dat al.
 - [ ] iPhone: dezelfde melding na een update of herstart. Openen van de app
   zet het bijhouden daar al weer aan.
 - [x] Verhaaltje bij een foto (16 dec, akkoord en uitgebracht; Mark: zoals de notities in Google

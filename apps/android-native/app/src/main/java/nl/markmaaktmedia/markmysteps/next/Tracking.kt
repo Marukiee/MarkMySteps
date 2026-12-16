@@ -221,7 +221,9 @@ object Tracker {
             Location.distanceBetween(prev.second, prev.first, loc.latitude, loc.longitude, d)
             // Standing still: one point, not a cloud of them (as the web merges a stay into one).
             pushLog(FixLog(now, loc.longitude, loc.latitude, d[0].toInt(), acc), mergeStay = d[0] < 40f)
-            if (d[0] < 40f && buffered > 0) return
+            // What still waits is tried again all the same: after one failed send nothing went out until you had
+            // moved on, half an hour in one place on 16 December.
+            if (d[0] < 40f && buffered > 0) { flush(); return }
         } else pushLog(FixLog(now, loc.longitude, loc.latitude, null, acc), mergeStay = false)
         val trip = tripId
         synchronized(bufferLock) {

@@ -1,2 +1,3 @@
 - Route bijhouden gaat door na update
 - Melding als je route stilstaat
+- Wachtende punten komen sneller binnen

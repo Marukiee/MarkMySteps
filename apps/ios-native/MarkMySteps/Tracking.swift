@@ -160,7 +160,8 @@ final class Tracker: NSObject {
         if let prev, buffered > 0 {
             // Standing still: one point, not a cloud of them (as the web merges a stay into one).
             let moved = CLLocation(latitude: prev.at.lat, longitude: prev.at.lon).distance(from: loc)
-            if moved < 40 { return }
+            // What still waits is tried again all the same: after one failed send nothing went out until you moved on.
+            if moved < 40 { flush(); return }
         }
         lastKept = now
         var buffer = readBuffer()
