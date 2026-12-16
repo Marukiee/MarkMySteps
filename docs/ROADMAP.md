@@ -610,6 +610,8 @@ Nog open:
 - Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
 - Uitnodiging op Android en web gelijk maken aan de nieuwe op iOS (omslag groot, Afwijzen, Later zonder pil).
+- Uitnodiging op iOS zonder foto: de kleur van de reis gebruiken zodra de server die meestuurt (staat op claude/ui-fouten).
+  Nu kiest iOS zelf een vaste kleur per reis.
 - Naamkaartje op de wereldbol op Android en web: zelfde fix als iOS (beginstip niet in het midden van de reis).
 - Foutmeldingen van de server staan op iOS in het Engels, zoals "Current password is incorrect" bij Tweestaps uitzetten.
   Het web vertaalt ze al; Android nakijken.
