@@ -74,6 +74,19 @@ struct Ortho {
     }
 }
 
+extension Ortho {
+    /// The camera (lon, lat) that puts a place at a point on screen, this one's centre and radius kept: the exact inverse
+    /// of `project`. A turn counted in degrees only was off for a place away from the middle of the globe.
+    func camera(putting place: LonLat, at point: CGPoint) -> (lon: Double, lat: Double) {
+        let p = place.lat * Geo.rad
+        let x = Double((point.x - cx) / r), y = Double((cy - point.y) / r)
+        let l = asin(max(-0.9, min(0.9, x / max(0.2, cos(p)))))
+        let a = sin(p), b = cos(p) * cos(l)
+        let lat = acos(max(-1, min(1, y / max(1e-6, (a * a + b * b).squareRoot())))) - atan2(b, a)
+        return (place.lon - l / Geo.rad, max(-75, min(80, lat / Geo.rad)))
+    }
+}
+
 /// A pan that only starts when the finger moves sideways, so the page keeps scrolling up and down.
 struct SidewaysPan: UIGestureRecognizerRepresentable {
     var onBegin: () -> Void = {}
