@@ -309,6 +309,8 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
         else runCatching { SocialRemote.invites() }.getOrNull().orEmpty()
         asked = invites.size
         answered.clear()
+        // The last answer leaves with the panel and keeps its hold on the buttons; the next invitations start afresh.
+        busy = null; failed = null
         shown = invites.isNotEmpty()
     }
     if (!shown || invites.isEmpty()) return
