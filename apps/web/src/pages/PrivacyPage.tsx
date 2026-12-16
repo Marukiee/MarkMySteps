@@ -25,7 +25,7 @@ export function PrivacyPage() {
           MarkMySteps is een reis-app van Mark Maakt Media. Je route, je reizen en je foto&apos;s
           zijn van jou. Hier staat wat de app bewaart, waarom, en wie het kan zien.
         </p>
-        <p className="privacy-date">Bijgewerkt op 25 oktober 2026</p>
+        <p className="privacy-date">Bijgewerkt op 16 december 2026</p>
 
         <section>
           <h2>Wat de app bewaart</h2>

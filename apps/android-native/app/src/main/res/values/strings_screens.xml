@@ -209,7 +209,7 @@
     <string name="settings_about_licence">Licence</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_privacy_summary">What the app keeps and who sees it</string>
-    <string name="settings_privacy_intro">MarkMySteps is a travel app by Mark Maakt Media. Your route, your trips and your photos are yours. This is what the app keeps, why, and who can see it. Updated on 25 October 2026.</string>
+    <string name="settings_privacy_intro">MarkMySteps is a travel app by Mark Maakt Media. Your route, your trips and your photos are yours. This is what the app keeps, why, and who can see it. Updated on 16 December 2026.</string>
     <string name="settings_privacy_keeps">What the app keeps</string>
     <string name="settings_privacy_account">Your account</string>
     <string name="settings_privacy_account_text">your name, username, email address and profile photo. Your password is only kept encrypted.</string>
