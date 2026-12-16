@@ -118,6 +118,11 @@ nummer boven de laatste build in TestFlight.
 Zonder betaald account kan de app alleen op je eigen iPhone, via een kabel en
 Xcode, en dan werkt hij zeven dagen.
 
+## Naar de App Store
+
+De teksten, privacyantwoorden en de notitie voor de keuring staan in
+[APPSTORE.md](APPSTORE.md).
+
 ## Netwerk
 
 Net als de Android-app praat de iPhone-app alleen via https met een server,
