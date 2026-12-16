@@ -230,7 +230,7 @@ export function StoryPanel({
           <Icon name="close" size={18} />
         </button>
       </header>
-      <form className="story-form" onSubmit={submit}>
+      <form className="photo-comments-form story-form" onSubmit={submit}>
         <textarea
           ref={field}
           rows={3}

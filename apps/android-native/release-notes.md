@@ -1,12 +1,3 @@
-- Mooier venster na gekopieerde reislink
-- Uitnodiging met grote omslag en kruisje
-- Vluchtlijnen vervagen achter de horizon
-- Kleinere naamkaartjes op de wereldbol
-- Reis staat midden op de wereldbol
-- Melding als een naam te lang is
-- Eerste stop toevoegen werkt weer
-- Lange namen passen overal
-- Zachte blur onder de klok
-- Kleine panelen zweven boven het toetsenbord
-- Uitloggen is een echte knop
-- Herstelcode gebruiken staat in de kaart
+- Verhaaltje schrijven bij een foto
+- Icoontje op foto's met een verhaaltje
+- Lijn in de tijdlijn loopt helemaal door

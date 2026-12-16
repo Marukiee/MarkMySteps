@@ -103,14 +103,12 @@ button.lightbox-story-text:focus-visible {
   transition: opacity 0.22s cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* On a phone the story stands where the counter under a tall photo does; the strip already shows the place. */
-@media (max-width: 720px) {
-  .lightbox.has-story .lightbox-count {
-    visibility: hidden;
-  }
+/* The story stands where the counter does (under a tall photo, or opened); the strip already shows the place. */
+.lightbox.has-story .lightbox-count {
+  visibility: hidden;
 }
 
-/* The pencil: the same round button as the others, helemaal rechts; the comments button steps aside. */
+/* The pencil: the same round button as the others, at the far right; the comments button steps aside. */
 .lightbox .lightbox-story-btn {
   position: fixed;
   right: 1rem;
@@ -192,7 +190,9 @@ button.lightbox-story-text:focus-visible {
 }
 
 /* Three lines to start with; it grows with the text to this much and then scrolls. */
-.story-form textarea {
+.photo-comments-form.story-form textarea {
+  padding: 0.8rem 1rem;
+  border-radius: 16px;
   min-height: 5.6rem;
   max-height: min(14rem, 32dvh);
   resize: none;

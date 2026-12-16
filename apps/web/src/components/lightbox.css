@@ -217,7 +217,11 @@
   color: rgb(255 255 255 / 0.85);
   font-weight: 600;
   font-size: 0.95rem;
-  text-transform: capitalize;
+}
+
+/* Only the first letter, as the day headings in the timeline. */
+.lightbox-date::first-letter {
+  text-transform: uppercase;
 }
 
 /* What became of a download, over the bottom of the photo: the viewer is dark

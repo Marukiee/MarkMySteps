@@ -117,7 +117,7 @@ struct TimelineRows: View {
             let coming = trip.upcoming && rows.isEmpty && Calendar.current.startOfDay(for: day.day.date) >= Calendar.current.startOfDay(for: Date())
             // A day without your story yet: the round pencil beside the date starts one, as on Android and the web.
             DayHeader(
-                day: day, live: trip.remoteId != nil, line: !(lastDay && rows.isEmpty && !trip.upcoming && notes.isEmpty),
+                day: day, live: trip.remoteId != nil, first: i == 0, line: !(lastDay && rows.isEmpty && !trip.upcoming && notes.isEmpty),
                 onWrite: storied && stories.canWrite && !mine ? { stories.onWrite(day.day.date, nil) } : nil
             )
                 .plainRow()
@@ -275,6 +275,8 @@ struct DayStories {
 private struct DayHeader: View {
     let day: TimelineDay
     var live = false
+    let first: Bool
+    /// Whether anything of the timeline follows under this heading.
     let line: Bool
     var onWrite: (() -> Void)? = nil
     @Environment(\.buttonPair) private var buttonPair
@@ -337,8 +339,10 @@ private struct DayHeader: View {
             Color.clear.frame(height: 12)
         }
         .background(alignment: .topLeading) {
-            // From this day's dot down to the photos.
-            if line { Rectangle().fill(Brand.line).frame(width: 2).padding(.top, 22).padding(.leading, 5.5) }
+            // One whole line, passing behind the dots: from the first day's dot down, and where nothing follows it stops
+            // level with the words.
+            UnevenRoundedRectangle(bottomLeadingRadius: line ? 0 : 1, bottomTrailingRadius: line ? 0 : 1)
+                .fill(Brand.line).frame(width: 2).padding(.top, first ? 22 : 0).padding(.bottom, line ? 0 : 12).padding(.leading, 5.5)
         }
     }
 }
@@ -390,7 +394,7 @@ private struct StoryFlag: View {
             Capsule().frame(width: 7, height: 1.7)
         }
         .foregroundStyle(.white)
-        .frame(width: 22, height: 22)
+        .frame(width: 26, height: 22)
         .background(.black.opacity(0.5), in: .capsule)
         .padding(6)
         .allowsHitTesting(false)

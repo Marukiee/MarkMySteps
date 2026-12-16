@@ -77,6 +77,19 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Verhaaltje bij een foto (16 dec, Mark: zoals de notities in Google
+  Photos), op alle drie: te lezen onderin de foto (drie regels, tik voor
+  alles), schrijven met het potlood rechtsonder (organisator en
+  reisgenoten), een icoontje met drie streepjes op de foto in de tijdlijn.
+  Volgers en de deellink lezen mee. Blijft bestaan als Immich het bestand
+  vervangt. Vraagt een databasewijziging op de server (`install.sh`).
+- [x] Lijn in de tijdlijn (16 dec, Mark): loopt op de laatste dag door tot
+  onder de laatste foto en nergens meer een gaatje bij het bolletje.
+- [ ] Verhaaltjes bij foto's, later: ook in de back-up en het fotoboek.
+- [ ] Hartjes en reacties als labeltje op de foto's in de iPhone-tijdlijn
+  (Android en web hebben ze wel).
+- [ ] Android: de telefoon draaien sluit de open foto, en een verhaaltje dat
+  je net schrijft is dan weg.
 - [x] UI-jacht 14 dec (branch claude/ui-fouten, nog niet samengevoegd):
       Android: één toetsenbordmodel (adjustResize), velden en zoeklijsten
       boven het toetsenbord, draaien sluit niets meer, voorspellend terug

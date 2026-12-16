@@ -63,7 +63,6 @@
   font-size: 1.5rem;
   font-weight: 560;
   letter-spacing: -0.01em;
-  text-transform: capitalize;
 }
 
 .timeline-day-label {
@@ -71,10 +70,13 @@
   gap: 0.2rem;
 }
 
+/* Only the first letter: the month keeps a small one where the language writes it so ("Woensdag 16 december"). */
 .timeline-day-top {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+  display: block;
+}
+
+.timeline-day-top::first-letter {
+  text-transform: uppercase;
 }
 
 .timeline-day-head {
@@ -133,9 +135,9 @@
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 3px var(--paper);
   z-index: 1;
-  /* The line runs exactly through its middle (see .timeline::before), as in the apps. */
+  /* The line runs exactly through its middle (see .timeline::before) and passes behind it without a gap, as in the
+     apps. */
   margin-left: 0;
   /* Its centre on the middle of the date's line. */
   margin-top: 0.46rem;

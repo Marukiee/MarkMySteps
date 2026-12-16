@@ -127,9 +127,9 @@ describe('photo stories', () => {
     expect(stores.data.media!.get('m1').caption).toBeNull();
   });
 
-  it('refuses more than 1000 characters and an unknown photo', async () => {
+  it('refuses far too long a text and an unknown photo', async () => {
     await expect(
-      localRequest('/trips/t1/media/m1/caption', { method: 'PUT', body: { body: 'a'.repeat(1001) } }),
+      localRequest('/trips/t1/media/m1/caption', { method: 'PUT', body: { body: 'a'.repeat(6001) } }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
       localRequest('/trips/t1/media/nope/caption', { method: 'PUT', body: { body: 'a' } }),

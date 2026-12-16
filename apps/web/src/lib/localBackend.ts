@@ -974,12 +974,13 @@ route('GET', '/trips/:id/media', async (_req, [id]) => {
     .sort((a, b) => a.takenAt.localeCompare(b.takenAt));
 });
 
-/** The story with one photo, 0 to 1000 characters; an empty text takes it away (as the server does). */
+/** The story with one photo; an empty text takes it away. The field stops at 1000 characters as you see them; one emoji
+ *  is several here, so this allows more (as the server does). */
 route('PUT', '/trips/:id/media/:mediaId/caption', async (req, [id, mediaId]) => {
   const media = (await dbByTrip<StoredMedia>('media', id!)).find((m) => m.id === mediaId);
   if (!media) throw new LocalNotFound();
   const text = typeof req.body.body === 'string' ? req.body.body : null;
-  if (text === null || text.length > 1000) throw new LocalBadRequest();
+  if (text === null || text.length > 6000) throw new LocalBadRequest();
   const caption = text.trim() === '' ? null : text;
   await dbPut('media', { ...media, caption });
   return { id: media.id, caption };
