@@ -16,7 +16,7 @@ testaccount staan hier niet in: die vul je alleen in App Store Connect in.
 | Prijs | Gratis |
 | Apparaten | iPhone, iOS 26 of nieuwer |
 | Privacybeleid | https://markmysteps.nl/privacy |
-| Support-URL | https://github.com/Marukiee/MarkMySteps |
+| Support-URL | https://markmysteps.nl/privacy (daar staat het mailadres; GitHub toont geen contact) |
 | Marketing-URL | leeg laten, of https://markmysteps.nl |
 | Copyright | 2026 Mark Maakt Media |
 
@@ -30,7 +30,9 @@ testaccount staan hier niet in: die vul je alleen in App Store Connect in.
 
 **Zoekwoorden** (hooguit 100 tekens):
 
-`reisdagboek,route,volgen,kaart,reisplanner,immich,zelf hosten,roadtrip,interrail,vakantie,gps`
+`reisdagboek,route,volgen,kaart,reisplanner,zelf hosten,roadtrip,treinreis,vakantie,gps,wereldbol`
+
+Geen namen van andere apps of merken (Immich, Interrail): daar keurt Apple op af.
 
 **Beschrijving:**
 
@@ -76,13 +78,18 @@ Dit is gelijk aan `PrivacyInfo.xcprivacy`.
 
 De app vraagt een eigen server, dus zonder testaccount keurt Apple hem af.
 
-1. Maak in de app of op het web een account voor de keuring aan en laat het toe
-   als beheerder. Geen tweestapsverificatie.
+1. Maak in de app of op het web een gewoon account voor de keuring aan (geen
+   beheerder) en laat het toe. Geen tweestapsverificatie.
 2. Zet er een voorbeeldreis in met een paar stops en foto's, niets van jezelf.
+   Laat de reis nu lopen en pas over een maand of later eindigen: bij een
+   afgelopen reis staat "Start tracking" er niet, en dan ziet de keurder niet
+   waarvoor de app je locatie op de achtergrond nodig heeft.
 3. Maak van die reis een deellink zonder wachtwoord.
-4. Vul server, gebruikersnaam en wachtwoord in bij App Review Information, en de
-   deellink in de notitie hieronder. Laat alles staan tot de app is goedgekeurd,
-   en ook daarna: Apple kijkt bij elke update opnieuw.
+4. Vul gebruikersnaam en wachtwoord in bij App Review Information. Voor de
+   server is daar geen veld: zet het adres en de deellink in de notitie hieronder.
+5. De keurder probeert vaak ook het account te verwijderen. Kijk daarom voor elke
+   nieuwe versie of het account en de reis er nog zijn. Maak de deellink vanuit
+   een ander account, dan blijft die werken.
 
 ## Notitie voor de keuring (Review Notes)
 
@@ -97,20 +104,23 @@ trip) and paste this link:
 <SHARE LINK>
 
 2. SIGN IN WITH THE DEMO ACCOUNT
-On the first screen choose "Met account" (with account). Server, username and
-password are in the sign-in fields of this form. Two-step verification is off.
+On the first screen choose "Met account" (with account).
+Server: <SERVER ADDRESS>
+Username and password are in the sign-in fields of this form. Two-step
+verification is off.
 
 BACKGROUND LOCATION
-The app records the route of a trip while the screen is off. This only starts
-when the user taps "Start tracking" on a trip that is under way, and stops with
-"Stop tracking". The location goes only to the server the user signed in to.
+The app records the route of a trip while the screen is off. To see it, sign in
+and open tab "Instellingen" (settings), "Voorkeuren" (preferences), "Start
+tracking". It stops with "Stop tracking" in the same place. An organiser can also
+switch on "Automatisch tracken" in a trip's settings, to start with the trip. The location goes only to the server the user signed in to.
 
 ACCOUNT DELETION
-Tab "Instellingen" (settings), tap your name, then "Account helemaal
-verwijderen" (delete account completely).
+Tab "Instellingen" (settings), tap your name, then at the bottom "Account
+helemaal verwijderen" (delete account completely). It asks for the password.
 
 USER CONTENT
 Photos, stories and comments are only visible to people the organiser adds to a
 trip or gives a link. The organiser can remove any comment and any member.
-Contact: the mail button under Instellingen, Privacy.
+Contact: the mail button under "Instellingen", "Over", "Privacy".
 ```
