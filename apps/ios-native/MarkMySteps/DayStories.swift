@@ -194,7 +194,7 @@ struct StorySheet: View {
                                 .padding(.horizontal, 15).padding(.vertical, 18).allowsHitTesting(false)
                         }
                     }
-                if let error { Text(error).font(.inter(14, 500)).foregroundStyle(.red) }
+                if let error { Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger) }
             }
             .padding(16)
             .background(Brand.paper)

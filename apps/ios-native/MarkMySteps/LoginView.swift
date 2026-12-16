@@ -300,8 +300,6 @@ struct LoginView: View {
                             }
                             .transition(.identity)
                         }
-                        // Under the field it changes, as on Android and in Account: an action is a button (Mark).
-                        CodeKindButton(recovery: recovery) { recovery.toggle(); code = ""; error = nil }
                     }
                     .transition(onlyIn)
                 }
@@ -310,7 +308,7 @@ struct LoginView: View {
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill")
                     .font(.inter(14, 600))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Brand.danger)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -333,6 +331,14 @@ struct LoginView: View {
             // Stays in its own colour while busy; a second tap is ignored in submit().
             .disabled(!canSubmit && !busy)
             .id("submit")
+
+            // The app's code or a recovery code: under the main button, as on Android and the web (Mark).
+            if mfaToken != nil {
+                CodeKindLink(recovery: recovery) { recovery.toggle(); code = ""; error = nil }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, -8)
+                    .transition(onlyIn)
+            }
         }
         .padding(16)
         .background(Brand.raised, in: .rect(cornerRadius: 26))
@@ -468,15 +474,7 @@ struct SwitchLine: View {
     var body: some View {
         HStack(spacing: 0) {
             Text(question + " ").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
-            Button {
-                Haptic.tap()
-                withAnimation(.calm) { onTap() }
-            } label: {
-                Text(action).font(.inter(15, 600)).underline().foregroundStyle(Brand.accent)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
+            UnderlinedLink(title: action, action: onTap)
         }
         .frame(maxWidth: .infinity)
     }

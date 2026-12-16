@@ -198,7 +198,7 @@ struct ServicesPage: View {
                 .transition(.opacity)
             }
         } header: { Text("Server") } footer: {
-            if let serverError { Text(serverError).foregroundStyle(.red) }
+            if let serverError { Text(serverError).foregroundStyle(Brand.danger) }
             else { Text("De server waar je reizen staan. Kies je een andere, dan word je uitgelogd.") }
         }
         .animation(.calm, value: trimmed == Api.shared.base)
@@ -239,7 +239,7 @@ struct ServicesPage: View {
                         Spacer()
                         Text(immich.keyPreview).font(.system(size: 13, design: .monospaced)).foregroundStyle(Brand.inkSoft)
                     }
-                    if let err = immich.lastError { Text(err).font(.inter(13.5, 450)).foregroundStyle(.red) }
+                    if let err = immich.lastError { Text(err).font(.inter(13.5, 450)).foregroundStyle(Brand.danger) }
                 }
                 TextField("Adres van je Immich, bv. http://immich:2283", text: $serverUrl)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -256,7 +256,7 @@ struct ServicesPage: View {
                 .padding(.vertical, 6)
             }
         } header: { Text("Immich") } footer: {
-            if let note { Text(note.0).foregroundStyle(note.1 ? .red : Brand.inkSoft) }
+            if let note { Text(note.0).foregroundStyle(note.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Maak een API-key in **Immich › Accountinstellingen › API-keys**. Het publieke adres opent je foto's in de fotoviewer.") }
         }
     }
@@ -398,7 +398,7 @@ struct DataPage: View {
             }
             .padding(.vertical, 6)
         } header: { Text("Back-up") } footer: {
-            if let backupNote { Text(backupNote.0).foregroundStyle(backupNote.1 ? .red : Brand.inkSoft) }
+            if let backupNote { Text(backupNote.0).foregroundStyle(backupNote.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Je reizen, routes, notities en instellingen in één bestand. Terugzetten vult alleen aan.") }
         }
     }
@@ -408,7 +408,7 @@ struct DataPage: View {
             ActionButton(title: "Polarsteps-zip kiezen", busy: busy == "polar", enabled: busy == nil) { importKind = .polarsteps }
                 .padding(.vertical, 6)
         } header: { Text("Polarsteps importeren") } footer: {
-            if let polarNote { Text(polarNote.0).foregroundStyle(polarNote.1 ? .red : Brand.inkSoft) }
+            if let polarNote { Text(polarNote.0).foregroundStyle(polarNote.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Vraag je export op via **[polarsteps.com](https://www.polarsteps.com/settings) › Settings › Privacy › Download my data** en kies de zip hier.") }
         }
     }
@@ -424,7 +424,7 @@ struct DataPage: View {
             }
             .padding(.vertical, 6)
         } header: { Text("Route-bestanden") } footer: {
-            if let trackNote { Text(trackNote.0).foregroundStyle(trackNote.1 ? .red : Brand.inkSoft) }
+            if let trackNote { Text(trackNote.0).foregroundStyle(trackNote.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Exporteer een reis als GPX of KML, of voeg een track van elders toe.") }
         }
     }
@@ -714,7 +714,7 @@ struct AdminAccountsPage: View {
                             .disabled(busy)
                         }
                     }
-                } header: { Text("Accounts") } footer: { if let note { Text(note.0).foregroundStyle(note.1 ? .red : Brand.inkSoft) } }
+                } header: { Text("Accounts") } footer: { if let note { Text(note.0).foregroundStyle(note.1 ? Brand.danger : Brand.inkSoft) } }
                 Section {
                     TextField("E-mail", text: $newEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("Naam", text: $newName).textInputAutocapitalization(.words)
@@ -760,7 +760,7 @@ struct AdminAccountsPage: View {
                 Text(u.displayName).font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(1)
                 if u.admin { tag("admin", Brand.accent) }
                 if u.tempPassword { tag("tijdelijk wachtwoord", .orange) }
-                if u.status == "REJECTED" { tag("afgewezen", .red) }
+                if u.status == "REJECTED" { tag("afgewezen", Brand.danger) }
             }
             Text("@\(u.username) · \(u.email)").font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(1)
             if u.status != "PENDING" { Text("\(u.trips) \(u.trips == 1 ? "reis" : "reizen")\(u.twoFactor ? " · 2FA aan" : "")").font(.inter(12.5, 450)).foregroundStyle(Brand.inkSoft) }

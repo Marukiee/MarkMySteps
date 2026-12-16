@@ -164,7 +164,7 @@ struct RegisterCard: View {
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill")
                     .font(.inter(14, 600))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Brand.danger)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -241,7 +241,7 @@ struct AuthField<Content: View>: View {
             if let hint {
                 Text(hint)
                     .font(.inter(12.5, 500))
-                    .foregroundStyle(hintIsError ? Color.red : Brand.inkSoft)
+                    .foregroundStyle(hintIsError ? Brand.danger : Brand.inkSoft)
                     .padding(.horizontal, 6)
                     .animation(.calm, value: hintIsError)
             }
@@ -269,9 +269,9 @@ struct PendingView: View {
             if rejected {
                 Image(systemName: "xmark")
                     .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Brand.danger)
                     .frame(width: 64, height: 64)
-                    .background(Color.red.opacity(0.12), in: .circle)
+                    .background(Brand.danger.opacity(0.12), in: .circle)
                 title("Niet goedgekeurd")
                 line("De beheerder van deze server heeft je aanvraag afgewezen. Neem contact met diegene op als je denkt dat dat niet klopt.")
                 ActionButton(title: "Terug naar inloggen", kind: .second, action: onSignOut)
@@ -287,7 +287,7 @@ struct PendingView: View {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(status(now: context.date))
                         .font(.inter(13, 550))
-                        .foregroundStyle(failed == nil ? Brand.inkSoft : .red)
+                        .foregroundStyle(failed == nil ? Brand.inkSoft : Brand.danger)
                         .contentTransition(.opacity)
                 }
                 .padding(.top, 4)

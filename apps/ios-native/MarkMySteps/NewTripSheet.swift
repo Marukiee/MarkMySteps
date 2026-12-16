@@ -61,7 +61,7 @@ struct NewTripSheet: View {
                     Text("In de voorbeelden maak je geen reis; log in op je server.")
                         .font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).padding(.top, 10).padding(.leading, 4)
                 } else if let error {
-                    Text(error).font(.inter(13, 500)).foregroundStyle(.red).padding(.top, 10).padding(.leading, 4)
+                    Text(error).font(.inter(13, 500)).foregroundStyle(Brand.danger).padding(.top, 10).padding(.leading, 4)
                 }
             }
             .padding(.horizontal, 16)

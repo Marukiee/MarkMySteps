@@ -340,19 +340,19 @@ struct CoverView: View {
             LandscapeView(scene: scene)
         } else {
             // A real trip without a cover photo: its own colour with the compass, never a drawn landscape.
-            ColourCover(trip: trip)
+            ColourCover(color: trip.color)
         }
     }
 }
 
-/// The trip's colour from light to deep, with the compass large and faint in the corner.
+/// A trip's colour from light to deep, with the compass large and faint in the corner.
 struct ColourCover: View {
-    let trip: Trip
+    let color: Color
     var body: some View {
         GeometryReader { geo in
             let side = max(geo.size.width, geo.size.height) * 0.8
             ZStack(alignment: .topTrailing) {
-                LinearGradient(colors: [trip.color, trip.color.mix(with: Color(hex: 0x1B2440), by: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [color, color.mix(with: Color(hex: 0x1B2440), by: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 CompassLogo(size: side, color: .white, lineWidth: 1.3)
                     .rotationEffect(.degrees(-12))
                     .opacity(0.16)

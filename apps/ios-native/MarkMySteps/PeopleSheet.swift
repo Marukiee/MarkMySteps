@@ -44,7 +44,7 @@ struct PeopleSheet: View {
         NavigationStack {
             List {
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.circle.fill").foregroundStyle(.red) }
+                    Section { Label(error, systemImage: "exclamationmark.circle.fill").foregroundStyle(Brand.danger) }
                 }
                 Section {
                     ForEach(members, id: \.self) { person in memberRow(person) }

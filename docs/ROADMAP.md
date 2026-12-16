@@ -582,12 +582,19 @@ Herstelcodes staan elk op een regel in een tegel, zoals Android.
   toetsenbord, titel 26, Annuleren en Opslaan even breed. Het paneel schuift als een geheel met het toetsenbord mee.
 - De overige tekstacties zijn knoppen: back-up, Polarsteps, route-bestanden, foto-cache,
   foto's syncen, bolletje op de globe, tracking starten en stoppen, kaartkeuzes wissen, Genereer, Toelaten, Kopieer.
-- Herstelcode gebruiken staat als kleine knop direct onder het codeveld.
+- Herstelcode gebruiken is een onderstreepte link: bij het inloggen in de kaart onder de hoofdknop, bij Account onder
+  het veld. Gelijk aan Android en web.
 - Het groene bolletje voor "Actief voor ..." is weg, en het is "1 reiziger" in plaats van "1 reizigers".
 - Wisselen tussen code en herstelcode, en tussen wachtwoord en code, gaat zonder teksten door elkaar.
 - Account maken en Inloggen op het inlogscherm blijven onderstreepte links (Mark), geen knoppen. Geldt ook voor Android.
 - Uitloggen en Account helemaal verwijderen zijn echte knoppen (Mark). Geldt ook voor Android.
-- Uitnodiging: een lange reisnaam krijgt drie regels, Nee en Later zijn beige in plaats van bleek perzik.
+- Rode knoppen hebben het rood van Android (donkerder in licht, zachtroze in donker) met een rand in plaats van een bleke
+  vulling: Uitzetten, Verbreken, Stop tracking, Wissen en Account verwijderen. Foutmeldingen hebben hetzelfde rood.
+- Uitnodiging opnieuw gemaakt: de omslag van de reis groot in beeld (zonder foto een kleurvlak met het kompas) met de naam
+  en wie je uitnodigt erop, een korte regel uitleg, Afwijzen en Meedoen eronder, Later als losse tekst. Met veel
+  uitnodigingen scrollen de reizen en blijft Later in beeld. Android en web nog niet.
+- Naamkaartje op de wereldbol: blijft altijd aan zijn stip, ook als de bol nog draait, kapt een lange naam eerder af, en
+  de reis staat met het kaartje in het midden onder het logo. Android en web hebben dezelfde rekenfout nog.
 - De accountpagina bleef leeg als je hem direct na het inloggen opende.
 
 Nog open:
@@ -602,5 +609,5 @@ Nog open:
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
 - Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
-- Uitnodiging op het web: een lange reisnaam staat in een heel smalle kolom naast de knoppen; Android kapt hem na twee
-  regels af.
+- Uitnodiging op Android en web gelijk maken aan de nieuwe op iOS (omslag groot, Afwijzen, Later zonder pil).
+- Naamkaartje op de wereldbol op Android en web: zelfde fix als iOS (beginstip niet in het midden van de reis).

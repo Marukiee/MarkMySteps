@@ -781,7 +781,7 @@ struct CommentsSheet: View {
                             }
                         }
                     }
-                    if let error { Text(error).foregroundStyle(.red) }
+                    if let error { Text(error).foregroundStyle(Brand.danger) }
                 }
                 .onChange(of: list.count) { if let last = list.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } } }
             }

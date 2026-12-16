@@ -155,7 +155,7 @@ struct TripSettingsPage: View {
                             Text(rangeText).foregroundStyle(Brand.inkSoft)
                         }
                     }
-                    if let error { Text(error).font(.inter(14, 500)).foregroundStyle(.red) }
+                    if let error { Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger) }
                 }
                 Section {
                     colourPicker
@@ -759,10 +759,10 @@ private struct DangerSection: View {
             } label: {
                 IconText(isOwner ? "Reis verwijderen" : "Reis verlaten", systemImage: isOwner ? "trash" : "rectangle.portrait.and.arrow.right")
                     .font(.outfit(16, 650))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Brand.onDanger)
                     .frame(maxWidth: .infinity)
                     .frame(height: 50)
-                    .background(Color.red, in: .capsule)
+                    .background(Brand.danger, in: .capsule)
             }
             .buttonStyle(PressStyle(scale: 0.97))
             .disabled(!live || busy)
@@ -803,12 +803,13 @@ private struct DangerSection: View {
         }
     }
 
-    /// A quiet red: red words on a tonal pill, the step below the one filled red button.
+    /// A quiet red: red words in a red outline, the step below the one filled red button.
     private func quiet(_ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).font(.outfit(15, 600)).foregroundStyle(.red)
+            Text(label).font(.outfit(15, 600)).foregroundStyle(Brand.danger)
                 .frame(maxWidth: .infinity).frame(height: 44)
-                .background(Color.red.opacity(0.1), in: .capsule)
+                .overlay { Capsule().strokeBorder(Brand.danger.opacity(0.7), lineWidth: 1.5) }
+                .contentShape(.capsule)
         }
         .buttonStyle(.borderless)
         .disabled(!enabled || busy || !live)

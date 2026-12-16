@@ -6,7 +6,7 @@ struct InviteBatch: Identifiable {
     let invites: [Remote.Invite]
 }
 
-/// The trips you were invited to, each with Nee and Meedoen, as Android and the web. Being put on somebody's trip is
+/// The trips you were invited to, each with Afwijzen and Meedoen, as Android and the web. Being put on somebody's trip is
 /// an invitation: until you join, the trip is not yours and nothing of yours (photos, route) goes into it. An answered
 /// row folds away and the rest close up; joining the one trip you were asked to opens it. Later keeps them for the next
 /// launch. `preview` (launch argument -invitePreview) shows it with your own trips and never sends anything.
@@ -21,90 +21,112 @@ struct InviteSheet: View {
     @State private var busy: String?
     @State private var failed: String?
     @State private var joined: [String] = []
-    /// The sheet is as tall as what is on it, and shrinks with it as rows fold away.
-    @State private var height: CGFloat = 460
+    /// The sheet is as tall as what is on it, and shrinks with it as rows fold away. With more invitations than fit,
+    /// the trips scroll and Later stays in view.
+    @State private var top: CGFloat = 96
+    @State private var trips: CGFloat?
+    @State private var bottom: CGFloat = 38
+
+    /// Until the trips have been laid out: what they come to, so the sheet opens at its own height.
+    private var tripsHeight: CGFloat {
+        trips ?? (invites.count == 1 ? 272 : CGFloat(invites.count) * 234 - 22)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            CompassLogo(size: 44)
-                .padding(.top, 26)
-            Text(asked == 1 ? "Je bent uitgenodigd voor 1 reis" : "Je bent uitgenodigd voor \(asked) reizen")
-                .font(.outfit(22, 650))
-                .foregroundStyle(Brand.ink)
-                .multilineTextAlignment(.center)
-                .padding(.top, 14)
-            Text("Pas als je meedoet zie je de reis en komen je foto's erbij.")
-                .font(.inter(14, 500))
-                .foregroundStyle(Brand.inkSoft)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 290)
-                .padding(.top, 8)
-            VStack(spacing: 3) {
-                ForEach(Array(invites.enumerated()), id: \.element.id) { i, invite in
-                    row(invite, first: i == 0, last: i == invites.count - 1)
-                        .transition(.asymmetric(insertion: .identity, removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))))
+            VStack(spacing: 6) {
+                Text(asked == 1 ? "Je bent uitgenodigd" : "Je bent uitgenodigd voor \(asked) reizen")
+                    .font(.outfit(24, 650))
+                    .foregroundStyle(Brand.ink)
+                Text("Je foto's komen er pas bij als je meedoet.")
+                    .font(.inter(14, 500))
+                    .foregroundStyle(Brand.inkSoft)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.top, 28)
+            .padding(.bottom, 18)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { top = $0 }
+            ScrollView {
+                VStack(spacing: 22) {
+                    ForEach(invites) { invite in
+                        row(invite)
+                            .transition(.asymmetric(insertion: .identity, removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))))
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+                    if trips == nil { trips = new } else { withAnimation(.calm) { trips = new } }
                 }
             }
-            .padding(.top, 18)
-            Button { dismiss() } label: { Text("Later").font(.outfit(15, 600)) }
-                .buttonStyle(TonalButtonStyle(height: 50))
-                .padding(.top, 20)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .frame(maxHeight: tripsHeight)
+            // Loose words, not a third pill (Mark): the two answers are the buttons here. As Later on Android's Route
+            // bijhouden.
+            Button { dismiss() } label: {
+                Text("Later").font(.outfit(16, 600)).foregroundStyle(Brand.inkSoft)
+                    .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+            }
+                .buttonStyle(PressStyle(scale: 0.96))
+                .padding(.top, 8)
+                // Only words, so it may stand lower than a button would: as far from the edge as from the buttons (Mark).
+                .padding(.bottom, -14)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottom = $0 }
         }
         .padding(.horizontal, 22)
-        .padding(.bottom, 16)
-        .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
-            withAnimation(.calm) { height = new }
-        }
-        .presentationDetents([.height(height)])
+        .modifier(SheetHeight(height: top + tripsHeight + bottom))
         .presentationBackground(Brand.paper)
         .onAppear { if asked == 0 { asked = invites.count } }
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private func row(_ invite: Remote.Invite, first: Bool, last: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                // A photo when the trip has one; a pin when it does not, never an empty frame.
-                Group {
-                    if let cover = invite.coverId {
-                        RemotePhoto(id: cover)
-                    } else {
-                        Image(systemName: "mappin").font(.system(size: 17, weight: .semibold)).foregroundStyle(ButtonPair.app.ink)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(ButtonPair.app.tint)
+    /// One trip: its cover with the name and who asks on it, as the trips on the home page, and the two answers under it
+    /// on the sheet itself. On a beige card the beige button could hardly be told from what it stood on (Mark).
+    private func row(_ invite: Remote.Invite) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Color.clear
+                .frame(height: asked == 1 ? 210 : 150)
+                .overlay {
+                    if let cover = invite.coverId { RemotePhoto(id: cover, size: "preview") } else { ColourCover(color: Self.colour(invite.id)) }
+                }
+                .overlay {
+                    LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: Color(hex: 0x10151B, alpha: 0.75), location: 1)], startPoint: .top, endPoint: .bottom)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        // You decide on this name, so a long one gets a third line before it is cut.
+                        Text(invite.title).font(.outfit(asked == 1 ? 24 : 20, 600)).tracking(-0.3).foregroundStyle(.white).lineLimit(3).minimumScaleFactor(0.85)
+                        Text("van \(invite.owner)").font(.inter(14, 500)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                     }
+                    .padding(18)
                 }
-                .frame(width: 44, height: 44)
-                .clipShape(.rect(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 2) {
-                    // You decide on this name, so a long one gets a third line before it is cut.
-                    Text(invite.title).font(.outfit(16, 600)).foregroundStyle(Brand.ink).lineLimit(3)
-                    Text(failed == invite.id ? "Dat lukte niet, probeer het opnieuw" : "door \(invite.owner)")
-                        .font(.inter(13, 500))
-                        .foregroundStyle(failed == invite.id ? Color.red : Brand.inkSoft)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
+                .clipShape(.rect(cornerRadius: 26))
+                // A clipped photo still takes taps where it sticks out: the next trip's lay over the buttons of this one.
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .combine)
+            if failed == invite.id {
+                Text("Dat lukte niet, probeer het opnieuw").font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 4)
+                    .transition(.opacity)
             }
-            HStack(spacing: 6) {
-                // The calm beige of every second button, as on Android: the pale peach melted into the card (Mark).
-                Button { answer(invite, join: false) } label: { Text("Nee").font(.outfit(15, 600)) }
-                    .buttonStyle(TonalButtonStyle(height: 42))
+            HStack(spacing: 8) {
+                Button { answer(invite, join: false) } label: { Text("Afwijzen").font(.outfit(16, 600)) }
+                    .buttonStyle(TonalButtonStyle(height: 50))
                 Button { answer(invite, join: true) } label: {
-                    Text("Meedoen").font(.outfit(15, 600)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 42).background(Brand.accent, in: .capsule)
+                    Text("Meedoen").font(.outfit(16, 600)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 50).background(Brand.accent, in: .capsule)
                 }
                 .buttonStyle(PressStyle(scale: 0.96))
             }
             .disabled(busy == invite.id)
             .opacity(busy == invite.id ? 0.6 : 1)
         }
-        .padding(10)
-        .background(Brand.raised)
-        .clipShape(UnevenRoundedRectangle(
-            topLeadingRadius: first ? 20 : 6, bottomLeadingRadius: last ? 20 : 6,
-            bottomTrailingRadius: last ? 20 : 6, topTrailingRadius: first ? 20 : 6
-        ))
+    }
+
+    /// The invitation does not say which colour the trip has: one of the app's own, always the same for one trip.
+    private static func colour(_ id: String) -> Color {
+        let choices: [UInt32] = [0x2BB6A8, 0xD08A2A, 0x7A5BD6, 0x5B8DEF, 0xC9772E]
+        return Color(hex: choices[id.utf8.reduce(0) { ($0 &* 31 &+ Int($1)) & 0xFFFF } % choices.count])
     }
 
     private func answer(_ invite: Remote.Invite, join: Bool) {
@@ -129,4 +151,15 @@ struct InviteSheet: View {
             if !preview, asked == 1, joined.count == 1 { onOpen(joined[0]) }
         }
     }
+}
+
+/// A sheet's height, taken there step by step: given only the new height, the system jumped to it in one frame.
+private struct SheetHeight: ViewModifier, Animatable {
+    var height: CGFloat
+    var animatableData: CGFloat {
+        get { height }
+        set { height = newValue }
+    }
+
+    func body(content: Content) -> some View { content.presentationDetents([.height(max(1, height))]) }
 }

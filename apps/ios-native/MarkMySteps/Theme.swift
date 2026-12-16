@@ -48,6 +48,11 @@ enum Brand {
     static let line = Color(light: 0xDCD1C0, dark: 0x3A444F)
     static let ink = Color(light: 0x1B2530, dark: 0xEEF1F4)
     static let inkSoft = Color(light: 0x5E6B77, dark: 0xA7B2BD)
+    /// The red of everything that deletes, stops or went wrong: Android's error colour in light and dark (Mark). The
+    /// system's red was too bright to read on the beige.
+    static let danger = Color(light: 0xB3261E, dark: 0xF2B8B5)
+    /// What stands on a full red button, as Android's onError.
+    static let onDanger = Color(light: 0xFFFFFF, dark: 0x601410)
 }
 
 // MARK: Fonts
@@ -477,18 +482,18 @@ struct TonalButtonStyle: ButtonStyle {
     }
 }
 
-/// A dangerous action that is not the main one of its screen (Uitzetten, Verbreken): red on a light red, as
-/// Stop tracking.
+/// A dangerous action that is not the main one of its screen (Uitzetten, Verbreken, Stop tracking): red words in a red
+/// outline, as Android's QuietDangerButton. On a light red fill the pill could hardly be told from the card (Mark).
 struct DangerButtonStyle: ButtonStyle {
     var height: CGFloat = 52
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.red)
+            .foregroundStyle(Brand.danger)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 18)
             .frame(minHeight: height)
-            .background(Color.red.opacity(0.1), in: .capsule)
+            .overlay { Capsule().strokeBorder(Brand.danger.opacity(0.7), lineWidth: 1.5) }
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.smooth(duration: 0.18), value: configuration.isPressed)
@@ -497,7 +502,7 @@ struct DangerButtonStyle: ButtonStyle {
 
 /// An action as a real button, never a bare line of coloured text in a list (Mark): the main one full in the
 /// brand colour, a second one in the look of the unselected Routeplanner tab, a dangerous one in red (full when it
-/// is what the screen is for, light when it sits beside others). All as tall as the main button.
+/// is what the screen is for, an outline when it sits beside others). All as tall as the main button.
 struct ActionButton: View {
     enum Kind { case main, second, danger, dangerMain }
 
@@ -515,13 +520,23 @@ struct ActionButton: View {
 
     @ViewBuilder private var button: some View {
         switch kind {
-        case .main, .dangerMain:
+        case .main:
             Button(action: action) { label(spinner: .white) }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 // Always the app's orange, as on Android: white on a trip's own colour is too faint on many of them.
-                .tint(kind == .dangerMain ? .red : Brand.accent)
+                .tint(Brand.accent)
+                .disabled(!enabled)
+        case .dangerMain:
+            Button(action: action) {
+                // Its own words on the red: in dark the red is light, and the system kept them white on it.
+                label(spinner: Brand.onDanger).foregroundStyle(enabled ? Brand.onDanger : Color(.tertiaryLabel))
+            }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .tint(Brand.danger)
                 .disabled(!enabled)
         case .second:
             Button(action: action) { label(spinner: Brand.inkSoft) }
@@ -529,7 +544,7 @@ struct ActionButton: View {
                 .disabled(!enabled)
                 .opacity(enabled ? 1 : 0.5)
         case .danger:
-            Button(role: .destructive, action: action) { label(spinner: .red) }
+            Button(role: .destructive, action: action) { label(spinner: Brand.danger) }
                 .buttonStyle(DangerButtonStyle())
                 .disabled(!enabled)
                 .opacity(enabled ? 1 : 0.5)
@@ -592,17 +607,35 @@ struct SmallActionButton: View {
     }
 }
 
-/// Switches between the app's code and a recovery code: a small second button right under the field it changes, when
-/// signing in and in Account alike, as on Android.
-struct CodeKindButton: View {
+/// Switches between the app's code and a recovery code: an underlined link, as on Android and the web. Mark tried it as
+/// a button and kept the link. When signing in it stands in the card under the main button, in Account under the field.
+struct CodeKindLink: View {
     let recovery: Bool
     let onToggle: () -> Void
 
     var body: some View {
-        SmallActionButton(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", longest: "Code uit de app gebruiken", height: 40) {
+        UnderlinedLink(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", action: onToggle)
+    }
+}
+
+/// A small way aside from what a card is for (Account maken, Herstelcode gebruiken): an underlined link in the accent
+/// colour. The tap target is at least 44 pt high without showing it.
+struct UnderlinedLink: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button {
             Haptic.tap()
-            withAnimation(.calm) { onToggle() }
+            withAnimation(.calm) { action() }
+        } label: {
+            // New words stand in their place at once, without fading over the old ones.
+            Text(title).id(title).transition(.identity)
+                .font(.inter(15, 600)).underline().foregroundStyle(Brand.accent)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
+        .buttonStyle(.plain)
     }
 }
 

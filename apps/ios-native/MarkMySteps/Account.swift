@@ -71,7 +71,7 @@ struct AccountPage: View {
                         .listRowInsets(EdgeInsets())
                     } footer: {
                         // A refused deletion says why in the line that is already there, so it is always in view.
-                        if let deleteNote { Text(deleteNote).foregroundStyle(.red) } else { Text("Ingelogd op \(Api.shared.host).") }
+                        if let deleteNote { Text(deleteNote).foregroundStyle(Brand.danger) } else { Text("Ingelogd op \(Api.shared.host).") }
                     }
                 }
             }
@@ -248,7 +248,7 @@ struct AccountPage: View {
             Group {
                 if checking { ProgressView().controlSize(.small) }
                 else if free == true { Label("Vrij", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                else if free == false { Label("Bezet", systemImage: "xmark.circle.fill").foregroundStyle(.red) }
+                else if free == false { Label("Bezet", systemImage: "xmark.circle.fill").foregroundStyle(Brand.danger) }
             }
             .font(.inter(13, 600))
             .transition(.opacity)
@@ -299,7 +299,7 @@ struct AccountPage: View {
             }
             .padding(.vertical, 8)
         } header: { Text("Naam en gebruikersnaam") } footer: {
-            if let profileNote { Text(profileNote.0).foregroundStyle(profileNote.1 ? .red : Brand.inkSoft) }
+            if let profileNote { Text(profileNote.0).foregroundStyle(profileNote.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Met je gebruikersnaam vinden anderen je om je aan een reis toe te voegen.") }
         }
         .animation(.calm, value: free)
@@ -344,8 +344,8 @@ struct AccountPage: View {
 
     private var passwordFooter: some View {
         Group {
-            if let passwordNote { Text(passwordNote.0).foregroundStyle(passwordNote.1 ? .red : Brand.inkSoft) }
-            else if !repeatNew.isEmpty && new != repeatNew { Text("De twee nieuwe wachtwoorden zijn niet gelijk.").foregroundStyle(.red) }
+            if let passwordNote { Text(passwordNote.0).foregroundStyle(passwordNote.1 ? Brand.danger : Brand.inkSoft) }
+            else if !repeatNew.isEmpty && new != repeatNew { Text("De twee nieuwe wachtwoorden zijn niet gelijk.").foregroundStyle(Brand.danger) }
             else { Text("Minstens 10 tekens. Je blijft op dit toestel ingelogd.") }
         }
     }
@@ -373,7 +373,7 @@ struct AccountPage: View {
         if p.rangeOfCharacter(from: .uppercaseLetters) != nil && p.rangeOfCharacter(from: .lowercaseLetters) != nil { score += 1 }
         if p.rangeOfCharacter(from: .decimalDigits) != nil { score += 1 }
         if p.rangeOfCharacter(from: CharacterSet.alphanumerics.inverted) != nil { score += 1 }
-        if p.count < 10 { return Strength(share: 0.2, label: "Te kort", color: .red) }
+        if p.count < 10 { return Strength(share: 0.2, label: "Te kort", color: Brand.danger) }
         switch score {
         case ...2: return Strength(share: 0.45, label: "Zwak", color: .orange)
         case 3: return Strength(share: 0.7, label: "Redelijk", color: Color(hex: 0xD9A441))
@@ -548,7 +548,7 @@ private struct TwoFactorSheet: View {
                                 }
                             }
                             .padding(.vertical, 8)
-                        } footer: { if let error { Text(error).foregroundStyle(.red) } }
+                        } footer: { if let error { Text(error).foregroundStyle(Brand.danger) } }
                     } else {
                         Section {
                             // Fields with their name above them and real buttons under them, as on the account page and
@@ -570,7 +570,9 @@ private struct TwoFactorSheet: View {
                                         .transition(.identity)
                                     }
                                     // Under the field it changes, as when signing in.
-                                    CodeKindButton(recovery: recovery) { recovery.toggle(); code = "" }
+                                    CodeKindLink(recovery: recovery) { recovery.toggle(); code = "" }
+                                        .padding(.leading, 6)
+                                        .padding(.vertical, -8)
                                 }
                                 ActionButton(
                                     title: flow == .enable ? "Verder" : flow == .disable ? "Uitzetten" : "Nieuwe codes maken",
@@ -580,7 +582,7 @@ private struct TwoFactorSheet: View {
                             }
                             .padding(.vertical, 8)
                         } header: { Text(flow == .enable ? "Bevestig met je wachtwoord" : "Bevestig dat jij het bent") } footer: {
-                            if let error { Text(error).foregroundStyle(.red) }
+                            if let error { Text(error).foregroundStyle(Brand.danger) }
                             else if flow == .disable { Text("Daarna log je weer in met alleen je wachtwoord.") }
                             else if flow == .newCodes { Text("Je oude herstelcodes werken daarna niet meer.") }
                         }

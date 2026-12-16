@@ -202,7 +202,7 @@ struct RenamePanel: View {
                         }
                 }
                 if let error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 6).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: error)
@@ -292,7 +292,7 @@ struct FollowPanel: View {
                 // The fields change in place, without a fade.
                 .transaction(value: shown) { $0.animation = nil }
                 if let error = flow.error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 6).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: shown)
@@ -347,7 +347,7 @@ struct FollowPasswordPanel: View {
                         .onChange(of: password) { error = nil }
                 }
                 if let error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 6).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: error)
