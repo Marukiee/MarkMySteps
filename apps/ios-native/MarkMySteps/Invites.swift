@@ -78,7 +78,9 @@ struct InviteSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
-            .frame(maxHeight: tripsHeight + Self.edge)
+            // While an answered row folds away the rest stay standing on the sheet's bottom edge: hung from the top they
+            // dipped under it and came back.
+            .defaultScrollAnchor(.bottom, for: .alignment)
         }
         .padding(.horizontal, Self.edge)
         .ignoresSafeArea(.container, edges: .bottom)
