@@ -144,9 +144,11 @@ struct InviteSheet: View {
                 // The trip belongs on the list, and on the page it opens on.
                 if !preview { await store.load() }
             }
-            withAnimation(.calm) { invites.removeAll { $0.id == invite.id } }
-            guard invites.isEmpty else { return }
-            try? await Task.sleep(for: .milliseconds(380))
+            guard invites.count == 1 else {
+                withAnimation(.calm) { invites.removeAll { $0.id == invite.id } }
+                return
+            }
+            // The last one goes with the sheet: folding it away first left a title and Later over nothing.
             dismiss()
             if !preview, asked == 1, joined.count == 1 { onOpen(joined[0]) }
         }

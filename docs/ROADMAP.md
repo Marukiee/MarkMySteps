@@ -611,3 +611,5 @@ Nog open:
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
 - Uitnodiging op Android en web gelijk maken aan de nieuwe op iOS (omslag groot, Afwijzen, Later zonder pil).
 - Naamkaartje op de wereldbol op Android en web: zelfde fix als iOS (beginstip niet in het midden van de reis).
+- Foutmeldingen van de server staan op iOS in het Engels, zoals "Current password is incorrect" bij Tweestaps uitzetten.
+  Het web vertaalt ze al; Android nakijken.
