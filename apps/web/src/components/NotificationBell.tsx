@@ -8,6 +8,7 @@ import { DEMO_NOTIFICATIONS } from '../lib/demoNotifications';
 import { useExit } from '../lib/useExit';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
+import { inSentence } from '../lib/nameLimits';
 import './notifications.css';
 
 /**
@@ -249,7 +250,8 @@ export function NotificationSheet({
                   </span>
 
                   <div className="notif-body">
-                    <p className="notif-text">{describe(item)}</p>
+                    {/* A cut name at the end brings its own dots. */}
+                    <p className="notif-text">{describe(item).replace(/…\./g, '…')}</p>
                     {item.request?.message && <p className="notif-quote">“{item.request.message}”</p>}
                     <span className="notif-when">{ago(item.createdAt)}</span>
 
@@ -352,8 +354,8 @@ function kindIcon(kind: NotificationItem['kind']) {
 }
 
 function describe(item: NotificationItem): string {
-  const who = item.actor?.displayName ?? t('common.someone');
-  const trip = item.trip?.title ?? t('common.aTrip');
+  const who = item.actor ? inSentence(item.actor.displayName) : t('common.someone');
+  const trip = item.trip ? inSentence(item.trip.title) : t('common.aTrip');
   switch (item.kind) {
     case 'TRIP_ADDED':
       return t('social.bell.tripAdded', { who, trip });

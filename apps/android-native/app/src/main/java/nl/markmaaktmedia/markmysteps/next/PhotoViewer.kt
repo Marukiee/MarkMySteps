@@ -1009,8 +1009,8 @@ private fun CommentsSheet(comments: List<Remote.Comment>, onDismiss: () -> Unit,
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(c.author, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurface))
-                                Text("  ${ago(c.at)}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.5.sp, color = cs.onSurfaceVariant))
+                                Text(c.author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurface), modifier = Modifier.weight(1f, fill = false))
+                                Text("  ${ago(c.at)}", maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 12.5.sp, color = cs.onSurfaceVariant))
                             }
                             Text(c.body, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(450), fontSize = 15.sp, lineHeight = 21.sp, color = cs.onSurface), modifier = Modifier.padding(top = 2.dp))
                         }

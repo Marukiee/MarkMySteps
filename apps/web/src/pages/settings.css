@@ -328,6 +328,8 @@
   transform: translateY(-50%);
   color: var(--ink-soft);
   pointer-events: none;
+  /* Over the field, which has a layer of its own for its counter. */
+  z-index: 1;
 }
 
 .field .username-input input {

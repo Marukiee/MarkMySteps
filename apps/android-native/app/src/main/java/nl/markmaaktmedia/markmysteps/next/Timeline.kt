@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -105,7 +106,7 @@ fun Timeline(
                 Scenery(scenes[(i * 2 + 1) % scenes.size], Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))))
                 Text(
-                    stop.name, maxLines = 1,
+                    stop.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp, color = Color.White),
                     modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
                 )
@@ -138,9 +139,9 @@ fun Timeline(
             Row(Modifier.padding(start = 27.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 FlagIcon(day.stop.flag, 14.dp)
                 Text(
-                    day.stop.name,
+                    day.stop.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant),
-                    modifier = Modifier.padding(start = 6.dp),
+                    modifier = Modifier.weight(1f, fill = false).padding(start = 6.dp),
                 )
                 LineIcon(Glyphs.cloud, cs.onSurfaceVariant, size = 16.dp, stroke = 1.8f, modifier = Modifier.padding(start = 12.dp))
                 Text(
@@ -371,9 +372,9 @@ private fun LiveTimeline(
                         Row(Modifier.padding(start = 27.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             FlagIcon(stop.flag, 14.dp)
                             Text(
-                                stop.name,
+                                stop.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant),
-                                modifier = Modifier.padding(start = 6.dp),
+                                modifier = Modifier.weight(1f, fill = false).padding(start = 6.dp),
                             )
                             androidx.compose.animation.AnimatedVisibility(weather != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
                                 weather?.let { w ->

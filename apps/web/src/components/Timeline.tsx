@@ -14,6 +14,7 @@ import './timeline.css';
 import { Flag } from './Flag';
 import { t } from '../i18n';
 import { photoDay } from '../lib/photoDay';
+import { inSentence } from '../lib/nameLimits';
 
 export interface TimelineStop {
   name: string;
@@ -147,7 +148,7 @@ export function Timeline({
         {emptyOwnerName
           ? // Not your trip: connecting your own Immich would not fill it, and
             // telling a guest to do so was an instruction they cannot follow.
-            t('trip.timeline.emptyOther', { name: emptyOwnerName })
+            t('trip.timeline.emptyOther', { name: inSentence(emptyOwnerName) })
           : t('trip.timeline.empty')}
       </p>
     );

@@ -49,6 +49,8 @@ import { t, intlLocale } from '../i18n';
 import { tr } from '../i18n/rich';
 import { legTitle } from '../lib/legs';
 import { bestFace, type JumpPhoto, type JumpStop } from './StopJump';
+import NameInput from './NameInput';
+import { NAME_LIMITS } from '../lib/nameLimits';
 
 // Names used for the standalone outbound/return legs (any travel mode).
 const LEG_NAMES = new Set(['Heenreis', 'Terugreis', 'Heenvlucht', 'Terugvlucht']);
@@ -1003,13 +1005,14 @@ export function TripPlanner({
       <form className="card stop-add" onSubmit={addStop}>
         <div className="field stop-search">
           <label htmlFor="st-name">{t('planner.add.label')}</label>
-          <input
+          <NameInput
             id="st-name"
+            limit={NAME_LIMITS.stop}
             required
             autoComplete="off"
             placeholder={t('planner.add.placeholder')}
             value={newName}
-            onChange={(e) => onNameInput(e.target.value)}
+            onValue={onNameInput}
           />
           {suggestions.length > 0 && (
             <ul className="stop-suggestions card">

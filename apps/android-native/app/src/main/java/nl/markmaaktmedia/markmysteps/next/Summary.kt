@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +57,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ripple
@@ -688,7 +690,9 @@ private fun Head(data: PosterData, u: Dp, ink: Ink, center: Boolean = false, onP
         }
         Text(
             data.trip.title, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = if (center) TextAlign.Center else TextAlign.Start,
-            style = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight(600), fontSize = (u * 0.095f).sp(), lineHeight = (u * 0.1f).sp(), letterSpacing = (-0.01).em, color = text),
+            // A long name gets a size smaller before it gets dots.
+            autoSize = TextAutoSize.StepBased((u * 0.066f).sp(), (u * 0.095f).sp(), (u * 0.004f).sp()),
+            style = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight(600), lineHeight = 1.05.em, letterSpacing = (-0.01).em, color = text),
             modifier = Modifier.padding(top = u * 0.05f),
         )
         val line = data.sub ?: subtitle(data.trip)
@@ -725,7 +729,7 @@ private fun RoutePoster(data: PosterData, format: Format, u: Dp, ink: Ink) {
             // The route fills the part of the panel beside the card of stops.
             TripMap(data.trip, data.dark, Modifier.fillMaxSize(), fill = 0.8f, frameW = if (card) 0.6f else 1f, shiftX = if (card) 0.2f else 0f, borders = true)
             if (card) Column(
-                Modifier.padding(u * 0.03f).clip(RoundedCornerShape(u * 0.035f)).background(ink.bg.copy(alpha = 0.88f)).padding(horizontal = u * 0.035f, vertical = u * 0.025f),
+                Modifier.padding(u * 0.03f).widthIn(max = u * 0.42f).clip(RoundedCornerShape(u * 0.035f)).background(ink.bg.copy(alpha = 0.88f)).padding(horizontal = u * 0.035f, vertical = u * 0.025f),
                 verticalArrangement = Arrangement.spacedBy(u * 0.012f),
             ) {
                 data.trip.stops.take(6).forEachIndexed { i, s ->

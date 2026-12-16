@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,6 +77,7 @@ import kotlinx.coroutines.launch
  * are masked with an eye to show them, and are wiped after sending and when the page closes.
  */
 
+/** Up to 30, as the server: a username from before the limit of 20 may stay as it is. */
 private val Username = Regex("^[a-z0-9._-]{3,30}$")
 
 @Composable
@@ -211,8 +213,8 @@ private fun PhotoPanel(account: SettingsRemote.Account?) {
                 ))
             }
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                Text(me?.name ?: "Mark", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))
-                Text(if (Data.live) "@${me?.username ?: ""}" else stringResource(R.string.account_examples_signed_out), style = ValueStyle.copy(color = cs.onSurfaceVariant))
+                Text(me?.name ?: "Mark", maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, lineHeight = 24.sp, color = cs.onSurface))
+                Text(if (Data.live) "@${me?.username ?: ""}" else stringResource(R.string.account_examples_signed_out), maxLines = 1, overflow = TextOverflow.Ellipsis, style = ValueStyle.copy(color = cs.onSurfaceVariant))
             }
         }
         Hint(stringResource(R.string.account_photo_hint))
@@ -332,10 +334,10 @@ private fun NamePanel(account: SettingsRemote.Account?, onSaved: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     Header(stringResource(R.string.account_name_title))
     Panel {
-        FormField(stringResource(R.string.account_name), name, { name = it; note = null }, capitalize = true, autofill = androidx.compose.ui.autofill.ContentType.PersonFullName)
+        FormField(stringResource(R.string.account_name), name, { name = it; note = null }, capitalize = true, autofill = androidx.compose.ui.autofill.ContentType.PersonFullName, limit = NameLimit.Person)
         FormField(
-            stringResource(R.string.account_username), username, { username = it.lowercase().filter { c -> !c.isWhitespace() }.take(30); note = null },
-            prefix = "@", type = KeyboardType.Ascii,
+            stringResource(R.string.account_username), username, { username = it.lowercase().filter { c -> !c.isWhitespace() }; note = null },
+            prefix = "@", type = KeyboardType.Ascii, limit = NameLimit.Username,
             support = when (check) {
                 "invalid" -> stringResource(R.string.account_username_invalid)
                 "checking" -> stringResource(R.string.account_username_checking)

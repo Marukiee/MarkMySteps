@@ -14,6 +14,7 @@ import { confirmModal } from './confirm';
 import { Icon } from './Icon';
 import { SummaryStudio } from './SummaryStudio';
 import { t } from '../i18n';
+import { inSentence } from '../lib/nameLimits';
 import './summary.css';
 
 /**
@@ -58,7 +59,7 @@ export function SummaryPanel({
   async function remove(summary: TripSummaryInfo) {
     const ok = await confirmModal({
       title: t('summary.delete.title'),
-      body: t('summary.delete.body', { title: summary.title }),
+      body: t('summary.delete.body', { title: inSentence(summary.title) }),
       confirmLabel: t('common.delete'),
       danger: true,
     });

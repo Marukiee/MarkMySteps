@@ -4,6 +4,7 @@ import { useExit } from '../lib/useExit';
 import { AuthImage } from './AuthImage';
 import { Icon } from './Icon';
 import { intlLocale, t } from '../i18n';
+import { inSentence } from '../lib/nameLimits';
 import './bookprogress.css';
 
 /**
@@ -53,7 +54,7 @@ export function BookProgress() {
         <p className="muted">
           {failed
             ? (job.note ?? t('book.done.failedBody'))
-            : `${job.title} · ${t('book.pages', { count: job.total })}${job.file ? ` · ${megabytes(job.file.size)}` : ''}`}
+            : `${inSentence(job.title)} · ${t('book.pages', { count: job.total })}${job.file ? ` · ${megabytes(job.file.size)}` : ''}`}
         </p>
 
         {!failed && (

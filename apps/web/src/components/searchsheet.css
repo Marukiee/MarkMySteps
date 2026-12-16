@@ -358,9 +358,6 @@
   font-size: 0.9rem;
   font-weight: 650;
   color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .search-row-text small {

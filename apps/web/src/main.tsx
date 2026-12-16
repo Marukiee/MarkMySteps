@@ -30,6 +30,7 @@ import { enforceThumbBudget } from './lib/offlineCache';
 import { initPendingWrites } from './lib/pendingWrites';
 import { captureCurrentLocation, resumeIfTracking } from './tracking/tracker';
 import './styles/global.css';
+import './styles/names.css';
 
 // Theme before first paint (index.html already set it; this tells the listeners); keep following the OS when
 // set to "system".

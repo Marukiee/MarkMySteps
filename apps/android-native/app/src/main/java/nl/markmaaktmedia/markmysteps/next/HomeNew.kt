@@ -287,7 +287,7 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                 title = { Text(stringResource(R.string.follow_clip_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (title.isNotBlank()) Text(title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp))
+                        if (title.isNotBlank()) Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp))
                         Text(stringResource(R.string.follow_clip_body), style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 21.sp))
                     }
                 },
@@ -1042,7 +1042,7 @@ private fun MenuDots(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
                 Text(stringResource(R.string.home_rename), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
                 Spacer(Modifier.height(16.dp))
                 // With its label, so the panel is exactly as tall as Reis volgen and sits in the same place.
-                FormField(stringResource(R.string.tripsettings_delete_name), title, { title = it.take(120) }, done = { save() }, capitalize = true, autoCorrect = false)
+                FormField(stringResource(R.string.tripsettings_delete_name), title, { title = it }, done = { save() }, capitalize = true, autoCorrect = false, limit = NameLimit.Trip)
                 Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TonalButton(stringResource(R.string.forms_cancel), { if (!busy) sheet.close() }, Modifier.weight(1f))
                     MainButton(stringResource(R.string.home_save), { save() }, Modifier.weight(1f), busy = busy, enabled = ready)
@@ -1077,7 +1077,7 @@ private fun MenuDots(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
         androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
             onDismissRequest = { if (!busy) leaving = false },
             title = { Text(stringResource(R.string.home_leave_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
-            text = { Text(stringResource(R.string.home_leave_body, trip.title), style = TextStyle(fontFamily = Inter, fontSize = 15.sp)) },
+            text = { Text(stringResource(R.string.home_leave_body, inSentence(trip.title)), style = TextStyle(fontFamily = Inter, fontSize = 15.sp)) },
             confirmButton = {
                 DialogButtons(stringResource(R.string.home_leave_confirm), danger = true, enabled = !busy, onConfirm = {
                     busy = true

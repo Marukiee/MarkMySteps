@@ -1366,8 +1366,11 @@ private fun SearchField(
     query: String, onQuery: (String) -> Unit, hint: String, modifier: Modifier = Modifier,
     /** How it keeps clear of the keyboard: with room for the first places under it, or [underTopBar]. */
     place: Modifier = Modifier.clearOfKeyboard(room = 150.dp),
+    /** Where what you type can become the name of the stop itself: how long that may be. */
+    limit: Int? = null,
 ) {
     val cs = MaterialTheme.colorScheme
+    var typing by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().then(place).height(52.dp).clip(CircleShape).background(cs.surfaceContainerHighest).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1375,13 +1378,12 @@ private fun SearchField(
         LineIcon(Glyphs.search, cs.onSurfaceVariant, size = 20.dp)
         Box(Modifier.weight(1f).padding(start = 12.dp)) {
             if (query.isEmpty()) Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = cs.onSurfaceVariant))
-            BasicTextField(
-                query, onQuery, singleLine = true,
-                textStyle = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = cs.onSurface),
-                cursorBrush = SolidColor(cs.primary),
-                modifier = Modifier.fillMaxWidth().then(modifier),
-            )
+            val style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = cs.onSurface)
+            val line = Modifier.fillMaxWidth().onFocusChanged { typing = it.isFocused }.then(modifier)
+            if (limit != null) NameLine(query, onQuery, limit, style, line)
+            else BasicTextField(query, onQuery, singleLine = true, textStyle = style, cursorBrush = SolidColor(cs.primary), modifier = line)
         }
+        if (limit != null) NameCounter(query, limit, typing)
     }
 }
 
@@ -1435,7 +1437,7 @@ private fun AddStop(trip: Trip, taken: Set<String>, onPickOnMap: (((Remote.Place
         Text(stringResource(R.string.planner_new_stop), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp, color = cs.onSurface), modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
         SearchField(
             query, { query = it }, if (trip.remoteId != null) stringResource(R.string.planner_search_hanoi) else stringResource(R.string.planner_search_mestia),
-            place = Modifier.underTopBar { cardY.takeIf { !it.isNaN() } },
+            place = Modifier.underTopBar { cardY.takeIf { !it.isNaN() } }, limit = NameLimit.Stop.takeIf { trip.remoteId == null },
         )
         PlaceList(matches, trip) { add(it) }
         // Or tap its place on a map, as the web's planner lets you tap its map.
@@ -1502,8 +1504,8 @@ private fun FlightSheet(target: FlightTarget, color: Color, dark: Boolean, onDis
     AppSheet(onDismiss = onDismiss) {
         val sheet = this
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
-            Text(target.title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
-            target.subtitle?.let { Text(it, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 2.dp)) }
+            Text(target.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
+            target.subtitle?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 2.dp)) }
             Label(stringResource(R.string.planner_flight_number))
             NumberField(form)
             Label(stringResource(R.string.planner_from_label))

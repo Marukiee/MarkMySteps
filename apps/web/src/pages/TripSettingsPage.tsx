@@ -43,6 +43,8 @@ import { tr } from '../i18n/rich';
 import { isNative, onTrackerChange, startTracking } from '../tracking/tracker';
 import './tripsettings.css';
 import { endOfLastDay, startOfFirstDay } from '../lib/tripDays';
+import NameInput from '../components/NameInput';
+import { inSentence, NAME_LIMITS } from '../lib/nameLimits';
 
 // Curated, legible swatches for the trip colour picker.
 const TRIP_COLORS = [
@@ -240,7 +242,7 @@ export function TripSettingsPage() {
     if (!tripId) return;
     const ok = await confirmModal({
       title: t('trips.delete.title'),
-      body: t('trips.delete.body', { title: trip?.title ?? '' }),
+      body: t('trips.delete.body', { title: inSentence(trip?.title ?? '') }),
       confirmLabel: t('common.delete'),
       danger: true,
       typeToConfirm: trip?.title,
@@ -443,12 +445,13 @@ export function TripSettingsPage() {
         <form onSubmit={save} className="ts-form">
           <div className="field">
             <label htmlFor="ts-title">{t('tripSettings.name')}</label>
-            <input
+            <NameInput
               id="ts-title"
+              limit={NAME_LIMITS.trip}
               required
               value={title}
               disabled={!isOwner}
-              onChange={(e) => setTitle(e.target.value)}
+              onValue={setTitle}
             />
           </div>
           <DateRangeField

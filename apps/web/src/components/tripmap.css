@@ -300,7 +300,7 @@
 
 .stop-popup-body {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.7rem;
   padding: 0.5rem 0.55rem 0.5rem 0.8rem;

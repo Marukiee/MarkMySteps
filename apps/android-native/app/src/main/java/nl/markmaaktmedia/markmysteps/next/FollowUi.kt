@@ -146,7 +146,7 @@ fun GuestNameHost() {
         Column(Modifier.padding(horizontal = 20.dp)) {
             Text(stringResource(R.string.follow_name_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
             Spacer(Modifier.height(16.dp))
-            FormField(stringResource(R.string.follow_name_field), name, { name = it.take(60) }, capitalize = true, done = ok)
+            FormField(stringResource(R.string.follow_name_field), name, { name = it }, capitalize = true, done = ok, limit = NameLimit.Guest)
             Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TonalButton(stringResource(R.string.forms_cancel), { sheet.close() }, Modifier.weight(1f))
                 MainButton(stringResource(R.string.follow_name_ok), ok, Modifier.weight(1f), enabled = name.isNotBlank())
@@ -306,7 +306,7 @@ fun FollowFlowPage(link: FollowLink, onBack: () -> Unit, onOpenTrip: (Trip) -> U
                     }
                     "password" -> {
                         Text(stringResource(R.string.follow_pw_title), textAlign = TextAlign.Center, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface), modifier = Modifier.padding(top = 20.dp))
-                        info?.title?.takeIf { it.isNotBlank() }?.let { Text(it, textAlign = TextAlign.Center, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 22.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 10.dp).widthIn(max = 340.dp)) }
+                        info?.title?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 22.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 10.dp).widthIn(max = 340.dp)) }
                         val go = { if (!busy && password.isNotEmpty()) follow(true, password) }
                         Column(Modifier.padding(top = 22.dp).fillMaxWidth()) {
                             FormField(stringResource(R.string.follow_pw_field), password, { password = it; failure = null }, secret = true, done = go, support = failure, supportError = true)

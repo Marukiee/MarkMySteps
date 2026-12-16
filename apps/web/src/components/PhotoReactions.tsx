@@ -189,7 +189,7 @@ function ReactionNames({ names, total }: { names: { name: string; guest?: boolea
           {names.map((n, i) => (
             <span key={`${n.name}-${i}`} className="reaction-names-row">
               <Icon name="heart" size={12} />
-              {n.name}
+              <span>{n.name}</span>
               {/* A name a visitor gave, through the browser, not an account's (Mark). */}
               {n.guest && (
                 <span className="reaction-names-guest" title={t('social.reactions.guest')} aria-label={t('social.reactions.guest')}>

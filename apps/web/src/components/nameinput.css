@@ -1,0 +1,60 @@
+/* A field for a name with its counter, "34/40", over the end of it (NameInput.tsx). */
+.name-input {
+  position: relative;
+  display: grid;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.name-input > input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Room for the counter, so the text never runs under it. */
+.name-input[data-near='true']:focus-within > input {
+  padding-right: 4rem;
+}
+
+.name-count {
+  position: absolute;
+  right: 0.9rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease);
+}
+
+.name-input[data-near='true']:focus-within > .name-count {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name-count {
+    transition: none;
+  }
+}
+
+/* In a frame that has its own padding the counter stands at the very end of it. */
+.summary-input .name-count {
+  right: 0;
+}
+
+.summary-input .name-input[data-near='true']:focus-within > input {
+  padding-right: 3.2rem;
+}
+
+/* A name in the middle of its field keeps to the middle. */
+.onb-name .name-input[data-near='true']:focus-within > input {
+  padding-left: 4rem;
+}
+
+/* On the dark of the photo viewer. */
+.photo-comments:not(.inline) .name-count {
+  color: rgb(255 255 255 / 0.72);
+}

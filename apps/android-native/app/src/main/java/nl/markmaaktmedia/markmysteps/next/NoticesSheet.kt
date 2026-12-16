@@ -67,8 +67,8 @@ private fun ago(at: Instant): String {
 }
 
 private fun describe(n: Remote.Notice): String {
-    val who = n.actor ?: Lang.text(R.string.notices_someone)
-    val trip = n.trip ?: Lang.text(R.string.notices_a_trip)
+    val who = n.actor?.let(::inSentence) ?: Lang.text(R.string.notices_someone)
+    val trip = n.trip?.let(::inSentence) ?: Lang.text(R.string.notices_a_trip)
     return when (n.kind) {
         "TRIP_ADDED" -> Lang.text(R.string.notices_trip_added, who, trip)
         "ACCESS_REQUESTED" -> Lang.text(R.string.notices_access_requested, who, trip)
@@ -77,7 +77,7 @@ private fun describe(n: Remote.Notice): String {
         "SECURITY_LOGIN_ATTEMPTS" -> n.detail ?: Lang.text(R.string.notices_login_attempts)
         "ACCOUNT_REQUESTED" -> Lang.text(R.string.notices_account_requested, who)
         else -> "$who · $trip"
-    }
+    }.replace("\u2026.", "\u2026") // a name that was cut at the end of the sentence
 }
 
 /**
@@ -205,7 +205,7 @@ private fun NoticeRow(
             }
             if (answered != null) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 LineIcon(if (answered) Glyphs.check else listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onSurfaceVariant, size = 14.dp, stroke = 2.4f)
-                Text(if (answered) stringResource(R.string.notices_approved, n.actor ?: stringResource(R.string.notices_that_person)) else stringResource(R.string.notices_declined), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 6.dp))
+                Text(if (answered) stringResource(R.string.notices_approved, n.actor?.let(::inSentence) ?: stringResource(R.string.notices_that_person)) else stringResource(R.string.notices_declined), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 6.dp))
             }
             val link: Pair<String, () -> Unit>? = when {
                 n.kind == "ACCOUNT_REQUESTED" -> stringResource(R.string.notices_open_requests) to onOpenRequests

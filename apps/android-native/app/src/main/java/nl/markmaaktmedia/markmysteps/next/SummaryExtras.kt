@@ -261,7 +261,7 @@ fun SummaryOptionsSheet(trip: Trip, options: SummaryOptions, onChange: (SummaryO
             Panel {
                 Choices(listOf(SubtitleKind.Auto to stringResource(R.string.summary_subtitle_auto), SubtitleKind.Countries to stringResource(R.string.summary_subtitle_countries), SubtitleKind.Stops to stringResource(R.string.summary_subtitle_stops)), options.subtitle.takeIf { options.customSubtitle.isBlank() }, { onChange(options.copy(subtitle = it, customSubtitle = "")) })
                 Choices(listOf(SubtitleKind.Place to stringResource(R.string.summary_subtitle_place), SubtitleKind.None to stringResource(R.string.summary_subtitle_none)), options.subtitle.takeIf { options.customSubtitle.isBlank() }, { onChange(options.copy(subtitle = it, customSubtitle = "")) })
-                FormField(stringResource(R.string.summary_subtitle_custom), options.customSubtitle, { onChange(options.copy(customSubtitle = it.take(80))) })
+                FormField(stringResource(R.string.summary_subtitle_custom), options.customSubtitle, { onChange(options.copy(customSubtitle = it)) }, limit = NameLimit.Subtitle)
                 Hint(stringResource(R.string.summary_subtitle_hint))
             }
             Spacer(Modifier.height(12.dp))
@@ -361,7 +361,7 @@ fun SummaryVersionsSheet(trip: Trip, onDismiss: () -> Unit) {
                                 Text(v.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TitleStyle.copy(color = cs.onSurface))
                                 Text(
                                     stringResource(R.string.summary_version_by, pluralStringResource(R.plurals.summary_pages, v.pages.size, v.pages.size), shortDate(v.at.take(10)), v.by),
-                                    maxLines = 2, style = ValueStyle.copy(color = cs.onSurfaceVariant),
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis, style = ValueStyle.copy(color = cs.onSurfaceVariant),
                                 )
                             }
                             var menu by remember { mutableStateOf(false) }
@@ -408,7 +408,7 @@ fun SummaryVersionsSheet(trip: Trip, onDismiss: () -> Unit) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text(stringResource(R.string.summary_rename), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurface))
                 Spacer(Modifier.height(16.dp))
-                FormField(stringResource(R.string.summary_name), name, { name = it }, done = save)
+                FormField(stringResource(R.string.summary_name), name, { name = it }, done = save, limit = NameLimit.Summary)
                 Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TonalButton(stringResource(R.string.forms_cancel), { sheet.close() }, Modifier.weight(1f))
                     MainButton(stringResource(R.string.home_save), save, Modifier.weight(1f), enabled = name.isNotBlank())
@@ -417,7 +417,7 @@ fun SummaryVersionsSheet(trip: Trip, onDismiss: () -> Unit) {
         }
     }
     deleting?.let { v ->
-        Confirm(stringResource(R.string.summary_delete_title), stringResource(R.string.summary_delete_body, v.title), stringResource(R.string.summary_delete),
+        Confirm(stringResource(R.string.summary_delete_title), stringResource(R.string.summary_delete_body, inSentence(v.title)), stringResource(R.string.summary_delete),
             onConfirm = { scope.launch { runCatching { SummaryRemote.delete(trip, v.id) }; stamp++ } }, onDismiss = { deleting = null })
     }
 }

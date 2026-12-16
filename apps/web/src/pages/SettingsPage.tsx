@@ -91,6 +91,8 @@ import {
 } from '../tracking/tracker';
 import { markStoppedByUser } from '../lib/trackStop';
 import './settings.css';
+import NameInput from '../components/NameInput';
+import { inSentence, NAME_LIMITS } from '../lib/nameLimits';
 
 type SectionId =
   | 'profile'
@@ -543,7 +545,7 @@ function BackupSection() {
     setResult(null);
     try {
       const backup = await createBackup((done, total, label) =>
-        setProgress({ done, total, label }),
+        setProgress({ done, total, label: inSentence(label) }),
       );
       const where = await saveBackup(backup);
       setResult(t('settings.backup.saved', { where, size: formatBytes(backupSize(backup)) }));
@@ -583,7 +585,7 @@ function BackupSection() {
     setBusy(true);
     try {
       const restored = await restoreBackup(backup, { settings: true }, (done, total, label) =>
-        setProgress({ done, total, label }),
+        setProgress({ done, total, label: inSentence(label) }),
       );
       const parts = [t('settings.backup.restored.trips', { count: restored.tripsAdded })];
       if (restored.tripsSkipped > 0) {
@@ -1069,7 +1071,7 @@ function TrackingSection() {
           <Collapsible summary={t('settings.tracking.details')} className="tracking-advanced">
             <div className="tracking-advanced-body">
               <span className="settings-ok">
-                ● {t('settings.tracking.active', { title: activeTrip?.title ?? t('settings.tripFallback') })}
+                ● {t('settings.tracking.active', { title: activeTrip ? inSentence(activeTrip.title) : t('settings.tripFallback') })}
               </span>
               {tracker.lastFix ? (
                 <LastFix
@@ -1202,7 +1204,7 @@ function TripPicker({
               }}
             >
               <span className="trip-picker-name">
-                {trip.title}
+                <span>{trip.title}</span>
                 <small>{formatDate(trip.startDate)}</small>
               </span>
               {trip.startDate.slice(0, 10) <= today && (
@@ -2285,12 +2287,13 @@ function ProfileSection() {
         <form onSubmit={saveName} className="settings-form">
           <div className="field">
             <label htmlFor="pr-name">{t('settings.profile.name.name')}</label>
-            <input
+            <NameInput
               id="pr-name"
+              limit={NAME_LIMITS.person}
               required
               value={displayName}
-              onChange={(e) => {
-                setDisplayName(e.target.value);
+              onValue={(name) => {
+                setDisplayName(name);
                 setNameMessage(null);
               }}
             />
@@ -2300,10 +2303,11 @@ function ProfileSection() {
               <label htmlFor="pr-user">{t('settings.profile.name.username')}</label>
               <div className="username-input">
                 <span aria-hidden="true">@</span>
-                <input
+                {/* The pattern still takes 30: a username from before may stay as it is. */}
+                <NameInput
                   id="pr-user"
+                  limit={NAME_LIMITS.username}
                   required
-                  maxLength={30}
                   pattern="[a-z0-9._\-]{3,30}"
                   autoCapitalize="none"
                   autoCorrect="off"
@@ -2314,8 +2318,8 @@ function ProfileSection() {
                   value={username}
                   // Stored in small letters anyway: typed that way, what is
                   // seen is what friends will search for.
-                  onChange={(e) => {
-                    setUsername(e.target.value.toLowerCase().replace(/\s/g, ''));
+                  onValue={(name) => {
+                    setUsername(name.toLowerCase().replace(/\s/g, ''));
                     setNameMessage(null);
                   }}
                 />
@@ -2701,7 +2705,7 @@ function PendingRequests({
           <li key={row.id} className="admin-request">
             <div className="admin-user-info">
               <strong>
-                {row.displayName} <small className="muted handle-text">@{row.username}</small>
+                {inSentence(row.displayName)} <small className="muted handle-text">@{row.username}</small>
               </strong>
               <span className="muted">
                 {row.email} · {t('settings.accounts.pending.signedUp', { date: formatDate(row.createdAt) })}
@@ -2791,7 +2795,7 @@ function AccountsSection() {
     setMessage(null);
     if (!approve) {
       const ok = await confirmModal({
-        title: t('settings.accounts.rejectConfirm.title', { name: row.displayName }),
+        title: t('settings.accounts.rejectConfirm.title', { name: inSentence(row.displayName) }),
         body: t('settings.accounts.rejectConfirm.body'),
         confirmLabel: t('settings.accounts.pending.reject'),
         danger: true,
@@ -2802,8 +2806,8 @@ function AccountsSection() {
       await api(`/admin/users/${row.id}/${approve ? 'approve' : 'reject'}`, { method: 'POST' });
       setMessage(
         approve
-          ? t('settings.accounts.approved', { name: row.displayName })
-          : t('settings.accounts.rejected', { name: row.displayName }),
+          ? t('settings.accounts.approved', { name: inSentence(row.displayName) })
+          : t('settings.accounts.rejected', { name: inSentence(row.displayName) }),
       );
       load();
     } catch (err) {
@@ -2873,7 +2877,7 @@ function AccountsSection() {
     if (makeAdmin) {
       const hasApp = users.find((u) => u.id === me?.id)?.twoFactor === true;
       const typed = await promptModal({
-        title: t('settings.accounts.adminConfirm.title', { name: row.displayName }),
+        title: t('settings.accounts.adminConfirm.title', { name: inSentence(row.displayName) }),
         body: t(hasApp ? 'settings.accounts.adminConfirm.bodyCode' : 'settings.accounts.adminConfirm.bodyPassword'),
         // The code as six boxes with the switch to a recovery code under it, so the label names only the code.
         label: t(hasApp ? 'settings.twoFactor.appCode' : 'settings.accounts.adminConfirm.password'),
@@ -2925,16 +2929,17 @@ function AccountsSection() {
           <div className="admin-create-grid">
             <div className="field">
               <label htmlFor="ac-name">{t('settings.profile.name.name')}</label>
-              <input id="ac-name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+              <NameInput id="ac-name" limit={NAME_LIMITS.person} required value={displayName} onValue={setDisplayName} />
             </div>
             <div className="field">
               <label htmlFor="ac-user">{t('settings.profile.name.username')}</label>
-              <input
+              <NameInput
                 id="ac-user"
+                limit={NAME_LIMITS.username}
                 required
-                pattern="[a-zA-Z0-9._\-]{3,30}"
+                pattern="[a-zA-Z0-9._\-]{3,20}"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onValue={setUsername}
               />
             </div>
             <div className="field">
@@ -3009,7 +3014,7 @@ function AccountsSection() {
             <li key={row.id}>
               <div className="admin-user-info">
                 <strong>
-                  {row.displayName} <small className="muted handle-text">@{row.username}</small>
+                  {inSentence(row.displayName)} <small className="muted handle-text">@{row.username}</small>
                 </strong>
                 <span className="muted">
                   {row.email} · {t('common.trips', { count: row.tripCount })}

@@ -1,0 +1,95 @@
+/*
+ * Names people typed: of a trip, a person, a place. A new one is short (lib/nameLimits.ts), but one from before, an
+ * import or a backup can be 120 characters, with or without spaces. Such a name never takes more than two lines and
+ * never pushes a button or a number out of its place (docs/DESIGN.md).
+ */
+
+/* Two lines, then dots. */
+.trip-access h1,
+.share-gate h1,
+.friend-card-body strong,
+.stats-hero-name strong,
+.recent-name strong,
+.search-row-text strong,
+.summary-card-meta strong,
+.stats-list-what > strong,
+.traveller-head h1,
+.avatar-meta strong,
+.stop-info strong,
+.daytrip-info strong,
+.stop-popup-name,
+.stats-list-top strong,
+.member-add-name > span,
+.members-name > span,
+.trip-picker-name > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The planner leaves a place little room beside its nights: there a long word breaks as you would write it, "Kopen-hagen". */
+.stop-info strong,
+.daytrip-info strong {
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 9 3 3;
+}
+
+.stop-info strong {
+  margin-right: -10px;
+}
+
+/* One line, then dots: where a second line would move what stands beside it. */
+.app-menu-head strong,
+.app-menu-head span,
+.avatar-handle,
+.traveller-handle,
+.member-add-name small,
+.member-add-chip-name,
+.photo-comments-name,
+.reaction-names-sum,
+.reaction-names-row > span:first-of-type,
+.timeline-place,
+.ongoing-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Its box is trimmed to the small letters so it centres (global.css); room around that, or the d and the g are cut. */
+.ongoing-label {
+  padding-block: 0.4em;
+  margin-block: -0.4em;
+}
+
+/* In a sentence, and where two lines are set beside the rest of the style: a long word without spaces may break. */
+.trip-card-overlay h2,
+.tcc-body h3,
+.td-cover-text h1,
+.ts-hero-text h2,
+.book-cover-title,
+.ta-owner strong,
+.ta-note,
+.ta-status,
+.app-invite p,
+.confirm-card h3,
+.confirm-card p,
+.confirm-card label,
+.notif-text,
+.notif-quote,
+.track-prompt > div:first-child,
+.settings-ok,
+.recent-trips h3,
+.admin-user-info,
+.day-comment-preview,
+.timeline-empty,
+.search-reading,
+.book-done p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

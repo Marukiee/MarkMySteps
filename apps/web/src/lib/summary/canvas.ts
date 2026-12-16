@@ -6,6 +6,7 @@ import * as topojson from 'topojson-client';
 import countries50m from 'world-atlas/countries-50m.json';
 import { fetchBlobUrl } from '../../api/client';
 import { haversineKm } from '../arc';
+import { characters } from '../nameLimits';
 import type { RouteShape } from './types';
 
 /**
@@ -184,9 +185,11 @@ export function layoutText(
     if ((lines.length <= maxLines && !overflows) || size <= min) break;
     size -= 2;
   }
+  // A word that is still too wide at the smallest size goes on over the next line.
+  lines = lines.flatMap((line) => breakWord(ctx, line, maxWidth));
   if (lines.length > maxLines) {
     lines = lines.slice(0, maxLines);
-    lines[maxLines - 1] = `${lines[maxLines - 1]!.replace(/\s+\S*$/, '')}…`;
+    lines[maxLines - 1] = cutTo(ctx, `${lines[maxLines - 1]!.replace(/\s+\S*$/, '')}…`, maxWidth);
   }
   const lineHeight = size * (opts.lineHeight ?? 1.12);
   return { lines, size, lineHeight, height: lines.length * lineHeight, opts };
@@ -216,6 +219,27 @@ export function drawWrapped(
   opts: TextOpts,
 ): number {
   return drawLayout(ctx, layoutText(ctx, text, maxWidth, opts), x, y);
+}
+
+/** One line of at most this width, in the font that is set: a longer one ends in dots. */
+export function cutTo(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const kept = characters(text.replace(/…$/, ''));
+  while (kept.length > 1 && ctx.measureText(`${kept.join('').trimEnd()}…`).width > maxWidth) kept.pop();
+  return `${kept.join('').trimEnd()}…`;
+}
+
+function breakWord(ctx: CanvasRenderingContext2D, line: string, maxWidth: number): string[] {
+  if (ctx.measureText(line).width <= maxWidth) return [line];
+  const out: string[] = [];
+  let part = '';
+  for (const c of characters(line)) {
+    if (part && ctx.measureText(part + c).width > maxWidth) {
+      out.push(part);
+      part = c;
+    } else part += c;
+  }
+  return part ? [...out, part] : out;
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {

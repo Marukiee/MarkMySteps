@@ -352,7 +352,7 @@ class NotifyJob : JobService() {
         nm.createNotificationChannel(NotificationChannel("notices", Lang.text(R.string.onb_notifs_title), NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         fresh.take(5).forEach { n ->
-            val who = n.actor ?: Lang.text(R.string.tracking_someone); val trip = n.trip ?: Lang.text(R.string.tracking_a_trip)
+            val who = n.actor?.let(::inSentence) ?: Lang.text(R.string.tracking_someone); val trip = n.trip?.let(::inSentence) ?: Lang.text(R.string.tracking_a_trip)
             val text = when (n.kind) {
                 "TRIP_ADDED" -> Lang.text(R.string.tracking_trip_added, who, trip)
                 "ACCESS_REQUESTED" -> Lang.text(R.string.tracking_access_requested, who, trip)

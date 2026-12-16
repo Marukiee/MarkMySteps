@@ -10,6 +10,7 @@ import {
 } from './arc';
 import { buildPdf, type PdfPage } from './pdf';
 import {
+  cutTo,
   DARK,
   LIGHT,
   drawCover,
@@ -341,7 +342,7 @@ async function drawCoverPage(
     size: Math.round(page.w * 0.09),
     weight: 700,
     family: FONT_DISPLAY,
-    lines: 3,
+    lines: 2,
     color: ink,
   });
   const bottom = drawLayout(
@@ -406,11 +407,14 @@ async function drawRoutePage(
     ctx.fillStyle = palette.inkFaint;
     ctx.fillText(String(index + 1).padStart(2, '0'), page.margin, y);
     ctx.fillStyle = palette.ink;
-    ctx.fillText(stop.name, page.margin + line * 1.5, y);
-    if (stop.nights > 0) {
+    const nights = stop.nights > 0 ? t('common.nights', { count: stop.nights }) : '';
+    const nightsWidth = nights ? ctx.measureText(nights).width : 0;
+    const nameX = page.margin + line * 1.5;
+    // A long name stops before the nights on the right.
+    ctx.fillText(cutTo(ctx, stop.name, page.w - page.margin - nameX - (nights ? nightsWidth + line : 0)), nameX, y);
+    if (nights) {
       ctx.fillStyle = palette.inkSoft;
-      const nights = t('common.nights', { count: stop.nights });
-      ctx.fillText(nights, page.w - page.margin - ctx.measureText(nights).width, y);
+      ctx.fillText(nights, page.w - page.margin - nightsWidth, y);
     }
     y += line;
   }
@@ -526,7 +530,7 @@ async function drawDayPage(
       setFont(ctx, Math.round(page.w * 0.023), 600, FONT_BODY);
       ctx.fillStyle = palette.inkSoft;
       ctx.textBaseline = 'top';
-      ctx.fillText(day.title, page.margin, y + Math.round(page.w * 0.012));
+      ctx.fillText(cutTo(ctx, day.title, page.w - page.margin * 2), page.margin, y + Math.round(page.w * 0.012));
       y += Math.round(page.w * 0.05);
     } else {
       y += Math.round(page.w * 0.022);
@@ -863,12 +867,12 @@ function drawJourneyTitle(
   }
 
   setFont(ctx, size, 700, FONT_DISPLAY);
-  ctx.fillText(from, page.margin, top);
+  ctx.fillText(cutTo(ctx, from, width), page.margin, top);
   const second = top + lineHeight;
   drawArrow(ctx, page.margin, second + lineHeight * 0.42, arrowWidth(), size * 0.1, accent);
   setFont(ctx, size, 700, FONT_DISPLAY);
   ctx.fillStyle = palette.ink;
-  ctx.fillText(to, page.margin + arrowWidth() + gap(), second);
+  ctx.fillText(cutTo(ctx, to, width - arrowWidth() - gap()), page.margin + arrowWidth() + gap(), second);
   return second + lineHeight;
 }
 

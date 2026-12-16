@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -81,11 +82,13 @@ private fun NewTripSheetBody(onDismiss: () -> Unit, onCreated: (String) -> Unit)
                 Text(stringResource(R.string.newtrip_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
                 Text(stringResource(R.string.newtrip_name), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
                 Row(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHighest).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    var typing by remember { mutableStateOf(false) }
                     Box(Modifier.weight(1f)) {
                         if (title.isEmpty()) Text(stringResource(R.string.newtrip_name_hint), style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = cs.onSurfaceVariant.copy(alpha = 0.7f)))
-                        BasicTextField(title, { title = it.take(120) }, singleLine = true, textStyle = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = cs.onSurface), cursorBrush = SolidColor(cs.primary), modifier = Modifier.fillMaxWidth().clearOfKeyboard(room = 40.dp),
+                        NameLine(title, { title = it }, NameLimit.Trip, TextStyle(fontFamily = Inter, fontSize = 16.sp, color = cs.onSurface), Modifier.fillMaxWidth().onFocusChanged { typing = it.isFocused }.clearOfKeyboard(room = 40.dp),
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, autoCorrectEnabled = false))
                     }
+                    NameCounter(title, NameLimit.Trip, typing)
                 }
                 // The label on the line of "Naam", the chosen days under it in a soft cross-fade.
                 Text(stringResource(R.string.newtrip_when), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))

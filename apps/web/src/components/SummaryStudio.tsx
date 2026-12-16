@@ -36,6 +36,8 @@ import { Icon } from './Icon';
 import { t } from '../i18n';
 import './summary.css';
 import { photoDay } from '../lib/photoDay';
+import NameInput from './NameInput';
+import { NAME_LIMITS } from '../lib/nameLimits';
 
 /**
  * Where a summary is made.
@@ -590,9 +592,10 @@ export function SummaryStudio({
           </div>
           <div className="summary-input">
             <Icon name="pencil" size={15} />
-            <input
+            <NameInput
+              limit={NAME_LIMITS.subtitle}
               value={subtitleText}
-              onChange={(e) => setSubtitleText(e.target.value)}
+              onValue={setSubtitleText}
               placeholder={t('summary.subtitle.placeholder')}
             />
             {subtitleText && (
@@ -639,12 +642,13 @@ export function SummaryStudio({
         <section className="summary-field">
           <label htmlFor="summary-title">{t('summary.name.label')}</label>
           <div className="summary-input">
-            <input
+            <NameInput
               id="summary-title"
+              limit={NAME_LIMITS.summary}
               value={titleTouched ? title : effectiveTitle}
-              onChange={(e) => {
+              onValue={(name) => {
                 setTitleTouched(true);
-                setTitle(e.target.value);
+                setTitle(name);
               }}
               placeholder={`${trip.title} · ${label}`}
             />

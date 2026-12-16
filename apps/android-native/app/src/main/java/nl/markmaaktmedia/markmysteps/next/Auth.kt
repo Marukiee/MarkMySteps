@@ -143,7 +143,7 @@ fun RegisterForm(preview: Boolean, onApproved: () -> Unit, onPending: () -> Unit
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val usernameOk = Regex("^[a-zA-Z0-9._-]{3,30}$").matches(username.trim())
+    val usernameOk = Regex("^[a-zA-Z0-9._-]{3,20}$").matches(username.trim())
     val emailOk = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val ready = server.isNotBlank() && name.isNotBlank() && usernameOk && emailOk && password.length >= 10
     val errEmail = stringResource(R.string.auth_error_email)
@@ -180,9 +180,9 @@ fun RegisterForm(preview: Boolean, onApproved: () -> Unit, onPending: () -> Unit
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FormField(stringResource(R.string.auth_server), server, { server = it }, hint = stringResource(R.string.auth_server_hint), type = KeyboardType.Uri)
-        FormField(stringResource(R.string.auth_name), name, { name = it }, capitalize = true, autofill = androidx.compose.ui.autofill.ContentType.PersonFullName)
+        FormField(stringResource(R.string.auth_name), name, { name = it }, capitalize = true, autofill = androidx.compose.ui.autofill.ContentType.PersonFullName, limit = NameLimit.Person)
         FormField(
-            stringResource(R.string.auth_username), username, { username = it.trim().take(30) }, hint = stringResource(R.string.auth_username_placeholder), prefix = "@",
+            stringResource(R.string.auth_username), username, { username = it.trim() }, hint = stringResource(R.string.auth_username_placeholder), prefix = "@", limit = NameLimit.Username,
             autofill = androidx.compose.ui.autofill.ContentType.NewUsername,
             support = stringResource(R.string.auth_username_hint), supportError = username.isNotBlank() && !usernameOk,
         )
@@ -441,7 +441,7 @@ fun OnboardingPage(preview: Boolean, local: Boolean, onDone: () -> Unit) {
         // Following someone else's trip needs no account: said right after the welcome, in the local tour.
         if (local) add(Slide("follow", Glyphs.link, R.string.onb_follow_title, R.string.onb_follow_body))
         if (local) add(Slide("name", Glyphs.person, R.string.onb_name_title, R.string.onb_name_body) {
-            FormField(stringResource(R.string.onb_name_placeholder), name, { name = it.take(60); if (!preview) LocalMode.changeName(name) }, capitalize = true)
+            FormField(stringResource(R.string.onb_name_placeholder), name, { name = it; if (!preview) LocalMode.changeName(name) }, capitalize = true, limit = NameLimit.Person)
         })
         add(Slide("globe", Glyphs.globe, R.string.onb_globe_title, R.string.onb_globe_body))
         add(Slide("plan", Glyphs.car, R.string.onb_plan_title, R.string.onb_plan_body))

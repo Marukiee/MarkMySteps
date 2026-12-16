@@ -216,7 +216,7 @@ private fun BigTripCard(trip: Trip) {
         LineIcon(Glyphs.dotsCircles, Color.White, size = 22.dp, filled = true, modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 17.6.dp)) {
             Text(
-                trip.title,
+                trip.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
                     fontFamily = Fraunces, fontWeight = FontWeight(560), fontSize = 25.6.sp, letterSpacing = (-0.015).em, color = Color.White,
                     shadow = Shadow(Color(0x66000000), blurRadius = 24f),

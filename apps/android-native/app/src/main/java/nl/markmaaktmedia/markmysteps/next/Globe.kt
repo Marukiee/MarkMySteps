@@ -1205,8 +1205,8 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
             .padding(horizontal = 11.dp, vertical = 7.dp),
     ) {
         Text(
-            trip.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurface),
+            trip.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 17.sp, color = cs.onSurface),
         )
         Text(
             "${trip.month} ${trip.year}", maxLines = 1,

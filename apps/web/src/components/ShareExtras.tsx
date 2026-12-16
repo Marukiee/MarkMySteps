@@ -7,6 +7,7 @@ import { QrCode } from './QrCode';
 import { Flag } from './Flag';
 import { Icon } from './Icon';
 import { useExit } from '../lib/useExit';
+import { inSentence } from '../lib/nameLimits';
 
 /** Today in the visitor's own calendar, yyyy-mm-dd. */
 function today(): string {
@@ -257,7 +258,7 @@ export function AppInvite({ slug, owner, open, onOpenChange }: { slug: string; o
         </span>
         <h2 id="app-invite-title">{t('share.invite.title')}</h2>
         {/* Whose trips (Mark): the one who shares this one, and the others they may follow. */}
-        <p>{owner ? t('share.invite.bodyHost', { name: owner }) : t('share.invite.body')}</p>
+        <p>{owner ? t('share.invite.bodyHost', { name: inSentence(owner) }) : t('share.invite.body')}</p>
         {!phone && (
           // A computer: which phone is it about?
           <div className="app-invite-which" role="group" aria-label={t('share.invite.which')}>

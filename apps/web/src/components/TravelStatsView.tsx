@@ -5,6 +5,7 @@ import { CountryGlobe } from './CountryGlobe';
 import { Flag } from './Flag';
 import { Icon, IconName } from './Icon';
 import { getStatsOwnPhotosOnly } from '../lib/prefs';
+import { inSentence } from '../lib/nameLimits';
 import './travelstats.css';
 
 /** What `/users/:id/stats` answers. */
@@ -313,7 +314,7 @@ export function RecentTrips({
   if (trips.length === 0) return null;
   return (
     <section className="recent-trips">
-      <h3>{who ? t('trips.stats.recentOf', { name: who }) : t('trips.stats.recentMine')}</h3>
+      <h3>{who ? t('trips.stats.recentOf', { name: inSentence(who) }) : t('trips.stats.recentMine')}</h3>
       <ul>
         {trips.map((trip, i) => (
           <li key={trip.id} style={{ animationDelay: `${i * 55}ms` }}>

@@ -25,7 +25,8 @@ gaat. Opgeschreven uit Marks keuzes bij de aanpassingen uit Simons fork
   kale tekst als knop, geen nieuwe vorm voor één scherm.
 - **Wat een tekst mag blijven (Mark, 16 dec 2026).** Een kleine zijweg onder een
   veld of hoofdknop is een onderstreepte link: Herstelcode gebruiken, Account
-  maken, Zonder server beginnen. Op Android staan ook Later (Route bijhouden),
+  maken, Zonder server beginnen. Later en Afwijzen in de uitnodiging zijn kale
+  grijsblauwe tekst. Op Android staan ook Later (Route bijhouden),
   Wijzig (station) en Versie opslaan als tekst, zonder pil. Uitloggen, Account
   verwijderen, Uitschakelen en Reis verlaten zijn wel echte knoppen. Terug is
   een rond knopje linksboven (`.round-back`), niet een tekst in de kaart.
@@ -69,6 +70,28 @@ gaat. Opgeschreven uit Marks keuzes bij de aanpassingen uit Simons fork
   vanzelf binnen.
 - **De deelpagina blijft rustig.** De foto's staan voorop. Geen extra tabs of
   panelen boven de kaart; de getallen in de kop zijn losse bolletjes.
+
+## Namen
+
+- **Elke naam die je typt heeft een grens (Mark, 16 dec 2026).** In elke app
+  dezelfde: naam van een reis 40, gebruikersnaam 3 tot 20, je naam 30, naam van
+  een gast bij reacties 30, naam van een stop 50, titel van een dagverhaal 60,
+  naam van een bewaarde samenvatting 40 en de eigen ondertitel 60. Verhalen en
+  reacties zelf houden hun eigen grens. De getallen staan per app op een plek:
+  `lib/nameLimits.ts` en `NameLimits.kt`. De server blijft ruimer.
+- **Typen stopt gewoon.** Plakken wordt afgekapt, nooit midden in een emoji. Een
+  teken telt zoals je het ziet. Alleen bij de laatste tien tekens staat er klein
+  en grijs "34/40" achter in het veld. Geen rode melding, geen uitleg vooraf, en
+  er verschuift niets.
+- **Oude, langere namen blijven geldig.** Ze worden nooit vanzelf ingekort; je
+  kunt er alleen tekens afhalen. Opslaan zonder iets te veranderen, inloggen,
+  zoeken, importeren en een back-up terugzetten blijven werken. Gebruik de grens
+  dus alleen in een veld waarin je typt.
+- **Een naam krijgt hooguit twee regels, dan puntjes.** Knoppen en cijfers
+  ernaast blijven heel, ook zonder spaties in de naam, op een smal scherm en met
+  grote letters. In een zin (een vraag, een melding) wordt een oude lange naam na
+  40 tekens afgekapt. Alleen waar je de naam moet overtypen om te verwijderen
+  staat hij helemaal. Op het web staat dit bij elkaar in `styles/names.css`.
 
 ## Tekst en platform
 

@@ -4,6 +4,7 @@ import {
   FONT_DISPLAY,
   Palette,
   chip,
+  cutTo,
   drawBrand,
   drawCover,
   drawLayout,
@@ -554,7 +555,7 @@ const renderPhotos: TemplateRenderer = async (ctx, size, page, opts) => {
   y -= 40;
   setFont(ctx, 30, 600, FONT_BODY);
   ctx.fillStyle = ink;
-  ctx.fillText(page.place ? page.title : page.dateLabel, m, y);
+  ctx.fillText(cutTo(ctx, page.place ? page.title : page.dateLabel, size.w - m * 2), m, y);
   drawLayout(ctx, headline, m, y - 16 - headline.height);
   pageBadge(ctx, size, page, mt, 'rgba(255, 255, 255, 0.5)');
 };

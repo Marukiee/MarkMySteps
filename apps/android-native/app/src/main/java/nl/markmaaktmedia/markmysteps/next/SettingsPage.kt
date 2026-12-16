@@ -152,7 +152,7 @@ private fun SettingsMain(sections: List<Section>, onOpen: (String) -> Unit, gues
             ) {
                 Avatar(Data.me?.id, Data.me?.name ?: "Mark", Data.me?.hasAvatar == true, cs.primary, Modifier.size(64.dp), MaterialShapes.Cookie12Sided.toShape())
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                    Text(Data.me?.name ?: "Mark", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 21.sp, color = cs.onSurface))
+                    Text(Data.me?.name ?: "Mark", maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 21.sp, lineHeight = 25.sp, color = cs.onSurface))
                     Text(if (Data.live) "@${Data.me?.username}" else stringResource(R.string.settings_examples_signed_out), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.5.sp, color = cs.onSurfaceVariant))
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).background(cs.button), contentAlignment = Alignment.Center) {
@@ -476,7 +476,7 @@ private fun TrackingPanel() {
     val editing = Tracker.tripId
     if (editPoints && editing != null) PointsEditor(editing, onClose = { editPoints = false })
     if (confirmStop) Confirm(
-        stringResource(R.string.settings_tracking_stop_title), stringResource(R.string.settings_tracking_stop_text, Tracker.tripTitle ?: stringResource(R.string.settings_this_trip)), stringResource(R.string.settings_tracking_stop_confirm),
+        stringResource(R.string.settings_tracking_stop_title), stringResource(R.string.settings_tracking_stop_text, Tracker.tripTitle?.let(::inSentence) ?: stringResource(R.string.settings_this_trip)), stringResource(R.string.settings_tracking_stop_confirm),
         onConfirm = { Tracker.stop(context) }, onDismiss = { confirmStop = false },
     )
 }
@@ -680,7 +680,7 @@ private fun BackupPanel() {
         AnimatedVisibility(busy, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SmoothProgress(progress?.first ?: 0.05f, Modifier.fillMaxWidth())
-                Hint(progress?.second?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_backup_collecting))
+                Hint(progress?.second?.takeIf { it.isNotBlank() }?.let { inSentence(it) } ?: stringResource(R.string.settings_backup_collecting))
             }
         }
         ButtonRow {
@@ -851,7 +851,7 @@ private fun PolarstepsPanel() {
                 if (list.isEmpty()) Hint(stringResource(R.string.settings_polarsteps_done))
                 list.forEach { t ->
                     Text(
-                        pathText("", listOf(t.title), pluralStringResource(R.plurals.settings_polarsteps_result, t.points, shortDate(t.start), shortDate(t.end), t.points), cs.onSurface),
+                        pathText("", listOf(inSentence(t.title)), pluralStringResource(R.plurals.settings_polarsteps_result, t.points, shortDate(t.start), shortDate(t.end), t.points), cs.onSurface),
                         style = ValueStyle.copy(color = cs.onSurfaceVariant),
                     )
                 }
@@ -982,12 +982,12 @@ private fun AccountsPage(onBack: () -> Unit) {
                     requests.forEach { u ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column {
-                                Text("${u.displayName}  @${u.username}", style = TitleStyle.copy(fontSize = 15.sp, color = cs.onSurface))
+                                Text("${inSentence(u.displayName)}  @${u.username}", style = TitleStyle.copy(fontSize = 15.sp, color = cs.onSurface))
                                 Text(stringResource(R.string.settings_requests_signed_up, u.email, shortDate(u.createdAt)), style = ValueStyle.copy(color = cs.onSurfaceVariant))
                             }
                             ButtonRow {
                                 SoftButton(stringResource(R.string.settings_requests_decline), { ask = "reject" to u }, Modifier.weight(1f))
-                                MainButton(stringResource(R.string.settings_requests_let_in), { act(Lang.text(R.string.settings_requests_let_in_done, u.displayName)) { SettingsRemote.decide(u.id, true) } }, Modifier.weight(1f), icon = Glyphs.check)
+                                MainButton(stringResource(R.string.settings_requests_let_in), { act(Lang.text(R.string.settings_requests_let_in_done, inSentence(u.displayName))) { SettingsRemote.decide(u.id, true) } }, Modifier.weight(1f), icon = Glyphs.check)
                             }
                         }
                     }
@@ -1007,7 +1007,7 @@ private fun AccountsPage(onBack: () -> Unit) {
                 var menu by remember(u.id) { mutableStateOf(false) }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHigh).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${u.displayName}  @${u.username}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TitleStyle.copy(fontSize = 15.sp, color = cs.onSurface))
+                        Text("${inSentence(u.displayName)}  @${u.username}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TitleStyle.copy(fontSize = 15.sp, color = cs.onSurface))
                         Text(
                             listOfNotNull(u.email, pluralStringResource(R.plurals.settings_accounts_trips, u.trips, u.trips), if (u.admin) "admin" else null, if (u.status == "REJECTED") stringResource(R.string.settings_accounts_declined) else null, if (u.tempPassword) stringResource(R.string.settings_accounts_temp_password) else null, if (u.twoFactor) "2FA" else null).joinToString(" · "),
                             style = ValueStyle.copy(color = cs.onSurfaceVariant),
@@ -1036,13 +1036,13 @@ private fun AccountsPage(onBack: () -> Unit) {
     }
     ask?.let { (what, u) ->
         when (what) {
-            "reject" -> Confirm(stringResource(R.string.settings_reject_title, u.displayName), stringResource(R.string.settings_reject_text), stringResource(R.string.settings_requests_decline),
-                onConfirm = { act(Lang.text(R.string.settings_rejected, u.displayName)) { SettingsRemote.decide(u.id, false) } }, onDismiss = { ask = null })
+            "reject" -> Confirm(stringResource(R.string.settings_reject_title, inSentence(u.displayName)), stringResource(R.string.settings_reject_text), stringResource(R.string.settings_requests_decline),
+                onConfirm = { act(Lang.text(R.string.settings_rejected, inSentence(u.displayName))) { SettingsRemote.decide(u.id, false) } }, onDismiss = { ask = null })
             "reset" -> Confirm(stringResource(R.string.settings_reset_title), stringResource(R.string.settings_reset_text, u.username), stringResource(R.string.settings_reset_confirm),
                 onConfirm = { val t = tempForReset; tempForReset = ""; act(Lang.text(R.string.settings_reset_done, u.username, t)) { SettingsRemote.resetPassword(u.id, t) } },
                 onDismiss = { ask = null; tempForReset = "" }, confirmEnabled = tempForReset.length >= 10,
                 extra = { SecureWhile(true); FormField(stringResource(R.string.settings_accounts_temp_password_label), tempForReset, { tempForReset = it }, type = KeyboardType.Ascii, support = if (tempForReset.length < 10) stringResource(R.string.settings_accounts_min_length) else null, supportError = true) })
-            "admin" -> Confirm(stringResource(R.string.settings_admin_title, u.displayName),
+            "admin" -> Confirm(stringResource(R.string.settings_admin_title, inSentence(u.displayName)),
                 stringResource(if (meHasApp) R.string.settings_admin_text_code else R.string.settings_admin_text_password),
                 stringResource(R.string.settings_accounts_make_admin), danger = false,
                 onConfirm = {
@@ -1087,8 +1087,8 @@ private fun CreateAccountPanel(onCreated: () -> Unit) {
     DisposableEffect(Unit) { onDispose { temp = "" } }
     Header(stringResource(R.string.settings_create))
     Panel {
-        FormField(stringResource(R.string.settings_create_name), name, { name = it }, capitalize = true)
-        FormField(stringResource(R.string.settings_create_username), username, { username = it.filter { c -> !c.isWhitespace() }.take(30) }, prefix = "@", type = KeyboardType.Ascii)
+        FormField(stringResource(R.string.settings_create_name), name, { name = it }, capitalize = true, limit = NameLimit.Person)
+        FormField(stringResource(R.string.settings_create_username), username, { username = it.filter { c -> !c.isWhitespace() } }, prefix = "@", type = KeyboardType.Ascii, limit = NameLimit.Username)
         FormField(stringResource(R.string.settings_create_email), email, { email = it.trim() }, type = KeyboardType.Email)
         FormField(stringResource(R.string.settings_accounts_temp_password_label), temp, { temp = it }, type = KeyboardType.Ascii, support = if (temp.isNotEmpty() && temp.length < 10) stringResource(R.string.settings_accounts_min_length) else stringResource(R.string.settings_create_hint), supportError = temp.isNotEmpty() && temp.length < 10)
         ButtonRow {
@@ -1105,7 +1105,7 @@ private fun CreateAccountPanel(onCreated: () -> Unit) {
                     }, { (it.message ?: Lang.text(R.string.settings_create_failed)) to true })
                     busy = false
                 }
-            }, Modifier.weight(1f), busy = busy, enabled = name.isNotBlank() && Regex("^[a-zA-Z0-9._-]{3,30}$").matches(username) && email.contains('@') && temp.length >= 10)
+            }, Modifier.weight(1f), busy = busy, enabled = name.isNotBlank() && Regex("^[a-zA-Z0-9._-]{3,20}$").matches(username) && email.contains('@') && temp.length >= 10)
         }
         Note(note?.first, note?.second == true)
     }

@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 import { formatDateRange } from '../lib/colors';
+import { inSentence } from '../lib/nameLimits';
 import './tripaccess.css';
 
 /**
@@ -117,7 +118,7 @@ export function TripAccessPage({ tripId }: { tripId: string }) {
             {tr(
               'social.access.owner',
               { b: (s) => <strong>{s}</strong> },
-              { name: preview.owner.displayName },
+              { name: inSentence(preview.owner.displayName) },
             )}
           </span>
         </div>
@@ -129,7 +130,7 @@ export function TripAccessPage({ tripId }: { tripId: string }) {
             <>
               <p className="ta-status ta-status-wait">
                 <Icon name="hourglass" size={15} />
-                {t('social.access.waiting', { name: preview.owner.displayName })}
+                {t('social.access.waiting', { name: inSentence(preview.owner.displayName) })}
               </p>
               <p className="ta-note">{t('social.access.waitingNote')}</p>
             </>
@@ -142,7 +143,7 @@ export function TripAccessPage({ tripId }: { tripId: string }) {
                 </p>
               )}
               <p className="ta-note">
-                {t('social.access.note', { name: preview.owner.displayName })}
+                {t('social.access.note', { name: inSentence(preview.owner.displayName) })}
               </p>
               <div className="field ta-field">
                 <label htmlFor="ta-msg">{t('social.access.message')}</label>

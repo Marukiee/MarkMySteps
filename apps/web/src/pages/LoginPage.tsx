@@ -13,6 +13,8 @@ import { PasswordInput } from '../components/PasswordInput';
 import { PasswordStrength } from '../components/PasswordStrength';
 import { LANGUAGES, getLang, setLangSetting, t } from '../i18n';
 import './login.css';
+import NameInput from '../components/NameInput';
+import { NAME_LIMITS } from '../lib/nameLimits';
 
 /**
  * A soft nine-sided cookie (Material's Cookie9Sided), drawn once: the shape
@@ -229,27 +231,29 @@ export function LoginPage() {
           <div className="login-extra-inner">
             <div className="field">
               <label htmlFor="username">{t('auth.login.username')}</label>
-              <input
+              <NameInput
                 id="username"
+                limit={NAME_LIMITS.username}
                 required={mode === 'register'}
                 disabled={mode !== 'register'}
-                pattern="[a-zA-Z0-9._\-]{3,30}"
+                pattern="[a-zA-Z0-9._\-]{3,20}"
                 autoComplete="username"
                 placeholder={t('auth.login.usernamePlaceholder')}
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onValue={setUsername}
               />
               <span className="muted">{t('auth.login.usernameHint')}</span>
             </div>
             <div className="field">
               <label htmlFor="name">{t('auth.login.name')}</label>
-              <input
+              <NameInput
                 id="name"
+                limit={NAME_LIMITS.person}
                 required={mode === 'register'}
                 disabled={mode !== 'register'}
                 autoComplete="name"
                 value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
+                onValue={setDisplayName}
               />
             </div>
           </div>

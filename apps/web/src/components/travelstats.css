@@ -302,9 +302,6 @@
 
 .recent-name strong {
   font-size: 0.95rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .recent-name small {

@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -250,7 +251,7 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, groups: List<List<MenuEntr
                     DropdownMenuItem(
                         selected = on,
                         onClick = { if (e.selected == false) haptics(Haptic.Tick); onDismiss(); e.onClick() },
-                        text = { Text(e.label, style = text, color = tint) },
+                        text = { Text(e.label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = text, color = tint) },
                         // Its own fill in a true rounded rectangle: the item's built in shape is drawn as a morphable
                         // polygon whose corners measured flatter (about 21 dp) than asked, so they did not run
                         // alongside the menu's corner.

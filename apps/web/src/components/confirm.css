@@ -103,7 +103,9 @@
   animation: confirmTypeIn 0.28s var(--ease);
 }
 
-.confirm-type label {
+.confirm-card .confirm-type label {
+  /* A sentence with the name in it, not a label with a "?" beside it: one text, or a long name makes columns of it. */
+  display: block;
   font-weight: 500;
 }
 

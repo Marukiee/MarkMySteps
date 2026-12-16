@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -204,7 +205,7 @@ private fun TravellersList(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
                 Avatar(me?.id, me?.name ?: "Mark", me?.hasAvatar == true, cs.primary, Modifier.size(52.dp), MaterialShapes.Cookie12Sided.toShape())
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(me?.name ?: "Mark", style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, color = cs.onSurface))
+                    Text(me?.name ?: "Mark", maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp, lineHeight = 24.sp, color = cs.onSurface))
                     Text(stringResource(R.string.travellers_your_stats), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))
                 }
                 // Travelling right now: the green pill with its pulse, as on the web.
@@ -297,7 +298,7 @@ private fun TravellersList(
                     ) {
                         Avatar(f.id, f.name, f.hasAvatar, f.color, Modifier.size(44.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                            Text(f.name, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 17.sp, color = cs.onSurface))
+                            Text(f.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 21.sp, color = cs.onSurface))
                             Text(
                                 pluralStringResource(R.plurals.travellers_shared, f.shared, f.handle, f.shared),
                                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant),
@@ -389,7 +390,7 @@ private fun FriendPage(f: Friend, onBack: () -> Unit, onOpenTrip: (String) -> Un
         Row(Modifier.padding(top = 18.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(f.id, f.name, f.hasAvatar, f.color, Modifier.size(64.dp))
             Column(Modifier.padding(start = 16.dp)) {
-                Text(f.name, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 28.sp, letterSpacing = (-0.02).em, color = cs.onBackground))
+                Text(f.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = (-0.02).em, color = cs.onBackground))
                 Text(pluralStringResource(R.plurals.travellers_together, f.shared, f.handle, f.shared), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.5.sp, color = cs.onSurfaceVariant))
                 OngoingPill(stats?.ongoing ?: 0, Modifier.padding(top = 6.dp))
             }

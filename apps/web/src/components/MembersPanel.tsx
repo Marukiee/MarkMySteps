@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 import { MemberAdd } from './MemberAdd';
 import { nativeMenusAvailable, showNativeMenu } from '../lib/nativeMenu';
 import { t } from '../i18n';
+import { inSentence } from '../lib/nameLimits';
 import './members.css';
 
 type Member = Trip['members'][number];
@@ -154,7 +155,7 @@ export function MembersPanel({ trip, onChanged }: { trip: Trip; onChanged: () =>
   async function removeMember(memberId: string, name: string) {
     const ok = await confirmModal({
       title: t('trips.members.removeTitle'),
-      body: t('trips.members.removeBody', { name }),
+      body: t('trips.members.removeBody', { name: inSentence(name) }),
       confirmLabel: t('trips.members.remove'),
       danger: true,
     });
@@ -183,8 +184,8 @@ export function MembersPanel({ trip, onChanged }: { trip: Trip; onChanged: () =>
             />
             <span className="members-who">
               <span className="members-name">
-                {member.user.displayName}
-                <small> @{member.user.username}</small>
+                <span>{member.user.displayName}</span>
+                <small>@{member.user.username}</small>
               </span>
               <span className={`members-sub ${member.role !== 'GUEST' && partial(member) ? 'partial' : ''}`}>
                 {subtitle(member)}

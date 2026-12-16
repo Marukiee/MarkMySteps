@@ -36,6 +36,8 @@ import { getThemeId, setThemeId, ThemeId } from '../lib/prefs';
 import { PLAN_ROUTE, PLAN_TRIP, SAMPLE_TRIPS } from './onboardingSamples';
 import './onboarding.css';
 import './onboarding2.css';
+import NameInput from '../components/NameInput';
+import { NAME_LIMITS } from '../lib/nameLimits';
 
 /** Our own AOSP location plugin (see MmsLocationPlugin.java). */
 interface PermissionStatus {
@@ -183,13 +185,14 @@ export function OnboardingV2Page() {
             <h1>{t('onboarding.name.title')}</h1>
             <p className="muted">{t('onboarding.name.body')}</p>
             <div className="field onb-name">
-              <input
+              <NameInput
+                limit={NAME_LIMITS.person}
                 autoComplete="name"
                 placeholder={t('onboarding.name.placeholder')}
                 value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (!previewLocal && !preview) setLocalName(e.target.value);
+                onValue={(typed) => {
+                  setName(typed);
+                  if (!previewLocal && !preview) setLocalName(typed);
                 }}
               />
             </div>

@@ -112,14 +112,14 @@
     <string name="auth_email">Email</string>
     <string name="auth_username">Username</string>
     <string name="auth_username_placeholder">e.g. mark</string>
-    <string name="auth_username_hint">Friends use this to add you to trips. 3 to 30 letters, digits, dot, dash or underscore.</string>
+    <string name="auth_username_hint">Friends use this to add you to trips. 3 to 20 letters, digits, dot, dash or underscore.</string>
     <string name="auth_name">Name</string>
     <string name="auth_password">Password</string>
     <string name="auth_password_hint">At least 10 characters</string>
     <string name="auth_wait">One moment…</string>
     <string name="auth_have_account">I already have an account</string>
     <string name="auth_error_email">That is not an email address.</string>
-    <string name="auth_error_username">Username: 3 to 30 letters, digits, dot, dash or underscore.</string>
+    <string name="auth_error_username">Username: 3 to 20 letters, digits, dot, dash or underscore.</string>
     <string name="auth_error_taken">That email address or username is already taken.</string>
     <string name="auth_error_full">Too many people are waiting for approval on this server. Try again later.</string>
     <string name="auth_error_too_many">Too many attempts. Try again in an hour.</string>

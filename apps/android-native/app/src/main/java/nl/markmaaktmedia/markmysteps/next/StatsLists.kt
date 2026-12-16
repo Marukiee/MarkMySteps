@@ -104,7 +104,7 @@ fun StatsListSheet(kind: StatsKind, lists: SocialRemote.Lists, onDismiss: () -> 
                         Slab(i, lists.places.size) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
                                 p.countryCode?.let { FlagIcon(Remote.flag(it), 15.dp, Modifier.padding(end = 8.dp)) }
-                                Text(p.name, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp, color = cs.onSurface))
+                                Text(p.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp, color = cs.onSurface))
                             }
                             p.visits.forEach { v -> Visit(null, v.tripTitle, stretch(v.from, v.to), null, small = true) { go(v.tripId) } }
                         }
@@ -140,7 +140,7 @@ private fun Visit(dot: Color?, title: String, line: String, second: String?, sma
         if (dot != null) Box(Modifier.padding(end = 12.dp).size(12.dp).clip(CircleShape).background(dot))
         Column(Modifier.weight(1f)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(if (small) 550 else 650), fontSize = if (small) 15.sp else 16.5.sp, color = cs.onSurface))
-            if (line.isNotBlank()) Text(line, maxLines = 2, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))
+            if (line.isNotBlank()) Text(line, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant))
             second?.let { Text(it, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = cs.onSurfaceVariant)) }
         }
         GoButton(onGo)
@@ -202,7 +202,7 @@ fun RecentTrips(trips: List<SocialRemote.Recent>, who: String?, onOpen: (String)
     val cs = MaterialTheme.colorScheme
     val months = listOf("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december")
     Column(modifier) {
-        Text(if (who != null) stringResource(R.string.stats_last_of, who) else stringResource(R.string.stats_last_yours), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(bottom = 10.dp))
+        Text(if (who != null) stringResource(R.string.stats_last_of, inSentence(who)) else stringResource(R.string.stats_last_yours), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(bottom = 10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             trips.forEachIndexed { i, t ->
                 val top = if (i == 0) 26.dp else 6.dp; val bottom = if (i == trips.lastIndex) 26.dp else 6.dp

@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { tr } from '../i18n/rich';
 import './tracking-prompt.css';
 import { endOfLastDay, startOfFirstDay } from '../lib/tripDays';
+import { inSentence } from '../lib/nameLimits';
 
 const DISMISS_KEY = 'mms.trackprompt.dismissed';
 const DAY = 86_400_000;
@@ -116,7 +117,7 @@ export function TrackingPrompt() {
   return (
     <div className={`track-prompt ${leaving ? 'leaving' : ''}`}>
       <div>
-        {tr('ui.trackingPrompt.question', { b: (s) => <strong>{s}</strong> }, { title: trip.title })}
+        {tr('ui.trackingPrompt.question', { b: (s) => <strong>{s}</strong> }, { title: inSentence(trip.title) })}
       </div>
       <div className="track-prompt-actions">
         <button onClick={dismiss}>{t('ui.trackingPrompt.later')}</button>

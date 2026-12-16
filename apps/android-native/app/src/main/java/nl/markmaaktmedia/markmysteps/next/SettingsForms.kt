@@ -67,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextDecoration
@@ -301,9 +302,12 @@ fun FormField(
     autoCorrect: Boolean = capitalize,
     /** The air kept under the field above the keyboard; a search asks for room for its first results. */
     room: androidx.compose.ui.unit.Dp = 24.dp,
+    /** For a name: one of [NameLimit]. Typing stops there, with a counter in the field for the last ten characters. */
+    limit: Int? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     var show by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     Column {
         Text(label, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
         Row(
@@ -313,21 +317,23 @@ fun FormField(
             if (prefix != null) Text(prefix, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(end = 2.dp))
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty() && hint.isNotEmpty()) Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = cs.onSurfaceVariant.copy(alpha = 0.7f)))
-                BasicTextField(
-                    value, onChange, singleLine = true, enabled = enabled,
-                    textStyle = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = cs.onSurface),
-                    cursorBrush = SolidColor(cs.primary),
+                val style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = cs.onSurface)
+                val options = KeyboardOptions(
+                    keyboardType = if (secret && type == KeyboardType.Text) KeyboardType.Password else type,
+                    imeAction = if (done != null) ImeAction.Done else ImeAction.Next,
+                    autoCorrectEnabled = !secret && autoCorrect,
+                    capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+                )
+                val actions = KeyboardActions(onDone = { done?.invoke() })
+                val line = Modifier.fillMaxWidth().onFocusChanged { typing = it.isFocused }.then(if (autofill != null) Modifier.semantics { contentType = autofill } else Modifier)
+                if (limit != null) NameLine(value, onChange, limit, style, line, enabled, options, actions)
+                else BasicTextField(
+                    value, onChange, singleLine = true, enabled = enabled, textStyle = style, cursorBrush = SolidColor(cs.primary),
                     visualTransformation = if (secret && !show) PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = if (secret && type == KeyboardType.Text) KeyboardType.Password else type,
-                        imeAction = if (done != null) ImeAction.Done else ImeAction.Next,
-                        autoCorrectEnabled = !secret && autoCorrect,
-                        capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { done?.invoke() }),
-                    modifier = Modifier.fillMaxWidth().then(if (autofill != null) Modifier.semantics { contentType = autofill } else Modifier),
+                    keyboardOptions = options, keyboardActions = actions, modifier = line,
                 )
             }
+            if (limit != null) NameCounter(value, limit, typing)
             if (secret) {
                 Box(Modifier.size(42.dp).clip(CircleShape).clickable { show = !show }, contentAlignment = Alignment.Center) {
                     LineIcon(

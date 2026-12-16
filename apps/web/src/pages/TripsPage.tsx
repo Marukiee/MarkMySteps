@@ -37,6 +37,8 @@ import { onTrackerChange } from '../tracking/tracker';
 import './trips.css';
 import { TRIPS_CHANGED_EVENT } from '../components/InvitePopup';
 import { daysUntil as daysUntilLocal, localToday } from '../lib/tripDays';
+import NameInput from '../components/NameInput';
+import { inSentence, NAME_LIMITS } from '../lib/nameLimits';
 
 /** How many trips this browser saw last time, to size the placeholders. */
 const TRIP_COUNT_KEY = 'mms.trips.count';
@@ -664,7 +666,7 @@ function TripCard({
   async function remove() {
     const ok = await confirmModal({
       title: t('trips.delete.title'),
-      body: t('trips.delete.body', { title: trip.title }),
+      body: t('trips.delete.body', { title: inSentence(trip.title) }),
       confirmLabel: t('common.delete'),
       danger: true,
       typeToConfirm: trip.title,
@@ -677,7 +679,7 @@ function TripCard({
   async function leave() {
     const ok = await confirmModal({
       title: t('trips.leave.title'),
-      body: t('trips.leave.body', { title: trip.title }),
+      body: t('trips.leave.body', { title: inSentence(trip.title) }),
       confirmLabel: t('trips.leave.confirm'),
       danger: true,
     });
@@ -883,13 +885,14 @@ function TripCard({
         <div className="tcc-body">
           {renaming ? (
             <form ref={renameRef} onSubmit={rename} onClick={stop} className="trip-rename">
-              <input
+              <NameInput
+                limit={NAME_LIMITS.trip}
                 autoFocus
                 value={newTitle}
                 autoCorrect="off"
                 autoCapitalize="sentences"
                 onClick={stop}
-                onChange={(e) => setNewTitle(e.target.value)}
+                onValue={setNewTitle}
                 onKeyDown={(e) => {
                   e.stopPropagation();
                   if (e.key === 'Escape') cancelRename();
@@ -977,13 +980,14 @@ function TripCard({
       <div className="trip-card-overlay">
         {renaming ? (
           <form onSubmit={rename} onClick={stop} className="trip-rename">
-            <input
+            <NameInput
+              limit={NAME_LIMITS.trip}
               autoFocus
               value={newTitle}
               autoCorrect="off"
               autoCapitalize="sentences"
               onClick={stop}
-              onChange={(e) => setNewTitle(e.target.value)}
+              onValue={setNewTitle}
               onKeyDown={(e) => {
                 e.stopPropagation();
                 if (e.key === 'Escape') setRenaming(false);
@@ -1054,13 +1058,14 @@ function NewTripForm({ onCreated }: { onCreated: () => void }) {
     <form className="card new-trip-form fade-in" onSubmit={submit}>
       <div className="field">
         <label htmlFor="nt-title">{t('trips.new.title')}</label>
-        <input
+        <NameInput
           id="nt-title"
+          limit={NAME_LIMITS.trip}
           required
           autoCorrect="off"
           autoCapitalize="sentences"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onValue={setTitle}
         />
       </div>
       <DateRangeField

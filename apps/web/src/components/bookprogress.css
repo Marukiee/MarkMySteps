@@ -163,7 +163,7 @@
   text-align: left;
   text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

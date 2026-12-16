@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -144,7 +145,7 @@ fun PeopleSheet(trip: Trip, onDismiss: () -> Unit, onChanged: () -> Unit, onMake
         AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
             onDismissRequest = { removing = null },
             title = { Text(if (m.role == "GUEST") stringResource(R.string.people_remove_guest) else stringResource(R.string.people_remove_companion), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
-            text = { Text(stringResource(R.string.people_remove_body, m.name), style = TextStyle(fontFamily = Inter, fontSize = 15.sp)) },
+            text = { Text(stringResource(R.string.people_remove_body, inSentence(m.name)), style = TextStyle(fontFamily = Inter, fontSize = 15.sp)) },
             confirmButton = {
                 DialogButtons(stringResource(R.string.home_delete), danger = true, onConfirm = {
                     removing = null
@@ -541,7 +542,7 @@ private fun DaysAlongSheet(m: Member, first: java.time.LocalDate, last: java.tim
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
             Text(stringResource(R.string.people_days_along), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
             Text(
-                stringResource(R.string.people_days_question, m.name, shortRange(a, b ?: a)),
+                stringResource(R.string.people_days_question, inSentence(m.name), shortRange(a, b ?: a)),
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 2.dp),
             )
             RangeCalendar(a, b, onChange = { x, y -> if (x != null) { a = x; b = y } }, modifier = Modifier.padding(top = 16.dp), bounds = first..last)

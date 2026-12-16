@@ -266,7 +266,7 @@ fun LineMenuSheet(
             }
             val train = @Composable { i: Int, n: Int ->
                 ChoiceRow(Glyphs.train, stringResource(R.string.map_train_draw),
-                    if (byTrain) stringResource(R.string.map_train_leg_hint, leg!!.name) else stringResource(R.string.map_train_hint), i, n) {
+                    if (byTrain) stringResource(R.string.map_train_leg_hint, inSentence(leg!!.name, NameLimit.Stop)) else stringResource(R.string.map_train_hint), i, n) {
                     val before = leg?.let { l -> trip.stops.getOrNull(trip.stops.indexOf(l) - 1) }
                     dismiss(); onTrain(if (leg != null && before != null) before.name to leg.name else null)
                 }
@@ -274,9 +274,9 @@ fun LineMenuSheet(
             val total = 2 + (if (leg != null) 1 else 0) + (if (near) 1 else 0)
             if (byTrain) { train(0, total); draw(1, total) } else { draw(0, total); train(1, total) }
             if (leg != null) {
-                if (hidden) ChoiceRow(EyeOn, stringResource(R.string.map_line_restore, leg.name), stringResource(R.string.map_line_restore_hint), 2, total) {
+                if (hidden) ChoiceRow(EyeOn, stringResource(R.string.map_line_restore, inSentence(leg.name, NameLimit.Stop)), stringResource(R.string.map_line_restore_hint), 2, total) {
                     leg.id?.let { id -> state.hiddenLegs[id] = false; act(dismiss, { MapRemote.hideLeg(tripId, id, false) }, Lang.text(R.string.map_line_restored)) }
-                } else ChoiceRow(EyeOff, stringResource(R.string.map_line_remove, leg.name), stringResource(R.string.map_line_remove_hint), 2, total, danger = true) {
+                } else ChoiceRow(EyeOff, stringResource(R.string.map_line_remove, inSentence(leg.name, NameLimit.Stop)), stringResource(R.string.map_line_remove_hint), 2, total, danger = true) {
                     leg.id?.let { id -> state.hiddenLegs[id] = true; act(dismiss, { MapRemote.hideLeg(tripId, id, true) }, Lang.text(R.string.map_line_removed)) }
                 }
             }
@@ -548,7 +548,7 @@ fun TrackPrompt(trip: Trip, visible: Boolean, onLater: () -> Unit, onStart: () -
                 LineIcon(Glyphs.pin, cs.primary, size = 20.dp, stroke = 2f)
                 Text(
                     androidx.compose.ui.text.buildAnnotatedString {
-                        pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight(700))); append(trip.title); pop()
+                        pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight(700))); append(inSentence(trip.title)); pop()
                         append(stringResource(R.string.map_busy_track))
                     },
                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 20.sp, color = cs.onSurface),

@@ -47,6 +47,7 @@ import { legTitle } from '../lib/legs';
 import './tripdetail.css';
 import { photoDay } from '../lib/photoDay';
 import { endOfLastDay, localToday } from '../lib/tripDays';
+import { inSentence } from '../lib/nameLimits';
 
 // The page of the straight line (km tile): drawn by hand with the world's land and borders, so it stays out of the
 // trip page's own bundle until somebody taps the kilometres.
@@ -841,7 +842,7 @@ export function TripDetailPage() {
     if (!trip || !user) return;
     const ok = await confirmModal({
       title: t('trips.leave.title'),
-      body: t('trips.leave.body', { title: trip.title }),
+      body: t('trips.leave.body', { title: inSentence(trip.title) }),
       confirmLabel: t('trips.leave.confirm'),
       danger: true,
     });

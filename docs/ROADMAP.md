@@ -592,8 +592,13 @@ Nog open:
 - [x] Web: tweestaps met een leesbare pil en knoppen op eigen regels, terug als rond knopje linksboven,
       Reis verlaten als knop, Overslaan naast Volgende.
 - [x] Uitnodiging op Android en web: de omslag van de reis op een grotere tegel, en zonder foto's de kleur
-      van de reis met het witte kompas, zoals de reiskaart (server stuurt `color` mee). Paneel breder, naam op drie regels,
-      Afwijzen als kale tekst naast Meedoen, een lange lijst scrollt. iPhone doet de iPhone-sessie. Mark kijkt nog.
+      van de reis met het witte kompas, zoals de reiskaart (server stuurt `color` mee). Paneel breder, naam op hooguit
+      twee regels, Afwijzen en Later als kale tekst, een lange lijst scrollt. iPhone doet de iPhone-sessie. Mark kijkt nog.
 - [x] Web: alle losse tweede knoppen (ongeveer 60 plekken, zoals Profiel opslaan) beige, net als in
       bevestigingen. Een deelpagina met omslagfoto houdt de tint van die foto. Gekozen door Mark.
 - [x] Web: Herstelcode gebruiken bij tweestaps uitzetten is een onderstreepte link, zoals overal.
+- [x] Android en web: een grens aan elke naam die je typt, met een tellertje bij de laatste tien tekens, en
+      lange oude namen overal op hooguit twee regels (docs/DESIGN.md, Namen). iPhone doet de iPhone-sessie.
+      Mark kijkt nog naar het tellertje.
+- [ ] De titel van een dagverhaal (grens 60) heeft in Android en web nog geen veld.
+- [ ] Een samenvatting heet vanzelf "reisnaam · Hele reis" en is met een reisnaam van 40 dus langer dan 40.

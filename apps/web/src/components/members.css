@@ -22,16 +22,26 @@
 
 .members-who {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
   gap: 0.05rem;
 }
 
+/* The handle behind the name when both fit, else under it: a long name must not push it off. */
 .members-name {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35em;
+  align-items: baseline;
+  font-weight: 550;
+}
+
+.members-name small {
+  max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 550;
 }
 
 .members-sub {

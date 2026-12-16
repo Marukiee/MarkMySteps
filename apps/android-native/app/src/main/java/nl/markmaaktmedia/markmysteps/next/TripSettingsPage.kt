@@ -165,7 +165,7 @@ fun TripSettingsPage(trip: Trip, onBack: () -> Unit, onChanged: () -> Unit, onPe
         if (isOwner) {
             Header(stringResource(R.string.tripsettings_trip))
             Panel {
-                FormField(stringResource(R.string.tripsettings_name), title, { title = it.take(120) }, capitalize = true, autoCorrect = false)
+                FormField(stringResource(R.string.tripsettings_name), title, { title = it }, capitalize = true, autoCorrect = false, limit = NameLimit.Trip)
                 DatesField(start, end) { s, e -> start = s; end = e }
                 Note(error, true)
             }
@@ -259,7 +259,7 @@ private fun TrackNowPanel(trip: Trip, id: String, ended: Boolean, myRole: String
         }
     }
     if (confirmStop) Confirm(
-        stringResource(R.string.track_stop_title), stringResource(R.string.track_stop_body, trip.title), stringResource(R.string.track_stop_confirm),
+        stringResource(R.string.track_stop_title), stringResource(R.string.track_stop_body, inSentence(trip.title)), stringResource(R.string.track_stop_confirm),
         onConfirm = { Tracker.stop(context) }, onDismiss = { confirmStop = false },
     )
 }
@@ -290,7 +290,7 @@ private fun CoverHeader(trip: Trip, coverId: String?, title: String, start: Stri
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp)) {
             Text(
-                title.ifBlank { trip.title }, maxLines = 2,
+                title.ifBlank { trip.title }, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(700), fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-0.02).em, color = Color.White,
                     shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.3f), blurRadius = 10f)),
             )
@@ -606,7 +606,7 @@ private fun DangerPanel(trip: Trip, id: String, isOwner: Boolean, canEdit: Boole
             onConfirm = { scope.launch { runCatching { Remote.deleteTrip(trip) }.onSuccess { Data.load(); onGone() }.onFailure { note = (it.message ?: Lang.text(R.string.tripsettings_delete_failed)) to true } } },
             onDismiss = { ask = null },
         )
-        "leave" -> Confirm(stringResource(R.string.tripsettings_leave_title), stringResource(R.string.tripsettings_leave_text, trip.title), stringResource(R.string.tripsettings_leave),
+        "leave" -> Confirm(stringResource(R.string.tripsettings_leave_title), stringResource(R.string.tripsettings_leave_text, inSentence(trip.title)), stringResource(R.string.tripsettings_leave),
             onConfirm = { scope.launch { runCatching { Remote.leaveTrip(trip) }.onSuccess { Data.load(); onGone() }.onFailure { note = (it.message ?: Lang.text(R.string.tripsettings_leave_failed)) to true } } },
             onDismiss = { ask = null })
     }

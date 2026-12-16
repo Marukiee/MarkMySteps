@@ -49,6 +49,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -557,8 +558,10 @@ private fun CoverSheet(ctx: BookContext, u: Dp) {
         Column(Modifier.align(Alignment.BottomStart).padding(start = u * SIDE, end = u * SIDE, bottom = u * 0.09f)) {
             Box(Modifier.width(u * 0.1f).height(u * 0.012f).clip(CircleShape).background(ctx.accent))
             Text(
-                ctx.trip.title,
-                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = (u * 0.105f).sp(), lineHeight = (u * 0.11f).sp(), letterSpacing = (-0.02).em, color = Color.White),
+                ctx.trip.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                // A long name gets a size smaller before it gets dots.
+                autoSize = TextAutoSize.StepBased((u * 0.07f).sp(), (u * 0.105f).sp(), (u * 0.005f).sp()),
+                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), lineHeight = 1.05.em, letterSpacing = (-0.02).em, color = Color.White),
                 modifier = Modifier.padding(top = u * 0.03f),
             )
             Text(
@@ -874,7 +877,7 @@ private fun Folio(label: String, number: Int, u: Dp) {
     val cs = MaterialTheme.colorScheme
     val style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = (u * 0.024f).sp(), color = cs.onSurfaceVariant)
     Box(Modifier.fillMaxSize().padding(horizontal = u * SIDE).padding(bottom = u * 0.04f)) {
-        Text(label, style = style, modifier = Modifier.align(Alignment.BottomStart))
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style, modifier = Modifier.align(Alignment.BottomStart).padding(end = u * 0.08f))
         Text("$number", style = style.copy(fontFamily = Outfit, fontWeight = FontWeight(600)), modifier = Modifier.align(Alignment.BottomEnd))
     }
 }

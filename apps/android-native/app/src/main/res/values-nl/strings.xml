@@ -111,14 +111,14 @@
     <string name="auth_email">E-mail</string>
     <string name="auth_username">Gebruikersnaam</string>
     <string name="auth_username_placeholder">bijv. mark</string>
-    <string name="auth_username_hint">Hiermee voegen vrienden je toe aan reizen. 3 tot 30 letters, cijfers, punt, streepje of underscore.</string>
+    <string name="auth_username_hint">Hiermee voegen vrienden je toe aan reizen. 3 tot 20 letters, cijfers, punt, streepje of underscore.</string>
     <string name="auth_name">Naam</string>
     <string name="auth_password">Wachtwoord</string>
     <string name="auth_password_hint">Minimaal 10 tekens</string>
     <string name="auth_wait">Even geduld…</string>
     <string name="auth_have_account">Ik heb al een account</string>
     <string name="auth_error_email">Dat is geen e-mailadres.</string>
-    <string name="auth_error_username">Gebruikersnaam: 3 tot 30 letters, cijfers, punt, streepje of underscore.</string>
+    <string name="auth_error_username">Gebruikersnaam: 3 tot 20 letters, cijfers, punt, streepje of underscore.</string>
     <string name="auth_error_taken">Dat e-mailadres of die gebruikersnaam is al in gebruik.</string>
     <string name="auth_error_full">Er wachten te veel mensen op goedkeuring op deze server. Probeer het later opnieuw.</string>
     <string name="auth_error_too_many">Te veel pogingen. Probeer het over een uur opnieuw.</string>

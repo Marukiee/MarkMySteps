@@ -26,6 +26,8 @@ import './plan.css';
 import '../components/tripmap.css'; // the stop and airport markers
 import { Flag, paintMarker } from '../components/Flag';
 import { legTitle } from '../lib/legs';
+import NameInput from '../components/NameInput';
+import { inSentence, NAME_LIMITS } from '../lib/nameLimits';
 
 interface PlannedStop {
   id: string;
@@ -346,7 +348,7 @@ export function PlanPage() {
           <h1>{t('planner.title')}</h1>
           {trip && (
             <p className="muted plan-daterange">
-              {trip.title} · {formatDate(trip.startDate)}
+              {inSentence(trip.title)} · {formatDate(trip.startDate)}
               <Icon name="chevron-right" size={12} />
               {formatDate(trip.endDate)}
             </p>
@@ -524,13 +526,14 @@ export function PlanPage() {
         <form className="card stop-add" onSubmit={addStop}>
           <div className="field stop-search">
             <label htmlFor="st-name">{t('planner.add.label')}</label>
-            <input
+            <NameInput
               id="st-name"
+              limit={NAME_LIMITS.stop}
               required
               autoComplete="off"
               placeholder={t('planner.add.placeholder')}
               value={newName}
-              onChange={(e) => onNameInput(e.target.value)}
+              onValue={onNameInput}
             />
             {suggestions.length > 0 && (
               <ul className="stop-suggestions card">

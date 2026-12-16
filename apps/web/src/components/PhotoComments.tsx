@@ -5,6 +5,8 @@ import { Icon } from './Icon';
 import { CommentReactions, commentTarget, ReactionsAdapter } from './PhotoReactions';
 import { intlLocale, t } from '../i18n';
 import './photocomments.css';
+import NameInput from './NameInput';
+import { NAME_LIMITS } from '../lib/nameLimits';
 
 /**
  * What a viewer needs to show and write comments. The share page and the app
@@ -224,14 +226,14 @@ export function PhotoCommentsPanel({
 
       <form className="photo-comments-form" onSubmit={submit}>
         {adapter.askName && (
-          <input
+          <NameInput
+            limit={NAME_LIMITS.guest}
             type="text"
             className="photo-comments-name-input"
             placeholder={t('social.comments.yourName')}
             autoComplete="name"
-            maxLength={60}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onValue={setName}
           />
         )}
         <div className="photo-comments-compose">

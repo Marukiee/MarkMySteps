@@ -1,3 +1,6 @@
+- Namen hebben een maximale lengte
+- Lange namen passen overal
+- Later bij uitnodiging zonder pil
 - Zachte blur onder de klok
 - Uitnodiging toont de omslag van de reis
 - Kleine panelen zweven boven het toetsenbord

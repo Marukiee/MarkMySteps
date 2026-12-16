@@ -151,7 +151,7 @@ export function MemberAdd({
               onClick={() => unpick(u.id)}
             >
               <Avatar userId={u.id} displayName={u.displayName} hasAvatar={u.hasAvatar} size={20} />
-              {u.displayName}
+              <span className="member-add-chip-name">{u.displayName}</span>
               <Icon name="close" size={12} />
             </button>
           ))}
@@ -175,7 +175,7 @@ export function MemberAdd({
             </span>
             <Avatar userId={u.id} displayName={u.displayName} hasAvatar={u.hasAvatar} size={28} />
             <span className="member-add-name">
-              {u.displayName}
+              <span>{u.displayName}</span>
               <small>@{u.username}</small>
             </span>
             {u.sharedTrips > 0 && (

@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -190,12 +189,12 @@ private fun Note(text: String) {
 private fun AccessBody(p: SocialRemote.AccessPreview, sent: Boolean, message: String, onMessage: (String) -> Unit, asking: Boolean, error: String?, onAsk: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Glyph(Glyphs.lock)
-    Text(p.title, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 28.sp, lineHeight = 32.sp, color = cs.onSurface), modifier = Modifier.padding(top = 20.dp))
+    Text(p.title, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 28.sp, lineHeight = 32.sp, color = cs.onSurface), modifier = Modifier.padding(top = 20.dp))
     if (p.start != null && p.end != null) Text(shortRange(p.start, p.end, year = true), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp))
     Row(Modifier.padding(top = 16.dp).clip(CircleShape).background(cs.surfaceContainerLow).padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(p.ownerId, p.owner, p.ownerHasAvatar, personColor(p.ownerId), Modifier.size(34.dp))
         Text(buildAnnotatedString { append(stringResource(R.string.access_by)); pushStyle(SpanStyle(fontWeight = FontWeight(650), color = cs.onSurface)); append(p.owner); pop() },
-            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 10.dp))
+            maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 10.dp))
     }
     val waiting = p.status == "PENDING"
     val denied = p.status == "DENIED" && !sent
@@ -206,7 +205,7 @@ private fun AccessBody(p: SocialRemote.AccessPreview, sent: Boolean, message: St
             if (state == "wait") {
                 Row(Modifier.clip(CircleShape).background(cs.secondaryContainer).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     LineIcon(Glyphs.hourglass, cs.onSecondaryContainer, size = 16.dp, stroke = 2f)
-                    Text(stringResource(R.string.access_request_waiting, p.owner), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 14.5.sp, color = cs.onSecondaryContainer), modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.access_request_waiting, inSentence(p.owner)), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 14.5.sp, color = cs.onSecondaryContainer), modifier = Modifier.padding(start = 8.dp))
                 }
                 Note(stringResource(R.string.access_request_notice))
             } else {
@@ -214,7 +213,7 @@ private fun AccessBody(p: SocialRemote.AccessPreview, sent: Boolean, message: St
                     LineIcon(listOf(P("M6 6l12 12"), P("M18 6 6 18")), cs.onErrorContainer, size = 15.dp, stroke = 2.2f)
                     Text(stringResource(R.string.access_request_denied), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(600), fontSize = 13.5.sp, color = cs.onErrorContainer), modifier = Modifier.padding(start = 8.dp))
                 }
-                Note(stringResource(R.string.access_not_member, p.owner))
+                Note(stringResource(R.string.access_not_member, inSentence(p.owner)))
                 Column(Modifier.padding(top = 20.dp).fillMaxWidth()) {
                     FormField(stringResource(R.string.access_message), message, onMessage, hint = stringResource(R.string.access_message_hint), capitalize = true, done = onAsk)
                 }
@@ -342,7 +341,7 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 InviteCover(inv)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(inv.title, maxLines = 3, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 20.sp, color = cs.onSurface))
+                                    Text(inv.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 20.sp, color = cs.onSurface))
                                     Text(
                                         if (failed == inv.id) stringResource(R.string.access_invite_failed) else stringResource(R.string.access_invite_by, inv.owner),
                                         maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -366,7 +365,11 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
                     }
                 }
             }
-            FilledTonalButton(colors = tonalButtonColors(), onClick = { close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 20.dp).fillMaxWidth().height(50.dp)) {
+            // Plain words too, as Decline (Mark): one filled button per trip is enough.
+            TextButton(
+                onClick = { close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(46.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = cs.onSurfaceVariant),
+            ) {
                 Text(stringResource(R.string.access_later), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp))
             }
         }

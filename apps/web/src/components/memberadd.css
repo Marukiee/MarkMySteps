@@ -114,6 +114,11 @@
   animation: memberChipIn 0.22s var(--ease);
 }
 
+/* A long name gives way, the face and the cross keep their size. */
+.member-add-chip > :not(.member-add-chip-name) {
+  flex-shrink: 0;
+}
+
 @keyframes memberChipIn {
   from {
     opacity: 0;

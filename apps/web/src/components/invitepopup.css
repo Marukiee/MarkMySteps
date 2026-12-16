@@ -196,12 +196,13 @@
   gap: 0.1rem;
 }
 
-/* Three lines at most, as on Android and the iPhone; hovering shows the whole name. */
+/* Two lines at most, as names everywhere; hovering shows the whole name. */
 .invite-name strong {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-family: var(--font-brand);
   font-size: 1.02rem;
   font-weight: 600;
@@ -235,23 +236,12 @@
   transition: background-color 0.18s var(--ease), color 0.18s var(--ease), opacity 0.18s var(--ease);
 }
 
-/* The same beige as the second button of every confirm dialog; a lighter one falls away on the card. */
-.invite-card .btn-tonal {
-  background: var(--surface-highest);
-  border-color: var(--surface-highest);
-}
-
-.invite-card .btn-tonal:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
-  border-color: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
-}
-
-/* Just the words, no grey pill behind them (Mark). */
-.invite-decline {
+/* Afwijzen and Later: just the words, no grey pill behind them (Mark). */
+.invite-plain {
   color: var(--ink-soft);
 }
 
-.invite-decline:hover:not(:disabled) {
+.invite-plain:hover:not(:disabled) {
   color: var(--ink);
 }
 

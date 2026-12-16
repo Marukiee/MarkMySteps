@@ -229,7 +229,7 @@ export function InvitePopup() {
                   </div>
                   <div className="invite-answer">
                     <button
-                      className="btn invite-decline"
+                      className="btn invite-plain"
                       disabled={busy.has(invite.id)}
                       onClick={() => void answer(invite, false)}
                     >
@@ -249,7 +249,7 @@ export function InvitePopup() {
           ))}
         </ul>
         <div className="invite-actions">
-          <button className="btn btn-tonal" onClick={() => close()}>
+          <button className="btn invite-plain" onClick={() => close()}>
             {t('social.invite.later')}
           </button>
         </div>

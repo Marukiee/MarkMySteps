@@ -234,7 +234,7 @@
   "settings.profile.name.name": "Name",
   "settings.profile.name.username": "Username",
   "settings.profile.name.usernameHint": "Friends use this to add you to trips",
-  "settings.profile.name.usernameInvalid": "3 to 30 characters: letters, digits, dot, hyphen or underscore",
+  "settings.profile.name.usernameInvalid": "3 to 20 characters: letters, digits, dot, hyphen or underscore",
   "settings.profile.name.usernameChecking": "Checking whether it's free",
   "settings.profile.name.usernameFree": "Free. After that you sign in with this name or with your email address.",
   "settings.profile.name.usernameTaken": "This username is taken",

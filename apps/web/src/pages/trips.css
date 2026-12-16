@@ -176,6 +176,9 @@
   border-radius: var(--radius-l);
   /* A touch shorter than 3/2 — the cards were reading as too tall. */
   aspect-ratio: 16 / 10;
+  /* It grows when the countdown and a name of two lines need more, as the apps. */
+  display: grid;
+  min-height: min-content;
   /* Its text scales with its own width, so a narrow card in a row of three still fits its pills and faces. */
   container-type: inline-size;
   cursor: pointer;
@@ -272,8 +275,8 @@
 }
 
 .trip-card-overlay {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  min-width: 0;
   z-index: 1;
   border-radius: inherit;
   display: flex;
@@ -370,6 +373,11 @@
   padding: clamp(0.8rem, 5cqi, 1.1rem) clamp(0.9rem, 5.5cqi, 1.25rem);
 }
 
+/* Under the countdown, never over it. */
+.trip-card-count ~ .trip-card-overlay {
+  padding-top: 6.2rem;
+}
+
 .trip-card-overlay h2 {
   font-size: clamp(1.3rem, 7.6cqi, 1.75rem);
 }
@@ -401,6 +409,8 @@
   top: 0.85rem;
   left: 0.85rem;
   z-index: 2;
+  /* Clear of the ⋯ on the right, also with a long name in it. */
+  max-width: calc(100% - 4.6rem);
   padding: 0.35rem 0.7rem 0.35rem 0.55rem;
   border-radius: 999px;
   background: rgb(255 255 255 / 0.92);
@@ -409,6 +419,7 @@
 
 /* On a compact card it sits under the meta line as an accent chip. */
 .tcc-body .trip-countdown {
+  max-width: 100%;
   margin-top: 0.25rem;
   color: var(--accent-ink);
 }
