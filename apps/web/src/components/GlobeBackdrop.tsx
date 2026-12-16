@@ -5,6 +5,7 @@ import * as topojson from 'topojson-client';
 // Low-res land outline bundled locally (no CDN); ~110m resolution.
 import land110m from 'world-atlas/land-110m.json';
 import type { Trip } from '../api/types';
+import { BOW_LEVELS, bowShow, fadingDashes } from '../lib/bowFade';
 import { airportByCode } from '../lib/airports';
 import { withEndFlights } from '../lib/endFlights';
 import { cardShift, cardTurn, pickCardSide } from '../lib/cardSide';
@@ -738,10 +739,9 @@ export function GlobeBackdrop({
         const lift = flightLift(t, arcDeg);
         return [discX + (pr[0] - discX) * lift, discY + (pr[1] - discY) * lift];
       };
-      // The same lifted point where it really is, and whether it is seen: on the
-      // near side, or behind the globe but lifted far enough to stand out over
-      // the rim (a high bow is seen there). Behind the globe the plain
-      // projection gives nothing, so this does the maths itself.
+      // The same lifted point where it really is, and how much of it shows
+      // (bowShow). Behind the globe the plain projection gives nothing, so this
+      // does the maths itself.
       const RAD = Math.PI / 180;
       const lat0 = (CENTER_LAT + tilt) * RAD;
       const sinLat0 = Math.sin(lat0);
@@ -750,7 +750,7 @@ export function GlobeBackdrop({
         p: [number, number],
         t: number,
         arcDeg: number,
-      ): { x: number; y: number; seen: boolean } => {
+      ): { x: number; y: number; show: number } => {
         const l = (p[0] + rotation) * RAD;
         const ph = p[1] * RAD;
         const cosP = Math.cos(ph);
@@ -762,7 +762,7 @@ export function GlobeBackdrop({
         return {
           x: discX + gx * r * k,
           y: discY - gy * r * k,
-          seen: near >= 0 || Math.hypot(gx, gy) * k > 1,
+          show: bowShow(near, k),
         };
       };
 
@@ -915,29 +915,32 @@ export function GlobeBackdrop({
         // than being there in one frame: the dots arrive with the trip and the
         // bows between them used to simply exist.
         const drawn = Math.max(2, Math.round(arc.length * local));
-        // Over the edge a high bow stays in sight; behind the globe it goes on
-        // faintly instead of breaking off, so a long flight can still be
-        // followed to where it lands (Mark).
-        const seenPath = new Path2D();
-        const hiddenPath = new Path2D();
-        let was = -1;
-        let lx = 0;
-        let ly = 0;
-        for (let i = 0; i < drawn; i++) {
-          const sp = seenPoint(arc[i]!, i / (arc.length - 1), arcDeg);
-          const now = sp.seen ? 1 : 0;
-          const into = sp.seen ? seenPath : hiddenPath;
-          // A change of side joins on at the last point, so the dashes run on without a gap.
-          if (now !== was) into.moveTo(was < 0 ? sp.x : lx, was < 0 ? sp.y : ly);
-          into.lineTo(sp.x, sp.y);
-          was = now;
-          lx = sp.x;
-          ly = sp.y;
+        // Going over the horizon a bow fades away slowly, and behind the globe
+        // there is nothing (Mark): it used to go on faintly there, which read
+        // as a line right through the earth.
+        const points = [];
+        for (let i = 0; i < drawn; i++) points.push(seenPoint(arc[i]!, i / (arc.length - 1), arcDeg));
+        if (points.every((p) => p.show <= 0)) continue;
+        if (points.every((p) => p.show >= 1)) {
+          const path = new Path2D();
+          points.forEach((p, i) => (i === 0 ? path.moveTo(p.x, p.y) : path.lineTo(p.x, p.y)));
+          ctx!.setLineDash([2 * dpr, 5 * dpr]);
+          ctx!.strokeStyle = `rgba(${bowRgb},${bowAlpha})`;
+          ctx!.stroke(path);
+          continue;
         }
-        ctx!.strokeStyle = `rgba(${bowRgb},${bowAlpha * 0.28})`;
-        ctx!.stroke(hiddenPath);
-        ctx!.strokeStyle = `rgba(${bowRgb},${bowAlpha})`;
-        ctx!.stroke(seenPath);
+        const fading: (Path2D | undefined)[] = [];
+        fadingDashes(points, 2 * dpr, 7 * dpr, (level, x1, y1, x2, y2) => {
+          const path = (fading[level] ??= new Path2D());
+          path.moveTo(x1, y1);
+          path.lineTo(x2, y2);
+        });
+        ctx!.setLineDash([]);
+        fading.forEach((path, level) => {
+          if (!path) return;
+          ctx!.strokeStyle = `rgba(${bowRgb},${(bowAlpha * level) / BOW_LEVELS})`;
+          ctx!.stroke(path);
+        });
       }
       ctx!.setLineDash([]);
 
