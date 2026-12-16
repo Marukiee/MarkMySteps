@@ -227,13 +227,13 @@
   transition: background-color 0.18s var(--ease), color 0.18s var(--ease), opacity 0.18s var(--ease);
 }
 
-/* On the row it is a step darker than on the card, or it would fall away against it. */
-.invite-answer .btn-tonal {
+/* The same beige as the second button of every confirm dialog; a lighter one falls away on the card. */
+.invite-card .btn-tonal {
   background: var(--surface-highest);
   border-color: var(--surface-highest);
 }
 
-.invite-answer .btn-tonal:hover:not(:disabled) {
+.invite-card .btn-tonal:hover:not(:disabled) {
   background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
   border-color: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
 }

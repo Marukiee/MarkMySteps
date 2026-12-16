@@ -593,4 +593,5 @@ Nog open:
       Reis verlaten als knop, Overslaan naast Volgende.
 - [x] Web: uitnodiging met de naam over de hele breedte, Nee en Meedoen eronder, zoals Android en iPhone;
       een lange lijst scrollt. Mark kijkt nog.
-- [ ] Web: alle andere tweede knoppen (Annuleren, Nee) beige in plaats van perzik? Mark kiest nog.
+- [ ] Web: de losse tweede knoppen die nog perzik zijn (ongeveer 60 plekken, zoals Profiel opslaan) ook
+      beige? In bevestigingen en bij de uitnodiging is het al zo. Mark kiest nog.
