@@ -19,6 +19,8 @@ struct AccountPage: View {
     @State private var savingProfile = false
     @State private var photo: PhotosPickerItem?
     @State private var photoBusy = false
+    @State private var photoNote: (String, Bool)?
+    @State private var faceFrame = FaceFrame()
     @State private var confirmRemovePhoto = false
     @State private var choosingPhoto = false
     @State private var current = ""
@@ -126,13 +128,13 @@ struct AccountPage: View {
             free = await SettingsRemote.usernameFree(username)
             checking = false
         }
-        .onChange(of: photo) { _, item in if let item { upload(item) } }
+        .onChange(of: photo) { _, item in if let item { pick(item) } }
     }
 
     // MARK: Photo
 
     /// As on Android: the face with a small camera on it, your name and username beside it. A tap on the face picks
-    /// a photo; with one there, a menu offers another one or taking it away.
+    /// a photo; with one there, a menu offers looking at it, another one, cutting it again or taking it away.
     private var photoSection: some View {
         Section {
             HStack(spacing: 16) {
@@ -150,30 +152,45 @@ struct AccountPage: View {
                 Button("Annuleren", role: .cancel) {}
                 Button("Verwijderen", role: .destructive) { removePhoto() }
             } message: { Text("Je initiaal komt er weer voor in de plaats.") }
-        } header: { Text("Profielfoto") } footer: { Text("Zo zien reisgenoten je op kaarten en in tijdlijnen. Tik op je foto om hem te wijzigen.") }
+        } header: { Text("Profielfoto") } footer: {
+            // What came of it stands in the place of the line that is already there, so nothing below it moves.
+            ZStack(alignment: .topLeading) {
+                Text("Zo zien reisgenoten je op kaarten en in tijdlijnen. Tik op je foto om hem te wijzigen.")
+                    .opacity(photoNote == nil ? 1 : 0)
+                    .accessibilityHidden(photoNote != nil)
+                if let photoNote { Text(photoNote.0).foregroundStyle(photoNote.1 ? Brand.danger : Brand.inkSoft) }
+            }
+        }
     }
 
+    private var myId: String? { account.id.isEmpty ? store.me?.id : account.id }
+
     private var face: some View {
-        Avatar(userId: account.id.isEmpty ? store.me?.id : account.id, hasAvatar: account.hasAvatar, initial: String((name.isEmpty ? "?" : name).prefix(1)).uppercased(),
+        Avatar(userId: myId, hasAvatar: account.hasAvatar, initial: String((name.isEmpty ? "?" : name).prefix(1)).uppercased(),
                color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 76)
-            .overlay { if photoBusy { Circle().fill(.black.opacity(0.35)); ProgressView().tint(.white) } }
-            // The camera says the face can be changed; a ring of the card's colour keeps it apart from the face.
-            .overlay(alignment: .bottomTrailing) {
-                Image(systemName: "camera").font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(ButtonPair.app.ink)
-                    .frame(width: 28, height: 28)
-                    .background(ButtonPair.app.tint, in: .circle)
-                    .padding(3)
-                    .background(Brand.raised, in: .circle)
-                    .offset(x: 4, y: 4)
-            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { faceFrame.rect = $0 }
+            .overlay(alignment: .bottomTrailing) { CameraBadge(busy: photoBusy) }
     }
 
     @ViewBuilder private var photoButton: some View {
         if account.hasAvatar {
             Menu {
-                Button("Andere foto kiezen", systemImage: "camera") { choosingPhoto = true }
-                Button("Foto verwijderen", systemImage: "trash", role: .destructive) { confirmRemovePhoto = true }
+                Section {
+                    Button("Foto bekijken", systemImage: "photo") {
+                        withPhoto { image in
+                            // The menu folds back into the face first; its words ran through the photo growing out of it.
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(200))
+                                Panels.shared.peek = PeekPhoto(image: image, from: faceFrame.rect)
+                            }
+                        }
+                    }
+                    Button("Andere foto kiezen", systemImage: "camera") { choosingPhoto = true }
+                    Button("Foto bijsnijden", systemImage: "crop") { withPhoto(crop) }
+                }
+                Section {
+                    Button("Foto verwijderen", systemImage: "trash", role: .destructive) { confirmRemovePhoto = true }
+                }
             } label: { face }
             .disabled(photoBusy)
             .accessibilityLabel("Profielfoto wijzigen")
@@ -185,51 +202,65 @@ struct AccountPage: View {
         }
     }
 
-    private func upload(_ item: PhotosPickerItem) {
-        photoBusy = true
+    /// The photo as it is now, from memory or else from the server.
+    private func withPhoto(_ use: @escaping (UIImage) -> Void) {
+        guard let myId else { return }
         Task {
-            defer { photoBusy = false; photo = nil }
-            guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data), let jpeg = Self.square(image) else {
-                profileNote = ("Deze foto kon niet gelezen worden", true)
-                return
-            }
-            do {
-                try await SettingsRemote.uploadAvatar(jpeg)
-                account.hasAvatar = true
-                ImageLoader.shared.forget("avatar/\(account.id)")
-                Haptic.tap()
-                await store.load()
-            } catch {
-                profileNote = ((error as? Api.Failure)?.message ?? "Uploaden lukte niet", true)
-            }
+            var image = ImageLoader.shared.cached("avatar", myId)
+            if image == nil { image = await ImageLoader.shared.avatar(myId) }
+            if let image { use(image) } else { photoNote = ("Deze foto kon niet gelezen worden", true) }
         }
     }
 
-    /// The middle square of a photo, 512 by 512, as a JPEG.
-    static func square(_ image: UIImage) -> Data? {
-        let side = min(image.size.width, image.size.height)
-        guard side > 0 else { return nil }
-        let target = CGSize(width: 512, height: 512)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let scaled = UIGraphicsImageRenderer(size: target, format: format).image { _ in
-            let k = 512 / side
-            let w = image.size.width * k, h = image.size.height * k
-            image.draw(in: CGRect(x: (512 - w) / 2, y: (512 - h) / 2, width: w, height: h))
+    private func pick(_ item: PhotosPickerItem) {
+        photoBusy = true
+        photoNote = nil
+        Task {
+            var image: UIImage?
+            if let data = try? await item.loadTransferable(type: Data.self) { image = await PickedPhoto.read(data) }
+            photoBusy = false
+            photo = nil
+            if let image { crop(image) } else { photoNote = ("Deze foto kon niet gelezen worden", true) }
         }
-        return scaled.jpegData(compressionQuality: 0.86)
+    }
+
+    /// A new photo, or the one there is, is first put in the circle.
+    private func crop(_ image: UIImage) {
+        // Without the keyboard: the panel needs the room.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Panels.shared.crop = CropAsk(image: image, onDone: upload)
+    }
+
+    private func upload(_ jpeg: Data) {
+        photoBusy = true
+        photoNote = nil
+        Task {
+            do {
+                try await SettingsRemote.uploadAvatar(jpeg)
+                account.hasAvatar = true
+                if let myId { await ImageLoader.shared.replaceAvatar(myId, with: jpeg) }
+                Haptic.tap()
+                photoNote = ("Profielfoto opgeslagen.", false)
+                await store.load()
+            } catch {
+                photoNote = ((error as? Api.Failure)?.message ?? "Uploaden lukte niet", true)
+            }
+            photoBusy = false
+        }
     }
 
     private func removePhoto() {
         photoBusy = true
+        photoNote = nil
         Task {
             do {
                 try await SettingsRemote.removeAvatar()
                 account.hasAvatar = false
-                ImageLoader.shared.forget("avatar/\(account.id)")
+                if let myId { ImageLoader.shared.forget("avatar/\(myId)") }
+                photoNote = ("Profielfoto verwijderd.", false)
                 await store.load()
             } catch {
-                profileNote = ((error as? Api.Failure)?.message ?? "Verwijderen lukte niet", true)
+                photoNote = ((error as? Api.Failure)?.message ?? "Verwijderen lukte niet", true)
             }
             photoBusy = false
         }
@@ -475,6 +506,9 @@ private func accountField<Content: View>(_ label: String, height: CGFloat = 50, 
             .nameLimitNote()
     }
 }
+
+/// Where the face is on the screen. Not a state: it changes with every step of scrolling, and nothing is drawn from it.
+private final class FaceFrame { var rect = CGRect.zero }
 
 enum TwoFactorFlow: String, Identifiable {
     case enable, disable, newCodes
