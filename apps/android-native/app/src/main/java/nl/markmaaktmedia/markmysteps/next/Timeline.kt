@@ -83,9 +83,9 @@ private fun daysOf(trip: Trip): List<Day> {
 @Composable
 fun Timeline(
     trip: Trip, dark: Boolean, media: List<Media>? = null, onPhoto: (Media) -> Unit = {}, bounds: TileBounds? = null, hidden: String? = null, onJump: (() -> Float?) -> Unit = {},
-    talk: TripTalk? = null, onComments: (Media) -> Unit = {}, marks: TimelineMarks? = null,
+    talk: TripTalk? = null, onComments: (Media) -> Unit = {}, marks: TimelineMarks? = null, photosUnknown: Boolean = false,
 ) {
-    if (media != null) { LiveTimeline(trip, media, onPhoto, bounds, hidden, onJump, talk, onComments, marks); return }
+    if (media != null) { LiveTimeline(trip, media, onPhoto, bounds, hidden, onJump, talk, onComments, marks, photosUnknown); return }
     if (trip.remoteId != null) { TimelinePlaceholder(); return }
     val cs = MaterialTheme.colorScheme
     val scenes = Scene.entries
@@ -214,7 +214,7 @@ private fun Photo(scene: Scene, modifier: Modifier) {
 @Composable
 private fun LiveTimeline(
     trip: Trip, media: List<Media>, onPhoto: (Media) -> Unit, bounds: TileBounds?, hidden: String?, onJump: (() -> Float?) -> Unit,
-    talk0: TripTalk?, onComments: (Media) -> Unit, marks: TimelineMarks?,
+    talk0: TripTalk?, onComments: (Media) -> Unit, marks: TimelineMarks?, photosUnknown: Boolean,
 ) {
     // The cover's colour, for the day pencil's lively tint (the same as the figures above).
     val pencilTone = Vibe.toneOf(coverTone(trip), trip.color)
@@ -291,6 +291,8 @@ private fun LiveTimeline(
     }
 
     if (photos.isEmpty() && notes.isEmpty()) {
+        // Not read is not "no photos": the bar above says why and offers to try again.
+        if (photosUnknown) return
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(cs.surfaceContainerLow).padding(18.dp)) {
             Text(
                 // "Once the trip starts" only before it has: `upcoming` is also true while it is under way.

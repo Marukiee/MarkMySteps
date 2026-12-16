@@ -1558,7 +1558,7 @@ export function TripDetailPage() {
           // Until the stops are in, no planner that looks empty and invites a fresh start.
           <div className="plan-empty">
             <p className="error-text">{t('planner.loadFailed')}</p>
-            <button className="btn btn-ghost" onClick={loadData}>
+            <button className="btn btn-primary" onClick={loadData}>
               {t('planner.retry')}
             </button>
           </div>

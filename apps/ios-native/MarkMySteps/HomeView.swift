@@ -833,7 +833,14 @@ struct RetryBar: View {
             Image(systemName: "wifi.exclamationmark").foregroundStyle(Brand.inkSoft)
             Text(text).font(.inter(14, 500)).foregroundStyle(Brand.ink).lineLimit(2)
             Spacer(minLength: 6)
-            SmallActionButton(title: "Opnieuw", action: action)
+            // What the card is for, so the main orange: the quiet beige hardly stood off the card (Mark).
+            Button(action: action) {
+                Text("Opnieuw").font(.outfit(15, 600)).lineLimit(1).padding(.horizontal, 4)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(Brand.accent)
+            .fixedSize(horizontal: true, vertical: false)
         }
         .padding(12)
         .background(Brand.raised, in: .rect(cornerRadius: 18))

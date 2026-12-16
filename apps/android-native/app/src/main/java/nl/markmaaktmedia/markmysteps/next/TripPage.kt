@@ -110,7 +110,7 @@ fun TripPage(base: Trip, dark: Boolean, onBack: () -> Unit, startExtra: String? 
     ) { TripPageBody(base, dark, onBack, startExtra, onReach) }
 }
 
-/** Shown under the tabs when the stops could not be read: the reason and a way to try again. */
+/** Shown under the tabs when the stops or the photos could not be read: the reason and a way to try again. */
 @Composable
 private fun StopsRetryBar(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -121,7 +121,8 @@ private fun StopsRetryBar(message: String, modifier: Modifier = Modifier, onRetr
     ) {
         LineIcon(Glyphs.wifiOff, cs.onSurfaceVariant, size = 20.dp, stroke = 1.8f)
         Text(message, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurface))
-        androidx.compose.material3.FilledTonalButton(onClick = onRetry) { Text(stringResource(R.string.trip_stops_retry), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
+        // What the card is for, so the main orange: the pale tonal fill was as dark as the card around it (Mark).
+        androidx.compose.material3.Button(onClick = onRetry) { Text(stringResource(R.string.trip_stops_retry), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp)) }
     }
 }
 
@@ -189,16 +190,23 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     var followMenu by remember { androidx.compose.runtime.mutableStateOf(false) }
     // The trip's settings, a page that slides over this one (TripSettingsPage.kt).
     var tripSettings by remember { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
-    val media by androidx.compose.runtime.produceState<List<Media>?>(null, base.id, Data.version, DeviceMedia.version.intValue) {
+    // Why the photos could not be read, while there are none to show; Opnieuw asks for them again too (stopsTry).
+    var photosError by remember(base.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val media by androidx.compose.runtime.produceState<List<Media>?>(null, base.id, Data.version, DeviceMedia.version.intValue, stopsTry) {
         // A failed load is not "no photos": it tries again (the first call after a while can be slow on the
         // server), keeps what it already showed, and only an empty list from the server says there are none.
         if (base.remoteId != null) {
             var tries = 0
             while (true) {
                 val got = runCatching { Remote.media(base) }
-                got.getOrNull()?.let { value = it; return@produceState }
+                got.getOrNull()?.let { value = it; photosError = null; return@produceState }
+                // Only stopped because a new read took over: that one says how it went.
+                (got.exceptionOrNull() as? kotlinx.coroutines.CancellationException)?.let { throw it }
                 android.util.Log.w("MmsMedia", "photos of ${base.remoteId} not loaded (try ${tries + 1})", got.exceptionOrNull())
-                if (++tries >= 3) { if (value == null) value = emptyList(); return@produceState }
+                if (++tries >= 3) {
+                    if (value == null) photosError = (got.exceptionOrNull() as? Api.Failure)?.message?.takeIf { it.isNotBlank() } ?: Lang.text(R.string.common_unreachable)
+                    return@produceState
+                }
                 kotlinx.coroutines.delay(1_500L * tries)
             }
         }
@@ -438,7 +446,9 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                     }
                 }
 
-                if (stopsError != null && !following) StopsRetryBar(stopsError ?: "", Modifier.padding(top = 12.dp)) { stopsError = null; stopsTry++ }
+                (stopsError.takeIf { !following } ?: photosError)?.let { why ->
+                    StopsRetryBar(why, Modifier.padding(top = 12.dp)) { stopsError = null; photosError = null; stopsTry++ }
+                }
 
                 // No animateContentSize here: it clips, which cut the places row off before the screen edge.
                 Column(Modifier.padding(top = 16.dp)) {
@@ -464,7 +474,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                         ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
                         Column(Modifier.graphicsLayer { alpha = shown; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) {
                             if (which == 0) Timeline(
-                                trip, dark, media, onPhoto = { m -> viewing = m.id }, bounds = tiles, hidden = openPhoto, onJump = { where -> scope.launch {
+                                trip, dark, media ?: emptyList<Media>().takeIf { photosError != null }, photosUnknown = media == null,
+                                onPhoto = { m -> viewing = m.id }, bounds = tiles, hidden = openPhoto, onJump = { where -> scope.launch {
                                     // Up to three passes: each one lands where the day is now, until it is in place.
                                     repeat(3) {
                                         val y = where() ?: return@launch

@@ -584,7 +584,7 @@ struct IconText: View {
     }
 }
 
-/// A small second button beside or under what it belongs to (Kopieer, Genereer, Opnieuw): the same quiet beige as
+/// A small second button beside or under what it belongs to (Kopieer, Genereer): the same quiet beige as
 /// the large one, never the pale orange of the system's bordered button (Mark).
 struct SmallActionButton: View {
     let title: String
