@@ -177,6 +177,8 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
         iets naar linksonder zodat het in het midden oogt (Mark koos A).
       - Wereldbol, alle drie: vluchtlijnen lopen over de rand door en gaan
         achter de bol vaag verder in plaats van af te breken.
+      - 16 dec, Mark: dat fletse stuk leek dwars door de aarde te gaan. Nu vervagen de lijnen langzaam over de
+        horizon en zijn ze achter de aarde weg, op Android, iPhone en web.
       - Wereldbol, alle drie: het naamkaartje kiest zijn kant op de plek waar
         de camera heen gaat, met zijn echte maat, zodat het niet op de route
         staat (Japan). Kaartje en route staan samen in het midden, 16 dp van
