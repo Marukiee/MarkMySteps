@@ -854,7 +854,7 @@ export class TripsService {
    */
   async listUnseenMemberships(
     userId: string,
-  ): Promise<{ id: string; title: string; ownerName: string; coverId: string | null }[]> {
+  ): Promise<{ id: string; title: string; ownerName: string; coverId: string | null; color: string | null }[]> {
     const rows = await this.prisma.tripMember.findMany({
       where: { userId, pending: true },
       select: {
@@ -862,6 +862,8 @@ export class TripsService {
           select: {
             id: true,
             title: true,
+            // For a trip without a photo yet, which is most of them before it starts.
+            color: true,
             coverMediaId: true,
             // Something to look at, when there is something: the trip's cover,
             // or the first photo on it.
@@ -879,6 +881,7 @@ export class TripsService {
       title: r.trip.title,
       ownerName: r.trip.owner.displayName,
       coverId: pickCover(r.trip.coverMediaId, r.trip.mediaRefs[0]?.id ?? null, live),
+      color: r.trip.color,
     }));
   }
 

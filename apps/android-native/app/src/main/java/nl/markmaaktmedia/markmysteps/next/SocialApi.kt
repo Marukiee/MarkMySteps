@@ -98,11 +98,17 @@ object SocialRemote {
 
     // ---- Trips you were invited to -----------------------------------------------------------
 
-    data class Invite(val id: String, val title: String, val owner: String, val coverId: String?)
+    /** [coverId] is the trip's cover or its first photo, [color] its own colour; older servers leave the colour out. */
+    data class Invite(val id: String, val title: String, val owner: String, val coverId: String?, val color: androidx.compose.ui.graphics.Color? = null)
 
     suspend fun invites(): List<Invite> {
         val a = JSONArray(Api.get("/api/trips/invites"))
-        return (0 until a.length()).map { a.getJSONObject(it) }.map { Invite(it.getString("id"), it.optString("title"), it.optString("ownerName"), it.str("coverId")) }
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
+            Invite(
+                o.getString("id"), o.optString("title"), o.optString("ownerName"), o.str("coverId"),
+                o.str("color")?.let { c -> runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(c)) }.getOrNull() },
+            )
+        }
     }
 
     suspend fun invitesSeen() { Api.send("POST", "/api/trips/invites/seen") }

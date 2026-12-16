@@ -32,6 +32,20 @@ describe('trip invitations', () => {
     });
   });
 
+  it('shows the cover of the trip, else its first photo, and its colour for when it has neither', async () => {
+    const { service, prisma } = build();
+    const trip = (id: string, coverMediaId: string | null, photos: string[]) => ({
+      trip: { id, title: id, color: '#1f7a70', coverMediaId, mediaRefs: photos.map((p) => ({ id: p })), owner: { displayName: 'Sanne' } },
+    });
+    Object.assign(prisma.tripMember, {
+      findMany: jest.fn(async () => [trip('chosen', 'c1', ['p1']), trip('first', null, ['p1']), trip('empty', null, [])]),
+    });
+    Object.assign(prisma, { mediaRef: { findMany: jest.fn(async () => [{ id: 'c1' }]) } });
+    const rows = await service.listUnseenMemberships('friend');
+    expect(rows.map((r) => r.coverId)).toEqual(['c1', 'p1', null]);
+    expect(rows.map((r) => r.color)).toEqual(['#1f7a70', '#1f7a70', '#1f7a70']);
+  });
+
   it('accepting turns the invitation into a membership', async () => {
     const { service, prisma } = build();
     jest.spyOn(service, 'getForMember').mockResolvedValue({ id: 't1' } as never);

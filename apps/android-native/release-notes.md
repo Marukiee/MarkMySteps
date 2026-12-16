@@ -1,3 +1,4 @@
+- Uitnodiging toont de omslag van de reis
 - Kleine panelen zweven boven het toetsenbord
 - Uitloggen is een echte knop
 - Herstelcode gebruiken staat in de kaart

@@ -710,7 +710,7 @@
     <plurals name="access_invited"><item quantity="one">You are invited to %1$d trip</item><item quantity="other">You are invited to %1$d trips</item></plurals>
     <string name="access_invite_why">Only once you join do you see the trip and do your photos come in.</string>
     <string name="access_invite_join">Join</string>
-    <string name="access_invite_decline">No</string>
+    <string name="access_invite_decline">Decline</string>
     <string name="access_invite_failed">That did not work, try again</string>
     <string name="people_invited">invited, no answer yet</string>
     <string name="tripsettings_wipe_manual">Also wipe manual points</string>

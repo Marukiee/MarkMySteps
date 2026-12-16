@@ -6,7 +6,8 @@
   z-index: 320;
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  /* Close to the edges of a phone, so a long trip name has room. */
+  padding: 1.5rem 0.75rem;
   background: rgb(16 21 27 / 0.5);
   backdrop-filter: blur(4px);
   animation: inviteFade 0.24s var(--ease);
@@ -32,7 +33,7 @@
 }
 
 .invite-card {
-  width: min(400px, 100%);
+  width: min(440px, 100%);
   /* Never taller than the screen: with many invitations the list scrolls, Later stays in view. */
   max-height: calc(100dvh - 3rem);
   padding: 1.5rem 1.35rem 1.15rem;
@@ -90,6 +91,7 @@
   font-family: var(--font-brand);
   font-size: 1.3rem;
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 .invite-list {
@@ -152,26 +154,32 @@
   gap: 0.75rem;
 }
 
-/* The photo of the trip, or a pin on a tile of the same size. */
-.invite-cover,
-.invite-pin {
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  border-radius: 12px;
-}
-
+/* The trip as its card shows it: the cover, or its colour with the compass. */
 .invite-cover {
-  object-fit: cover;
-  background: var(--surface-high);
-  animation: inviteCoverIn 0.5s var(--ease) both;
-}
-
-.invite-pin {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  border-radius: 14px;
+  overflow: hidden;
+  color: #fff;
+}
+
+/* Held back a pixel under a photo, or the colour draws a thin rim along its round corners. */
+.invite-cover.has-photo {
+  padding: 1px;
+  background-clip: content-box;
+}
+
+.invite-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: inviteCoverIn 0.5s var(--ease) both;
 }
 
 @keyframes inviteCoverIn {
@@ -188,11 +196,11 @@
   gap: 0.1rem;
 }
 
-/* Two lines at most, as on Android and the iPhone; hovering shows the whole name. */
+/* Three lines at most, as on Android and the iPhone; hovering shows the whole name. */
 .invite-name strong {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
   font-family: var(--font-brand);
   font-size: 1.02rem;
@@ -236,6 +244,15 @@
 .invite-card .btn-tonal:hover:not(:disabled) {
   background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
   border-color: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
+}
+
+/* Just the words, no grey pill behind them (Mark). */
+.invite-decline {
+  color: var(--ink-soft);
+}
+
+.invite-decline:hover:not(:disabled) {
+  color: var(--ink);
 }
 
 .invite-answer .btn:disabled {

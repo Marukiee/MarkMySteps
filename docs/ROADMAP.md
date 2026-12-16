@@ -591,7 +591,8 @@ Nog open:
       onderstreepte link, bij inloggen in de kaart. Bewaar bij de samenvatting is beige.
 - [x] Web: tweestaps met een leesbare pil en knoppen op eigen regels, terug als rond knopje linksboven,
       Reis verlaten als knop, Overslaan naast Volgende.
-- [x] Web: uitnodiging met de naam over de hele breedte, Nee en Meedoen eronder, zoals Android en iPhone;
-      een lange lijst scrollt. Mark kijkt nog.
+- [x] Uitnodiging op Android en web: de omslag van de reis op een grotere tegel, en zonder foto's de kleur
+      van de reis met het witte kompas, zoals de reiskaart (server stuurt `color` mee). Paneel breder, naam op drie regels,
+      Afwijzen als kale tekst naast Meedoen, een lange lijst scrollt. iPhone doet de iPhone-sessie. Mark kijkt nog.
 - [ ] Web: de losse tweede knoppen die nog perzik zijn (ongeveer 60 plekken, zoals Profiel opslaan) ook
       beige? In bevestigingen en bij de uitnodiging is het al zo. Mark kiest nog.

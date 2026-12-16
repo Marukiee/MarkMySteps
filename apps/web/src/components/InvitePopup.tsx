@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { AuthImage } from './AuthImage';
+import { tripCoverBg } from '../lib/colors';
 import { isLocalMode } from '../lib/localMode';
 import { isNativeApp } from '../lib/native';
 import { Icon } from './Icon';
@@ -14,8 +15,40 @@ interface Invite {
   id: string;
   title: string;
   ownerName: string;
-  /** A photo from the trip, when it has one. No photo, no empty frame. */
+  /** The trip's cover, or its first photo; null while it has none. */
   coverId: string | null;
+  /** The trip's own colour, for its card while there is no photo. Older servers leave it out. */
+  color?: string | null;
+}
+
+/**
+ * The trip as its own card shows it: the cover, or (most trips before they
+ * start) its colour with the compass. While the cover is on its way only the
+ * colour stands there, so the compass never flashes by before a photo.
+ */
+function InviteCover({ invite }: { invite: Invite }) {
+  const [missing, setMissing] = useState(false);
+  const photo = invite.coverId !== null && !missing;
+  return (
+    <div
+      className={`invite-cover${photo ? ' has-photo' : ''}`}
+      // Into the night blue like the apps' cards: white on a pale trip colour would not read.
+      style={{ backgroundImage: `linear-gradient(145deg, rgb(27 36 64 / 0.12), rgb(27 36 64 / 0.55)), ${tripCoverBg(invite)}` }}
+    >
+      {photo ? (
+        <AuthImage
+          path={`/media/${invite.coverId}/thumbnail`}
+          alt=""
+          // A dialog over the page never scrolls into view, so the
+          // lazy loader waited for ever and the frame stayed white.
+          eager
+          onMissing={() => setMissing(true)}
+        />
+      ) : (
+        <Icon name="compass" size={30} />
+      )}
+    </div>
+  );
 }
 
 /** Developer options open the real thing with made-up trips on it. */
@@ -56,7 +89,7 @@ export async function previewInvitePopup(count: number, withPhotos: boolean): Pr
 export const TRIPS_CHANGED_EVENT = 'mms-trips-changed';
 
 /**
- * Trips you were invited to, with Join and No for each.
+ * Trips you were invited to, with Join and Decline for each.
  *
  * Being put on somebody's trip is an invitation: until you join, the trip is
  * not yours and nothing of yours (photos, route) goes into it. The invitations
@@ -183,25 +216,10 @@ export function InvitePopup() {
             <li key={invite.id} className={leaving.has(invite.id) ? 'leaving' : ''}>
               <div className="invite-fold">
                 <div className="invite-row">
-                  {/* The name gets the whole width; the answer sits under it, No and
-                      Join side by side, as on Android and the iPhone. */}
+                  {/* The name gets the whole width; the answer sits under it: Decline
+                      as plain words, Join as the button (Mark). */}
                   <div className="invite-trip">
-                    {/* A photo when the trip has one; a pin on a tile of the same
-                        size when it does not, never an empty frame. */}
-                    {invite.coverId ? (
-                      <AuthImage
-                        path={`/media/${invite.coverId}/thumbnail`}
-                        alt=""
-                        className="invite-cover"
-                        // A dialog over the page never scrolls into view, so the
-                        // lazy loader waited for ever and the frame stayed white.
-                        eager
-                      />
-                    ) : (
-                      <div className="invite-pin">
-                        <Icon name="pin" size={20} />
-                      </div>
-                    )}
+                    <InviteCover invite={invite} />
                     <div className="invite-name">
                       <strong title={invite.title}>{invite.title}</strong>
                       <small className={failed === invite.id ? 'failed' : undefined}>
@@ -211,7 +229,7 @@ export function InvitePopup() {
                   </div>
                   <div className="invite-answer">
                     <button
-                      className="btn btn-tonal"
+                      className="btn invite-decline"
                       disabled={busy.has(invite.id)}
                       onClick={() => void answer(invite, false)}
                     >
