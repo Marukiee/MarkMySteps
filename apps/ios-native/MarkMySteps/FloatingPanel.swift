@@ -26,62 +26,93 @@ struct FollowPasswordAsk: Identifiable {
 struct PanelLayer: View {
     @Bindable var flow: FollowFlow
     private let panels = Panels.shared
+    /// The panel on screen. It outlives the question it was opened for until it has slid away: SwiftUI's own transition
+    /// left it standing at the bottom once the keyboard went down with it.
+    @State private var shown: Shown?
+    /// Below the screen: where it comes from and goes to.
+    @State private var away = true
     /// How far the panel is pulled down: it follows the thumb and closes when let go far enough, as a sheet does.
     @State private var drag: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var open: String? {
-        if flow.presented { return "follow" }
-        if let trip = panels.renaming { return "rename/\(trip.id)" }
-        if let ask = panels.followPassword { return "password/\(ask.id)" }
+    private enum Shown {
+        case follow, rename(Trip), password(FollowPasswordAsk)
+
+        var id: String {
+            switch self {
+            case .follow: "follow"
+            case .rename(let trip): "rename/\(trip.id)"
+            case .password(let ask): "password/\(ask.id)"
+            }
+        }
+    }
+
+    private var wanted: Shown? {
+        if flow.presented { return .follow }
+        if let trip = panels.renaming { return .rename(trip) }
+        if let ask = panels.followPassword { return .password(ask) }
         return nil
     }
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if open != nil {
-                Color.black.opacity(0.22 * max(0, 1 - drag / 300))
+            if let shown {
+                Color.black.opacity(away ? 0 : 0.22 * max(0, 1 - drag / 300))
                     .ignoresSafeArea()
                     .onTapGesture(perform: close)
-                    .transition(.opacity)
+                    .allowsHitTesting(!away)
+                Group {
+                    switch shown {
+                    case .follow: FollowPanel(flow: flow)
+                    case .rename(let trip): RenamePanel(trip: trip) { panels.renaming = nil }
+                    case .password(let ask): FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
+                    }
+                }
+                .id(shown.id)
+                // One piece: a button just pressed moved on its own clock and came loose from the panel.
+                .geometryGroup()
+                // The same room on both sides and above the keyboard, as on Android.
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+                // Up from below with the keyboard and down with it again, solid all the way: while it faded, the words of
+                // the card behind it showed through its own.
+                .offset(y: away && !reduceMotion ? 360 : drag)
+                .opacity(away && reduceMotion ? 0 : 1)
+                .simultaneousGesture(pull)
+                .allowsHitTesting(!away)
             }
-            Group {
-                if flow.presented {
-                    FollowPanel(flow: flow)
-                } else if let trip = panels.renaming {
-                    RenamePanel(trip: trip) { panels.renaming = nil }
-                } else if let ask = panels.followPassword {
-                    FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
+        }
+        // Also at the start: the app may have been opened by a link.
+        .onChange(of: wanted?.id, initial: true) { _, id in
+            if id != nil {
+                shown = wanted
+                drag = 0
+                // A moment later, so it starts below the screen.
+                Task { withAnimation(.smooth(duration: 0.32)) { away = false } }
+            } else if shown != nil {
+                // The keyboard goes down with the panel, not after it.
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                withAnimation(.smooth(duration: 0.32)) { away = true } completion: {
+                    if wanted == nil { shown = nil; drag = 0 }
                 }
             }
-            // The same room on both sides and above the keyboard, as on Android.
-            .padding(.horizontal, 12)
-            .padding(.bottom, 12)
-            // In as a sheet comes in: up 30 points while it appears; out the same way back.
-            .transition(.offset(y: 30).combined(with: .opacity))
-            .offset(y: drag)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { value in
-                        let pull = value.translation.height
-                        // Upwards it gives only a little.
-                        drag = pull > 0 ? pull : pull / 8
-                    }
-                    .onEnded { value in
-                        if value.translation.height > 70 || value.predictedEndTranslation.height > 180 {
-                            close()
-                            // Back in place once it is gone, for the next panel.
-                            Task { try? await Task.sleep(for: .seconds(0.3)); drag = 0 }
-                        } else {
-                            withAnimation(.smooth(duration: 0.3)) { drag = 0 }
-                        }
-                    }
-            )
         }
-        .animation(.smooth(duration: open == nil ? 0.24 : 0.28), value: open)
-        // The keyboard goes down with the panel, not after it.
-        .onChange(of: open == nil) { _, closed in
-            if closed { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
-        }
+    }
+
+    private var pull: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                let pull = value.translation.height
+                // Upwards it gives only a little.
+                drag = pull > 0 ? pull : pull / 8
+            }
+            .onEnded { value in
+                if value.translation.height > 70 || value.predictedEndTranslation.height > 180 {
+                    close()
+                } else {
+                    withAnimation(.smooth(duration: 0.3)) { drag = 0 }
+                }
+            }
     }
 
     private func close() {
