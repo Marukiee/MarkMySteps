@@ -376,7 +376,7 @@
     <string name="access_link_password">Een gedeelde reis met een wachtwoord. Je bent er zelf niet op, dus hij opent op de website.</string>
     <string name="access_link_other">Een gedeelde reis van iemand anders. Je bent er zelf niet op, dus hij opent op de website.</string>
     <string name="access_open_website">Openen op de website</string>
-    <string name="access_invite_by">door %1$s</string>
+    <string name="access_invite_by">van %1$s</string>
     <string name="access_later">Later</string>
     <string name="access_view_trip">Bekijk de reis</string>
     <string name="access_temp_password">"Je gebruikt nog een tijdelijk wachtwoord. Kies een eigen wachtwoord bij "</string>
@@ -706,8 +706,8 @@
     <string name="a11y_expand">Kaart vergroten</string>
     <string name="map_day_n">Dag %1$d</string>
     <string name="login_no_server_short">Als gast</string>
-    <plurals name="access_invited"><item quantity="one">Je bent uitgenodigd voor %1$d reis</item><item quantity="other">Je bent uitgenodigd voor %1$d reizen</item></plurals>
-    <string name="access_invite_why">Pas als je meedoet zie je de reis en komen je foto\'s erbij.</string>
+    <plurals name="access_invited"><item quantity="one">Je bent uitgenodigd</item><item quantity="other">Je bent uitgenodigd voor %1$d reizen</item></plurals>
+    <string name="access_invite_why">Je foto\'s komen er pas bij als je meedoet.</string>
     <string name="access_invite_join">Meedoen</string>
     <string name="access_invite_decline">Afwijzen</string>
     <string name="access_invite_failed">Dat lukte niet, probeer het opnieuw</string>

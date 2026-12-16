@@ -7,7 +7,6 @@ import { tripCoverBg } from '../lib/colors';
 import { isLocalMode } from '../lib/localMode';
 import { isNativeApp } from '../lib/native';
 import { Icon } from './Icon';
-import { LogoMark } from './Logo';
 import { t } from '../i18n';
 import './invitepopup.css';
 
@@ -22,9 +21,10 @@ interface Invite {
 }
 
 /**
- * The trip as its own card shows it: the cover, or (most trips before they
- * start) its colour with the compass. While the cover is on its way only the
- * colour stands there, so the compass never flashes by before a photo.
+ * The trip as its own card shows it, with the name and who asks on it: the
+ * cover, or (most trips before they start) its colour with the compass in the
+ * corner. While the cover is on its way only the colour stands there, so the
+ * compass never flashes by before a photo.
  */
 function InviteCover({ invite }: { invite: Invite }) {
   const [missing, setMissing] = useState(false);
@@ -37,6 +37,7 @@ function InviteCover({ invite }: { invite: Invite }) {
     >
       {photo ? (
         <AuthImage
+          // Without a size this is the sharp one: the cover is as wide as the panel.
           path={`/media/${invite.coverId}/thumbnail`}
           alt=""
           // A dialog over the page never scrolls into view, so the
@@ -45,8 +46,14 @@ function InviteCover({ invite }: { invite: Invite }) {
           onMissing={() => setMissing(true)}
         />
       ) : (
-        <Icon name="compass" size={30} />
+        <span className="invite-compass" aria-hidden="true">
+          <Icon name="compass" size={190} strokeWidth={1.3} />
+        </span>
       )}
+      <div className="invite-name">
+        <strong title={invite.title}>{invite.title}</strong>
+        <small>{t('social.invite.by', { name: invite.ownerName })}</small>
+      </div>
     </div>
   );
 }
@@ -94,18 +101,19 @@ export const TRIPS_CHANGED_EVENT = 'mms-trips-changed';
  * Being put on somebody's trip is an invitation: until you join, the trip is
  * not yours and nothing of yours (photos, route) goes into it. The invitations
  * stay on the server until answered, so this shows on every device and again
- * at the next launch when you choose Later.
+ * at the next launch when you close it with the cross.
  */
 export function InvitePopup() {
   const [invites, setInvites] = useState<Invite[]>([]);
   /** Rows that were answered and are folding away. */
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<Set<string>>(new Set());
+  /** The last one answered: its buttons stay quiet while the panel leaves. */
+  const [last, setLast] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const [preview, setPreview] = useState(false);
   const shown = useRef(0);
-  const joined = useRef<string[]>([]);
   const navigate = useNavigate();
 
   // Developer options put the real dialog on screen with invented trips, so it
@@ -115,7 +123,6 @@ export function InvitePopup() {
       setPreview(true);
       const list = (e as CustomEvent<Invite[]>).detail;
       shown.current = list.length;
-      joined.current = [];
       setInvites(list);
     };
     window.addEventListener(INVITE_PREVIEW_EVENT, onPreview);
@@ -133,8 +140,7 @@ export function InvitePopup() {
           setInvites((current) => {
             if (current.length > 0) return current;
             shown.current = list.length;
-            joined.current = [];
-            return list;
+                  return list;
           });
         })
         .catch(() => undefined);
@@ -157,6 +163,7 @@ export function InvitePopup() {
       setInvites([]);
       setLeaving(new Set());
       setClosing(false);
+      setLast(null);
       setPreview(false);
       if (goTo) navigate(goTo);
     }, 380);
@@ -171,16 +178,21 @@ export function InvitePopup() {
         await api(`/trips/${invite.id}/invite/${join ? 'accept' : 'decline'}`, { method: 'POST' });
         if (join) window.dispatchEvent(new Event(TRIPS_CHANGED_EVENT));
       }
-      if (join) joined.current.push(invite.id);
+      if (invites.every((i) => i.id === invite.id || leaving.has(i.id))) {
+        // The last one goes with the panel: folding it away first left a title over nothing.
+        const only = shown.current === 1 && join && !preview;
+        setLast(invite.id);
+        close(only ? `/trips/${invite.id}` : undefined);
+        return;
+      }
       // The row folds away; the others stay where they are and close up.
       setLeaving((l) => new Set(l).add(invite.id));
       window.setTimeout(() => {
         setInvites((list) => {
           const rest = list.filter((i) => i.id !== invite.id);
           if (rest.length === 0) {
-            // Joined the one trip you were asked to: that is where you go next.
-            const only = shown.current === 1 && joined.current.length === 1 && !preview;
-            close(only ? `/trips/${joined.current[0]}` : undefined);
+            // Two answered at the same moment: nothing left to show.
+            close();
             return list;
           }
           return rest;
@@ -202,57 +214,47 @@ export function InvitePopup() {
       className={`invite-backdrop ${closing ? 'closing' : ''}`}
       role="dialog"
       aria-modal="true"
-      // Tapping beside it is the other way of saying Later.
+      aria-labelledby="invite-title"
+      // Tapping beside it does what the cross does.
       onClick={() => close()}
     >
-      <div className="invite-card card" onClick={(e) => e.stopPropagation()}>
-        <span className="invite-mark">
-          <LogoMark size={40} />
-        </span>
-        <h3>{t('social.invite.title', { count: shown.current || invites.length })}</h3>
-        <p className="invite-why">{t('social.invite.why')}</p>
-        <ul className="invite-list">
-          {invites.map((invite) => (
-            <li key={invite.id} className={leaving.has(invite.id) ? 'leaving' : ''}>
-              <div className="invite-fold">
-                <div className="invite-row">
-                  {/* The name gets the whole width; the answer sits under it: Decline
-                      as plain words, Join as the button (Mark). */}
-                  <div className="invite-trip">
-                    <InviteCover invite={invite} />
-                    <div className="invite-name">
-                      <strong title={invite.title}>{invite.title}</strong>
-                      <small className={failed === invite.id ? 'failed' : undefined}>
-                        {failed === invite.id ? t('common.errorGeneric') : t('social.invite.by', { name: invite.ownerName })}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="invite-answer">
-                    <button
-                      className="btn invite-plain"
-                      disabled={busy.has(invite.id)}
-                      onClick={() => void answer(invite, false)}
-                    >
-                      {t('social.invite.decline')}
-                    </button>
-                    <button
-                      className="btn btn-primary"
-                      disabled={busy.has(invite.id)}
-                      onClick={() => void answer(invite, true)}
-                    >
-                      {t('social.invite.accept')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="invite-actions">
-          <button className="btn invite-plain" onClick={() => close()}>
-            {t('social.invite.later')}
+      <div className={`invite-card card${shown.current === 1 ? ' alone' : ''}`} onClick={(e) => e.stopPropagation()}>
+        {/* Later was a third answer in words under the two others; a cross in the corner says it better (Mark). */}
+        <div className="invite-head">
+          <div>
+            <h3 id="invite-title">{t('social.invite.title', { count: shown.current || invites.length })}</h3>
+            <p>{t('social.invite.why')}</p>
+          </div>
+          <button type="button" className="invite-close" aria-label={t('social.invite.later')} onClick={() => close()}>
+            <Icon name="close" size={20} />
           </button>
         </div>
+        <ul className="invite-list">
+          {invites.map((invite) => {
+            const quiet = busy.has(invite.id) || leaving.has(invite.id) || last === invite.id;
+            return (
+              <li key={invite.id} className={leaving.has(invite.id) ? 'leaving' : ''}>
+                <div className="invite-fold">
+                  <div className="invite-row">
+                    <InviteCover invite={invite} />
+                    <div className={`invite-failed${failed === invite.id ? ' on' : ''}`} role="status">
+                      <span>{failed === invite.id && t('common.errorGeneric')}</span>
+                    </div>
+                    <div className="invite-answer">
+                      {/* Words without a tint behind them, so Join is the one button (Mark). */}
+                      <button type="button" className="btn invite-plain" disabled={quiet} onClick={() => void answer(invite, false)}>
+                        {t('social.invite.decline')}
+                      </button>
+                      <button type="button" className="btn btn-primary" disabled={quiet} onClick={() => void answer(invite, true)}>
+                        {t('social.invite.accept')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );

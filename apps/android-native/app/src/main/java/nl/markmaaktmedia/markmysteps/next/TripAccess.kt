@@ -3,7 +3,6 @@ package nl.markmaaktmedia.markmysteps.next
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -64,12 +63,24 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
-import androidx.compose.animation.animateContentSize
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /*
  * The ways into a trip from outside it: a trip you are not on (ask to look along), a link someone sent you
@@ -239,27 +250,47 @@ fun openOutside(context: android.content.Context, url: String) {
 }
 
 /**
- * The trip as its own card shows it: the cover, or (most trips before they start) its colour with the compass.
- * While the cover is on its way only the colour stands there, so the compass never flashes by before a photo.
+ * The trip as its own card shows it, with the name and who asks on it: the cover, or (most trips before they start)
+ * its colour with the compass in the corner. While the cover is on its way only the colour stands there, so the
+ * compass never flashes by before a photo.
  */
 @Composable
-private fun InviteCover(inv: SocialRemote.Invite) {
-    val base = inv.color ?: Color(0xFFE8613C)
+private fun InviteCover(inv: SocialRemote.Invite, alone: Boolean) {
+    val base = inv.color ?: inviteColor(inv.id)
     val deep = Color(0xFF1B2440).copy(alpha = 0.55f).compositeOver(base)
     // null: still asking; true: there is a photo; false: the trip has none, or it cannot be had.
-    val photo by produceState(if (inv.coverId == null) false else if (Photos.cached("${inv.coverId}/thumbnail") != null) true else null as Boolean?, inv.coverId) {
-        if (value == null) value = inv.coverId?.let { id -> runCatching { Photos.load(id, "thumbnail") }.getOrNull() } != null
+    val photo by produceState(if (inv.coverId == null) false else if (Photos.cached("${inv.coverId}/preview") != null) true else null as Boolean?, inv.coverId) {
+        if (value == null) value = inv.coverId?.let { id -> runCatching { Photos.load(id, "preview") }.getOrNull() } != null
     }
-    Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(base, deep))), contentAlignment = Alignment.Center) {
-        AnimatedVisibility(photo == false, enter = fadeIn(), exit = fadeOut()) { LineIcon(Glyphs.compass, Color.White, size = 30.dp, stroke = 1.9f) }
-        AnimatedVisibility(photo == true, enter = fadeIn(), exit = fadeOut()) { inv.coverId?.let { RemotePhoto(it, Modifier.size(56.dp)) } }
+    Box(Modifier.fillMaxWidth().heightIn(min = if (alone) 210.dp else 150.dp).clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(base, deep)))) {
+        // Two boxes of their own: the cover keeps its size while what is drawn in it comes in.
+        Box(Modifier.matchParentSize()) {
+            androidx.compose.animation.AnimatedVisibility(photo == false, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+                LineIcon(Glyphs.compass, Color.White, size = 190.dp, stroke = 1.3f, modifier = Modifier.offset(x = 50.dp, y = (-26).dp).rotate(-12f).alpha(0.16f))
+            }
+            androidx.compose.animation.AnimatedVisibility(photo == true, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
+                inv.coverId?.let { RemotePhoto(it, Modifier.fillMaxSize(), size = "preview") }
+            }
+        }
+        // Dark under the words only, so white reads on any photo and any trip colour.
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color(0xC010151B))))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp)) {
+            Text(
+                inv.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = if (alone) 24.sp else 20.sp, lineHeight = if (alone) 28.sp else 24.sp, color = Color.White),
+            )
+            Text(
+                stringResource(R.string.access_invite_by, inv.owner), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.85f)), modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 
 /**
  * The trips you were invited to, each with Afwijzen and Meedoen. Being put on somebody's trip is an invitation: until
  * you join, the trip is not yours and nothing of yours (photos, route) goes into it. An answered row folds away
- * and the rest close up; joining the one trip you were asked to opens it. Later keeps them for the next launch.
+ * and the rest close up; joining the one trip you were asked to opens it. The cross keeps them for the next launch.
  * [preview] (adb extra invitePreview) shows it with your own trips and never sends anything.
  */
 @Composable
@@ -281,100 +312,125 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
         shown = invites.isNotEmpty()
     }
     if (!shown || invites.isEmpty()) return
-    fun close() { shown = false }
+    val panel = remember { MutableTransitionState(false) }.apply { targetState = targetState }
+    LaunchedEffect(Unit) { panel.targetState = true }
+    var closeThen by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun close(then: (() -> Unit)? = null) { closeThen = then; panel.targetState = false }
+    // Once the panel has played its way out it leaves, and the trip you joined opens.
+    LaunchedEffect(panel.currentState, panel.isIdle) {
+        if (panel.isIdle && !panel.currentState && !panel.targetState) { shown = false; closeThen?.invoke() }
+    }
     fun answer(inv: SocialRemote.Invite, join: Boolean) {
         if (busy != null || answered.containsKey(inv.id)) return
         busy = inv.id; failed = null
         scope.launch {
             val ok = preview || runCatching { SocialRemote.answerInvite(inv.id, join) }.isSuccess
-            busy = null
-            if (!ok) { failed = inv.id; return@launch }
-            answered[inv.id] = join
+            if (!ok) { busy = null; failed = inv.id; return@launch }
             // Joined: the trip belongs on the list, and on the page it opens on.
             if (join && !preview) runCatching { Data.load() }
-            delay(360)
-            if (invites.all { answered.containsKey(it.id) }) {
-                close()
-                val joined = answered.filterValues { it }.keys
-                if (!preview && asked == 1 && joined.size == 1) onOpenTrip(joined.first())
+            if (invites.count { !answered.containsKey(it.id) } == 1) {
+                // The last one goes with the panel: folding it away first left a title over nothing.
+                val only = inv.id.takeIf { join && asked == 1 && !preview }
+                close { only?.let(onOpenTrip) }
+            } else {
+                answered[inv.id] = join
+                busy = null
             }
         }
     }
-    val grow = remember { Animatable(0.9f) }
     val motion = MaterialTheme.motionScheme
-    LaunchedEffect(Unit) { grow.animateTo(1f, motion.defaultSpatialSpec()) }
-    // As wide as the floating panels, 12 dp from both edges: the platform's own width left the names little room (Mark).
-    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.padding(12.dp).widthIn(max = 440.dp).fillMaxWidth().graphicsLayer { scaleX = grow.value; scaleY = grow.value }
-                .clip(RoundedCornerShape(32.dp)).background(cs.surfaceContainerLow)
-                .animateContentSize(motion.defaultSpatialSpec())
-                .padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    var backT by remember { mutableFloatStateOf(0f) }
+    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // The dimming is drawn here, so it goes with the panel and the finger; the window's own came on top of it.
+        (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w -> androidx.compose.runtime.SideEffect { w.setDimAmount(0f) } }
+        // Back follows the finger and closes it as the cross does.
+        PredictiveBackHandler { events ->
+            try { events.collect { backT = it.progress }; close() } catch (e: kotlin.coroutines.cancellation.CancellationException) { backT = 0f; throw e }
+        }
+        val dim by animateFloatAsState(if (panel.targetState) 0.55f else 0f, motion.defaultEffectsSpec(), label = "dim")
+        val beside = remember { MutableInteractionSource() }
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim * (1f - backT * 0.5f))).clickable(beside, null) { close() }
+                .systemBarsPadding().padding(12.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            LineIcon(Glyphs.logo, cs.primary, size = 48.dp, stroke = 2.1f)
-            Text(
-                pluralStringResource(R.plurals.access_invited, asked, asked), textAlign = TextAlign.Center,
-                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 23.sp, lineHeight = 27.sp, color = cs.onSurface, lineBreak = LineBreak.Heading), modifier = Modifier.padding(top = 14.dp),
-            )
-            Text(
-                stringResource(R.string.access_invite_why), textAlign = TextAlign.Center,
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 19.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 8.dp).widthIn(max = 290.dp),
-            )
-            // A long list scrolls in here, so Later stays in view.
-            Column(
-                Modifier.padding(top = 18.dp).fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(20.dp)).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+            androidx.compose.animation.AnimatedVisibility(
+                panel,
+                enter = scaleIn(motion.defaultSpatialSpec(), initialScale = 0.9f) + fadeIn(motion.defaultEffectsSpec()),
+                exit = scaleOut(motion.fastSpatialSpec(), targetScale = 0.92f) + fadeOut(motion.fastEffectsSpec()),
             ) {
-                val open = invites.filter { !answered.containsKey(it.id) }
-                invites.forEach { inv ->
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = !answered.containsKey(inv.id),
-                        enter = androidx.compose.animation.EnterTransition.None,
-                        exit = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec()) + androidx.compose.animation.fadeOut(motion.fastEffectsSpec()),
-                    ) {
-                        // Round outside, tight where rows meet, recounted as rows fold away.
-                        val i = open.indexOf(inv).coerceAtLeast(0)
-                        val top = if (i == 0) 20.dp else 6.dp; val bottom = if (i == open.lastIndex) 20.dp else 6.dp
-                        // The name gets the whole width; the answer sits under it: Decline as plain words, Join as the button (Mark).
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom)).background(cs.surfaceContainerHigh).padding(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                InviteCover(inv)
-                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(inv.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 20.sp, color = cs.onSurface))
-                                    Text(
-                                        if (failed == inv.id) stringResource(R.string.access_invite_failed) else stringResource(R.string.access_invite_by, inv.owner),
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.sp, color = if (failed == inv.id) cs.error else cs.onSurfaceVariant),
-                                    )
-                                }
-                            }
-                            Row(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val small = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.5.sp)
-                                TextButton(
-                                    onClick = { answer(inv, false) }, enabled = busy != inv.id, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).height(42.dp),
-                                    colors = ButtonDefaults.textButtonColors(contentColor = cs.onSurfaceVariant),
-                                ) {
-                                    Text(stringResource(R.string.access_invite_decline), style = small)
-                                }
-                                Button(onClick = { answer(inv, true) }, enabled = busy != inv.id, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1.4f).height(42.dp)) {
-                                    Text(stringResource(R.string.access_invite_join), style = small)
+                Column(
+                    // As wide as the floating panels, 12 dp from both edges: the platform's own width left the names little room (Mark).
+                    Modifier.widthIn(max = 440.dp).fillMaxWidth().graphicsLayer { val k = 1f - 0.08f * backT; scaleX = k; scaleY = k }
+                        .clip(RoundedCornerShape(32.dp)).background(cs.surfaceContainerLow).clickable(remember { MutableInteractionSource() }, null) {},
+                ) {
+                    // Later was a third answer in words under the two others; a cross in the corner says it better (Mark).
+                    Row(Modifier.padding(start = InviteEdge, end = InviteEdge, top = InviteEdge, bottom = 18.dp)) {
+                        Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
+                            Text(
+                                pluralStringResource(R.plurals.access_invited, asked, asked),
+                                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, lineHeight = 28.sp, color = cs.onSurface, lineBreak = LineBreak.Heading),
+                            )
+                            Text(
+                                stringResource(R.string.access_invite_why),
+                                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 19.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                        val later = stringResource(R.string.access_later)
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).background(cs.surfaceContainerHighest).clickable(role = Role.Button) { close() }.semantics { contentDescription = later },
+                            contentAlignment = Alignment.Center,
+                        ) { LineIcon(listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onSurface, size = 20.dp, stroke = 2.2f) }
+                    }
+                    // A long list scrolls under the head, so the cross stays in view.
+                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = InviteEdge)) {
+                        invites.forEach { inv ->
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !answered.containsKey(inv.id),
+                                enter = androidx.compose.animation.EnterTransition.None,
+                                exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                            ) {
+                                // The room under it is part of it, so that folds away too.
+                                Column(Modifier.fillMaxWidth().padding(bottom = InviteEdge)) {
+                                    InviteCover(inv, alone = asked == 1)
+                                    AnimatedVisibility(failed == inv.id, enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(), exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut()) {
+                                        Text(
+                                            stringResource(R.string.access_invite_failed), modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+                                            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.error),
+                                        )
+                                    }
+                                    // While its answer is on its way the two go quiet together and stay so as it folds away: switched off they
+                                    // turned grey and back to orange. A second tap does nothing ([answer]).
+                                    val quiet by animateFloatAsState(if (busy == inv.id || answered.containsKey(inv.id)) 0.6f else 1f, motion.defaultEffectsSpec(), label = "quiet")
+                                    Row(Modifier.padding(top = 12.dp).fillMaxWidth().graphicsLayer { alpha = quiet }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        val words = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 16.sp)
+                                        // Words without a tint behind them, so Meedoen is the one button (Mark).
+                                        TextButton(
+                                            onClick = { answer(inv, false) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 50.dp),
+                                            colors = ButtonDefaults.textButtonColors(contentColor = cs.onSurfaceVariant), contentPadding = PaddingValues(horizontal = 28.dp),
+                                        ) {
+                                            Text(stringResource(R.string.access_invite_decline), style = words)
+                                        }
+                                        Button(onClick = { answer(inv, true) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 50.dp)) {
+                                            Text(stringResource(R.string.access_invite_join), style = words)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            // Plain words too, as Decline (Mark): one filled button per trip is enough.
-            TextButton(
-                onClick = { close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(46.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = cs.onSurfaceVariant),
-            ) {
-                Text(stringResource(R.string.access_later), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 15.sp))
-            }
         }
     }
 }
+
+/** For a trip without a colour of its own: one of the app's, always the same for one trip, as the iPhone. */
+internal fun inviteColor(id: String): Color = InviteColors[id.encodeToByteArray().fold(0) { sum, b -> (sum * 31 + (b.toInt() and 0xFF)) and 0xFFFF } % InviteColors.size]
+private val InviteColors = listOf(Color(0xFF2BB6A8), Color(0xFFD08A2A), Color(0xFF7A5BD6), Color(0xFF5B8DEF), Color(0xFFC9772E))
+
+/** The room around the cross, at the sides and under Meedoen: the same everywhere. */
+private val InviteEdge = 22.dp
 
 /**
  * After an admin reset: "Je gebruikt nog een tijdelijk wachtwoord", on the home page until you chose your own,

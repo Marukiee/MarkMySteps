@@ -46,9 +46,9 @@
   "social.bell.ago.yesterday": "gisteren",
   "social.bell.ago.days_one": "{count} dag geleden",
   "social.bell.ago.days_other": "{count} dagen geleden",
-  "social.invite.title_one": "Je bent uitgenodigd voor {count} reis",
+  "social.invite.title_one": "Je bent uitgenodigd",
   "social.invite.title_other": "Je bent uitgenodigd voor {count} reizen",
-  "social.invite.by": "door {name}",
+  "social.invite.by": "van {name}",
   "social.invite.later": "Later",
   "social.invite.viewTrip": "Bekijk de reis",
   "social.invite.preview.trip1": "Interrail door Midden-Europa",
@@ -92,7 +92,7 @@
   "social.reactions.change": "Je like wijzigen",
   "social.reactions.like": "Like",
   "social.reactions.unlike": "Like weghalen",
-  "social.invite.why": "Pas als je meedoet zie je de reis en komen je foto's erbij.",
+  "social.invite.why": "Je foto's komen er pas bij als je meedoet.",
   "social.invite.accept": "Meedoen",
   "social.invite.decline": "Afwijzen"
 }

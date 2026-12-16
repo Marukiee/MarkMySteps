@@ -25,8 +25,8 @@ gaat. Opgeschreven uit Marks keuzes bij de aanpassingen uit Simons fork
   kale tekst als knop, geen nieuwe vorm voor één scherm.
 - **Wat een tekst mag blijven (Mark, 16 dec 2026).** Een kleine zijweg onder een
   veld of hoofdknop is een onderstreepte link: Herstelcode gebruiken, Account
-  maken, Zonder server beginnen. Later en Afwijzen in de uitnodiging zijn kale
-  grijsblauwe tekst. Op Android staan ook Later (Route bijhouden),
+  maken, Zonder server beginnen. Afwijzen in de uitnodiging is kale grijsblauwe
+  tekst; Later is daar een rond kruisje rechtsboven. Op Android staan ook Later (Route bijhouden),
   Wijzig (station) en Versie opslaan als tekst, zonder pil. Uitloggen, Account
   verwijderen, Uitschakelen en Reis verlaten zijn wel echte knoppen. Terug is
   een rond knopje linksboven (`.round-back`), niet een tekst in de kaart.

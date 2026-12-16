@@ -1,11 +1,10 @@
+- Uitnodiging met grote omslag en kruisje
 - Kleinere naamkaartjes op de wereldbol
 - Reis staat midden op de wereldbol
 - Melding als een naam te lang is
 - Eerste stop toevoegen werkt weer
 - Lange namen passen overal
-- Later bij uitnodiging zonder pil
 - Zachte blur onder de klok
-- Uitnodiging toont de omslag van de reis
 - Kleine panelen zweven boven het toetsenbord
 - Uitloggen is een echte knop
 - Herstelcode gebruiken staat in de kaart

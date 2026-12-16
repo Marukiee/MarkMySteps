@@ -33,15 +33,15 @@
 }
 
 .invite-card {
+  /* The room around the cross, at the sides and under Join: the same everywhere. */
+  --edge: 22px;
   width: min(440px, 100%);
-  /* Never taller than the screen: with many invitations the list scrolls, Later stays in view. */
+  /* Never taller than the screen: with many invitations the list scrolls, the cross stays in view. */
   max-height: calc(100dvh - 3rem);
-  padding: 1.5rem 1.35rem 1.15rem;
+  border-radius: 32px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
-  text-align: center;
   animation: invitePop 0.34s var(--ease);
 }
 
@@ -67,44 +67,56 @@
   }
 }
 
-/* The needle swings in and settles: the news is that somewhere new is yours. */
-.invite-mark {
-  display: block;
-  animation: inviteMark 0.9s var(--ease) 0.1s backwards;
+.invite-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: var(--edge) var(--edge) 18px calc(var(--edge) + 4px);
 }
 
-@keyframes inviteMark {
-  from {
-    transform: rotate(-140deg) scale(0.7);
-    opacity: 0;
-  }
-  60% {
-    transform: rotate(12deg) scale(1.04);
-    opacity: 1;
-  }
-  to {
-    transform: rotate(0) scale(1);
-  }
+.invite-head > div {
+  flex: 1;
+  min-width: 0;
 }
 
-.invite-card h3 {
+.invite-head h3 {
   font-family: var(--font-brand);
-  font-size: 1.3rem;
-  line-height: 1.25;
+  font-size: 1.5rem;
+  line-height: 1.17;
   text-wrap: balance;
+}
+
+/* Why joining matters, in one quiet line under the title. */
+.invite-head p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.invite-close {
+  flex-shrink: 0;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface-highest);
+  color: var(--ink);
+  transition: background-color 0.18s var(--ease);
+}
+
+.invite-close:hover {
+  background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink));
 }
 
 .invite-list {
   list-style: none;
-  margin: -0.2rem 0 -0.1rem;
-  /* Room for the rows that rise six pixels into place, or a scroll bar would flash while they do. */
-  padding: 0 0 0.4rem;
-  width: 100%;
+  margin: 0;
+  padding: 0 var(--edge);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 18px;
-  text-align: left;
 }
 
 /* Each row is its own grid, so an answered one folds away by its height and the rows below close up
@@ -112,7 +124,6 @@
 .invite-list li {
   display: grid;
   grid-template-rows: 1fr;
-  animation: inviteRowIn 0.4s var(--ease) both;
   transition: grid-template-rows 0.32s var(--ease), opacity 0.2s var(--ease);
 }
 
@@ -121,9 +132,9 @@
   opacity: 0;
 }
 
-.invite-list li:nth-child(2) { animation-delay: 0.07s; }
-.invite-list li:nth-child(3) { animation-delay: 0.14s; }
-.invite-list li:nth-child(n + 4) { animation-delay: 0.2s; }
+.invite-list li:nth-child(2) .invite-row { animation-delay: 0.07s; }
+.invite-list li:nth-child(3) .invite-row { animation-delay: 0.14s; }
+.invite-list li:nth-child(n + 4) .invite-row { animation-delay: 0.2s; }
 
 @keyframes inviteRowIn {
   from {
@@ -137,34 +148,25 @@
   overflow: hidden;
 }
 
-/* The name on top, the answer under it: in one line a long name was squeezed into a narrow column (Mark). */
+/* Inside the fold, so a scroll bar never flashes while the rows rise into place. */
 .invite-row {
-  display: grid;
-  gap: 0.65rem;
-  /* On every row, the first too: when that one folds away the next must not jump up by the space between them. */
-  margin-top: 0.4rem;
-  padding: 0.65rem;
-  border-radius: 18px;
-  background: var(--surface);
+  padding-bottom: var(--edge);
+  animation: inviteRowIn 0.4s var(--ease) both;
 }
 
-.invite-trip {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-/* The trip as its card shows it: the cover, or its colour with the compass. */
+/* The trip as its card shows it: the cover, or its colour with the compass, and the name on it. */
 .invite-cover {
   position: relative;
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
   display: grid;
-  place-items: center;
-  border-radius: 14px;
+  align-items: end;
+  min-height: 150px;
+  border-radius: 26px;
   overflow: hidden;
   color: #fff;
+}
+
+.invite-card.alone .invite-cover {
+  min-height: 210px;
 }
 
 /* Held back a pixel under a photo, or the colour draws a thin rim along its round corners. */
@@ -185,15 +187,34 @@
 @keyframes inviteCoverIn {
   from {
     opacity: 0;
-    transform: scale(1.08);
   }
 }
 
+/* Large and well into the corner, as on the trip's own card. */
+.invite-compass {
+  position: absolute;
+  top: -26px;
+  right: -50px;
+  opacity: 0.16;
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+/* Dark under the words only, so white reads on any photo and any trip colour. */
+.invite-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 30%, rgb(16 21 27 / 0.75));
+}
+
 .invite-name {
-  flex: 1;
+  position: relative;
+  z-index: 1;
   min-width: 0;
+  padding: 18px;
   display: grid;
-  gap: 0.1rem;
+  gap: 4px;
 }
 
 /* Two lines at most, as names everywhere; hovering shows the whole name. */
@@ -204,40 +225,67 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   font-family: var(--font-brand);
-  font-size: 1.02rem;
+  font-size: 1.25rem;
   font-weight: 600;
-  line-height: 1.25;
-  color: var(--ink);
+  line-height: 1.2;
+}
+
+.invite-card.alone .invite-name strong {
+  font-size: 1.5rem;
 }
 
 .invite-name small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 500;
-  color: var(--ink-soft);
+  color: rgb(255 255 255 / 0.85);
 }
 
-.invite-name small.failed {
-  white-space: normal;
+/* Folds open under the cover, so the answers slide down instead of jumping. */
+.invite-failed {
+  display: grid;
+  grid-template-rows: 0fr;
+  font-size: 0.88rem;
+  font-weight: 500;
   color: var(--danger);
+  transition: grid-template-rows 0.26s var(--ease);
+}
+
+.invite-failed.on {
+  grid-template-rows: 1fr;
+}
+
+.invite-failed span {
+  min-height: 0;
+  overflow: hidden;
+  padding-left: 4px;
+}
+
+.invite-failed.on span {
+  padding-top: 10px;
 }
 
 .invite-answer {
   display: flex;
-  gap: 0.4rem;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .invite-answer .btn {
-  flex: 1;
-  min-height: 42px;
-  justify-content: center;
+  min-height: 50px;
+  font-size: 1rem;
   transition: background-color 0.18s var(--ease), color 0.18s var(--ease), opacity 0.18s var(--ease);
 }
 
-/* Afwijzen and Later: just the words, no grey pill behind them (Mark). */
+.invite-answer .btn-primary {
+  flex: 1;
+}
+
+/* Afwijzen: just the word, no grey pill behind it (Mark). */
 .invite-plain {
+  padding-inline: 28px;
   color: var(--ink-soft);
 }
 
@@ -247,27 +295,6 @@
 
 .invite-answer .btn:disabled {
   opacity: 0.6;
-}
-
-.invite-actions {
-  margin-top: 0.35rem;
-  display: flex;
-  gap: 0.5rem;
-  width: 100%;
-}
-
-.invite-actions .btn {
-  flex: 1;
-  justify-content: center;
-}
-
-/* Why joining matters, in one quiet line under the title. */
-.invite-why {
-  margin: -0.2rem 0 0.1rem;
-  font-size: 0.84rem;
-  line-height: 1.35;
-  color: var(--ink-soft);
-  max-width: 30ch;
 }
 
 @media (prefers-reduced-motion: reduce) {

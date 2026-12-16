@@ -46,9 +46,9 @@
   "social.bell.ago.yesterday": "yesterday",
   "social.bell.ago.days_one": "{count} day ago",
   "social.bell.ago.days_other": "{count} days ago",
-  "social.invite.title_one": "You're invited to {count} trip",
+  "social.invite.title_one": "You're invited",
   "social.invite.title_other": "You're invited to {count} trips",
-  "social.invite.by": "by {name}",
+  "social.invite.by": "from {name}",
   "social.invite.later": "Later",
   "social.invite.viewTrip": "View trip",
   "social.invite.preview.trip1": "Interrail through Central Europe",
@@ -92,7 +92,7 @@
   "social.reactions.change": "Change your like",
   "social.reactions.like": "Like",
   "social.reactions.unlike": "Remove like",
-  "social.invite.why": "Only once you join do you see the trip and do your photos come in.",
+  "social.invite.why": "Your photos only come in once you join.",
   "social.invite.accept": "Join",
   "social.invite.decline": "Decline"
 }

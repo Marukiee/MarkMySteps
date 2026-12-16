@@ -377,7 +377,7 @@
     <string name="access_link_password">A shared trip with a password. You are not on it yourself, so it opens on the website.</string>
     <string name="access_link_other">A shared trip from someone else. You are not on it yourself, so it opens on the website.</string>
     <string name="access_open_website">Open on the website</string>
-    <string name="access_invite_by">by %1$s</string>
+    <string name="access_invite_by">from %1$s</string>
     <string name="access_later">Later</string>
     <string name="access_view_trip">View the trip</string>
     <string name="access_temp_password">"You are still using a temporary password. Choose your own password under "</string>
@@ -707,8 +707,8 @@
     <string name="a11y_expand">Enlarge map</string>
     <string name="map_day_n">Day %1$d</string>
     <string name="login_no_server_short">As a guest</string>
-    <plurals name="access_invited"><item quantity="one">You are invited to %1$d trip</item><item quantity="other">You are invited to %1$d trips</item></plurals>
-    <string name="access_invite_why">Only once you join do you see the trip and do your photos come in.</string>
+    <plurals name="access_invited"><item quantity="one">You are invited</item><item quantity="other">You are invited to %1$d trips</item></plurals>
+    <string name="access_invite_why">Your photos only come in once you join.</string>
     <string name="access_invite_join">Join</string>
     <string name="access_invite_decline">Decline</string>
     <string name="access_invite_failed">That did not work, try again</string>
