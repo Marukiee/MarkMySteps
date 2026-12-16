@@ -968,7 +968,21 @@ route('GET', '/trips/:id/live', async () => []);
 
 route('GET', '/trips/:id/media', async (_req, [id]) => {
   const media = await dbByTrip<StoredMedia>('media', id!);
-  return media.sort((a, b) => a.takenAt.localeCompare(b.takenAt));
+  // Like the server: every photo says whether it has a story.
+  return media
+    .map((m) => ({ ...m, caption: m.caption ?? null }))
+    .sort((a, b) => a.takenAt.localeCompare(b.takenAt));
+});
+
+/** The story with one photo, 0 to 1000 characters; an empty text takes it away (as the server does). */
+route('PUT', '/trips/:id/media/:mediaId/caption', async (req, [id, mediaId]) => {
+  const media = (await dbByTrip<StoredMedia>('media', id!)).find((m) => m.id === mediaId);
+  if (!media) throw new LocalNotFound();
+  const text = typeof req.body.body === 'string' ? req.body.body : null;
+  if (text === null || text.length > 1000) throw new LocalBadRequest();
+  const caption = text.trim() === '' ? null : text;
+  await dbPut('media', { ...media, caption });
+  return { id: media.id, caption };
 });
 
 route('GET', '/trips/:id/notes', async (_req, [id]) => {

@@ -23,6 +23,7 @@ import { ViewerStrip } from './ViewerStrip';
 import { PhotoCommentsAdapter, PhotoCommentsPanel } from './PhotoComments';
 import { useExit } from '../lib/useExit';
 import { ReactionBar, ReactionsAdapter } from './PhotoReactions';
+import { StoryPanel, StoryText, type StoryAdapter } from './PhotoStory';
 import { usePlaceName, useViewerTools } from './viewerTools';
 import { t } from '../i18n';
 import './lightbox.css';
@@ -87,6 +88,8 @@ export interface LightboxProps {
   startWithReactions?: boolean;
   /** Emoji on each photo, when this viewer shows them. */
   reactions?: ReactionsAdapter;
+  /** Writing the story with a photo (the pencil), for whoever may: left out on the share page and on followed trips. */
+  stories?: StoryAdapter;
 }
 
 /**
@@ -122,6 +125,7 @@ function WebLightbox({
   startWithComments = false,
   startWithReactions = false,
   reactions,
+  stories,
 }: LightboxProps) {
   const { user } = useAuth();
   // Three states, not two: a menu that is only ever mounted or not cannot
@@ -138,6 +142,9 @@ function WebLightbox({
   // The comments slide back down before they unmount, as they came up.
   const [commentsShown, commentsClosing] = useExit(commentsOpen, 220);
   const [reactionsOpen, setReactionsOpen] = useState(startWithReactions);
+  // The panel to write the story: it slides back down before it unmounts, as the comments do.
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [storyShown, storyClosing] = useExit(storyOpen, 220);
   /** The buttons over the photo: a tap on the photo shows or hides them at once. */
   const [chrome, setChrome] = useState(true);
   /** How far a finger has dragged the photo sideways, for the strip to follow. */
@@ -159,8 +166,8 @@ function WebLightbox({
     };
   }, [enterFrom]);
   // Read by the back gesture below, which is registered once per session.
-  const layersRef = useRef({ comments: false, reactions: false });
-  layersRef.current = { comments: commentsOpen, reactions: reactionsOpen };
+  const layersRef = useRef({ comments: false, reactions: false, story: false });
+  layersRef.current = { comments: commentsOpen, reactions: reactionsOpen, story: storyOpen };
   // The reaction choices close on the press itself (a popover's own listener), so by the time that press becomes a
   // click nothing looks open any more. When the choices closed, and when the latest press began: a click of the
   // press that closed them only closes them, never the viewer as well.
@@ -261,6 +268,8 @@ function WebLightbox({
     setEased(false);
     setView(FIT);
     closeMenu();
+    // A half-written story stays with its photo, not on the next one.
+    setStoryOpen(false);
     gesture.current.mode = 'none';
   }, [index]);
 
@@ -344,9 +353,10 @@ function WebLightbox({
     const onPop = () => {
       // A layer on top of the photo closes first, and the photo keeps its
       // own history entry for the next back.
-      if (layersRef.current.reactions || layersRef.current.comments) {
+      if (layersRef.current.reactions || layersRef.current.comments || layersRef.current.story) {
         setReactionsOpen(false);
         setCommentsOpen(false);
+        setStoryOpen(false);
         window.history.pushState({ mmsLightbox: true }, '');
         return;
       }
@@ -386,11 +396,15 @@ function WebLightbox({
       // Typing a comment: the arrows move the cursor, not the album.
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('input, textarea')) {
-        if (e.key === 'Escape') setCommentsOpen(false);
+        if (e.key === 'Escape') {
+          if (storyOpen) setStoryOpen(false);
+          else setCommentsOpen(false);
+        }
         return;
       }
       if (e.key === 'Escape') {
-        if (reactionsOpen) setReactionsOpen(false);
+        if (storyOpen) setStoryOpen(false);
+        else if (reactionsOpen) setReactionsOpen(false);
         else if (commentsOpen) setCommentsOpen(false);
         else close();
         return;
@@ -400,7 +414,7 @@ function WebLightbox({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, items.length, onClose, onNavigate, commentsOpen, reactionsOpen]);
+  }, [index, items.length, onClose, onNavigate, commentsOpen, reactionsOpen, storyOpen]);
 
   // The strip stays where it is when the reaction choices open: they lie over it. Lifting it out of their way
   // pushed it over the photo, and when the measuring missed it did not move at all (Mark).
@@ -409,6 +423,9 @@ function WebLightbox({
   const onDevice = isDeviceMediaId(item.id);
   const actions = actionsFor(item);
   const commentCount = comments?.list({ mediaId: item.id }).length ?? 0;
+  const story = item.caption?.trim() ? item.caption : null;
+  // The pencil: only on a photo that is on the server, from a server that knows stories, for who may write them.
+  const canWriteStory = !!stories && !onDevice && item.caption !== undefined;
 
   /**
    * One handler for everything a finger can mean on a photo.
@@ -640,7 +657,7 @@ function WebLightbox({
     <div
       className={`lightbox ${closing ? 'closing' : ''} ${chrome ? '' : 'chrome-off'} ${
         items.length > 1 ? 'has-strip' : ''
-      }`}
+      } ${canWriteStory ? 'has-pencil' : ''} ${story ? 'has-story' : ''} ${storyShown ? 'story-editing' : ''}`}
       // With the menu or a panel open, a tap outside it means "never mind": it
       // closes that, not the photo I was about to act on (Mark: a tap beside
       // the reactions closed the whole viewer).
@@ -649,6 +666,7 @@ function WebLightbox({
       }}
       onClick={() => {
         if (menuOpen) closeMenu();
+        else if (storyOpen) setStoryOpen(false);
         else if (commentsOpen) setCommentsOpen(false);
         else if (reactionsOpen) setReactionsOpen(false);
         else if (!pressClosedChoices()) close();
@@ -727,6 +745,10 @@ function WebLightbox({
           // does (a touch already did that in onTouchEnd). With the reactions
           // open it closes those first, as a click beside the photo does.
           if (Date.now() - lastTouch.current < 700) return;
+          if (storyOpen) {
+            setStoryOpen(false);
+            return;
+          }
           if (commentsOpen) {
             setCommentsOpen(false);
             return;
@@ -863,6 +885,8 @@ function WebLightbox({
         onNavigate={onNavigate}
         srcFor={srcFor}
       />
+      {/* The story, above the strip and the buttons; keyed on the photo, so a story never fades through the next. */}
+      {story && <StoryText key={`story-${item.id}`} text={story} />}
       {comments && !onDevice && !commentsShown && (
         <button
           type="button"
@@ -871,6 +895,7 @@ function WebLightbox({
           onClick={(e) => {
             e.stopPropagation();
             closeMenu();
+            setStoryOpen(false);
             setCommentsOpen(true);
           }}
         >
@@ -884,6 +909,31 @@ function WebLightbox({
           adapter={reactions}
           open={reactionsOpen}
           onOpenChange={changeReactions}
+        />
+      )}
+      {canWriteStory && !commentsShown && !storyShown && (
+        <button
+          type="button"
+          className="lightbox-story-btn"
+          aria-label={story ? t('trip.story.edit') : t('trip.story.write')}
+          title={story ? t('trip.story.edit') : t('trip.story.write')}
+          onClick={(e) => {
+            e.stopPropagation();
+            closeMenu();
+            setReactionsOpen(false);
+            setStoryOpen(true);
+          }}
+        >
+          <Icon name="pencil" size={18} />
+        </button>
+      )}
+      {stories && !onDevice && storyShown && (
+        <StoryPanel
+          key={`story-panel-${item.id}`}
+          item={item}
+          adapter={stories}
+          closing={storyClosing}
+          onClose={() => setStoryOpen(false)}
         />
       )}
       {comments && !onDevice && commentsShown && (

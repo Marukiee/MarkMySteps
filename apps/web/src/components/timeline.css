@@ -23,7 +23,8 @@
      the dot spans 0 to 14, the 2 px line 6 to 8 (a 13 px dot put both on half pixels, 1 px apart on some screens). */
   left: 6px;
   top: 12px;
-  bottom: 12px;
+  /* Level with the bottom of the last photo (or story), as in the apps. */
+  bottom: 0;
   width: 2px;
   background: var(--line);
   border-radius: 2px;

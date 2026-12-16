@@ -22,6 +22,7 @@ import {
   type PhotoCommentsAdapter,
   rememberedCommentName,
 } from '../components/PhotoComments';
+import { StoryFlag } from '../components/PhotoStory';
 import { reactorKey, ReactionBadge, type ReactionsView, useReactions } from '../components/PhotoReactions';
 import { LogoMark } from '../components/Logo';
 import { PhotoGrid } from '../components/PhotoGrid';
@@ -986,6 +987,7 @@ function SharedTripView({
                       )}
                       {/* Top right, side by side: liked, and talked about. */}
                       <span className="photo-flags">
+                        <StoryFlag caption={item.caption} />
                         <ReactionBadge summary={reactions.summary(item.id)} onOpen={() => openPhoto(item.id, false, true)} />
                         <CommentFlag
                           count={grouped.byMedia.get(item.id)?.length ?? 0}

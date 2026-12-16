@@ -365,6 +365,8 @@ private struct PhotoRow: View {
                                     .frame(width: (geo.size.width - gaps) * m.ratio / total, height: geo.size.height)
                                     .clipShape(.rect(cornerRadius: 14))
                                     .contentShape(.rect(cornerRadius: 14))
+                                    // A story under the photo: a small flag in the corner (no button, the tap opens the photo).
+                                    .overlay(alignment: .topTrailing) { if Captions.shared.text(m) != nil { StoryFlag() } }
                                     // Its place stays empty while the photo is open in the viewer.
                                     .opacity(hidden == m.id ? 0 : 1)
                             }
@@ -375,5 +377,23 @@ private struct PhotoRow: View {
                     }
                 }
             }
+    }
+}
+
+/// The small flag on a photo that has a story under it: three lines of text, the last one shorter, on a dark pill in the
+/// top right corner, as Android has it.
+private struct StoryFlag: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2.2) {
+            Capsule().frame(width: 12, height: 1.7)
+            Capsule().frame(width: 12, height: 1.7)
+            Capsule().frame(width: 7, height: 1.7)
+        }
+        .foregroundStyle(.white)
+        .frame(width: 22, height: 22)
+        .background(.black.opacity(0.5), in: .capsule)
+        .padding(6)
+        .allowsHitTesting(false)
+        .accessibilityLabel("Met verhaaltje")
     }
 }
