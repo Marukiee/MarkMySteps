@@ -1357,8 +1357,8 @@ struct GlobeHero<Overlay: View>: View {
         motion.tap(best?.0)
     }
 
-    /// Turns the camera's goal until the trip's route and its card stand in the middle together, under the row with the
-    /// logo: by how both lie on screen for the camera that is going there, a few steps at most, then kept.
+    /// Turns the camera's goal until the trip's route stands in the middle, or as near to it as its card beside it lets it:
+    /// the card may go out to the logo's own edge (Mark). Under the row with the logo, by how both lie on screen for the camera that is going there, a few steps at most, then kept.
     private func aim(_ scene: GlobeScene, _ id: String, dot at: LonLat, card: CGSize, side: CGFloat, gap: CGFloat) {
         let key = "\(id)/\(side)/\(Int(card.width))x\(Int(card.height))/\(Int(size.width))x\(Int(size.height))/\(Int(rowBottom))/\(motion.aimZoom)"
         guard motion.goalKey != key else { return }
@@ -1369,14 +1369,19 @@ struct GlobeHero<Overlay: View>: View {
             let proj = GlobeCanvas.projection(size, lon: goal.lon, lat: goal.lat, zoom: motion.aimZoom)
             let (dot, near) = proj.project(at.lon, at.lat)
             guard near else { return }
-            var box = CGRect(x: side > 0 ? dot.x : dot.x - gap - card.width, y: dot.y - card.height / 2, width: gap + card.width, height: card.height)
+            var route = CGRect(origin: dot, size: .zero)
             for p in points {
                 let (pt, near) = proj.project(p.lon, p.lat)
-                if near { box = box.union(CGRect(x: pt.x, y: pt.y, width: 0, height: 0)) }
+                if near { route = route.union(CGRect(origin: pt, size: .zero)) }
             }
+            let box = route.union(CGRect(x: side > 0 ? dot.x : dot.x - gap - card.width, y: dot.y - card.height / 2, width: gap + card.width, height: card.height))
+            // How far it can go either way with both on screen; with no room for both, the two share the middle.
+            let edge: CGFloat = 18
+            let left = edge - box.minX, right = size.width - edge - box.maxX
+            let dx = left <= right ? min(max(size.width / 2 - route.midX, left), right) : size.width / 2 - box.midX
             // The middle of the globe as it shows: its foot fades away under the list, its top lies under the clock.
             let top = max(rowBottom + 8, size.height / 2 + 4 - box.height / 2)
-            let move = CGVector(dx: size.width / 2 - box.midX, dy: top - box.minY)
+            let move = CGVector(dx: dx, dy: top - box.minY)
             if abs(move.dx) < 0.5 && abs(move.dy) < 0.5 { break }
             goal = proj.camera(putting: at, at: CGPoint(x: dot.x + move.dx, y: dot.y + move.dy))
         }
