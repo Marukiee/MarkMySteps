@@ -112,6 +112,9 @@ struct TimelineRows: View {
                 .id(i == 0 ? "days" : "day\(i)")
             let storied = trip.remoteId != nil || Launch.menuPreview
             let mine = notes.contains { $0.authorId != nil && $0.authorId == stories.me }
+            // A day still to come (or today) without photos yet: they arrive here by themselves. During the trip a
+            // day that has been never says so (it simply had no photos).
+            let coming = trip.upcoming && rows.isEmpty && Calendar.current.startOfDay(for: day.day.date) >= Calendar.current.startOfDay(for: Date())
             // A day without your story yet: the round pencil beside the date starts one, as on Android and the web.
             DayHeader(
                 day: day, live: trip.remoteId != nil, line: !(lastDay && rows.isEmpty && !trip.upcoming && notes.isEmpty),
@@ -124,12 +127,10 @@ struct TimelineRows: View {
                     canWrite: stories.canWrite,
                     onWrite: { n in stories.onWrite(day.day.date, n) }, onDelete: stories.onDelete
                 )
-                .timelineLine(show: !(lastDay && rows.isEmpty), bottom: rows.isEmpty ? 30 : 12)
+                .timelineLine(end: lastDay && rows.isEmpty && !coming, bottom: rows.isEmpty ? 30 : 12)
                 .plainRow()
             }
-            // A day still to come (or today) without photos yet: they arrive here by themselves. During the trip a
-            // day that has been never says so (it simply had no photos).
-            if trip.upcoming && rows.isEmpty && Calendar.current.startOfDay(for: day.day.date) >= Calendar.current.startOfDay(for: Date()) {
+            if coming {
                 Text("De foto's van deze dag komen hier vanzelf")
                     .font(.inter(13.5, 500))
                     .foregroundStyle(Brand.inkSoft)
@@ -137,7 +138,7 @@ struct TimelineRows: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
                     .background(Brand.raised, in: .rect(cornerRadius: 18))
-                    .timelineLine(show: !lastDay, bottom: 30)
+                    .timelineLine(end: lastDay, bottom: 30)
                     .plainRow()
             }
             ForEach(Array(rows.enumerated()), id: \.element.first?.id) { r, row in
@@ -146,7 +147,7 @@ struct TimelineRows: View {
                     // The viewer pages through the whole trip, not just this day.
                     onPhoto(ViewerItem(trip: trip, photos: all, start: m))
                 }
-                .timelineLine(show: !(lastDay && lastRow), bottom: lastRow ? 30 : 6)
+                .timelineLine(end: lastDay && lastRow, bottom: lastRow ? 30 : 6)
                 .plainRow()
                 .id("ph-\(row[0].id)")
             }
@@ -249,12 +250,14 @@ private struct PlacesRow: View {
 }
 
 extension View {
-    /// The line down the left of the timeline, past the photos to the next day.
-    func timelineLine(show: Bool, bottom: CGFloat) -> some View {
+    /// The line down the left of the timeline, past the photos to the next day. At the very [end] of the timeline it
+    /// runs along the last photo or story too and stops level with its bottom.
+    func timelineLine(end: Bool, bottom: CGFloat) -> some View {
         padding(.leading, 27)
             .padding(.bottom, bottom)
             .background(alignment: .leading) {
-                if show { Rectangle().fill(Brand.line).frame(width: 2).padding(.leading, 5.5) }
+                UnevenRoundedRectangle(bottomLeadingRadius: end ? 1 : 0, bottomTrailingRadius: end ? 1 : 0)
+                    .fill(Brand.line).frame(width: 2).padding(.leading, 5.5).padding(.bottom, end ? bottom : 0)
             }
     }
 }

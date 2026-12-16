@@ -120,11 +120,7 @@ fun Timeline(
     days.forEachIndexed { d, day ->
         val last = d == days.lastIndex
         Column(
-            Modifier.fillMaxWidth().drawBehind {
-                // The line down the left, from this day's dot to the next one.
-                val x = 6.dp.toPx()
-                drawLine(line, Offset(x, 22.dp.toPx()), Offset(x, if (last) 40.dp.toPx() else size.height), strokeWidth = 2.dp.toPx())
-            },
+            Modifier.fillMaxWidth().dayLine(line, last, DayGap),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(13.dp).clip(CircleShape).background(cs.primary))
@@ -151,7 +147,7 @@ fun Timeline(
                 )
             }
 
-            Column(Modifier.padding(start = 27.dp, top = 12.dp, bottom = 30.dp)) {
+            Column(Modifier.padding(start = 27.dp, top = 12.dp, bottom = DayGap)) {
                 if (trip.upcoming) {
                     // Nothing taken yet: the photos arrive here by themselves once the trip starts.
                     Box(
@@ -348,10 +344,8 @@ private fun LiveTimeline(
         val stop = stopOn(date)
         var all by androidx.compose.runtime.saveable.rememberSaveable(date.toString()) { androidx.compose.runtime.mutableStateOf(false) }
         Column(
-            Modifier.fillMaxWidth().drawBehind {
-                val x = 6.dp.toPx()
-                drawLine(line, Offset(x, 22.dp.toPx()), Offset(x, if (last) 40.dp.toPx() else size.height), strokeWidth = 2.dp.toPx())
-            },
+            // A day with only a story has no photos below it, just the empty room where they would start.
+            Modifier.fillMaxWidth().dayLine(line, last, if (list.isEmpty()) DayGap + 12.dp else DayGap),
         ) {
             // The day and its place as one block, and the pencil beside the whole block, centred on it (Mark).
             val dayKey = date.toString()
@@ -410,7 +404,7 @@ private fun LiveTimeline(
                 modifier = Modifier.padding(start = 27.dp, top = 12.dp),
             )
             Column(
-                Modifier.padding(start = 27.dp, top = 12.dp, bottom = 30.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                Modifier.padding(start = 27.dp, top = 12.dp, bottom = DayGap).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 val shown = list
@@ -485,6 +479,22 @@ private fun LiveTimeline(
             onDismiss = { removing = null },
         )
     }
+}
+
+/** The room between one day and the next. */
+private val DayGap = 30.dp
+
+/**
+ * The line down the left: from this day's dot to the next one, and on the last day along everything that belongs
+ * to it, ending level with the bottom of its last photo or story ([under] is the empty room below that).
+ */
+private fun Modifier.dayLine(color: Color, last: Boolean, under: androidx.compose.ui.unit.Dp): Modifier = drawBehind {
+    val x = 6.dp.toPx()
+    val width = 2.dp.toPx()
+    // The rounded end sticks out by half the line's width, so it stops that much earlier.
+    val end = if (last) size.height - under.toPx() - width / 2 else size.height
+    val start = 22.dp.toPx()
+    if (end > start) drawLine(color, Offset(x, start), Offset(x, end), strokeWidth = width, cap = if (last) androidx.compose.ui.graphics.StrokeCap.Round else androidx.compose.ui.graphics.StrokeCap.Butt)
 }
 
 /** How many photos at the top of a timeline are fetched straight away, about the first two screens. */
