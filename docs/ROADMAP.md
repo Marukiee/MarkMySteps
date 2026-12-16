@@ -77,6 +77,12 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Android: route bijhouden stond stil na een update van de app of een
+  herstart van de telefoon, terwijl de app zei dat het aan stond (16 dec;
+  branch claude/volgen-na-update). Nu gaat het verder zodra de app opengaat,
+  en een melding zegt dat het stilstaat.
+- [ ] iPhone: dezelfde melding na een update of herstart. Openen van de app
+  zet het bijhouden daar al weer aan.
 - [x] Verhaaltje bij een foto (16 dec, akkoord en uitgebracht; Mark: zoals de notities in Google
   Photos), op alle drie: te lezen onderin de foto (drie regels, tik voor
   alles), schrijven met het potlood rechtsonder (organisator en

@@ -498,6 +498,8 @@
     <!-- Tracking -->
     <string name="tracking_auto_stopped">Tracking is automatisch gestopt.</string>
     <string name="tracking_stopped">Tracking gestopt</string>
+    <string name="tracking_halted">Je route wordt niet bijgehouden</string>
+    <string name="tracking_halted_open">Open de app, dan gaat het vanzelf verder.</string>
     <string name="tracking_wait_network">Wacht op netwerk</string>
     <string name="tracking_running">Route wordt bijgehouden</string>
     <string name="tracking_loc_off">Locatie staat uit op je telefoon</string>

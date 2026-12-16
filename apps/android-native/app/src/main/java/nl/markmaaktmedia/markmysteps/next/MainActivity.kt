@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         Tracker.stopIfOver(applicationContext)
         // The airport list in the background, so Voorkeuren opens complete.
         Thread { Airports.load(applicationContext) }.start()
-        if (!Api.dryRun) Tracker.autoStart(applicationContext)
+        if (!Api.dryRun) { Tracker.resume(applicationContext); Tracker.autoStart(applicationContext) }
         Photos.initRatios(applicationContext)
         // The start screen (the orange compass) stays until there are trips to show: with trips kept from last
         // time that is at once; on a first start it waits for the server, and the compass needle starts turning.

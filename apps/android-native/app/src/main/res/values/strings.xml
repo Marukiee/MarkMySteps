@@ -499,6 +499,8 @@
     <!-- Tracking -->
     <string name="tracking_auto_stopped">Tracking stopped automatically.</string>
     <string name="tracking_stopped">Tracking stopped</string>
+    <string name="tracking_halted">Your route is not being recorded</string>
+    <string name="tracking_halted_open">Open the app and it goes on by itself.</string>
     <string name="tracking_wait_network">Waiting for a network</string>
     <string name="tracking_running">Your route is being recorded</string>
     <string name="tracking_loc_off">Location is off on your phone</string>

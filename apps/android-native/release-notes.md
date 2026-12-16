@@ -1,5 +1,2 @@
-- Verhaaltje schrijven bij een foto
-- Icoontje op foto's met een verhaaltje
-- Lijn in de tijdlijn loopt helemaal door
-- Knop Opnieuw duidelijk zichtbaar
-- Opnieuw haalt ook de foto's op
+- Route bijhouden gaat door na update
+- Melding als je route stilstaat

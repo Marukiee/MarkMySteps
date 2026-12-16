@@ -9,6 +9,7 @@ import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -165,6 +166,17 @@ object Tracker {
     fun restartIfRunning(context: Context) { if (tripId != null) context.startForegroundService(Intent(context, TrackingService::class.java)) }
 
     /**
+     * Goes on with the trip that was being recorded. Android stops the service when the app updates itself or the
+     * phone restarts and never brings it back, while the app still said it was recording: nothing came in any more
+     * (16 December, on the way to Yerevan).
+     */
+    fun resume(context: Context) {
+        if (tripId == null || TrackingService.running || !hasPermission(context)) return
+        restartIfRunning(context)
+        flush()
+    }
+
+    /**
      * A trip with "Automatisch tracken" that is under way starts by itself when the app opens, as on the
      * web, but only when location access was given before: the app never asks for it unprompted.
      */
@@ -282,6 +294,11 @@ object Tracker {
 
 /** Keeps tracking going with the screen off: a foreground service with its own quiet notification. */
 class TrackingService : Service(), LocationListener {
+    companion object {
+        /** Whether it records right now; gone with the process, as the service itself. */
+        @Volatile var running = false; private set
+    }
+
     private var manager: LocationManager? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -299,6 +316,8 @@ class TrackingService : Service(), LocationListener {
             .setContentText(Tracker.tripTitle ?: "MarkMySteps")
             .setContentIntent(open).setOngoing(true).build()
         startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        running = true
+        nm.cancel(TrackingHalted.ID)
         val m = getSystemService(LocationManager::class.java)
         manager = m
         m.removeUpdates(this)
@@ -322,8 +341,30 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onDestroy() {
+        running = false
         manager?.removeUpdates(this)
         super.onDestroy()
+    }
+}
+
+/**
+ * The app was updated or the phone restarted while a trip was being recorded. Android does not let a service read
+ * the location again until the app has been opened, so a notification says so; a tap opens it and [Tracker.resume]
+ * goes on.
+ */
+class TrackingHalted : BroadcastReceiver() {
+    companion object { const val ID = 9 }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val app = context.applicationContext
+        Api.init(app); UiPrefs.init(app); Tracker.init(app)
+        if (Tracker.tripId == null || TrackingService.running || Tracker.stopIfOver(app)) return
+        val nm = app.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("tracking-halted", Lang.text(R.string.tracking_halted), NotificationManager.IMPORTANCE_HIGH))
+        val open = PendingIntent.getActivity(app, 3, Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        nm.notify(ID, Notification.Builder(app, "tracking-halted").setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle(Lang.text(R.string.tracking_halted)).setContentText(Lang.text(R.string.tracking_halted_open)).setContentIntent(open).setAutoCancel(true).build())
     }
 }
 
