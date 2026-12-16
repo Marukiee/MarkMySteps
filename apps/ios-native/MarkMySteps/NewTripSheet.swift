@@ -38,9 +38,11 @@ struct NewTripSheet: View {
                     // A name is often a place: no correction into another word.
                     .autocorrectionDisabled()
                     .submitLabel(.done)
+                    .nameLimit($title, NameLimit.trip)
                     .padding(.horizontal, 16)
                     .frame(height: 52)
                     .background(Brand.raised, in: .rect(cornerRadius: 18))
+                    .nameLimitNote(inset: 4)
                 Text("Wanneer").font(.inter(13, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 4).padding(.top, 18).padding(.bottom, 6)
                 VStack(spacing: 8) {
                     RangeCalendar(start: $start, end: $end)
@@ -61,7 +63,7 @@ struct NewTripSheet: View {
                     Text("In de voorbeelden maak je geen reis; log in op je server.")
                         .font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).padding(.top, 10).padding(.leading, 4)
                 } else if let error {
-                    Text(error).font(.inter(13, 500)).foregroundStyle(.red).padding(.top, 10).padding(.leading, 4)
+                    Text(error).font(.inter(13, 500)).foregroundStyle(Brand.danger).padding(.top, 10).padding(.leading, 4)
                 }
             }
             .padding(.horizontal, 16)
@@ -72,7 +74,9 @@ struct NewTripSheet: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top } action: { new in
                 withAnimation(.calm) { height = new }
             }
-            .frame(maxHeight: .infinity, alignment: .top)
+            // No taller than the room there is: with the keyboard up the overflow was shared out over top and bottom, and
+            // "Naam" slid under the bar.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
             .background(Brand.paper)
             .navigationTitle("Nieuwe reis")
             .navigationBarTitleDisplayMode(.inline)

@@ -136,7 +136,7 @@ struct TravellersView: View {
             Avatar(userId: store.me?.id, hasAvatar: store.me?.hasAvatar ?? false, initial: String(name.prefix(1)),
                    color: Brand.accent.opacity(0.14), ink: Brand.accent, size: 52, person: Guest.on && !store.live)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.outfit(20, 650)).foregroundStyle(Brand.ink)
+                Text(name).font(.outfit(20, 650)).foregroundStyle(Brand.ink).lineLimit(2)
                 Text("Jouw statistieken").font(.inter(13, 500)).foregroundStyle(Brand.inkSoft)
             }
         }
@@ -255,9 +255,9 @@ struct TravellersView: View {
                         Avatar(userId: f.id, hasAvatar: f.hasAvatar, initial: String(f.name.prefix(1)).uppercased(),
                                color: Color(hex: [0xD9A441, 0x5B8DEF, 0x2BB6A8, 0x7A5BD6, 0xE34B8A][i % 5]), size: 42)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(f.name).font(.outfit(17, 600)).foregroundStyle(Brand.ink).lineLimit(1)
+                            Text(f.name).font(.outfit(17, 600)).foregroundStyle(Brand.ink).lineLimit(2)
                             Text("@\(f.username) · \(f.sharedTrips) \(f.sharedTrips == 1 ? "gedeelde reis" : "gedeelde reizen")")
-                                .font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
+                                .font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).lineLimit(2).multilineTextAlignment(.leading)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.tertiary)

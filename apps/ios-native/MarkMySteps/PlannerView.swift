@@ -322,7 +322,7 @@ struct PlannerRows: View {
 
         if let error = plan.error {
             Label(error, systemImage: "exclamationmark.circle.fill")
-                .font(.inter(14, 550)).foregroundStyle(.red)
+                .font(.inter(14, 550)).foregroundStyle(Brand.danger)
                 .plainRow(bottom: 10)
                 .transition(.opacity.combined(with: .move(edge: .top)))
         }

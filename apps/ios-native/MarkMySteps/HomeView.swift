@@ -82,7 +82,7 @@ struct HomeView: View {
                 var list: [Remote.Invite] = []
                 if Launch.invitePreview {
                     list = store.trips.filter { $0.remoteId != nil }.prefix(2).enumerated().map { i, t in
-                        Remote.Invite(id: t.id, title: t.title, owner: ["Sanne", "Joost"][i % 2], coverId: t.coverId)
+                        Remote.Invite(id: t.id, title: t.title, owner: ["Sanne", "Joost"][i % 2], coverId: t.coverId, color: t.color)
                     }
                 } else if let found = try? await Remote.invites() {
                     list = found
@@ -832,10 +832,7 @@ struct RetryBar: View {
             Image(systemName: "wifi.exclamationmark").foregroundStyle(Brand.inkSoft)
             Text(text).font(.inter(14, 500)).foregroundStyle(Brand.ink).lineLimit(2)
             Spacer(minLength: 6)
-            Button("Opnieuw", action: action)
-                .font(.inter(14, 600))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+            SmallActionButton(title: "Opnieuw", action: action)
         }
         .padding(12)
         .background(Brand.raised, in: .rect(cornerRadius: 18))

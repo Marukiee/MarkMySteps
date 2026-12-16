@@ -374,19 +374,14 @@ struct TrackingSettings: View {
             Section {
                 if tracker.active {
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            Circle().fill(.green).frame(width: 9, height: 9)
-                            Text("Actief voor \(tracker.tripTitle ?? "je reis")").font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(1)
-                        }
+                        // Only words: no coloured status dot (Mark, all apps).
+                        Text("Actief voor \(tracker.tripTitle ?? "je reis")").font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(1)
                         TimelineView(.periodic(from: .now, by: 30)) { _ in
                             Text(detail).font(.inter(13.5, 450)).foregroundStyle(Brand.inkSoft)
                         }
                     }
-                    Button(role: .destructive) { confirmStop = true } label: {
-                        Text("Stop tracking").font(.outfit(15, 600)).foregroundStyle(.red)
-                            .frame(maxWidth: .infinity).frame(height: 44).background(Color.red.opacity(0.1), in: .capsule)
-                    }
-                    .buttonStyle(.borderless)
+                    ActionButton(title: "Stop tracking", kind: .danger) { confirmStop = true }
+                        .padding(.vertical, 6)
                 } else {
                     if candidates.isEmpty {
                         Text("Geen lopende of komende reizen").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
@@ -394,16 +389,11 @@ struct TrackingSettings: View {
                         Picker("Reis", selection: Binding(get: { pickedTrip ?? candidates.first.map { $0.remoteId ?? $0.id } }, set: { pickedTrip = $0 })) {
                             ForEach(candidates) { t in Text(t.title).tag(Optional(t.remoteId ?? t.id)) }
                         }
-                        Button {
+                        ActionButton(title: "Start tracking", systemImage: "location.fill") {
                             // The explanation only belongs before iOS asks; after that a tap simply starts.
                             if tracker.authorization == .notDetermined { explainLocation = true } else { startTracking() }
-                        } label: {
-                            Label("Start tracking", systemImage: "location.fill").font(.outfit(15, 650)).foregroundStyle(.white)
-                                .frame(maxWidth: .infinity).frame(height: 46).background(Brand.accent, in: .capsule)
                         }
-                        .buttonStyle(.borderless)
-                        // The line under it from the card's edge, as the others: it started at the text of the label.
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                        .padding(.vertical, 6)
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -423,8 +413,8 @@ struct TrackingSettings: View {
                 }
                 .padding(.vertical, 4)
                 if tracker.authorization == .authorizedWhenInUse {
-                    Button("Zet locatie op Altijd in Instellingen", systemImage: "gear") { openSettings() }
-                        .font(.inter(14.5, 550))
+                    ActionButton(title: "Locatie op Altijd zetten", systemImage: "gear", kind: .second) { openSettings() }
+                        .padding(.vertical, 6)
                 }
             } header: { Text("Route-tracking") } footer: {
                 if let msg = tracker.autoStopped { Text(msg) }
@@ -433,7 +423,7 @@ struct TrackingSettings: View {
 
             Section {
                 Toggle(isOn: Binding(get: { notify }, set: { on in
-                    if on { explainNotify = true } else {
+                    if on { askNotify() } else {
                         notify = false
                         Notices.enabled = false
                         Notices.cancel()
@@ -456,8 +446,8 @@ struct TrackingSettings: View {
         } message: {
             Text("Om je route bij te houden gebruikt de app je locatie, ook als het scherm uit is. iOS vraagt je zo om toestemming. Je locatie gaat naar de server waarmee je bent verbonden.")
         }
-        .alert("Meldingen toestaan?", isPresented: $explainNotify) {
-            Button("Niet nu", role: .cancel) {}
+        .alert("Meldingen op je telefoon", isPresented: $explainNotify) {
+            // One button, as with the location: the choice itself is iOS's own question.
             Button("Verder") { enableNotify() }
         } message: {
             Text("Dan kan de app je laten weten als iemand wil meekijken of je toevoegt aan een reis. iOS vraagt je zo om toestemming.")
@@ -498,6 +488,17 @@ struct TrackingSettings: View {
             let end = trip.start.flatMap { Format.calendar.date(byAdding: .day, value: max(0, trip.days - 1), to: $0) }
             tracker.start(tripId: id, title: trip.title, end: end)
             Haptic.tap()
+        }
+    }
+
+    /// The explanation only belongs before iOS asks; after that the switch simply turns on.
+    private func askNotify() {
+        Task {
+            if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined {
+                explainNotify = true
+            } else {
+                enableNotify()
+            }
         }
     }
 

@@ -39,11 +39,8 @@ struct RegisterView: View {
 
                     RegisterCard(onApproved: onApproved, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
 
-                    Button("Ik heb al een account") { dismiss() }
-                        .font(.outfit(15, 600))
-                        .buttonStyle(.borderless)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 14)
+                    SwitchLine(question: "Heb je al een account?", action: "Inloggen") { dismiss() }
+                        .padding(.top, 4)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -74,7 +71,7 @@ struct RegisterCard: View {
 
     private enum Field { case server, name, username, email, password }
 
-    private var usernameOk: Bool { username.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[a-zA-Z0-9._-]{3,30}/) != nil }
+    private var usernameOk: Bool { username.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[a-zA-Z0-9._-]{3,}/) != nil && username.count <= NameLimit.username }
     private var emailOk: Bool { email.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil }
     private var ready: Bool {
         !server.trimmingCharacters(in: .whitespaces).isEmpty && !name.trimmingCharacters(in: .whitespaces).isEmpty
@@ -113,9 +110,10 @@ struct RegisterCard: View {
                     .focused($focus, equals: .name)
                     .submitLabel(.next)
                     .onSubmit { focus = .username }
+                    .nameLimit($name, NameLimit.person)
             }
             .id(Field.name)
-            AuthField("Gebruikersnaam", hint: "Hiermee voegen vrienden je toe aan reizen. 3 tot 30 letters, cijfers, punt, streepje of underscore.",
+            AuthField("Gebruikersnaam", hint: "Hiermee voegen vrienden je toe aan reizen. 3 tot \(NameLimit.username) letters, cijfers, punt, streepje of underscore.",
                       hintIsError: !username.isEmpty && !usernameOk) {
                 HStack(spacing: 2) {
                     Text("@").foregroundStyle(Brand.inkSoft)
@@ -126,9 +124,10 @@ struct RegisterCard: View {
                         .submitLabel(.next)
                         .onSubmit { focus = .email }
                         .onChange(of: username) { _, v in
-                            let clean = String(v.trimmingCharacters(in: .whitespaces).prefix(30))
+                            let clean = v.trimmingCharacters(in: .whitespaces)
                             if clean != v { username = clean }
                         }
+                        .nameLimit($username, NameLimit.username)
                 }
             }
             .id(Field.username)
@@ -167,7 +166,7 @@ struct RegisterCard: View {
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill")
                     .font(.inter(14, 600))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Brand.danger)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -185,7 +184,6 @@ struct RegisterCard: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .disabled(!ready && !busy)
-            .padding(.bottom, 8)
             .id("submit")
         }
         .padding(16)
@@ -242,10 +240,11 @@ struct AuthField<Content: View>: View {
                 .padding(.trailing, 8)
                 .frame(height: 50)
                 .background(Brand.sunken, in: .rect(cornerRadius: 16))
+                .nameLimitNote()
             if let hint {
                 Text(hint)
                     .font(.inter(12.5, 500))
-                    .foregroundStyle(hintIsError ? Color.red : Brand.inkSoft)
+                    .foregroundStyle(hintIsError ? Brand.danger : Brand.inkSoft)
                     .padding(.horizontal, 6)
                     .animation(.calm, value: hintIsError)
             }
@@ -273,15 +272,12 @@ struct PendingView: View {
             if rejected {
                 Image(systemName: "xmark")
                     .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Brand.danger)
                     .frame(width: 64, height: 64)
-                    .background(Color.red.opacity(0.12), in: .circle)
+                    .background(Brand.danger.opacity(0.12), in: .circle)
                 title("Niet goedgekeurd")
                 line("De beheerder van deze server heeft je aanvraag afgewezen. Neem contact met diegene op als je denkt dat dat niet klopt.")
-                Button(action: onSignOut) { Text("Terug naar inloggen").font(.outfit(16, 600)).frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
+                ActionButton(title: "Terug naar inloggen", kind: .second, action: onSignOut)
                     .padding(.top, 6)
             } else {
                 // The needle sweeps round while you wait: something is happening, and it cannot be hurried.
@@ -294,14 +290,11 @@ struct PendingView: View {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(status(now: context.date))
                         .font(.inter(13, 550))
-                        .foregroundStyle(failed == nil ? Brand.inkSoft : .red)
+                        .foregroundStyle(failed == nil ? Brand.inkSoft : Brand.danger)
                         .contentTransition(.opacity)
                 }
                 .padding(.top, 4)
-                Button(action: onSignOut) { Text("Uitloggen").font(.outfit(16, 600)).frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
+                ActionButton(title: "Uitloggen", kind: .second, action: onSignOut)
                     .padding(.top, 6)
             }
         }

@@ -564,7 +564,7 @@ private struct WhoLiked: View {
                         ForEach(Array(names.enumerated()), id: \.offset) { _, n in
                             HStack(spacing: 6) {
                                 Image(systemName: "heart.fill").font(.system(size: 11)).foregroundStyle(Self.red)
-                                Text(n.name).font(.inter(13, 500)).foregroundStyle(.white.opacity(0.92))
+                                Text(n.name).font(.inter(13, 500)).foregroundStyle(.white.opacity(0.92)).lineLimit(1)
                                 if n.guest {
                                     Image(systemName: "globe").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
                                         .accessibilityLabel("Bezoeker")
@@ -737,8 +737,12 @@ struct CommentsSheet: View {
     @State private var sending = false
     @State private var error: String?
     /// A guest on a followed trip gives a name once; it goes under every comment after.
-    @State private var askName = false
-    @State private var nameDraft = ""
+    @State private var askName: NameAsk?
+
+    struct NameAsk: Identifiable {
+        let id = UUID()
+        let name: String
+    }
     @FocusState private var focused: Bool
 
     private var list: [Remote.Comment] {
@@ -763,8 +767,8 @@ struct CommentsSheet: View {
                                 .background(Brand.accent.opacity(0.16), in: .circle)
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
-                                    Text(c.author).font(.outfit(15, 600))
-                                    Text(c.at.formatted(.relative(presentation: .named).locale(Format.dutch))).font(.inter(12, 450)).foregroundStyle(.secondary)
+                                    Text(c.author).font(.outfit(15, 600)).lineLimit(1)
+                                    Text(c.at.formatted(.relative(presentation: .named).locale(Format.dutch))).font(.inter(12, 450)).foregroundStyle(.secondary).fixedSize()
                                 }
                                 Text(c.body).font(.inter(15.5, 450))
                             }
@@ -781,7 +785,7 @@ struct CommentsSheet: View {
                             }
                         }
                     }
-                    if let error { Text(error).foregroundStyle(.red) }
+                    if let error { Text(error).foregroundStyle(Brand.danger) }
                 }
                 .onChange(of: list.count) { if let last = list.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } } }
             }
@@ -808,21 +812,23 @@ struct CommentsSheet: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
+                // Gone while a name is asked for: the button showed round the panel's corner.
+                .opacity(askName == nil ? 1 : 0)
+                .animation(.calm, value: askName == nil)
                 .background(.bar)
             }
             .navigationTitle("Reacties")
             .navigationBarTitleDisplayMode(.inline)
             .animation(.calm, value: list.map(\.id))
-            .alert("Hoe heet je?", isPresented: $askName) {
-                TextField("Je naam", text: $nameDraft)
-                Button("Versturen") {
-                    let name = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !name.isEmpty else { return }
-                    FollowStore.shared.guestName = String(name.prefix(60))
+        }
+        .overlay {
+            PanelHost(wanted: askName, close: { askName = nil }) { ask in
+                GuestNamePanel(name: ask.name, onClose: { askName = nil }) { name in
+                    askName = nil
+                    FollowStore.shared.guestName = name
                     send()
                 }
-                Button("Annuleren", role: .cancel) {}
-            } message: { Text("Zo staat je naam bij je reactie.") }
+            }
         }
         .presentationDetents([.medium, .large])
     }
@@ -831,8 +837,7 @@ struct CommentsSheet: View {
         let body = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
         guard !body.isEmpty, !sending else { return }
         if trip.isFollowed && FollowStore.shared.guestName == nil {
-            nameDraft = Store.shared.me?.name ?? ""
-            askName = true
+            askName = NameAsk(name: Store.shared.me?.name ?? "")
             return
         }
         sending = true

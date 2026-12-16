@@ -189,15 +189,16 @@ struct ServicesPage: View {
             TextField("https://jouw-server.nl", text: $url)
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             if trimmed != Api.shared.base {
-                HStack {
-                    Button("Herstellen") { url = Api.shared.base; serverError = nil }.buttonStyle(.borderless)
-                    Spacer()
-                    Button("Server wijzigen") { checkServer() }.buttonStyle(.borderless).fontWeight(.semibold)
+                // Real buttons side by side, not two lines of text (Mark).
+                HStack(spacing: 10) {
+                    ActionButton(title: "Herstellen", kind: .second) { url = Api.shared.base; serverError = nil }
+                    ActionButton(title: "Server wijzigen") { checkServer() }
                 }
+                .padding(.vertical, 6)
                 .transition(.opacity)
             }
         } header: { Text("Server") } footer: {
-            if let serverError { Text(serverError).foregroundStyle(.red) }
+            if let serverError { Text(serverError).foregroundStyle(Brand.danger) }
             else { Text("De server waar je reizen staan. Kies je een andere, dan word je uitgelogd.") }
         }
         .animation(.calm, value: trimmed == Api.shared.base)
@@ -238,26 +239,24 @@ struct ServicesPage: View {
                         Spacer()
                         Text(immich.keyPreview).font(.system(size: 13, design: .monospaced)).foregroundStyle(Brand.inkSoft)
                     }
-                    if let err = immich.lastError { Text(err).font(.inter(13.5, 450)).foregroundStyle(.red) }
+                    if let err = immich.lastError { Text(err).font(.inter(13.5, 450)).foregroundStyle(Brand.danger) }
                 }
                 TextField("Adres van je Immich, bv. http://immich:2283", text: $serverUrl)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 TextField("Publiek adres (optioneel)", text: $publicUrl)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 SecureField(immich != nil ? "Nieuwe key om te vervangen" : "Immich API-key", text: $apiKey)
-                HStack {
+                HStack(spacing: 10) {
                     if immich != nil {
-                        Button("Verbreken", role: .destructive) { confirmOff = true }.buttonStyle(.borderless).disabled(busy)
+                        ActionButton(title: "Verbreken", kind: .danger, enabled: !busy) { confirmOff = true }
                     }
-                    Spacer()
-                    Button(immich != nil ? "Bijwerken" : "Verbinden") { connect() }
-                        .buttonStyle(.borderless).fontWeight(.semibold)
-                        .disabled(busy || serverUrl.trimmingCharacters(in: .whitespaces).isEmpty || (immich == nil && apiKey.isEmpty))
-                    if busy { ProgressView().controlSize(.small) }
+                    ActionButton(title: immich != nil ? "Bijwerken" : "Verbinden", busy: busy,
+                                 enabled: !busy && !serverUrl.trimmingCharacters(in: .whitespaces).isEmpty && (immich != nil || !apiKey.isEmpty)) { connect() }
                 }
+                .padding(.vertical, 6)
             }
         } header: { Text("Immich") } footer: {
-            if let note { Text(note.0).foregroundStyle(note.1 ? .red : Brand.inkSoft) }
+            if let note { Text(note.0).foregroundStyle(note.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Maak een API-key in **Immich › Accountinstellingen › API-keys**. Het publieke adres opent je foto's in de fotoviewer.") }
         }
     }
@@ -392,25 +391,24 @@ struct DataPage: View {
                     Text(progress.1.isEmpty ? "Verzamelen" : progress.1).font(.inter(13, 500)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                 }
             }
-            Button { makeBackup() } label: { Label("Back-up maken", systemImage: "arrow.down.doc") }.disabled(busy != nil)
-            Button { importKind = .backup } label: { Label("Terugzetten", systemImage: "arrow.up.doc") }.disabled(busy != nil)
+            // Two real buttons side by side, as on Android: putting back second, making one the main action.
+            HStack(spacing: 10) {
+                ActionButton(title: "Terugzetten", kind: .second, enabled: busy == nil) { importKind = .backup }
+                ActionButton(title: "Back-up maken", enabled: busy == nil) { makeBackup() }
+            }
+            .padding(.vertical, 6)
         } header: { Text("Back-up") } footer: {
-            if let backupNote { Text(backupNote.0).foregroundStyle(backupNote.1 ? .red : Brand.inkSoft) }
+            if let backupNote { Text(backupNote.0).foregroundStyle(backupNote.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Je reizen, routes, notities en instellingen in één bestand. Terugzetten vult alleen aan.") }
         }
     }
 
     private var polarstepsSection: some View {
         Section {
-            Button { importKind = .polarsteps } label: {
-                HStack {
-                    Label("Polarsteps-zip kiezen", systemImage: "square.and.arrow.down")
-                    if busy == "polar" { Spacer(); ProgressView().controlSize(.small) }
-                }
-            }
-            .disabled(busy != nil)
+            ActionButton(title: "Polarsteps-zip kiezen", busy: busy == "polar", enabled: busy == nil) { importKind = .polarsteps }
+                .padding(.vertical, 6)
         } header: { Text("Polarsteps importeren") } footer: {
-            if let polarNote { Text(polarNote.0).foregroundStyle(polarNote.1 ? .red : Brand.inkSoft) }
+            if let polarNote { Text(polarNote.0).foregroundStyle(polarNote.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Vraag je export op via **[polarsteps.com](https://www.polarsteps.com/settings) › Settings › Privacy › Download my data** en kies de zip hier.") }
         }
     }
@@ -420,37 +418,26 @@ struct DataPage: View {
             Picker("Reis", selection: $trackTrip) {
                 ForEach(trips) { t in Text(t.title).tag(t.remoteId) }
             }
-            Button { askFormat = true } label: {
-                HStack {
-                    Label("Exporteren", systemImage: "square.and.arrow.up")
-                    if busy == "export" { Spacer(); ProgressView().controlSize(.small) }
-                }
+            HStack(spacing: 10) {
+                ActionButton(title: "Exporteren", kind: .second, busy: busy == "export", enabled: trackTrip != nil && busy == nil) { askFormat = true }
+                ActionButton(title: "Importeren", busy: busy == "track", enabled: trackTrip != nil && busy == nil) { importKind = .track }
             }
-            .disabled(trackTrip == nil || busy != nil)
-            Button { importKind = .track } label: {
-                HStack {
-                    Label("GPX of KML importeren", systemImage: "plus")
-                    if busy == "track" { Spacer(); ProgressView().controlSize(.small) }
-                }
-            }
-            .disabled(trackTrip == nil || busy != nil)
+            .padding(.vertical, 6)
         } header: { Text("Route-bestanden") } footer: {
-            if let trackNote { Text(trackNote.0).foregroundStyle(trackNote.1 ? .red : Brand.inkSoft) }
+            if let trackNote { Text(trackNote.0).foregroundStyle(trackNote.1 ? Brand.danger : Brand.inkSoft) }
             else { Text("Exporteer een reis als GPX of KML, of voeg een track van elders toe.") }
         }
     }
 
     private var cacheSection: some View {
         Section {
-            Button(role: .destructive) {
+            // Quiet, not red, as on Android: nothing is lost, the photos load again.
+            ActionButton(title: cacheCleared ? "Geleegd" : "Foto-cache legen", systemImage: cacheCleared ? "checkmark" : "trash", kind: .second, enabled: !cacheCleared) {
                 ImageLoader.shared.clear()
                 cacheCleared = true
                 Haptic.tap()
-            } label: {
-                Label(cacheCleared ? "Geleegd" : "Foto-cache legen", systemImage: cacheCleared ? "checkmark" : "trash")
-                    .contentTransition(.symbolEffect(.replace))
             }
-            .disabled(cacheCleared)
+            .padding(.vertical, 6)
         } header: { Text("Foto-cache") } footer: {
             Text("Bekeken foto's blijven bewaard zolang de app open is.")
         }
@@ -689,9 +676,9 @@ struct AdminAccountsPage: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 userLine(u)
                                 HStack {
-                                    Button("Afwijzen") { ask = (.reject, u) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                                    SmallActionButton(title: "Afwijzen") { ask = (.reject, u) }
                                     Spacer()
-                                    Button("Toelaten", systemImage: "checkmark") { act("\(u.displayName) is toegelaten.") { try await SettingsRemote.decide(u.id, approve: true) } }
+                                    Button { act("\(u.displayName) is toegelaten.") { try await SettingsRemote.decide(u.id, approve: true) } } label: { IconText("Toelaten", systemImage: "checkmark") }
                                         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                                 }
                                 .disabled(busy)
@@ -727,22 +714,27 @@ struct AdminAccountsPage: View {
                             .disabled(busy)
                         }
                     }
-                } header: { Text("Accounts") } footer: { if let note { Text(note.0).foregroundStyle(note.1 ? .red : Brand.inkSoft) } }
+                } header: { Text("Accounts") } footer: { if let note { Text(note.0).foregroundStyle(note.1 ? Brand.danger : Brand.inkSoft) } }
                 Section {
                     TextField("E-mail", text: $newEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Naam", text: $newName).textInputAutocapitalization(.words)
+                    TextField("Naam", text: $newName).textInputAutocapitalization(.words).nameLimit($newName, NameLimit.person).nameLimitNote(inset: 0)
                     HStack(spacing: 2) {
                         Text("@").foregroundStyle(Brand.inkSoft)
-                        TextField("gebruikersnaam", text: Binding(get: { newUsername }, set: { newUsername = String($0.filter { !$0.isWhitespace }.prefix(30)) }))
+                        TextField("gebruikersnaam", text: Binding(get: { newUsername }, set: { newUsername = $0.filter { !$0.isWhitespace } }))
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .nameLimit($newUsername, NameLimit.username)
                     }
+                    .nameLimitNote(inset: 0)
                     HStack {
                         TextField("Tijdelijk wachtwoord", text: $newTemp).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .font(.system(size: 16, design: .monospaced))
-                        Button("Genereer") { newTemp = SettingsRemote.tempPassword() }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        SmallActionButton(title: "Genereer") { newTemp = SettingsRemote.tempPassword() }
                     }
-                    Button("Aanmaken") { create() }
-                        .disabled(busy || newEmail.isEmpty || newName.isEmpty || newUsername.count < 3 || newTemp.count < 10)
+                    // The line under this row runs as wide as the others, not only under Genereer.
+                    .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
+                    ActionButton(title: "Aanmaken", busy: busy,
+                                 enabled: !(busy || newEmail.isEmpty || newName.isEmpty || newUsername.count < 3 || newTemp.count < 10)) { create() }
+                        .padding(.vertical, 6)
                 } header: { Text("Account aanmaken") } footer: {
                     Text(newTemp.isEmpty || newTemp.count >= 10 ? "Diegene kiest bij het eerste inloggen zelf een nieuw wachtwoord." : "Minstens 10 tekens")
                 }
@@ -767,10 +759,10 @@ struct AdminAccountsPage: View {
     private func userLine(_ u: SettingsRemote.AdminUser) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(u.displayName).font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(1)
+                Text(u.displayName).font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(2)
                 if u.admin { tag("admin", Brand.accent) }
                 if u.tempPassword { tag("tijdelijk wachtwoord", .orange) }
-                if u.status == "REJECTED" { tag("afgewezen", .red) }
+                if u.status == "REJECTED" { tag("afgewezen", Brand.danger) }
             }
             Text("@\(u.username) · \(u.email)").font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(1)
             if u.status != "PENDING" { Text("\(u.trips) \(u.trips == 1 ? "reis" : "reizen")\(u.twoFactor ? " · 2FA aan" : "")").font(.inter(12.5, 450)).foregroundStyle(Brand.inkSoft) }
@@ -778,7 +770,7 @@ struct AdminAccountsPage: View {
     }
 
     private func tag(_ text: String, _ tint: Color) -> some View {
-        Text(text).font(.inter(11, 650)).foregroundStyle(tint).padding(.horizontal, 6).padding(.vertical, 1).background(tint.opacity(0.12), in: .capsule)
+        Text(text).font(.inter(11, 650)).foregroundStyle(tint).fixedSize().padding(.horizontal, 6).padding(.vertical, 1).background(tint.opacity(0.12), in: .capsule)
     }
 
     private var askTitle: String {

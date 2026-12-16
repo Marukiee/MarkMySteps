@@ -927,6 +927,8 @@ enum Remote {
         let title: String
         let owner: String
         let coverId: String?
+        /// The trip's own colour, when it has one and the server sends it.
+        var color: Color?
     }
 
     /// The open invitations: being put on somebody's trip is an invitation until you join.
@@ -934,7 +936,7 @@ enum Remote {
         let list = try JSONSerialization.jsonObject(with: await Api.shared.get("/api/trips/invites")) as? [[String: Any]] ?? []
         return list.compactMap { o in
             guard let id = o["id"] as? String else { return nil }
-            return Invite(id: id, title: o["title"] as? String ?? "Reis", owner: o["ownerName"] as? String ?? "", coverId: o["coverId"] as? String)
+            return Invite(id: id, title: o["title"] as? String ?? "Reis", owner: o["ownerName"] as? String ?? "", coverId: o["coverId"] as? String, color: color(o["color"]))
         }
     }
 

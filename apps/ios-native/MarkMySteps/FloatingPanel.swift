@@ -22,64 +22,37 @@ struct FollowPasswordAsk: Identifiable {
     let onDone: () -> Void
 }
 
-/// The layer over the app that shows the open panel: the dim, and the panel on top of the keyboard.
+/// The layer over the app with its panels.
 struct PanelLayer: View {
     @Bindable var flow: FollowFlow
     private let panels = Panels.shared
-    /// How far the panel is pulled down: it follows the thumb and closes when let go far enough, as a sheet does.
-    @State private var drag: CGFloat = 0
 
-    private var open: String? {
-        if flow.presented { return "follow" }
-        if let trip = panels.renaming { return "rename/\(trip.id)" }
-        if let ask = panels.followPassword { return "password/\(ask.id)" }
+    private enum Shown: Identifiable {
+        case follow, rename(Trip), password(FollowPasswordAsk)
+
+        var id: String {
+            switch self {
+            case .follow: "follow"
+            case .rename(let trip): "rename/\(trip.id)"
+            case .password(let ask): "password/\(ask.id)"
+            }
+        }
+    }
+
+    private var wanted: Shown? {
+        if flow.presented { return .follow }
+        if let trip = panels.renaming { return .rename(trip) }
+        if let ask = panels.followPassword { return .password(ask) }
         return nil
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            if open != nil {
-                Color.black.opacity(0.22 * max(0, 1 - drag / 300))
-                    .ignoresSafeArea()
-                    .onTapGesture(perform: close)
-                    .transition(.opacity)
+        PanelHost(wanted: wanted, close: close) { shown in
+            switch shown {
+            case .follow: FollowPanel(flow: flow)
+            case .rename(let trip): RenamePanel(trip: trip) { panels.renaming = nil }
+            case .password(let ask): FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
             }
-            Group {
-                if flow.presented {
-                    FollowPanel(flow: flow)
-                } else if let trip = panels.renaming {
-                    RenamePanel(trip: trip) { panels.renaming = nil }
-                } else if let ask = panels.followPassword {
-                    FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 8)
-            // In as a sheet comes in: up 30 points while it appears; out the same way back.
-            .transition(.offset(y: 30).combined(with: .opacity))
-            .offset(y: drag)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { value in
-                        let pull = value.translation.height
-                        // Upwards it gives only a little.
-                        drag = pull > 0 ? pull : pull / 8
-                    }
-                    .onEnded { value in
-                        if value.translation.height > 70 || value.predictedEndTranslation.height > 180 {
-                            close()
-                            // Back in place once it is gone, for the next panel.
-                            Task { try? await Task.sleep(for: .seconds(0.3)); drag = 0 }
-                        } else {
-                            withAnimation(.smooth(duration: 0.3)) { drag = 0 }
-                        }
-                    }
-            )
-        }
-        .animation(.smooth(duration: open == nil ? 0.24 : 0.28), value: open)
-        // The keyboard goes down with the panel, not after it.
-        .onChange(of: open == nil) { _, closed in
-            if closed { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
         }
     }
 
@@ -90,73 +63,123 @@ struct PanelLayer: View {
     }
 }
 
-/// The panel itself: a close button, the title in the middle, what confirms on the right, and the field below.
-struct FloatingPanel<Confirm: View, Content: View>: View {
-    let title: String
-    let onClose: () -> Void
-    @ViewBuilder var confirm: Confirm
-    @ViewBuilder var content: Content
+/// Shows the panel that is wanted: the dim, and the panel on top of the keyboard.
+struct PanelHost<Shown: Identifiable, Panel: View>: View {
+    let wanted: Shown?
+    let close: () -> Void
+    @ViewBuilder let panel: (Shown) -> Panel
+    /// The panel on screen. It outlives the question it was opened for until it has slid away: SwiftUI's own transition
+    /// left it standing at the bottom once the keyboard went down with it.
+    @State private var shown: Shown?
+    /// Below the screen: where it comes from and goes to.
+    @State private var away = true
+    /// How far the panel is pulled down: it follows the thumb and closes when let go far enough, as a sheet does.
+    @State private var drag: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ZStack {
-                Text(title).font(.outfit(17, 650)).foregroundStyle(Brand.ink).lineLimit(1).padding(.horizontal, 110)
-                HStack {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Brand.ink)
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.large)
-                    .accessibilityLabel("Sluiten")
-                    Spacer(minLength: 0)
-                    confirm
+        ZStack(alignment: .bottom) {
+            if let shown {
+                Color.black.opacity(away ? 0 : 0.22 * max(0, 1 - drag / 300))
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: close)
+                    .allowsHitTesting(!away)
+                panel(shown)
+                .id(shown.id)
+                // One piece: a button just pressed moved on its own clock and came loose from the panel.
+                .geometryGroup()
+                // The same room on both sides and above the keyboard, as on Android.
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+                // Up from below with the keyboard and down with it again, solid all the way: while it faded, the words of
+                // the card behind it showed through its own.
+                .offset(y: away && !reduceMotion ? 360 : drag)
+                .opacity(away && reduceMotion ? 0 : 1)
+                .simultaneousGesture(pull)
+                .allowsHitTesting(!away)
+            }
+        }
+        // Also at the start: the app may have been opened by a link.
+        .onChange(of: wanted?.id, initial: true) { _, id in
+            if id != nil {
+                shown = wanted
+                drag = 0
+                // A moment later, so it starts below the screen.
+                Task { withAnimation(.smooth(duration: 0.32)) { away = false } }
+            } else if shown != nil {
+                // The keyboard goes down with the panel, not after it.
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                withAnimation(.smooth(duration: 0.32)) { away = true } completion: {
+                    if wanted == nil { shown = nil; drag = 0 }
                 }
             }
-            content
         }
-        .padding(14)
-        .background(Brand.paper, in: .rect(cornerRadius: 34, style: .continuous))
+    }
+
+    private var pull: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                let pull = value.translation.height
+                // Upwards it gives only a little.
+                drag = pull > 0 ? pull : pull / 8
+            }
+            .onEnded { value in
+                if value.translation.height > 70 || value.predictedEndTranslation.height > 180 {
+                    close()
+                } else {
+                    withAnimation(.smooth(duration: 0.3)) { drag = 0 }
+                }
+            }
     }
 }
 
-/// The confirming button of a panel: the accent, grey until it can be used.
-struct PanelConfirm: View {
-    var title: String?
-    var busy = false
-    let enabled: Bool
-    let action: () -> Void
+/// The panel itself, in the sizes of the Android one: the title large on the left, the field, and the buttons under
+/// it. It closes with a pull down or a tap beside it, and where there is something to cancel with Annuleren.
+struct FloatingPanel<Content: View, Buttons: View>: View {
+    let title: String
+    let onClose: () -> Void
+    @ViewBuilder var content: Content
+    @ViewBuilder var buttons: Buttons
 
     var body: some View {
-        Button(action: action) {
-            ZStack {
-                if let title { Text(title).font(.outfit(16, 650)).opacity(busy ? 0 : 1) }
-                else { Image(systemName: "checkmark").font(.system(size: 17, weight: .bold)).opacity(busy ? 0 : 1) }
-                if busy { ProgressView().controlSize(.small).tint(.white) }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.outfit(26, 650)).foregroundStyle(Brand.ink).lineLimit(1).minimumScaleFactor(0.8)
+                .accessibilityAddTraits(.isHeader)
+            content.padding(.top, 16)
+            HStack(spacing: 8) { buttons }.padding(.top, 18)
         }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(title == nil ? .circle : .capsule)
-        .controlSize(.large)
-        .disabled(!enabled || busy)
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.raised, in: .rect(cornerRadius: 28))
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onClose)
     }
 }
 
-/// A field in a panel: a calm, sunken box with room for something at its end.
+/// A field in a panel: a sunken box as on the sign-in page, with room for something at its end, its name above it
+/// where the title does not already say what goes in.
 struct PanelField<Content: View>: View {
+    var label: String?
     @ViewBuilder var content: Content
 
     var body: some View {
-        HStack(spacing: 8) { content }
-            .font(.inter(17, 500))
-            .padding(.leading, 16)
-            .padding(.trailing, 8)
-            .frame(height: 54)
-            .background(Brand.raised, in: .rect(cornerRadius: 18))
+        VStack(alignment: .leading, spacing: 6) {
+            if let label { Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6) }
+            HStack(spacing: 8) { content }
+                .font(.inter(17))
+                .padding(.leading, 16)
+                .padding(.trailing, 8)
+                .frame(height: 50)
+                .background(Brand.sunken, in: .rect(cornerRadius: 16))
+                .nameLimitNote()
+        }
     }
 }
 
-/// A new name for a trip: the field already filled in, the tick once it is different.
+/// A new name for a trip: the field already filled in, Opslaan once it is different.
 struct RenamePanel: View {
     let trip: Trip
     let onClose: () -> Void
@@ -173,12 +196,10 @@ struct RenamePanel: View {
     }
 
     private var trimmed: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSave: Bool { !busy && !trimmed.isEmpty && trimmed != trip.title }
+    private var canSave: Bool { !trimmed.isEmpty && trimmed != trip.title }
 
     var body: some View {
         FloatingPanel(title: "Hernoemen", onClose: onClose) {
-            PanelConfirm(busy: busy, enabled: canSave, action: save)
-        } content: {
             VStack(alignment: .leading, spacing: 8) {
                 PanelField {
                     TextField("Naam van de reis", text: $title)
@@ -187,22 +208,24 @@ struct RenamePanel: View {
                         .focused($focused)
                         .submitLabel(.done)
                         .onSubmit(save)
-                        .onChange(of: title) { _, t in
-                            error = nil
-                            if t.count > 120 { title = String(t.prefix(120)) }
-                        }
+                        .onChange(of: title) { error = nil }
+                        .nameLimit($title, NameLimit.trip)
                 }
                 if let error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 4).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: error)
+        } buttons: {
+            ActionButton(title: "Annuleren", kind: .second, action: onClose)
+            // Stays in its own colour while busy; a second tap is ignored in save().
+            ActionButton(title: "Opslaan", busy: busy, enabled: canSave, action: save)
         }
         .onAppear { focused = true }
     }
 
     private func save() {
-        guard canSave else { return }
+        guard canSave, !busy else { return }
         busy = true
         Task {
             do {
@@ -215,6 +238,46 @@ struct RenamePanel: View {
             }
             busy = false
         }
+    }
+}
+
+/// What a visitor is called under a comment, asked once on a followed trip.
+struct GuestNamePanel: View {
+    let onClose: () -> Void
+    let onName: (String) -> Void
+    @State private var name: String
+    @FocusState private var focused: Bool
+
+    init(name: String, onClose: @escaping () -> Void, onName: @escaping (String) -> Void) {
+        self.onClose = onClose
+        self.onName = onName
+        _name = State(initialValue: name)
+    }
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        FloatingPanel(title: "Hoe heet je?", onClose: onClose) {
+            PanelField(label: "Zo staat je naam bij je reactie") {
+                TextField("Je naam", text: $name)
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit(done)
+                    .nameLimit($name, NameLimit.guest)
+            }
+        } buttons: {
+            ActionButton(title: "Annuleren", kind: .second, action: onClose)
+            ActionButton(title: "Versturen", enabled: !trimmed.isEmpty, action: done)
+        }
+        .onAppear { focused = true }
+    }
+
+    private func done() {
+        guard !trimmed.isEmpty else { return }
+        onName(trimmed)
     }
 }
 
@@ -239,12 +302,6 @@ struct FollowPanel: View {
 
     var body: some View {
         FloatingPanel(title: "Reis volgen", onClose: { flow.presented = false }) {
-            if shown == .link {
-                PanelConfirm(title: "Volgen", busy: working, enabled: !flow.field.trimmingCharacters(in: .whitespaces).isEmpty) { flow.submitLink() }
-            } else {
-                PanelConfirm(title: "Openen", busy: working, enabled: !flow.password.isEmpty) { flow.submitPassword() }
-            }
-        } content: {
             VStack(alignment: .leading, spacing: 8) {
                 if shown == .password {
                     PasswordLine(title: title).transition(.opacity)
@@ -252,8 +309,8 @@ struct FollowPanel: View {
                 // Both fields stay in place, one over the other, so the keyboard goes from the one to the other
                 // without dropping away in between; the panel only grows for the line above.
                 ZStack {
-                    PanelField {
-                        TextField("Link van de reis", text: link)
+                    PanelField(label: "Link van de reis") {
+                        TextField("https://", text: link)
                             .focused($focused, equals: .link)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -273,8 +330,8 @@ struct FollowPanel: View {
                     .allowsHitTesting(shown == .link)
                     .accessibilityHidden(shown != .link)
                     if shown == .password {
-                        PanelField {
-                            SecureField("Wachtwoord van de link", text: $flow.password)
+                        PanelField(label: "Wachtwoord") {
+                            SecureField("", text: $flow.password)
                                 .focused($focused, equals: .password)
                                 .textContentType(.password)
                                 .submitLabel(.go)
@@ -285,11 +342,19 @@ struct FollowPanel: View {
                 // The fields change in place, without a fade.
                 .transaction(value: shown) { $0.animation = nil }
                 if let error = flow.error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 4).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: shown)
             .animation(.calm, value: flow.error)
+        } buttons: {
+            // One button whose words change in place with the field.
+            ActionButton(title: shown == .link ? "Volgen" : "Openen", busy: working,
+                         enabled: shown == .link ? !flow.field.trimmingCharacters(in: .whitespaces).isEmpty : !flow.password.isEmpty) {
+                guard !working else { return }
+                if shown == .link { flow.submitLink() } else { flow.submitPassword() }
+            }
+            .transaction(value: shown) { $0.animation = nil }
         }
         // An error belongs to what was typed when it appeared: typing again clears it.
         .onChange(of: flow.field) { flow.error = nil }
@@ -321,12 +386,10 @@ struct FollowPasswordPanel: View {
 
     var body: some View {
         FloatingPanel(title: "Reis volgen", onClose: onClose) {
-            PanelConfirm(title: "Openen", busy: busy, enabled: !password.isEmpty, action: save)
-        } content: {
             VStack(alignment: .leading, spacing: 8) {
                 PasswordLine(title: ask.title)
-                PanelField {
-                    SecureField("Wachtwoord van de link", text: $password)
+                PanelField(label: "Wachtwoord") {
+                    SecureField("", text: $password)
                         .focused($focused)
                         .textContentType(.password)
                         .submitLabel(.go)
@@ -334,10 +397,12 @@ struct FollowPasswordPanel: View {
                         .onChange(of: password) { error = nil }
                 }
                 if let error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 4).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: error)
+        } buttons: {
+            ActionButton(title: "Openen", busy: busy, enabled: !password.isEmpty, action: save)
         }
         .onAppear { focused = true }
     }
@@ -365,6 +430,8 @@ private struct PasswordLine: View {
 
     var body: some View {
         Text(title.isEmpty ? "Deze reis heeft een wachtwoord." : "\(title) heeft een wachtwoord.")
-            .font(.inter(15, 500)).foregroundStyle(Brand.inkSoft).lineLimit(2).padding(.leading, 4)
+            .font(.inter(15, 500)).foregroundStyle(Brand.inkSoft).lineLimit(2)
+            // Belongs to the title above it: starts where that starts, with room before the field's own name.
+            .padding(.bottom, 6)
     }
 }

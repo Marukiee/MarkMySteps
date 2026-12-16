@@ -145,9 +145,11 @@ struct TripSettingsPage: View {
             }
             if isOwner {
                 Section("Reis") {
-                    TextField("Naam", text: Binding(get: { title }, set: { title = String($0.prefix(120)) }))
+                    TextField("Naam", text: $title)
                         .font(.inter(17))
                         .textInputAutocapitalization(.sentences)
+                        .nameLimit($title, NameLimit.trip)
+                        .nameLimitNote(inset: 0)
                     Button { pickDates = true } label: {
                         HStack {
                             Label("Datums", systemImage: "calendar").foregroundStyle(Brand.ink)
@@ -155,7 +157,7 @@ struct TripSettingsPage: View {
                             Text(rangeText).foregroundStyle(Brand.inkSoft)
                         }
                     }
-                    if let error { Text(error).font(.inter(14, 500)).foregroundStyle(.red) }
+                    if let error { Text(error).font(.inter(14, 500)).foregroundStyle(Brand.danger) }
                 }
                 Section {
                     colourPicker
@@ -184,16 +186,8 @@ struct TripSettingsPage: View {
 
             if canEdit {
                 Section {
-                    Button { sync() } label: {
-                        HStack {
-                            Label("Foto's syncen", systemImage: "arrow.triangle.2.circlepath")
-                            Spacer()
-                            if syncing { ProgressView().controlSize(.small) }
-                        }
-                    }
-                    // Readable on the beige: the trip colour as text measured 1.97:1.
-                    .tint(Brand.ink)
-                    .disabled(syncing || !live)
+                    ActionButton(title: "Foto's syncen", systemImage: "arrow.triangle.2.circlepath", busy: syncing, enabled: !syncing && live) { sync() }
+                        .padding(.vertical, 6)
                 } header: { Text("Foto's") } footer: {
                     Text(syncNote ?? "Kijkt in Immich welke foto's op de dagen van deze reis genomen zijn en zet ze in de tijdlijn; met een locatie ook op de kaart.")
                         .contentTransition(.opacity)
@@ -227,7 +221,8 @@ struct TripSettingsPage: View {
                     HStack {
                         Label("Reisgenoten en delen", systemImage: "person.2").foregroundStyle(Brand.ink).lineLimit(1).layoutPriority(1)
                         Spacer()
-                        Text("\(trip.members.filter { $0.role != "GUEST" && !$0.pending }.count) reizigers · \(trip.members.filter { $0.role == "GUEST" }.count) gasten")
+                        let along = trip.members.filter { $0.role != "GUEST" && !$0.pending }.count, guests = trip.members.filter { $0.role == "GUEST" }.count
+                        Text("\(along) \(along == 1 ? "reiziger" : "reizigers") · \(guests) \(guests == 1 ? "gast" : "gasten")")
                             .font(.inter(14, 450)).foregroundStyle(Brand.inkSoft)
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Brand.inkSoft.opacity(0.6))
                     }
@@ -240,6 +235,9 @@ struct TripSettingsPage: View {
     fileprivate func chrome(_ base: some View) -> some View {
         base
         .toolbar {
+            // The title as a view of its own: the bar's own title fell back to the system font once the marker map came
+            // in or the trip was saved.
+            ToolbarItem(placement: .principal) { Text("Reisinstellingen").font(.outfit(17, 620)).foregroundStyle(Brand.ink) }
             ToolbarItem(placement: .topBarTrailing) {
                 // Whether the last change is saved: an hourglass while it goes, a tick once it is there.
                 Group {
@@ -298,13 +296,18 @@ struct TripSettingsPage: View {
         let mine = trip.members.first { $0.userId == me }
         let tracker = Tracker.shared
         if tracker.active && tracker.tripId == trip.remoteId {
-            Button(role: .destructive) { confirmStopTracking = true } label: { Label("Stop met bijhouden", systemImage: "location.slash") }
+            // Real buttons, as on Android: stopping in red, starting as the main button (Mark).
+            ActionButton(title: "Stop met bijhouden", systemImage: "location.slash", kind: .danger) { confirmStopTracking = true }
+                .padding(.vertical, 6)
         } else if !ended && live {
             // Grey for whoever may not, and only a tap says why.
             let why: String? = mine?.role == "GUEST" ? "Als gast kijk je mee; je route bijhouden doen de reisgenoten."
                 : mine?.canTrack == false ? "De organisator heeft route-tracking voor jou uitgezet." : nil
-            Button { if tracker.authorization == .notDetermined { explainTracking = true } else { startTracking() } } label: { Label("Route nu bijhouden", systemImage: "location.fill") }
-                .locked(why, title: "Route bijhouden")
+            ActionButton(title: "Route nu bijhouden", systemImage: "location.fill") {
+                if tracker.authorization == .notDetermined { explainTracking = true } else { startTracking() }
+            }
+            .locked(why, title: "Route bijhouden")
+            .padding(.vertical, 6)
         }
     }
 
@@ -365,6 +368,7 @@ struct TripSettingsPage: View {
                     .tracking(-0.64)
                     .foregroundStyle(.white)
                     .lineLimit(2)
+                    .minimumScaleFactor(0.75)
                     .shadow(color: .black.opacity(0.3), radius: 5)
                 Text(rangeText).font(.inter(15, 500)).foregroundStyle(.white.opacity(0.88))
             }
@@ -375,7 +379,7 @@ struct TripSettingsPage: View {
         .overlay(alignment: .topTrailing) {
             if isOwner && live {
                 Button { pickCover = true } label: {
-                    Label("Cover kiezen", systemImage: "photo").font(.outfit(14, 600)).foregroundStyle(.white)
+                    IconText("Cover kiezen", systemImage: "photo").font(.outfit(14, 600)).foregroundStyle(.white)
                         .padding(.horizontal, 14).frame(height: 38)
                 }
                 .buttonStyle(.plain)
@@ -481,19 +485,17 @@ struct TripSettingsPage: View {
             // One button at a time, each coming in and going out on its own.
             Group {
                 if marker != nil {
-                    Button("Terug naar automatisch", systemImage: "arrow.uturn.backward") { withAnimation(.calm) { placing = false }; setMarker(nil) }
+                    ActionButton(title: "Terug naar automatisch", systemImage: "arrow.uturn.backward", kind: .second) { withAnimation(.calm) { placing = false }; setMarker(nil) }
                         .transition(.asymmetric(insertion: .push(from: .bottom), removal: .opacity))
                 } else if placing {
-                    Button("Annuleren") { withAnimation(.calm) { placing = false } }
-                        .tint(Brand.ink)
+                    ActionButton(title: "Annuleren", kind: .second) { withAnimation(.calm) { placing = false } }
                         .transition(.opacity)
                 } else {
-                    Button("Bolletje zelf plaatsen", systemImage: "mappin.and.ellipse") { withAnimation(.calm) { placing = true } }
-                        .tint(Brand.ink)
-                        .disabled(live && info == nil)
+                    ActionButton(title: "Bolletje zelf plaatsen", systemImage: "mappin.and.ellipse", kind: .second, enabled: !(live && info == nil)) { withAnimation(.calm) { placing = true } }
                         .transition(.opacity)
                 }
             }
+            .padding(.vertical, 6)
             .animation(.calm, value: marker != nil)
         } header: { Text("Bolletje op de globe") }
     }
@@ -723,7 +725,7 @@ private struct DangerSection: View {
                 }
                 HStack(spacing: 8) {
                     Button { pickDay = true } label: {
-                        Label(day.map { Format.shortDay($0) } ?? "Kies een dag", systemImage: "calendar")
+                        IconText(day.map { Format.shortDay($0) } ?? "Kies een dag", systemImage: "calendar")
                             .font(.outfit(15, 600)).foregroundStyle(Brand.ink)
                             .frame(maxWidth: .infinity).frame(height: 44)
                             .background(Brand.sunken, in: .capsule)
@@ -731,6 +733,8 @@ private struct DangerSection: View {
                     .buttonStyle(.borderless)
                     quiet("Wis dag", enabled: day != nil) { ask = .day }
                 }
+                // The line under it from the card's edge, as the others.
+                .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
                 // The choice is the person's: points put on the map by hand stay unless they say so.
                 Toggle(isOn: $wipeManual.animation(.calm)) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -744,7 +748,8 @@ private struct DangerSection: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Getekende routes wissen").font(.outfit(16, 650)).foregroundStyle(Brand.ink)
-                    Text("Alleen de routes die je tekende via **Ingedrukt houden › Route via wegen**. Je eigen getrackte GPS blijft staan.")
+                    // The path in its own weight: the asterisks do nothing on the app's own font.
+                    Text("Alleen de routes die je tekende via \(Text("Ingedrukt houden › Route via wegen").font(.inter(13.5, 650))). Je eigen getrackte GPS blijft staan.")
                         .font(.inter(13.5, 450)).foregroundStyle(Brand.inkSoft)
                 }
                 quiet("Wissen", enabled: true) { ask = .routes }
@@ -757,12 +762,12 @@ private struct DangerSection: View {
                 typed = ""
                 ask = isOwner ? .delete : .leave
             } label: {
-                Label(isOwner ? "Reis verwijderen" : "Reis verlaten", systemImage: isOwner ? "trash" : "rectangle.portrait.and.arrow.right")
+                IconText(isOwner ? "Reis verwijderen" : "Reis verlaten", systemImage: isOwner ? "trash" : "rectangle.portrait.and.arrow.right")
                     .font(.outfit(16, 650))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Brand.onDanger)
                     .frame(maxWidth: .infinity)
                     .frame(height: 50)
-                    .background(Color.red, in: .capsule)
+                    .background(Brand.danger, in: .capsule)
             }
             .buttonStyle(PressStyle(scale: 0.97))
             .disabled(!live || busy)
@@ -803,12 +808,13 @@ private struct DangerSection: View {
         }
     }
 
-    /// A quiet red: red words on a tonal pill, the step below the one filled red button.
+    /// A quiet red: red words in a red outline, the step below the one filled red button.
     private func quiet(_ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).font(.outfit(15, 600)).foregroundStyle(.red)
+            Text(label).font(.outfit(15, 600)).foregroundStyle(Brand.danger)
                 .frame(maxWidth: .infinity).frame(height: 44)
-                .background(Color.red.opacity(0.1), in: .capsule)
+                .overlay { Capsule().strokeBorder(Brand.danger.opacity(0.7), lineWidth: 1.5) }
+                .contentShape(.capsule)
         }
         .buttonStyle(.borderless)
         .disabled(!enabled || busy || !live)

@@ -573,13 +573,54 @@ Gekozen door Mark en gebouwd op iOS: 17b (zachte rand onder de klok), 22b (witte
 Ook gebouwd: tweestapscode in zes vakjes op iOS (inloggen, tweestaps aan- en uitzetten; plakken in elk vakje),
 en voor gasten alleen Reis volgen bovenaan, de lege kaart legt alleen uit (iOS en Android; web heeft die kaart niet).
 De routebalk "Route bijhouden?" bestaat op iOS niet; Android en web doet de ui-fix-sessie.
+Acties als echte knoppen (Mark, 15 dec): inloggen met code heeft een rond terugknopje linksboven zoals
+Instellingen (Ander account uit de kaart), Herstelcode gebruiken is een tweede knop. Tweestaps, Accounts en
+Diensten: tekstregels zijn nu knoppen (hoofd vol, tweede in Routeplanner-stijl, Uitzetten en Verbreken rood).
+Herstelcodes staan elk op een regel in een tegel, zoals Android.
+16 dec, op de branch en nog niet uitgebracht:
+- Hernoemen en Reis volgen hebben de maten van het Android-voorstel: hoeken 28, 12 ruimte opzij en boven het
+  toetsenbord, titel 26, Annuleren en Opslaan even breed. Het paneel schuift als een geheel met het toetsenbord mee.
+- De overige tekstacties zijn knoppen: back-up, Polarsteps, route-bestanden, foto-cache,
+  foto's syncen, bolletje op de globe, tracking starten en stoppen, kaartkeuzes wissen, Genereer, Toelaten, Kopieer.
+- Herstelcode gebruiken is een onderstreepte link: bij het inloggen in de kaart onder de hoofdknop, bij Account onder
+  het veld. Gelijk aan Android en web.
+- Het groene bolletje voor "Actief voor ..." is weg, en het is "1 reiziger" in plaats van "1 reizigers".
+- Wisselen tussen code en herstelcode, en tussen wachtwoord en code, gaat zonder teksten door elkaar.
+- Account maken en Inloggen op het inlogscherm blijven onderstreepte links (Mark), geen knoppen. Geldt ook voor Android.
+- Uitloggen en Account helemaal verwijderen zijn echte knoppen (Mark). Geldt ook voor Android.
+- Rode knoppen hebben het rood van Android (donkerder in licht, zachtroze in donker) met een rand in plaats van een bleke
+  vulling: Uitzetten, Verbreken, Stop tracking, Wissen en Account verwijderen. Foutmeldingen hebben hetzelfde rood.
+- Uitnodiging opnieuw gemaakt: de omslag van de reis groot in beeld (zonder foto een kleurvlak met het kompas) met de naam
+  en wie je uitnodigt erop, een korte regel uitleg, Afwijzen en Meedoen eronder, en een kruisje rechtsboven in plaats van
+  Later. Met veel uitnodigingen scrollen de reizen onder de titel door. Android en web nog niet.
+- Uitnodiging: Afwijzen als losse tekst zonder vlak, en zonder foto de eigen kleur van de reis (als de server die
+  meestuurt).
+- Nieuwe reis: met het toetsenbord open schuift "Naam" niet meer onder de kop.
+- Grens aan namen die je typt (NameLimit.swift): reisnaam 40, gebruikersnaam 20, je naam en de naam van een gast 30.
+  Typen stopt daar; pas als er meer wordt getypt of geplakt staat onder het veld "Maximaal 20 tekens", geen teller (Mark).
+  Een oude langere naam blijft en kan alleen korter. Controle: `apps/ios-native/Tests/run-name-limit.sh`.
+- Namen tonen hooguit twee regels; op de omslag van een reis wordt een lange naam eerst kleiner, zodat 40 tekens op de
+  smalste iPhone heel blijven.
+- Als gast reageren: je naam wordt gevraagd in hetzelfde paneel als de rest in plaats van een systeemmelding.
+- Wereldbol: de reis zelf staat zo dicht mogelijk bij het midden, het naamkaartje gaat tot de rand van het logo.
+- Naamkaartje op de wereldbol: blijft altijd aan zijn stip, ook als de bol nog draait, kapt een lange naam eerder af, en
+  de reis staat met het kaartje in het midden onder het logo. Android en web hebben dezelfde rekenfout nog.
+- De accountpagina bleef leeg als je hem direct na het inloggen opende.
 
 Nog open:
 - 2: keuzeknoppen: systeemknop met glazen bel, of overal een eigen rustige pil.
 - 25: vluchtbogen over klok, logo en gezichtje: nog geen variant gemaakt.
 - 17b op Android home: Mark vindt de rand goed, de ui-fix-sessie bouwt hem (19A).
-- Reis volgen op Android ook als zwevend paneel? Nu een vel van onder (hernoemen is daar al een klein venster).
+- Reis volgen en Hernoemen op Android als zwevend paneel: voorstel van de ui-fix-sessie wacht op Marks ja.
+- Android: "1 reizigers" in de reisinstellingen, en het gekleurde bolletje voor "Actief voor ..." (ook op het web).
 - Zes codevakjes ook op Android en web: de ui-fix-sessie bouwt ze op claude/ui-fouten.
 - Voor-beelden van de zes vakjes en de gastkaart op Android: nog maken.
 - Profielfoto op iOS: Android heeft ook Foto bekijken en Foto bijsnijden in het menu; iOS nog niet.
 - 1: kompas bij opstarten kan op iOS niet bewegen (startscherm is altijd een vast plaatje).
+- Uitnodiging op Android en web gelijk maken aan de nieuwe op iOS (omslag groot, Afwijzen zonder pil, kruisje in plaats van Later).
+- Grens aan namen en de melding zonder teller op Android en web (doorgegeven). De getallen 40, 20 en 30 moet Mark nog bevestigen.
+- iOS met de grootste tekst op de smalste iPhone: "reizigers" breekt af in de cijfers op de reispagina.
+  Nu kiest iOS zelf een vaste kleur per reis.
+- Naamkaartje op de wereldbol op Android en web: zelfde fix als iOS (beginstip niet in het midden van de reis).
+- Foutmeldingen van de server staan op iOS in het Engels, zoals "Current password is incorrect" bij Tweestaps uitzetten.
+  Het web vertaalt ze al; Android nakijken.

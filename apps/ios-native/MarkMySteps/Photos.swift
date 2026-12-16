@@ -233,11 +233,15 @@ final class ImageLoader {
 struct RemotePhoto: View {
     let ids: [String]
     var size = "thumbnail"
+    /// Stands in, as a cover in this colour, when the photo cannot be loaded.
+    var missing: Color?
     @State private var image: UIImage?
+    @State private var failed = false
 
-    init(id: String, size: String = "thumbnail") {
+    init(id: String, size: String = "thumbnail", missing: Color? = nil) {
         self.ids = [id]
         self.size = size
+        self.missing = missing
         _image = State(initialValue: ImageLoader.shared.cached(id, size))
     }
 
@@ -254,6 +258,8 @@ struct RemotePhoto: View {
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
+                } else if failed, let missing {
+                    ColourCover(color: missing)
                 }
             }
             .clipped()
@@ -269,6 +275,7 @@ struct RemotePhoto: View {
                     }
                     return
                 }
+                failed = !Task.isCancelled
             }
     }
 }
@@ -340,19 +347,19 @@ struct CoverView: View {
             LandscapeView(scene: scene)
         } else {
             // A real trip without a cover photo: its own colour with the compass, never a drawn landscape.
-            ColourCover(trip: trip)
+            ColourCover(color: trip.color)
         }
     }
 }
 
-/// The trip's colour from light to deep, with the compass large and faint in the corner.
+/// A trip's colour from light to deep, with the compass large and faint in the corner.
 struct ColourCover: View {
-    let trip: Trip
+    let color: Color
     var body: some View {
         GeometryReader { geo in
             let side = max(geo.size.width, geo.size.height) * 0.8
             ZStack(alignment: .topTrailing) {
-                LinearGradient(colors: [trip.color, trip.color.mix(with: Color(hex: 0x1B2440), by: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [color, color.mix(with: Color(hex: 0x1B2440), by: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 CompassLogo(size: side, color: .white, lineWidth: 1.3)
                     .rotationEffect(.degrees(-12))
                     .opacity(0.16)

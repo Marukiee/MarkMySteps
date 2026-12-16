@@ -44,7 +44,7 @@ struct PeopleSheet: View {
         NavigationStack {
             List {
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.circle.fill").foregroundStyle(.red) }
+                    Section { Label(error, systemImage: "exclamationmark.circle.fill").foregroundStyle(Brand.danger) }
                 }
                 Section {
                     ForEach(members, id: \.self) { person in memberRow(person) }
@@ -82,8 +82,8 @@ struct PeopleSheet: View {
                                 HStack(spacing: 12) {
                                     Avatar(userId: s.id, hasAvatar: s.hasAvatar, initial: String(s.name.prefix(1)).uppercased(), color: Color(hex: 0x5B8DEF), size: 36)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(s.name).font(.inter(16, 550)).foregroundStyle(Brand.ink)
-                                        Text("@\(s.username)").font(.inter(13, 450)).foregroundStyle(Brand.inkSoft)
+                                        Text(s.name).font(.inter(16, 550)).foregroundStyle(Brand.ink).lineLimit(2)
+                                        Text("@\(s.username)").font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(1)
                                     }
                                     Spacer()
                                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -154,7 +154,7 @@ struct PeopleSheet: View {
                                     let pw = newPassword
                                     act("newlink") { try await Remote.createShareLink(current, password: pw); newPassword = ""; await loadLinks() }
                                 } label: {
-                                    Label { Text("Deellink") } icon: { Image(systemName: "plus").foregroundStyle(.white) }.font(.inter(15, 600))
+                                    IconText("Deellink", systemImage: "plus").font(.inter(15, 600))
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .buttonBorderShape(.capsule)
@@ -262,12 +262,12 @@ struct PeopleSheet: View {
                 // Invited, no answer yet: there, quieter, until they join.
                 .opacity(p.pending ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 1) {
-                Text(p.name.isEmpty ? p.initial : p.name).font(.inter(16, 550)).foregroundStyle(p.pending ? Brand.inkSoft : Brand.ink).lineLimit(1)
+                Text(p.name.isEmpty ? p.initial : p.name).font(.inter(16, 550)).foregroundStyle(p.pending ? Brand.inkSoft : Brand.ink).lineLimit(2)
                 let extra = p.pending
                     ? [p.username.isEmpty ? nil : "@\(p.username)", "uitgenodigd, nog geen antwoord"].compactMap { $0 }
                     : [p.username.isEmpty ? nil : "@\(p.username)", along(p), p.role == "MEMBER" && !p.canTrack ? "tracken uit" : nil].compactMap { $0 }
                 if !extra.isEmpty {
-                    Text(extra.joined(separator: " · ")).font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(1)
+                    Text(extra.joined(separator: " · ")).font(.inter(13, 450)).foregroundStyle(Brand.inkSoft).lineLimit(2)
                 }
             }
             Spacer(minLength: 8)
@@ -321,11 +321,7 @@ struct PeopleSheet: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Link kopiëren")
             .accessibilityValue(full)
-            Button { copy(link) } label: {
-                Text(copied == link.id ? "Gekopieerd" : "Kopieer").font(.inter(14, 600)).contentTransition(.opacity)
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
+            SmallActionButton(title: copied == link.id ? "Gekopieerd" : "Kopieer", longest: "Gekopieerd") { copy(link) }
             if canManage {
                 Menu {
                     Button(link.hasPassword ? "Wachtwoord wijzigen" : "Wachtwoord instellen", systemImage: "lock") {
@@ -412,7 +408,7 @@ private struct AlongSheet: View {
                     .contentTransition(.opacity)
                     .animation(.calm, value: [from, to])
                 RangeCalendar(start: $a, end: $b).padding(.top, 12)
-                Button("Hele reis") { a = first; b = last }.font(.outfit(15, 600)).padding(.top, 4)
+                ActionButton(title: "Hele reis", kind: .second) { Haptic.tap(); a = first; b = last }.padding(.top, 12)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)

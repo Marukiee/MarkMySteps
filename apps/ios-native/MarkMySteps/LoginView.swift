@@ -70,6 +70,7 @@ struct LoginView: View {
                         .controlSize(.large)
                         .padding(.bottom, 14)
                         .sensoryFeedback(.selection, trigger: mode)
+                        .transition(onlyIn)
                     }
                     switch mfaToken == nil ? mode : .login {
                     case .login:
@@ -78,6 +79,7 @@ struct LoginView: View {
                             if mfaToken == nil {
                                 SwitchLine(question: "Nog geen account?", action: "Account maken") { go(.register) }
                                     .padding(.top, 4)
+                                    .transition(onlyIn)
                             }
                         }
                         .id("account")
@@ -117,6 +119,25 @@ struct LoginView: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .background(Brand.paper)
+        // On the code step the way back to the password: a round button top left, in the place and look of the back
+        // button of Instellingen, as on Android (Mark). It stays put when the page scrolls up for the keyboard.
+        .overlay(alignment: .topLeading) {
+            if mfaToken != nil {
+                Button {
+                    Haptic.tap()
+                    withAnimation(.calm) { mfaToken = nil; code = ""; recovery = false; error = nil }
+                } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 22, weight: .semibold)).frame(width: 30, height: 30)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.regular)
+                .tint(.primary)
+                .accessibilityLabel("Terug")
+                .padding(.leading, 20)
+                .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            }
+        }
         .onAppear { if startsOnRegister { mode = .register } }
         // An error belongs to what was typed when it came: typing again clears it, as on Android.
         .onChange(of: server) { error = nil }
@@ -157,6 +178,10 @@ struct LoginView: View {
         // The half that leaves goes at once: only the new one comes in, the two never stand through each other.
         .asymmetric(insertion: fromGuest ? .offset(x: -72).combined(with: .opacity) : .opacity, removal: .identity)
     }
+
+    /// From the password to the code and back, as between the halves: what leaves goes at once and only the new comes in.
+    /// Sliding past each other, the fields of the one ran over the switch and the words of the other.
+    private let onlyIn = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
 
     private func go(_ next: Mode) {
         // An error belongs to the half it came from.
@@ -240,15 +265,18 @@ struct LoginView: View {
                             }
                         }
                     }
-                    .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                    .transition(onlyIn)
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(recovery ? "Voer een van je herstelcodes in. Elke code werkt maar één keer." : "Vul de code uit je authenticator-app in.")
                             .font(.inter(15, 500))
                             .foregroundStyle(Brand.inkSoft)
+                            .contentTransition(.identity)
+                        // The two kinds of code change places at once and at the same height: faded, the words of the
+                        // one stood through those of the other.
                         if recovery {
                             // As typed, dashes and all (the server drops them and ignores case); never sent by itself.
-                            field("Herstelcode") {
+                            field("Herstelcode", height: 56) {
                                 TextField("XXXX-XXXX-XXXX-XXXX", text: $code)
                                     .keyboardType(.asciiCapable)
                                     .textInputAutocapitalization(.characters)
@@ -261,7 +289,7 @@ struct LoginView: View {
                                     }
                                     .onAppear { focus = .code }
                             }
-                            .transition(.opacity)
+                            .transition(.identity)
                         } else {
                             // Six boxes, one digit each; six digits sign in by themselves, as on the web.
                             VStack(alignment: .leading, spacing: 6) {
@@ -270,24 +298,24 @@ struct LoginView: View {
                                     // A wrong code empties the boxes and keeps its message until you type again.
                                     .onChange(of: code) { _, v in if !v.isEmpty { error = nil } }
                             }
-                            .transition(.opacity)
+                            .transition(.identity)
                         }
                     }
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+                    .transition(onlyIn)
                 }
             }
 
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill")
                     .font(.inter(14, 600))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Brand.danger)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             Button(action: submit) {
                 // The label and a small spinner share one fixed box and cross-fade: nothing changes size.
                 ZStack {
-                    Text(mfaToken == nil ? "Inloggen" : "Bevestigen").font(.outfit(17, 650)).opacity(busy ? 0 : 1)
+                    Text(mfaToken == nil ? "Inloggen" : "Bevestigen").font(.outfit(17, 650)).contentTransition(.identity).opacity(busy ? 0 : 1)
                     ProgressView()
                         .controlSize(.small)
                         .tint(.white)
@@ -302,32 +330,20 @@ struct LoginView: View {
             .controlSize(.large)
             // Stays in its own colour while busy; a second tap is ignored in submit().
             .disabled(!canSubmit && !busy)
-            .padding(.bottom, 8)
             .id("submit")
 
+            // The app's code or a recovery code: under the main button, as on Android and the web (Mark).
             if mfaToken != nil {
-                // Between the app's code and a recovery code, as on Android.
-                Button {
-                    Haptic.tap()
-                    withAnimation(.calm) { recovery.toggle(); code = ""; error = nil }
-                } label: {
-                    Text(recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken").font(.inter(15, 550))
-                }
-                .buttonStyle(.borderless)
-                .frame(maxWidth: .infinity)
-                .transition(.opacity)
-                Button {
-                    withAnimation(.calm) { mfaToken = nil; code = ""; recovery = false; error = nil }
-                } label: {
-                    Label("Ander account", systemImage: "chevron.left").font(.inter(15, 550))
-                }
-                .buttonStyle(.borderless)
-                .frame(maxWidth: .infinity)
-                .transition(.opacity)
+                CodeKindLink(recovery: recovery) { recovery.toggle(); code = ""; error = nil }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, -8)
+                    .transition(onlyIn)
             }
         }
         .padding(16)
         .background(Brand.raised, in: .rect(cornerRadius: 26))
+        // What comes in moves with the card: the first line stood above it for a moment while the card came up.
+        .geometryGroup()
         .animation(.calm, value: mfaToken)
         .animation(.calm, value: error)
         .onAppear { if error == nil, let notice { error = notice } }
@@ -360,7 +376,7 @@ struct LoginView: View {
         .accessibilityLabel("Server: \(server). Wijzigen")
     }
 
-    private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+    private func field<Content: View>(_ label: String, height: CGFloat = 50, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
             content()
@@ -368,7 +384,7 @@ struct LoginView: View {
                 .autocorrectionDisabled()
                 .padding(.leading, 16)
                 .padding(.trailing, 8)
-                .frame(height: 50)
+                .frame(height: height)
                 .background(Brand.sunken, in: .rect(cornerRadius: 16))
         }
     }
@@ -448,7 +464,8 @@ private struct SpinningCookie: View {
 }
 
 /// "Nog geen account? Account maken": the question and the action as one line, the action an underlined link in the
-/// accent colour right after it. The tap target is at least 44 pt high without showing it.
+/// accent colour right after it. Not a button: tried on both phones, and Mark kept the link. The tap target is at least
+/// 44 pt high without showing it.
 struct SwitchLine: View {
     let question: String
     let action: String
@@ -457,15 +474,7 @@ struct SwitchLine: View {
     var body: some View {
         HStack(spacing: 0) {
             Text(question + " ").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
-            Button {
-                Haptic.tap()
-                withAnimation(.calm) { onTap() }
-            } label: {
-                Text(action).font(.inter(15, 600)).underline().foregroundStyle(Brand.accent)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
+            UnderlinedLink(title: action, action: onTap)
         }
         .frame(maxWidth: .infinity)
     }
