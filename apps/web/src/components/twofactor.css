@@ -9,22 +9,30 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.2rem 0.65rem;
+  padding: 0.28rem 0.8rem;
   border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.92rem;
+  font-weight: 700;
   background: var(--paper-sunken);
   color: var(--ink-soft);
 }
 
+/* A lively green with a deep ink of the same hue: the pale one was exactly as light as the card (Mark). */
 .tf-badge.on {
-  background: #dff3e7;
-  color: #176c3b;
+  background: #8fe3b0;
+  color: #0b4a29;
 }
 
 :root[data-theme='dark'] .tf-badge.on {
-  background: #17382a;
-  color: #7fd6a2;
+  background: #1f5a3f;
+  color: #b6f5cf;
+}
+
+/* On a phone each button has its own line, so the whole word fits (Mark). */
+@media (max-width: 720px) {
+  .tf-actions {
+    flex-direction: column;
+  }
 }
 
 .tf-scan {

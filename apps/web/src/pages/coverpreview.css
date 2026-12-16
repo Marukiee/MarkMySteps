@@ -6,24 +6,6 @@
   max-width: 900px;
 }
 
-.cp-back {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.7rem 0.45rem 0.45rem;
-  border-radius: 999px;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
-  font-weight: 600;
-  transition: background 0.15s var(--ease), color 0.15s var(--ease);
-}
-
-.cp-back:hover {
-  background: var(--paper-sunken);
-  color: var(--ink);
-}
-
 .cover-preview h1 {
   margin: 0;
   font-size: 1.7rem;

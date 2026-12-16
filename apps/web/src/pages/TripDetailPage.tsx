@@ -1665,7 +1665,7 @@ export function TripDetailPage() {
             {/* Somebody put you on this trip; the way back off it belongs here,
                 where the rest of "who is on this trip" lives. */}
             {trip.ownerId !== user?.id && (
-              <button type="button" className="people-leave" onClick={leaveTrip}>
+              <button type="button" className="btn btn-danger people-leave" onClick={leaveTrip}>
                 {t('trip.leave')}
               </button>
             )}

@@ -66,8 +66,8 @@ export function TripAccessPage({ tripId }: { tripId: string }) {
 
   /** Back goes where you came from: the traveller whose trip this is. */
   const back = (
-    <button type="button" className="ta-back" onClick={() => navigate('/friends')}>
-      <Icon name="arrow-left" size={17} /> {t('common.back')}
+    <button type="button" className="round-back" aria-label={t('common.back')} onClick={() => navigate('/friends')}>
+      <Icon name="arrow-left" size={22} />
     </button>
   );
 

@@ -31,8 +31,8 @@ export function CoverPreviewPage() {
 
   return (
     <main className="page fade-in cover-preview">
-      <button type="button" className="cp-back" onClick={() => navigate('/settings')}>
-        <Icon name="arrow-left" size={17} /> {t('common.back')}
+      <button type="button" className="round-back" aria-label={t('common.back')} onClick={() => navigate('/settings')}>
+        <Icon name="arrow-left" size={22} />
       </button>
 
       <h1>{t('trips.coverPreview.title')}</h1>

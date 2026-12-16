@@ -400,12 +400,6 @@ export function OnboardingV2Page() {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      {!last && (
-        <button className="onb-skip" onClick={finish}>
-          {t('onboarding.skip')}
-        </button>
-      )}
-
       <div className="onb-stage" key={step} data-dir={dir}>
         {slides[step]}
       </div>
@@ -416,9 +410,17 @@ export function OnboardingV2Page() {
             <span key={i} className={`onb-dot ${i === step ? 'active' : ''}`} />
           ))}
         </div>
-        <button className="btn btn-primary onb-next" onClick={() => (last ? finish() : go(step + 1))}>
-          {last ? t('onboarding.finish') : t('common.next')}
-        </button>
+        {/* Overslaan beside Volgende as a quiet button, as on Android, not grey words in a corner. */}
+        <div className="onb-buttons">
+          {!last && (
+            <button className="btn btn-tonal onb-skip" onClick={finish}>
+              {t('onboarding.skip')}
+            </button>
+          )}
+          <button className="btn btn-primary onb-next" onClick={() => (last ? finish() : go(step + 1))}>
+            {last ? t('onboarding.finish') : t('common.next')}
+          </button>
+        </div>
       </div>
     </main>
   );

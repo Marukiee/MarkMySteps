@@ -62,6 +62,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Long words may break in text, never on a button: "Uitschakel-en" split over two lines. */
+.settings-card .btn {
+  overflow-wrap: normal;
+}
+
 @media (max-width: 720px) {
   .settings-layout {
     grid-template-columns: 1fr;

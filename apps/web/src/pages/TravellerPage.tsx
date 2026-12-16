@@ -42,9 +42,8 @@ export function TravellerPage() {
 
   return (
     <main className="page fade-in traveller-page">
-      <button type="button" className="traveller-back" onClick={() => navigate(-1)}>
-        <Icon name="chevron-right" size={16} />
-        {t('common.back')}
+      <button type="button" className="round-back" aria-label={t('common.back')} onClick={() => navigate(-1)}>
+        <Icon name="arrow-left" size={22} />
       </button>
 
       {error && <p className="error-text">{error}</p>}

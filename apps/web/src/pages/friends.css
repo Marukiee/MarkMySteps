@@ -168,29 +168,6 @@
   }
 }
 
-.traveller-back {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-bottom: -0.3rem;
-  padding: 0.35rem 0.6rem 0.35rem 0.35rem;
-  border-radius: 999px;
-  color: var(--ink-soft);
-  font-size: 0.88rem;
-  font-weight: 600;
-  transition: background 0.15s var(--ease), color 0.15s var(--ease);
-}
-
-.traveller-back svg {
-  transform: rotate(180deg);
-}
-
-.traveller-back:hover {
-  background: var(--surface-high);
-  color: var(--ink);
-}
-
 .traveller-head {
   display: grid;
   justify-items: center;

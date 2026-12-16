@@ -330,3 +330,11 @@
   font-weight: 600;
   background: var(--surface-high);
 }
+
+/* The code step's way back: the round button top left, fixed under the status bar, as on Android. */
+.login-back {
+  position: fixed;
+  top: calc(0.75rem + var(--safe-top));
+  left: 1rem;
+  z-index: 5;
+}

@@ -28,22 +28,6 @@
   }
 }
 
-.onb-skip {
-  position: absolute;
-  top: calc(1rem + var(--safe-top));
-  right: 1.1rem;
-  z-index: 2;
-  padding: 0.4rem 0.8rem;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--ink-faint);
-}
-
-.onb-skip:hover {
-  background: var(--paper-sunken);
-}
-
 /* Each slide fades/slides in from the swipe direction. */
 .onb-stage {
   display: grid;
@@ -197,6 +181,12 @@
   width: 22px;
   border-radius: 4px;
   background: var(--accent);
+}
+
+.onb-buttons {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
 }
 
 .onb-next {

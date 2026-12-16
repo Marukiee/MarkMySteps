@@ -181,50 +181,57 @@ export function InvitePopup() {
         <ul className="invite-list">
           {invites.map((invite) => (
             <li key={invite.id} className={leaving.has(invite.id) ? 'leaving' : ''}>
-              <div className="invite-row">
-                {/* A photo when the trip has one; a pin when it does not. An
-                    empty frame waiting for a picture that is never coming is
-                    worse than no frame at all. */}
-                {invite.coverId ? (
-                  <AuthImage
-                    path={`/media/${invite.coverId}/thumbnail`}
-                    alt=""
-                    className="invite-cover"
-                    // A dialog over the page never scrolls into view, so the
-                    // lazy loader waited for ever and the frame stayed white.
-                    eager
-                  />
-                ) : (
-                  <Icon name="pin" size={15} />
-                )}
-                <span>
-                  {invite.title}
-                  <small>
-                    {failed === invite.id ? t('common.errorGeneric') : t('social.invite.by', { name: invite.ownerName })}
-                  </small>
-                </span>
-                <div className="invite-answer">
-                  <button
-                    className="btn btn-ghost btn-small"
-                    disabled={busy.has(invite.id)}
-                    onClick={() => void answer(invite, false)}
-                  >
-                    {t('social.invite.decline')}
-                  </button>
-                  <button
-                    className="btn btn-primary btn-small"
-                    disabled={busy.has(invite.id)}
-                    onClick={() => void answer(invite, true)}
-                  >
-                    {t('social.invite.accept')}
-                  </button>
+              <div className="invite-fold">
+                <div className="invite-row">
+                  {/* The name gets the whole width; the answer sits under it, No and
+                      Join side by side, as on Android and the iPhone. */}
+                  <div className="invite-trip">
+                    {/* A photo when the trip has one; a pin on a tile of the same
+                        size when it does not, never an empty frame. */}
+                    {invite.coverId ? (
+                      <AuthImage
+                        path={`/media/${invite.coverId}/thumbnail`}
+                        alt=""
+                        className="invite-cover"
+                        // A dialog over the page never scrolls into view, so the
+                        // lazy loader waited for ever and the frame stayed white.
+                        eager
+                      />
+                    ) : (
+                      <div className="invite-pin">
+                        <Icon name="pin" size={20} />
+                      </div>
+                    )}
+                    <div className="invite-name">
+                      <strong title={invite.title}>{invite.title}</strong>
+                      <small className={failed === invite.id ? 'failed' : undefined}>
+                        {failed === invite.id ? t('common.errorGeneric') : t('social.invite.by', { name: invite.ownerName })}
+                      </small>
+                    </div>
+                  </div>
+                  <div className="invite-answer">
+                    <button
+                      className="btn btn-tonal"
+                      disabled={busy.has(invite.id)}
+                      onClick={() => void answer(invite, false)}
+                    >
+                      {t('social.invite.decline')}
+                    </button>
+                    <button
+                      className="btn btn-primary"
+                      disabled={busy.has(invite.id)}
+                      onClick={() => void answer(invite, true)}
+                    >
+                      {t('social.invite.accept')}
+                    </button>
+                  </div>
                 </div>
               </div>
             </li>
           ))}
         </ul>
         <div className="invite-actions">
-          <button className="btn btn-ghost" onClick={() => close()}>
+          <button className="btn btn-tonal" onClick={() => close()}>
             {t('social.invite.later')}
           </button>
         </div>

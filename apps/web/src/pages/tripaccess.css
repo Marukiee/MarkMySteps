@@ -11,26 +11,6 @@
   justify-items: center;
 }
 
-/* Top-left, where back always is. */
-.ta-back {
-  justify-self: start;
-  align-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.7rem 0.45rem 0.45rem;
-  border-radius: 999px;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
-  font-weight: 600;
-  transition: background 0.15s var(--ease), color 0.15s var(--ease);
-}
-
-.ta-back:hover {
-  background: var(--paper-sunken);
-  color: var(--ink);
-}
-
 .ta-body {
   width: min(400px, 100%);
   align-self: center;

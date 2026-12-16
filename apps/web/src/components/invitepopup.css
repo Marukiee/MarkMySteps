@@ -33,9 +33,12 @@
 
 .invite-card {
   width: min(400px, 100%);
+  /* Never taller than the screen: with many invitations the list scrolls, Later stays in view. */
+  max-height: calc(100dvh - 3rem);
   padding: 1.5rem 1.35rem 1.15rem;
-  display: grid;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 0.6rem;
   text-align: center;
   animation: invitePop 0.34s var(--ease);
@@ -91,31 +94,29 @@
 
 .invite-list {
   list-style: none;
-  margin: 0.2rem 0 0.3rem;
-  padding: 0;
+  margin: -0.2rem 0 -0.1rem;
+  /* Room for the rows that rise six pixels into place, or a scroll bar would flash while they do. */
+  padding: 0 0 0.4rem;
   width: 100%;
-  display: grid;
-  /* Real space between them: at 1px two rows read as one block with a seam
-     through it, and with a photo on each that only got worse. */
-  gap: 0.4rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px;
   text-align: left;
 }
 
-/* A row with a photo is taller than one without, and a list of both looked
-   ragged. They all take the height of the tallest thing that can be in one. */
+/* Each row is its own grid, so an answered one folds away by its height and the rows below close up
+   instead of jumping. The space between rows is inside the fold, so that goes along too. */
 .invite-list li {
-  min-height: 46px;
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: inviteRowIn 0.4s var(--ease) both;
+  transition: grid-template-rows 0.32s var(--ease), opacity 0.2s var(--ease);
 }
 
-.invite-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 10px;
-  background: var(--paper-sunken);
-  color: var(--ink-soft);
-  animation: inviteRowIn 0.4s var(--ease) both;
+.invite-list li.leaving {
+  grid-template-rows: 0fr;
+  opacity: 0;
 }
 
 .invite-list li:nth-child(2) { animation-delay: 0.07s; }
@@ -129,25 +130,116 @@
   }
 }
 
-.invite-list li > svg {
-  flex-shrink: 0;
-  /* Sits where a photo's left edge would, so a mixed list still lines up. */
-  margin: 0 0.5rem 0 0.35rem;
+.invite-fold {
+  min-height: 0;
+  overflow: hidden;
 }
 
-.invite-list li span {
+/* The name on top, the answer under it: in one line a long name was squeezed into a narrow column (Mark). */
+.invite-row {
   display: grid;
+  gap: 0.65rem;
+  /* On every row, the first too: when that one folds away the next must not jump up by the space between them. */
+  margin-top: 0.4rem;
+  padding: 0.65rem;
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.invite-trip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* The photo of the trip, or a pin on a tile of the same size. */
+.invite-cover,
+.invite-pin {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+}
+
+.invite-cover {
+  object-fit: cover;
+  background: var(--surface-high);
+  animation: inviteCoverIn 0.5s var(--ease) both;
+}
+
+.invite-pin {
+  display: grid;
+  place-items: center;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+@keyframes inviteCoverIn {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+.invite-name {
   flex: 1;
   min-width: 0;
-  font-size: 0.92rem;
+  display: grid;
+  gap: 0.1rem;
+}
+
+/* Two lines at most, as on Android and the iPhone; hovering shows the whole name. */
+.invite-name strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--font-brand);
+  font-size: 1.02rem;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--ink);
 }
 
-.invite-list li small {
-  color: var(--ink-faint);
-  font-size: 0.76rem;
+.invite-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
   font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.invite-name small.failed {
+  white-space: normal;
+  color: var(--danger);
+}
+
+.invite-answer {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.invite-answer .btn {
+  flex: 1;
+  min-height: 42px;
+  justify-content: center;
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease), opacity 0.18s var(--ease);
+}
+
+/* On the row it is a step darker than on the card, or it would fall away against it. */
+.invite-answer .btn-tonal {
+  background: var(--surface-highest);
+  border-color: var(--surface-highest);
+}
+
+.invite-answer .btn-tonal:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
+  border-color: color-mix(in srgb, var(--surface-highest) 90%, var(--ink-soft));
+}
+
+.invite-answer .btn:disabled {
+  opacity: 0.6;
 }
 
 .invite-actions {
@@ -162,26 +254,6 @@
   justify-content: center;
 }
 
-/* A photo from the trip, when there is one. Rows without one keep the pin and
-   no empty frame — a placeholder for a picture that is never coming looks
-   worse than no picture. */
-.invite-cover {
-  width: 46px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: 7px;
-  object-fit: cover;
-  background: var(--paper-raised);
-  animation: inviteCoverIn 0.5s var(--ease) both;
-}
-
-@keyframes inviteCoverIn {
-  from {
-    opacity: 0;
-    transform: scale(1.08);
-  }
-}
-
 /* Why joining matters, in one quiet line under the title. */
 .invite-why {
   margin: -0.2rem 0 0.1rem;
@@ -189,46 +261,6 @@
   line-height: 1.35;
   color: var(--ink-soft);
   max-width: 30ch;
-}
-
-/* The row is its own grid, so an answered row can fold away by its height:
-   the rows below close up instead of jumping. */
-.invite-list li {
-  display: grid;
-  grid-template-rows: 1fr;
-  padding: 0;
-  transition: grid-template-rows 0.32s var(--ease), opacity 0.2s var(--ease), margin 0.32s var(--ease);
-}
-
-.invite-list li.leaving {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  margin-top: -0.4rem;
-}
-
-.invite-row {
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.4rem 0.45rem 0.4rem 0.6rem;
-}
-
-.invite-answer {
-  display: flex;
-  gap: 0.3rem;
-  flex-shrink: 0;
-}
-
-.invite-answer .btn {
-  padding: 0.38rem 0.75rem;
-  font-size: 0.82rem;
-  transition: background-color 0.18s var(--ease), color 0.18s var(--ease), opacity 0.18s var(--ease);
-}
-
-.invite-answer .btn:disabled {
-  opacity: 0.6;
 }
 
 @media (prefers-reduced-motion: reduce) {

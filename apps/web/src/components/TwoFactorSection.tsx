@@ -158,13 +158,13 @@ export function TwoFactorSection() {
               ? t('settings.twoFactor.onHint')
               : t('settings.twoFactor.offHint')}
           </p>
-          <div className="settings-actions">
+          <div className="settings-actions tf-actions">
             {status.enabled ? (
               <>
-                <button className="btn btn-ghost" onClick={() => reset({ name: 'renew' })}>
+                <button className="btn btn-tonal" onClick={() => reset({ name: 'renew' })}>
                   {t('settings.twoFactor.newCodes')}
                 </button>
-                <button className="btn btn-ghost" onClick={() => reset({ name: 'disable' })}>
+                <button className="btn btn-danger" onClick={() => reset({ name: 'disable' })}>
                   {t('settings.twoFactor.disable')}
                 </button>
               </>
@@ -197,7 +197,7 @@ export function TwoFactorSection() {
             <button className="btn btn-primary" disabled={busy}>
               {busy ? t('settings.twoFactor.wait') : t('settings.twoFactor.next')}
             </button>
-            <button type="button" className="btn btn-ghost" onClick={() => reset()}>
+            <button type="button" className="btn btn-tonal" onClick={() => reset()}>
               {t('common.cancel')}
             </button>
           </div>
@@ -238,7 +238,7 @@ export function TwoFactorSection() {
             <button className="btn btn-primary" disabled={busy}>
               {busy ? t('settings.twoFactor.wait') : t('settings.twoFactor.enable')}
             </button>
-            <button type="button" className="btn btn-ghost" onClick={() => reset()}>
+            <button type="button" className="btn btn-tonal" onClick={() => reset()}>
               {t('common.cancel')}
             </button>
           </div>
@@ -256,7 +256,7 @@ export function TwoFactorSection() {
             ))}
           </ul>
           <div className="settings-actions">
-            <button className="btn btn-ghost" onClick={() => void copy(step.codes.join('\n'))}>
+            <button className="btn btn-tonal" onClick={() => void copy(step.codes.join('\n'))}>
               {copied ? t('settings.twoFactor.copied') : t('settings.twoFactor.copy')}
             </button>
             <button className="btn btn-primary" onClick={() => reset()}>
@@ -301,7 +301,7 @@ export function TwoFactorSection() {
                   ? t('settings.twoFactor.disable')
                   : t('settings.twoFactor.makeCodes')}
             </button>
-            <button type="button" className="btn btn-ghost" onClick={() => reset()}>
+            <button type="button" className="btn btn-tonal" onClick={() => reset()}>
               {t('common.cancel')}
             </button>
           </div>

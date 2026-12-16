@@ -123,6 +123,11 @@ export function LoginPage() {
       </div>
 
       {mfaToken ? (
+        <>
+        {/* Back to the first step: a round button top left, as on Android, not words in the card. */}
+        <button type="button" className="round-back login-back" aria-label={t('common.back')} onClick={leaveCodeStep}>
+          <Icon name="arrow-left" size={22} />
+        </button>
         <form className="card login-card fade-in" onSubmit={(e) => void submitCode(e)}>
           <h2 className="login-code-title">{t('auth.mfa.title')}</h2>
           <p className="muted">
@@ -160,6 +165,7 @@ export function LoginPage() {
           <button className="btn btn-primary" disabled={busy}>
             {busy ? t('auth.login.wait') : t('auth.mfa.continue')}
           </button>
+          {/* An underlined link under the main button, as on Android (Mark, 16 dec). */}
           <button
             type="button"
             className="login-nolink"
@@ -171,10 +177,8 @@ export function LoginPage() {
           >
             {recovery ? t('auth.mfa.useApp') : t('auth.mfa.useRecovery')}
           </button>
-          <button type="button" className="login-nolink" onClick={leaveCodeStep}>
-            {t('auth.pending.rejected.back')}
-          </button>
         </form>
+        </>
       ) : (
       <form className="card login-card fade-in" onSubmit={submit}>
         {isNative() &&

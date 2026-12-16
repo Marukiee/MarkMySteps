@@ -532,6 +532,48 @@ textarea {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
+/* The quiet second action (Overslaan, Herstelcode gebruiken, Nieuwe codes): the Routeplanner tab when it is not
+   chosen, beige a step darker than the card with grey-blue words, as Android's tonal button (Mark). */
+.btn-tonal {
+  background: var(--surface-high);
+  color: var(--ink-soft);
+  border: 1px solid var(--surface-high);
+}
+
+.btn-tonal:hover:not(:disabled) {
+  background: var(--surface-highest);
+  border-color: var(--surface-highest);
+  color: var(--ink);
+}
+
+/* A small button under a field or in a line of text, still a button. */
+.btn-compact {
+  justify-self: start;
+  align-self: start;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.86rem;
+}
+
+/* Back, at the top left of a page or a step: a round button, as on Android, never grey words. */
+.round-back {
+  justify-self: start;
+  align-self: start;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--button);
+  color: var(--on-button);
+  cursor: pointer;
+  transition: background-color 0.18s var(--ease);
+}
+
+.round-back:hover {
+  background: color-mix(in srgb, var(--button) 88%, var(--on-button));
+}
+
 /* ---------- Forms ---------- */
 
 .field {
