@@ -7,7 +7,7 @@ import land110m from 'world-atlas/land-110m.json';
 import type { Trip } from '../api/types';
 import { airportByCode } from '../lib/airports';
 import { withEndFlights } from '../lib/endFlights';
-import { pickCardSide } from '../lib/cardSide';
+import { cardShift, cardTurn, pickCardSide } from '../lib/cardSide';
 import { getDefaultAirports, getGlobeStops, type GlobeStopsMode } from '../lib/prefs';
 import './globe.css';
 import { localToday } from '../lib/tripDays';
@@ -144,14 +144,13 @@ export function GlobeBackdrop({
     // The side each card was given, kept once it is plain to see so it never swaps sides on screen.
     const cardSides = new Map<string, { side: 1 | -1; locked: boolean }>();
     // The name card of the trip on show and the camera make room for each other: the camera moves the trip over
-    // so card and route stand in the middle together, the card is as wide as that leaves room for (Mark).
-    const card = { id: null as string | null, w: 0, h: 0, side: 0, shiftPx: 0, spanLo: 0, spanHi: 0 };
+    // so its route stands in the middle and the card still fits beside it, as wide as that leaves room for (Mark).
+    // `turn`: how far (degrees) the camera goes past the trip's own middle for that.
+    const card = { id: null as string | null, w: 0, h: 0, side: 0, turn: 0, spanLo: 0, spanHi: 0 };
     // Where the camera is heading for the trip on show (before the card's shift), so the card's side is judged by how
     // the trip will lie once it is there, not halfway through the turn (Mark: Japan's card stood over Japan).
     // `settled`: the camera has arrived. `arrived`: near enough for the card to open.
     const aim = { id: null as string | null, lon: 0, lat: 0, zoom: 1, settled: false, arrived: false };
-    // The globe's radius on screen as last drawn, to turn the card's shift in pixels into degrees.
-    let radiusPx = 0;
     // When each trip first showed up. Trips arrive a beat after the page (the
     // list is fetched), so they ease in with a small per-trip stagger instead of
     // snapping onto the globe all at once.
@@ -604,15 +603,8 @@ export function GlobeBackdrop({
           // the sphere runs out of its box: past ~1.7 the rim leaves the frame
           // on every side and it stops looking like a globe.
           const zoom = soloRef.current ? 1.7 : Math.max(1.5, Math.min(3.4, 46 / (spread + 9)));
-          // The dot and its card in the middle together: the card's shift in
-          // pixels, as degrees of longitude at this zoom and latitude.
-          let shift = 0;
-          if (card.id === trip.id && radiusPx > 0) {
-            const s = Math.max(-0.6, Math.min(0.6, card.shiftPx / (radiusPx * zoom)));
-            shift =
-              ((Math.asin(s) * 180) / Math.PI) /
-              Math.max(0.35, Math.cos((centre[1] * Math.PI) / 180));
-          }
+          // Room for the card beside the route.
+          const shift = card.id === trip.id ? card.turn : 0;
           const shortest = ((((-(centre[0] + shift) - rotation + 540) % 360) + 360) % 360) - 180;
           [rotation, rotV] = ease(rotation, rotV, rotation + shortest, 2.4);
           // A touch above centre: the fade tail eats the lower third, so the
@@ -673,7 +665,7 @@ export function GlobeBackdrop({
       // while `focus` was still easing down behind it.
       // A new trip starts its card from scratch.
       if (card.id !== activeId) {
-        Object.assign(card, { id: activeId, w: 0, h: 0, side: 0, shiftPx: 0, spanLo: 0, spanHi: 0 });
+        Object.assign(card, { id: activeId, w: 0, h: 0, side: 0, turn: 0, spanLo: 0, spanHi: 0 });
       }
       if (activeId) recedeId = activeId;
       focus += ((activeId ? 1 : 0) - focus) * (1 - Math.pow(0.004, dt));
@@ -697,7 +689,6 @@ export function GlobeBackdrop({
       // amount, where the fade eats it anyway.
       const inset = 10 * dpr;
       const radius = Math.min(w, h) / 2 - 2 * dpr - inset;
-      radiusPx = radius;
       projection
         .scale(radius * scale)
         .translate([w / 2, h / 2 + inset])
@@ -1821,13 +1812,14 @@ export function GlobeBackdrop({
         const coming = mine && aim.id === trip.id;
         // Never wider than the roomier side of its dot, so it always fits beside the dot and never over it (Mark):
         // a long name near the edge is cut short instead. While the camera brings the trip in, it is as wide as the
-        // route leaves free on the other side of the dot, the two centred together.
-        const other = card.side > 0 ? Math.max(0, -card.spanLo) : Math.max(0, card.spanHi);
+        // route leaves free on the other side of the dot.
+        const cardFree = () =>
+          w - (card.side > 0 ? Math.max(0, -card.spanLo) : Math.max(0, card.spanHi)) - off - 2 * margin;
         const cardRoom =
-          coming && card.side !== 0
-            ? w - other - off - 2 * margin
-            : Math.max(projected[0], w - projected[0]) - off - margin;
-        const room = Math.max(cardRoom, 90 * dpr) - 12 * dpr;
+          coming && card.side !== 0 ? cardFree() : Math.max(projected[0], w - projected[0]) - off - margin;
+        // Nor wider than seven tenths of the box, as on Android: the camera counts on that too (below).
+        const widest = (free: number) => Math.max(90 * dpr, Math.min(w * 0.7, free));
+        const room = widest(cardRoom) - 12 * dpr;
         let label = trip.title;
         // Measured once per name, not on every frame.
         let tw = labelWidths.get(label);
@@ -1854,7 +1846,13 @@ export function GlobeBackdrop({
         // To the right of the dot, or the left when it fits there and not on the right; clamped only as a last resort.
         const fitsRight = projected[0] + off + pw <= w - margin;
         const fitsLeft = projected[0] - off - pw >= margin;
-        // The side the trip's own flights and route leave free; else right, as before.
+        // The camera as it will stand, `turn` degrees further for the card.
+        const there = (turn: number) =>
+          aimProjection
+            .scale(radius * aim.zoom)
+            .translate([w / 2, h / 2 + inset])
+            .rotate([-aim.lon - turn, -aim.lat, 0]);
+        // The side the trip's own flights and route leave free; else away from its route, as on Android.
         let held = cardSides.get(trip.id);
         const visibleNow = showIds.has(trip.id) || (labelOpacity.get(trip.id) ?? 0) > 0.03;
         if (visibleNow && (!held || !held.locked)) {
@@ -1862,12 +1860,8 @@ export function GlobeBackdrop({
           let proj: GeoProjection = projection;
           let dot: [number, number] | null = projected;
           if (coming) {
-            aimProjection
-              .scale(radius * aim.zoom)
-              .translate([w / 2, h / 2 + inset])
-              .rotate([-aim.lon, -aim.lat, 0]);
-            proj = aimProjection;
-            dot = aimProjection(base);
+            proj = there(0);
+            dot = proj(base);
           }
           const runs: [number, number][][] = [];
           const addRun = (pts: [number, number][], arcDeg?: number) => {
@@ -1891,23 +1885,44 @@ export function GlobeBackdrop({
             const reach = mine && card.w > 0 ? card.w : 150 * dpr;
             const halfH = mine && card.h > 0 ? card.h / 2 + 4 * dpr : 24 * dpr;
             const lean = pickCardSide(runs, dot, off, reach, halfH);
-            held = { side: lean === 0 ? 1 : lean, locked: false };
+            let east = 0;
+            for (const seg of trip.path ?? []) for (const p of seg) east += (proj(p)?.[0] ?? dot[0]) - dot[0];
+            held = { side: lean !== 0 ? lean : east > 0 ? -1 : 1, locked: false };
             cardSides.set(trip.id, held);
-            if (coming) {
-              // How far the trip's own route reaches either side of the dot once the camera is there.
-              let lo = 0;
-              let hi = 0;
-              for (const seg of trip.path ?? []) {
-                for (const p of seg) {
-                  const sp = proj(p);
-                  if (!sp) continue;
-                  lo = Math.min(lo, sp[0] - dot[0]);
-                  hi = Math.max(hi, sp[0] - dot[0]);
-                }
+          }
+        }
+        // Room for the card beside the route: measured with the camera already turned, a few steps at most, since a
+        // turn moves the south of a trip further than its north.
+        // Kept once the card shows, so nothing moves any more under it.
+        if (coming && held && (!held.locked || card.turn === 0)) {
+          card.side = held.side;
+          for (let step = 0; step < 3; step++) {
+            there(card.turn);
+            const at = aimProjection(base);
+            if (!at) break;
+            card.spanLo = 0;
+            card.spanHi = 0;
+            for (const seg of trip.path ?? []) {
+              for (const p of seg) {
+                const sp = aimProjection(p);
+                if (!sp) continue;
+                card.spanLo = Math.min(card.spanLo, sp[0] - at[0]);
+                card.spanHi = Math.max(card.spanHi, sp[0] - at[0]);
               }
-              card.spanLo = lo;
-              card.spanHi = hi;
             }
+            // By the card's full width, not what fits now, so it settles instead of chasing the room it makes.
+            const wide = Math.min(natural, widest(cardFree()));
+            const right = card.side > 0;
+            const dotOff = at[0] - w / 2;
+            const shift = cardShift(
+              dotOff,
+              card.spanLo,
+              card.spanHi,
+              right ? off : -off - wide,
+              right ? off + wide : -off,
+              w / 2 - margin,
+            );
+            card.turn += cardTurn(dotOff, shift, base[1], radius * aim.zoom);
           }
         }
         const wantSide = held?.side ?? 1;
@@ -1925,12 +1940,6 @@ export function GlobeBackdrop({
           card.w = pw;
           card.h = ph;
           card.side = pointSide;
-          // The trip moves over so dot and card stand in the middle together; by the card's full width, not
-          // what fits now, so it settles instead of chasing the room it makes.
-          const cw = Math.min(natural, w * 0.7, Math.max(90 * dpr, room + 12 * dpr));
-          const cardLo = pointSide > 0 ? off : -off - cw;
-          const cardHi = pointSide > 0 ? off + cw : -off;
-          card.shiftPx = (Math.min(cardLo, card.spanLo) + Math.max(cardHi, card.spanHi)) / 2;
         }
         let px = pointSide > 0 ? projected[0] + off : projected[0] - off - pw;
         px = Math.max(margin, Math.min(px, w - pw - margin));

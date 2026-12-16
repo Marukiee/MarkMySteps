@@ -735,26 +735,41 @@ private fun TouringGlobe(
                 motion.cardX = proj.px
                 motion.cardY = proj.py
                 val step = 8f * density
-                // Once the camera is bringing the trip in, the card may be as wide as what the route leaves free, the
-                // two together centred; else the roomier side of the dot as it stands.
-                val room = if (motion.aimId == id && !motion.closeUp && motion.cardSide != 0) {
-                    val other = if (motion.cardSide > 0) max(0f, -motion.spanLo) else max(0f, motion.spanHi)
-                    floor((box[0] - other - (9f + NAME_CARD_POINT + 2 * NAME_CARD_EDGE) * density) / step) * step
-                } else floor((max(proj.px, box[0] - proj.px) - (9f + NAME_CARD_POINT + NAME_CARD_EDGE) * density) / step) * step
+                // Once the camera is bringing the trip in, the card may be as wide as what the route leaves free; else
+                // the roomier side of the dot as it stands.
+                val free = if (motion.aimId == id && !motion.closeUp && motion.cardSide != 0) cardFree(motion, box[0], density)
+                else max(proj.px, box[0] - proj.px) - (9f + NAME_CARD_POINT + NAME_CARD_EDGE) * density
+                val room = floor(free / step) * step
                 if (room != cardRoom.floatValue) cardRoom.floatValue = room
                 // Until the card is there to be seen, which side leaves the trip's own flights and route clear: judged
                 // where the camera is going, since the card shows long before it gets there (Mark: Japan's card
                 // stood over Japan).
                 if (motion.cardVisible && motion.cardOpacity <= CARD_SIDE_LOCK) {
                     val ahead = motion.aimId == id
-                    if (ahead) {
-                        val inset = 10f * density
-                        proj.set(motion.aimLon, motion.aimLat, box[0] / 2f, box[1] / 2f + inset, (motion.radiusPx * motion.aimScale).toFloat())
-                    }
+                    // The camera as it will stand, [turn] degrees further for the card.
+                    fun there(turn: Double) =
+                        proj.set(motion.aimLon + turn, motion.aimLat, box[0] / 2f, box[1] / 2f + 10f * density, (motion.radiusPx * motion.aimScale).toFloat())
+                    if (ahead) there(0.0)
                     if (!ahead || proj.project(at!!.first, at.second)) {
                         val dotX = proj.px
                         motion.cardPref = cardSidePick(currentScene, id, proj, density, dotX, proj.py, motion.cardW, motion.cardH)
-                        if (ahead) tripSpan(currentScene, id, proj, dotX, motion)
+                        // Room for the card beside the route: measured with the camera already turned, a few steps at
+                        // most, since a turn moves the south of a trip further than its north.
+                        if (ahead) repeat(3) {
+                            there(motion.cardTurn)
+                            if (!proj.project(at!!.first, at.second)) return@repeat
+                            val x = proj.px
+                            tripSpan(currentScene, id, proj, x, motion)
+                            if (motion.cardSide == 0) return@repeat
+                            val off = (9f + NAME_CARD_POINT) * density
+                            val wide = min(min(motion.cardWish, box[0] * 0.7f), max(90f * density, cardFree(motion, box[0], density)))
+                            val right = motion.cardSide > 0
+                            val shift = CardSide.shift(
+                                x - box[0] / 2f, motion.spanLo, motion.spanHi,
+                                if (right) off else -off - wide, if (right) off + wide else -off, box[0] / 2f - NAME_CARD_EDGE * density,
+                            )
+                            motion.cardTurn += CardSide.turn(x - box[0] / 2f, shift, at.second, motion.radiusPx * motion.aimScale)
+                        }
                     }
                     aim(box[0], box[1])
                     proj.project(at!!.first, at.second)
@@ -1007,6 +1022,12 @@ private fun cardSidePick(scene: GlobeScene, id: String, proj: Ortho, density: Fl
     return CardSide.pick(runs, dotX, dotY, (9f + NAME_CARD_POINT) * density, reach, halfH)
 }
 
+/** How wide (px) the card of the trip on its way in may be: what its route leaves free on the other side of the dot. */
+private fun cardFree(motion: GlobeMotion, w: Float, density: Float): Float {
+    val other = if (motion.cardSide > 0) max(0f, -motion.spanLo) else max(0f, motion.spanHi)
+    return w - other - (9f + NAME_CARD_POINT + 2 * NAME_CARD_EDGE) * density
+}
+
 /** [GlobeMotion.spanLo] and spanHi: the trip's own route on screen this frame, left and right of its card's dot. */
 private fun tripSpan(scene: GlobeScene, id: String, proj: Ortho, dotX: Float, motion: GlobeMotion) {
     var lo = 0f
@@ -1167,15 +1188,11 @@ private fun NameCard(trip: Trip, motion: GlobeMotion, tick: MutableLongState, bo
                     val waiting = coming && !motion.settled
                     if (!waiting && side.intValue > 0 && !fitsRight && fitsLeft) side.intValue = -1
                     else if (!waiting && side.intValue < 0 && !fitsLeft && fitsRight) side.intValue = 1
-                    // The trip moves over so dot and card stand in the middle together; by the card's full width, not
-                    // what fits now, so it settles instead of chasing the room it makes.
+                    // For the frame loop, which moves the trip over so its route stands in the middle and the card still
+                    // fits; by the card's full width, not what fits now, so it settles instead of chasing its own room.
                     if (mine && side.intValue != 0) {
                         motion.cardSide = side.intValue
-                        val cw = min(min(natural, w * 0.7f), max(90f * density, room.floatValue))
-                        val cardLo = if (side.intValue > 0) off else -off - cw
-                        val cardHi = if (side.intValue > 0) off + cw else -off
-                        // The card and the route together in the middle, so neither runs into the edge (Mark).
-                        motion.cardShiftPx = (min(cardLo, motion.spanLo) + max(cardHi, motion.spanHi)) / 2f
+                        motion.cardWish = natural
                     }
                     var x = if (side.intValue > 0) cardX + off else cardX - off - p.width
                     x = x.coerceIn(margin, max(margin, w - p.width - margin))

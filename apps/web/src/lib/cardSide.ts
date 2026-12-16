@@ -36,3 +36,27 @@ export function pickCardSide(
   if (Math.abs(left - right) <= reach * 0.05) return 0;
   return left < right ? -1 : 1;
 }
+
+/**
+ * How far (px, + to the left) a trip moves over so its route stands in the middle of the globe's box, or as near to it
+ * as the card beside it lets it: the card may go out to the margin (Mark). With no room for both, the two share the
+ * middle. The dot stands `dotOff` from the middle; the route (`lo` to `hi`) and the card (`cardLo` to `cardHi`) are
+ * measured from the dot; `half` is how far from the middle anything may stand.
+ */
+export function cardShift(dotOff: number, lo: number, hi: number, cardLo: number, cardHi: number, half: number): number {
+  const from = dotOff + Math.min(lo, cardLo);
+  const to = dotOff + Math.max(hi, cardHi);
+  const least = to - half;
+  const most = from + half;
+  return least <= most ? Math.min(Math.max(dotOff + (lo + hi) / 2, least), most) : (from + to) / 2;
+}
+
+/**
+ * That shift as degrees the globe turns. The dot lies on latitude `lat`, `dotOff` px from the middle of a globe
+ * `radius` px big, so how far a degree moves it depends on where it stands.
+ */
+export function cardTurn(dotOff: number, shift: number, lat: number, radius: number): number {
+  const reach = radius * Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+  const at = (px: number) => (Math.asin(Math.min(0.85, Math.max(-0.85, px / reach))) * 180) / Math.PI;
+  return at(dotOff) - at(dotOff - shift);
+}

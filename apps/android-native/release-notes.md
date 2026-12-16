@@ -1,3 +1,4 @@
+- Reis staat midden op de wereldbol
 - Melding als een naam te lang is
 - Eerste stop toevoegen werkt weer
 - Lange namen passen overal

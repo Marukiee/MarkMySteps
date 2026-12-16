@@ -602,5 +602,7 @@ Nog open:
       onder het veld. iPhone doet de iPhone-sessie.
 - [x] Web: een reiskaart met aftelling groeit mee met een naam van twee regels en met het veld om te hernoemen.
 - [x] Android: de routeplanner van een reis zonder stops bleef laden, dus een eerste stop toevoegen kon niet.
+- [x] Wereldbol op Android en web, zoals iPhone (3c048082): de route zelf staat in het midden en het naamkaartje mag tot
+      de rand. Op het web ligt een lang kaartje niet meer over zijn eigen stip.
 - [ ] De titel van een dagverhaal (grens 60) heeft in Android en web nog geen veld.
 - [ ] Een samenvatting heet vanzelf "reisnaam · Hele reis" en is met een reisnaam van 40 dus langer dan 40.

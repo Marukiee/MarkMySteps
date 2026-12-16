@@ -618,11 +618,8 @@ internal class GlobeMotion(startLon: Double) {
                 } else max(1.5, min(3.4, 46 / (trip.spread + 9)))
                 // The finger is in charge while it is down.
                 if (!dragging) {
-                    // The dot and its card in the middle together (not close up: there the photos stand around it).
-                    val shift = if (closeUp || radiusPx <= 0f || cardTripId != trip.id) 0.0 else {
-                        val s = (cardShiftPx / (radiusPx * zoom)).toDouble().coerceIn(-0.6, 0.6)
-                        Math.toDegrees(kotlin.math.asin(s)) / max(0.35, kotlin.math.cos(Math.toRadians(mid.second)))
-                    }
+                    // Room for the card beside the route (not close up: there the photos stand around it).
+                    val shift = if (closeUp || cardTripId != trip.id) 0.0 else cardTurn
                     val shortest = ((-(mid.first + shift) - rotation + 540) % 360 + 360) % 360 - 180
                     rotation = ease(rotation, rotV, rotation + shortest, 2.4, dt).also { rotV = easeV }
                     // A touch above centre: the fade eats the lower third. Close up the trip stands in the middle of
@@ -805,11 +802,13 @@ internal class GlobeMotion(startLon: Double) {
     /** The side the trip's own lines leave free (-1 left, 1 right, 0 no clear answer), set by Globe.kt until the card shows. */
     var cardPref = 0
     /**
-     * How far (px, + to the left) the trip moves over so its dot and card stand in the middle together, set by
-     * Globe.kt from the card's side and width: a card on the right no longer runs into the edge and the account
-     * button (Mark). [radiusPx] is the globe's radius on screen, to turn that into degrees.
+     * How far (degrees) the camera turns past the trip's own middle so its route stands in the middle of the screen and
+     * its card still fits beside it, set by Globe.kt ([CardSide.shift]): a card on the right no longer runs into the
+     * edge and the account button (Mark). [radiusPx] is the globe's radius on screen, to get those degrees from pixels.
      */
-    var cardShiftPx = 0f
+    var cardTurn = 0.0
+    /** The width (px) the name card wants for its name on one line. */
+    var cardWish = 0f
     var radiusPx = 0f
     /**
      * Where the camera is heading for the trip on show ([aimId]): centre and zoom before the card's own shift, so
@@ -840,7 +839,7 @@ internal class GlobeMotion(startLon: Double) {
                 cardTripId = activeId
                 cardOpacity = 0f
                 cardPref = 0
-                cardShiftPx = 0f
+                cardTurn = 0.0
                 cardSide = 0
                 spanLo = 0f
                 spanHi = 0f
@@ -892,6 +891,30 @@ internal object CardSide {
         // About equal (or both clear): not worth moving the card for.
         if (abs(left - right) <= reach * 0.05f) return 0
         return if (left < right) -1 else 1
+    }
+
+    /**
+     * How far (px, + to the left) a trip moves over so its route stands in the middle of the screen, or as near to it as
+     * the card beside it lets it: the card may go out to the margin (Mark). With no room for both, the two share the
+     * middle. The dot stands [dotOff] from the middle; the route ([lo] to [hi]) and the card ([cardLo] to [cardHi]) are
+     * measured from the dot; [half] is how far from the middle anything may stand.
+     */
+    fun shift(dotOff: Float, lo: Float, hi: Float, cardLo: Float, cardHi: Float, half: Float): Float {
+        val from = dotOff + min(lo, cardLo)
+        val to = dotOff + max(hi, cardHi)
+        val least = to - half
+        val most = from + half
+        return if (least <= most) (dotOff + (lo + hi) / 2f).coerceIn(least, most) else (from + to) / 2f
+    }
+
+    /**
+     * That [shift] as degrees the globe turns. The dot lies on latitude [lat], [dotOff] px from the middle of a globe
+     * [radius] px big, so how far a degree moves it depends on where it stands.
+     */
+    fun turn(dotOff: Float, shift: Float, lat: Double, radius: Double): Double {
+        val reach = radius * max(0.2, kotlin.math.cos(Math.toRadians(lat)))
+        fun at(px: Float) = Math.toDegrees(kotlin.math.asin((px / reach).coerceIn(-0.85, 0.85)))
+        return at(dotOff) - at(dotOff - shift)
     }
 }
 
