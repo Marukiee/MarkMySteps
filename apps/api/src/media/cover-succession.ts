@@ -44,3 +44,20 @@ export async function coverSuccessor(
   });
   return heir?.id ?? null;
 }
+
+/**
+ * Hands the story written with a photo to the photo that took its place.
+ *
+ * A caption already on the replacement stays: somebody wrote that one later.
+ */
+export async function passCaptionOn(
+  prisma: PrismaService,
+  dead: { caption: string | null },
+  heir: string | null,
+): Promise<void> {
+  if (!dead.caption || !heir) return;
+  await prisma.mediaRef.updateMany({
+    where: { id: heir, caption: null },
+    data: { caption: dead.caption },
+  });
+}

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Headers,
@@ -6,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Res,
   UnauthorizedException,
@@ -13,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Throttle } from '@nestjs/throttler';
+import { IsString, MaxLength } from 'class-validator';
 import type { Response as ExpressResponse } from 'express';
 import type { JwtPayload } from '../auth/auth.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -29,6 +32,13 @@ import { abortWhenClosed, pipeUpstream } from '../common/pipe-upstream';
 interface VideoTokenPayload {
   scope: 'media-video';
   mediaId: string;
+}
+
+/** An empty text takes the story away again. */
+export class CaptionDto {
+  @IsString()
+  @MaxLength(1000)
+  body: string;
 }
 
 @Controller()
@@ -72,6 +82,18 @@ export class MediaController {
       .map((id) => id.trim())
       .filter(Boolean);
     return this.media.listForTrip(tripId, user.sub, userIds);
+  }
+
+  /** The story with one photo, by the people on the trip (not guests). */
+  @Put('trips/:tripId/media/:mediaId/caption')
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  setCaption(
+    @CurrentUser() user: JwtPayload,
+    @Param('tripId', ParseUUIDPipe) tripId: string,
+    @Param('mediaId', ParseUUIDPipe) mediaId: string,
+    @Body() dto: CaptionDto,
+  ): Promise<{ id: string; caption: string | null }> {
+    return this.media.setCaption(tripId, mediaId, user.sub, dto.body);
   }
 
   /** Manually trigger an Immich sync for a trip (any traveller, not guests). */

@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { MediaRef } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
-import { coverSuccessor } from './cover-succession';
+import { coverSuccessor, passCaptionOn } from './cover-succession';
 
 export type MediaItem = Pick<
   MediaRef,
@@ -16,6 +16,7 @@ export type MediaItem = Pick<
   | 'longitude'
   | 'width'
   | 'height'
+  | 'caption'
 >;
 
 @Injectable()
@@ -49,8 +50,31 @@ export class MediaService {
         longitude: true,
         width: true,
         height: true,
+        caption: true,
       },
     });
+  }
+
+  /**
+   * Writes (or with an empty text takes away) the story with one photo.
+   *
+   * One text per photo, whoever wrote it: the people who were there tell it
+   * together. Guests and everybody who only follows the trip read along.
+   */
+  async setCaption(
+    tripId: string,
+    mediaRefId: string,
+    requesterId: string,
+    text: string,
+  ): Promise<{ id: string; caption: string | null }> {
+    await this.trips.getForEditor(tripId, requesterId);
+    const caption = text.trim() || null;
+    const { count } = await this.prisma.mediaRef.updateMany({
+      where: { id: mediaRefId, tripId },
+      data: { caption },
+    });
+    if (count === 0) throw new NotFoundException('Media not found');
+    return { id: mediaRefId, caption };
   }
 
   /** Returns the MediaRef if the requester shares the trip; 404 otherwise. */
@@ -72,6 +96,11 @@ export class MediaService {
     // A photo that was re-edited and re-added is the same photograph under a
     // new id, and a cover that pointed at the old one follows it there.
     const heir = await coverSuccessor(this.prisma, dead);
+    // Somebody wrote a story with it and the replacement is not here yet: the
+    // next sync brings that in and moves the words over. A photo missing for
+    // that long can be put right, lost words cannot.
+    if (dead.caption && !heir) return;
+    await passCaptionOn(this.prisma, dead, heir);
     await this.prisma.$transaction([
       this.prisma.trip.updateMany({
         where: { coverMediaId: mediaRefId },

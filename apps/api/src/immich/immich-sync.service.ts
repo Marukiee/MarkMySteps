@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { TripRole } from '@prisma/client';
-import { coverSuccessor, DeadRef } from '../media/cover-succession';
+import { coverSuccessor, DeadRef, passCaptionOn } from '../media/cover-succession';
 import { MAX_UTC_OFFSET_MS, photosOnTrip } from '../media/photo-day';
 import { PrismaService } from '../prisma/prisma.service';
 import { ImmichAsset, ImmichClientService } from './immich-client.service';
@@ -161,7 +161,14 @@ export class ImmichSyncService {
               userId,
               immichAssetId: { notIn: assets.map((a) => a.id) },
             },
-            select: { id: true, tripId: true, userId: true, takenAt: true, assetType: true },
+            select: {
+              id: true,
+              tripId: true,
+              userId: true,
+              takenAt: true,
+              assetType: true,
+              caption: true,
+            },
           });
           // Nothing at all from Immich while this person has photos here is
           // far more often a new key without rights, a reinstalled or
@@ -180,6 +187,13 @@ export class ImmichSyncService {
             where: { id: { in: doomed.map((d) => d.id) } },
           });
           result.assetsRemoved += removed;
+          // The story written with a photo goes along to the file that
+          // replaced it, now that the old ones are out of the way.
+          for (const was of doomed) {
+            if (was.caption) {
+              await passCaptionOn(this.prisma, was, await coverSuccessor(this.prisma, was));
+            }
+          }
         }
 
         await this.connections.recordSyncResult(userId, null);

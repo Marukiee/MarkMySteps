@@ -291,6 +291,7 @@ export class SharePublicController {
         longitude: true,
         width: true,
         height: true,
+        caption: true,
       },
     });
   }
