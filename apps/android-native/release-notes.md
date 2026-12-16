@@ -1,3 +1,4 @@
+- Vluchtlijnen vervagen achter de horizon
 - Kleinere naamkaartjes op de wereldbol
 - Reis staat midden op de wereldbol
 - Melding als een naam te lang is
