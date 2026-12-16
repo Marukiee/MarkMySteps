@@ -170,7 +170,7 @@ object FollowStore {
         get() = prefs?.getLong("lastClip", 0L) ?: 0L
         set(v) { prefs?.edit()?.putLong("lastClip", v)?.apply() }
 
-    /** Links answered with "Niet nu": never asked about again by the clipboard. */
+    /** Links the clipboard never asks about (again): answered with the cross, or your own, copied in this app. */
     fun dismissedKeys(): Set<String> = prefs?.getStringSet("dismissed", emptySet()).orEmpty().toSet()
     fun dismiss(key: String) { prefs?.edit()?.putStringSet("dismissed", dismissedKeys() + key)?.apply() }
 

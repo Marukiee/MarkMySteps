@@ -55,7 +55,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,9 +77,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 
 /*
  * The ways into a trip from outside it: a trip you are not on (ask to look along), a link someone sent you
@@ -367,25 +363,12 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
                         .clip(RoundedCornerShape(32.dp)).background(cs.surfaceContainerLow).clickable(remember { MutableInteractionSource() }, null) {},
                 ) {
                     // Later was a third answer in words under the two others; a cross in the corner says it better (Mark).
-                    Row(Modifier.padding(start = InviteEdge, end = InviteEdge, top = InviteEdge, bottom = 18.dp)) {
-                        Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
-                            Text(
-                                pluralStringResource(R.plurals.access_invited, asked, asked),
-                                style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, lineHeight = 28.sp, color = cs.onSurface, lineBreak = LineBreak.Heading),
-                            )
-                            Text(
-                                stringResource(R.string.access_invite_why),
-                                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 19.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                        val later = stringResource(R.string.access_later)
-                        Box(
-                            Modifier.size(44.dp).clip(CircleShape).background(cs.surfaceContainerHighest).clickable(role = Role.Button) { close() }.semantics { contentDescription = later },
-                            contentAlignment = Alignment.Center,
-                        ) { LineIcon(listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onSurface, size = 20.dp, stroke = 2.2f) }
-                    }
+                    PanelHead(
+                        pluralStringResource(R.plurals.access_invited, asked, asked), androidx.compose.ui.text.AnnotatedString(stringResource(R.string.access_invite_why)),
+                        stringResource(R.string.access_later), { close() }, Modifier.padding(start = PanelEdge, end = PanelEdge, top = PanelEdge, bottom = 18.dp),
+                    )
                     // A long list scrolls under the head, so the cross stays in view.
-                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = InviteEdge)) {
+                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = PanelEdge)) {
                         invites.forEach { inv ->
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = !answered.containsKey(inv.id),
@@ -393,7 +376,7 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
                                 exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
                             ) {
                                 // The room under it is part of it, so that folds away too.
-                                Column(Modifier.fillMaxWidth().padding(bottom = InviteEdge)) {
+                                Column(Modifier.fillMaxWidth().padding(bottom = PanelEdge)) {
                                     InviteCover(inv, alone = asked == 1)
                                     AnimatedVisibility(failed == inv.id, enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(), exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut()) {
                                         Text(
@@ -430,9 +413,6 @@ fun InviteDialog(preview: Boolean, onOpenTrip: (String) -> Unit) {
 /** For a trip without a colour of its own: one of the app's, always the same for one trip, as the iPhone. */
 internal fun inviteColor(id: String): Color = InviteColors[id.encodeToByteArray().fold(0) { sum, b -> (sum * 31 + (b.toInt() and 0xFF)) and 0xFFFF } % InviteColors.size]
 private val InviteColors = listOf(Color(0xFF2BB6A8), Color(0xFFD08A2A), Color(0xFF7A5BD6), Color(0xFF5B8DEF), Color(0xFFC9772E))
-
-/** The room around the cross, at the sides and under Meedoen: the same everywhere. */
-private val InviteEdge = 22.dp
 
 /**
  * After an admin reset: "Je gebruikt nog een tijdelijk wachtwoord", on the home page until you chose your own,

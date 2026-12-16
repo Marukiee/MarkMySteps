@@ -35,6 +35,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 
 /** What a sheet's content can do: close the sheet the same way a swipe or back does. */
 interface AppSheetScope : ColumnScope {
@@ -110,3 +126,28 @@ fun AppSheet(onDismiss: () -> Unit, floating: Boolean = false, content: @Composa
 
 /** The room on both sides of a floating panel and between it and the keyboard. */
 private val FloatingMargin = 12.dp
+
+/** The room around the cross, at the sides and under the button of a small panel: the same everywhere. */
+val PanelEdge = 22.dp
+
+/**
+ * The head of a small panel (an invitation, a copied link): what it is about and one line more on the left, a round
+ * cross at the right in place of a Later or Not now under the button (Mark). [closeLabel] is what the cross says aloud.
+ */
+@Composable
+fun PanelHead(title: String, line: AnnotatedString?, closeLabel: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Row(modifier) {
+        Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
+            Text(title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, lineHeight = 28.sp, color = cs.onSurface, lineBreak = LineBreak.Heading))
+            if (line != null) Text(
+                line, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 19.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).background(cs.surfaceContainerHighest).clickable(role = Role.Button) { onClose() }.semantics { contentDescription = closeLabel },
+            contentAlignment = Alignment.Center,
+        ) { LineIcon(listOf(P("M18 6 6 18"), P("m6 6 12 12")), cs.onSurface, size = 20.dp, stroke = 2.2f) }
+    }
+}

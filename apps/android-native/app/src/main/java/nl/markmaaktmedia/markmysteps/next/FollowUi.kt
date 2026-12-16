@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 /*
  * The screens of following a trip without an account (docs/VOLGEN.md): the flow a link starts, the sheet for
@@ -183,6 +184,44 @@ fun FollowPasteSheet(onDismiss: () -> Unit, onLink: (FollowLink) -> Unit) {
     }
 }
 
+/** Whether a link leads to a trip you are on yourself, which is opened and never followed. */
+object FollowOwn {
+    /** Your own trip behind [link], or null. With [wait] it first waits for your trips when they are still on their way. */
+    suspend fun trip(link: FollowLink, info: FollowBackend.Info, wait: Boolean = false): Trip? {
+        val mine = Api.base.trimEnd('/')
+        val here = link.base.equals(mine, ignoreCase = true) || FollowLink.home(link, info.server).base.equals(mine, ignoreCase = true)
+        if (!here || !Api.signedIn || LocalMode.on) return null
+        if (wait) kotlinx.coroutines.withTimeoutOrNull(8_000) { androidx.compose.runtime.snapshotFlow { Data.live && !Data.loading }.first { it } }
+        return Data.all.firstOrNull { it.remoteId != null && it.title == info.title }
+    }
+}
+
+/**
+ * You copied the link of a trip somewhere else and came back: one button to follow it. The cross, a tap beside it and
+ * the back gesture all say no, and that link is not asked about again. The name is known before this opens, so it says
+ * which trip it is.
+ */
+@Composable
+fun FollowClipSheet(link: FollowLink, title: String, onDismiss: () -> Unit, onFollow: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    var yes by remember(link.key) { mutableStateOf(false) }
+    AppSheet(onDismiss = { if (!yes) FollowStore.dismiss(link.key); onDismiss() }, floating = true) {
+        val sheet = this
+        // The floating panel keeps 20 under its content; two more and it is as far from the edge as at the sides.
+        Column(Modifier.padding(start = PanelEdge, end = PanelEdge, bottom = 2.dp)) {
+            val name = inSentence(title)
+            val said = stringResource(R.string.follow_clip_which, name).replace("\u2026.", "\u2026") // a name that was cut at the end
+            val line = androidx.compose.ui.text.buildAnnotatedString {
+                append(said)
+                val at = said.indexOf(name)
+                if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = cs.onSurface, fontWeight = FontWeight(600)), at, at + name.length)
+            }
+            PanelHead(stringResource(R.string.follow_clip_title), line.takeIf { title.isNotBlank() }, stringResource(R.string.follow_clip_no), { sheet.close() })
+            MainButton(stringResource(R.string.follow_go), { if (!yes) { yes = true; onFollow(); sheet.close() } }, Modifier.padding(top = 18.dp).fillMaxWidth())
+        }
+    }
+}
+
 /** A followed trip whose link wants its password again: asked here, then the trip opens. */
 @Composable
 fun FollowPasswordSheet(key: String, onDismiss: () -> Unit, onOpened: () -> Unit) {
@@ -276,9 +315,7 @@ fun FollowFlowPage(link: FollowLink, onBack: () -> Unit, onOpenTrip: (Trip) -> U
         val known = FollowStore.find(home.key) ?: first
         if (home.key != link.key && ready(known)) { FollowStore.trip(FollowIds.tripId(known!!.key))?.let { onOpenTrip(it); return@LaunchedEffect } }
         // A trip of your own server that you are on: it opens as one of yours, not as a follow.
-        val mine = Api.base.trimEnd('/')
-        val own = Api.signedIn && !LocalMode.on && (link.base.equals(mine, ignoreCase = true) || home.base.equals(mine, ignoreCase = true))
-        if (own) Data.all.firstOrNull { it.remoteId != null && it.title == i.title }?.let { onOpenTrip(it); return@LaunchedEffect }
+        FollowOwn.trip(link, i)?.let { onOpenTrip(it); return@LaunchedEffect }
         info = i
         if (i.hasPassword && (known == null || known.needsPassword || FollowStore.password(home.key) == null)) state = "password"
         else follow(i.hasPassword, FollowStore.password(home.key))

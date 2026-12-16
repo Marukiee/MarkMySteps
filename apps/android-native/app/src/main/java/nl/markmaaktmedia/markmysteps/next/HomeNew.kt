@@ -277,26 +277,15 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                 FollowStore.lastClip = stamp
                 val link = FollowClip.candidate(text, FollowStore.items.map { it.key }.toSet(), FollowStore.dismissedKeys()) ?: return@launch
                 val info = runCatching { FollowBackend.info(link) }.getOrNull() ?: return@launch
+                // Copied on the website or sent back by another device: still a trip of your own, nothing to follow.
+                if (FollowOwn.trip(link, info, wait = true) != null || outside != null) return@launch
                 clipAsk = link to info.title
             }
         }
         clipAsk?.let { (link, title) ->
-            val dismiss = { FollowStore.dismiss(link.key); clipAsk = null }
-            androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
-                onDismissRequest = dismiss,
-                title = { Text(stringResource(R.string.follow_clip_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 20.sp)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (title.isNotBlank()) Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 17.sp))
-                        Text(stringResource(R.string.follow_clip_body), style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 21.sp))
-                    }
-                },
-                confirmButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TonalButton(stringResource(R.string.follow_clip_no), dismiss, height = 44.dp)
-                        MainButton(stringResource(R.string.follow_go), { clipAsk = null; open = null; outside = "follow:${link.url}" }, Modifier.height(44.dp))
-                    }
-                },
+            FollowClipSheet(
+                link, title, onDismiss = { clipAsk = null },
+                onFollow = { open = null; outside = "follow:${link.url}" },
             )
         }
         // A share or trip link that opened the app, once there are trips to look it up in.

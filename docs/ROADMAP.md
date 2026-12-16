@@ -610,6 +610,9 @@ Nog open:
       "ZomerZwedenVakantie 2026", langer eindigt op puntjes. iPhone nog gelijk maken.
 - [x] Uitnodiging op Android en web zoals de iPhone (Mark, 16 dec 2026: "ja doe de uitnodiging met kruisje overal zo"):
       grote omslag met de naam erop, rond kruisje rechtsboven in plaats van Later, Afwijzen als tekst naast Meedoen.
+- [x] Android: het venster na een gekopieerde link is een laag paneel met kruisje en een brede knop Volgen, zoals de
+      iPhone (Mark). Een link van een eigen reis roept het niet meer op. Het web leest het klembord niet.
+- [ ] Android: de vraag "Wil je een melding als er nieuwe foto's zijn?" na het volgen heeft nog het oude venster.
 - [ ] Web: de nieuwe uitnodiging en de smalle naamkaartjes op de wereldbol nog op het scherm nakijken.
 - [ ] De titel van een dagverhaal (grens 60) heeft in Android en web nog geen veld.
 - [ ] Een samenvatting heet vanzelf "reisnaam · Hele reis" en is met een reisnaam van 40 dus langer dan 40.

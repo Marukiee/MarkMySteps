@@ -758,8 +758,8 @@
     <string name="follow_now_at_noname">Now in %1$s</string>
     <string name="follow_empty_title">Follow a trip</string>
     <string name="follow_empty_body">Got a link to a trip? Tap Follow a trip and follow it, without an account.</string>
-    <string name="follow_clip_title">Follow this trip?</string>
-    <string name="follow_clip_body">You copied a link. Do you want to follow this trip?</string>
+    <string name="follow_clip_title">Link copied?</string>
+    <string name="follow_clip_which">It leads to the trip %1$s.</string>
     <string name="follow_clip_no">Not now</string>
     <string name="onb_follow_title">Follow someone else\'s trip</string>
     <string name="onb_follow_body">Got a link to a trip? Open it, or paste it in the app, and follow the trip without an account.</string>

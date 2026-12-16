@@ -317,6 +317,12 @@ private fun AddPeople(trip: Trip, existing: Set<String>, onAdded: () -> Unit) {
     }
 }
 
+/** Puts the share link of a trip of yours on the clipboard, and remembers that it is yours: coming back to the app does not ask to follow it. */
+private fun copyOwnLink(context: Context, url: String) {
+    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MarkMySteps", url))
+    FollowLink.parse(url)?.let { FollowStore.dismiss(it.key) }
+}
+
 /**
  * The trip's read-only links, as in the web app's SharePanel: the link itself as an orange link,
  * Kopieer beside it and a settings button for its password and revoking it; under the list an
@@ -355,7 +361,7 @@ private fun ShareLinks(trip: Trip, owner: Boolean) {
                         // The whole address as on the web, cut at the end when it is long, with a soft underline in
                         // the accent; a tap copies it, the same as the button.
                         val copy = {
-                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MarkMySteps", link.url))
+                            copyOwnLink(context, link.url)
                             haptics(Haptic.Confirm)
                             copied = link.id
                         }
@@ -372,7 +378,7 @@ private fun ShareLinks(trip: Trip, owner: Boolean) {
                     }
                     // A clear primary button, so "Kopieer" reads on the row's tone.
                     androidx.compose.material3.Button(onClick = {
-                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MarkMySteps", link.url))
+                        copyOwnLink(context, link.url)
                         haptics(Haptic.Confirm)
                         copied = link.id
                     }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(start = 10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {

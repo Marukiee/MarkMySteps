@@ -1,3 +1,4 @@
+- Mooier venster na gekopieerde reislink
 - Uitnodiging met grote omslag en kruisje
 - Vluchtlijnen vervagen achter de horizon
 - Kleinere naamkaartjes op de wereldbol

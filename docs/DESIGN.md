@@ -30,6 +30,9 @@ gaat. Opgeschreven uit Marks keuzes bij de aanpassingen uit Simons fork
   Wijzig (station) en Versie opslaan als tekst, zonder pil. Uitloggen, Account
   verwijderen, Uitschakelen en Reis verlaten zijn wel echte knoppen. Terug is
   een rond knopje linksboven (`.round-back`), niet een tekst in de kaart.
+- **Klein paneel met een keuze** (uitnodiging, gekopieerde link): titel links, een
+  regel eronder, rond kruisje rechtsboven in plaats van Later of Niet nu, en een
+  brede hoofdknop. Rondom evenveel ruimte. Android: `PanelHead` (Sheet.kt).
 - **De tweede knop is beige.** Niet nu, Annuleren, Profiel opslaan: het beige van
   de niet gekozen tab Routeplanner met grijsblauwe tekst, nooit bleek perzik.
 - **De klok blijft leesbaar.** Wat onder de klok door schuift wordt daar wazig: een

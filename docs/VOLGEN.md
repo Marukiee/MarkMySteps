@@ -225,8 +225,10 @@ iOS gebruikt Nederlandse teksten direct in de code, zoals de rest van de iOS-app
    de reis wilt volgen:
    - Android: alleen lezen als het klembord veranderd is sinds de vorige keer (ClipDescription-tijdstempel),
      zodat de systeemmelding "geplakt uit klembord" niet bij elke keer openen komt. Dan `info` ophalen en een
-     dialoog: titel **"Reis volgen?"**, de naam van de reis, "Je hebt een link gekopieerd. Wil je deze reis
-     volgen?", knoppen **"Niet nu"** en **"Volgen"** (dan de volgstroom).
+     laag paneel onderaan: "Link gekopieerd?", "Dit is de reis <naam>.", een brede knop **"Volgen"** (dan de
+     volgstroom) en een rond kruisje. Kruisje, ernaast tikken en terugvegen zijn allemaal "Niet nu".
+   - Android: nooit vragen bij een link van een eigen reis. Wat je in de app zelf kopieert wordt onthouden, en een
+     link van elders die naar een reis van jezelf leidt telt ook niet.
    - iOS: niet zelf het klembord lezen (dat geeft de systeemvraag "Plakken toestaan?"). Wel kijken of er
      een link op staat zonder te lezen (`UIPasteboard.general.hasURLs` of `detectPatterns`, en
      `changeCount` om dezelfde niet twee keer te melden) en dan een kaartje of sheet tonen: "Link
