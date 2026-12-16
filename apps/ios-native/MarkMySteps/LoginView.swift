@@ -70,6 +70,7 @@ struct LoginView: View {
                         .controlSize(.large)
                         .padding(.bottom, 14)
                         .sensoryFeedback(.selection, trigger: mode)
+                        .transition(onlyIn)
                     }
                     switch mfaToken == nil ? mode : .login {
                     case .login:
@@ -167,6 +168,10 @@ struct LoginView: View {
         .asymmetric(insertion: fromGuest ? .offset(x: -72).combined(with: .opacity) : .opacity, removal: .identity)
     }
 
+    /// From the password to the code and back, as between the halves: what leaves goes at once and only the new comes in.
+    /// Sliding past each other, the fields of the one ran over the switch and the words of the other.
+    private let onlyIn = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
+
     private func go(_ next: Mode) {
         // An error belongs to the half it came from.
         error = nil
@@ -249,15 +254,18 @@ struct LoginView: View {
                             }
                         }
                     }
-                    .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                    .transition(onlyIn)
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(recovery ? "Voer een van je herstelcodes in. Elke code werkt maar één keer." : "Vul de code uit je authenticator-app in.")
                             .font(.inter(15, 500))
                             .foregroundStyle(Brand.inkSoft)
+                            .contentTransition(.identity)
+                        // The two kinds of code change places at once and at the same height: faded, the words of the
+                        // one stood through those of the other.
                         if recovery {
                             // As typed, dashes and all (the server drops them and ignores case); never sent by itself.
-                            field("Herstelcode") {
+                            field("Herstelcode", height: 56) {
                                 TextField("XXXX-XXXX-XXXX-XXXX", text: $code)
                                     .keyboardType(.asciiCapable)
                                     .textInputAutocapitalization(.characters)
@@ -270,7 +278,7 @@ struct LoginView: View {
                                     }
                                     .onAppear { focus = .code }
                             }
-                            .transition(.opacity)
+                            .transition(.identity)
                         } else {
                             // Six boxes, one digit each; six digits sign in by themselves, as on the web.
                             VStack(alignment: .leading, spacing: 6) {
@@ -279,12 +287,12 @@ struct LoginView: View {
                                     // A wrong code empties the boxes and keeps its message until you type again.
                                     .onChange(of: code) { _, v in if !v.isEmpty { error = nil } }
                             }
-                            .transition(.opacity)
+                            .transition(.identity)
                         }
                         // Under the field it changes, as on Android and in Account: an action is a button (Mark).
                         CodeKindButton(recovery: recovery) { recovery.toggle(); code = ""; error = nil }
                     }
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+                    .transition(onlyIn)
                 }
             }
 
@@ -298,7 +306,7 @@ struct LoginView: View {
             Button(action: submit) {
                 // The label and a small spinner share one fixed box and cross-fade: nothing changes size.
                 ZStack {
-                    Text(mfaToken == nil ? "Inloggen" : "Bevestigen").font(.outfit(17, 650)).opacity(busy ? 0 : 1)
+                    Text(mfaToken == nil ? "Inloggen" : "Bevestigen").font(.outfit(17, 650)).contentTransition(.identity).opacity(busy ? 0 : 1)
                     ProgressView()
                         .controlSize(.small)
                         .tint(.white)
@@ -317,11 +325,13 @@ struct LoginView: View {
 
             if mfaToken == nil {
                 SwitchButton(title: "Account maken") { go(.register) }
-                    .transition(.opacity)
+                    .transition(onlyIn)
             }
         }
         .padding(16)
         .background(Brand.raised, in: .rect(cornerRadius: 26))
+        // What comes in moves with the card: the first line stood above it for a moment while the card came up.
+        .geometryGroup()
         .animation(.calm, value: mfaToken)
         .animation(.calm, value: error)
         .onAppear { if error == nil, let notice { error = notice } }
@@ -354,7 +364,7 @@ struct LoginView: View {
         .accessibilityLabel("Server: \(server). Wijzigen")
     }
 
-    private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+    private func field<Content: View>(_ label: String, height: CGFloat = 50, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
             content()
@@ -362,7 +372,7 @@ struct LoginView: View {
                 .autocorrectionDisabled()
                 .padding(.leading, 16)
                 .padding(.trailing, 8)
-                .frame(height: 50)
+                .frame(height: height)
                 .background(Brand.sunken, in: .rect(cornerRadius: 16))
         }
     }

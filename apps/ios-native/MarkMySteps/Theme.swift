@@ -538,11 +538,7 @@ struct ActionButton: View {
 
     private func label(spinner: Color) -> some View {
         ZStack {
-            // Not a Label: in a form that puts the icon of a list row's width away from the words.
-            HStack(spacing: 8) {
-                if let systemImage { Image(systemName: systemImage).contentTransition(.symbolEffect(.replace)).accessibilityHidden(true) }
-                Text(title)
-            }
+            IconText(title, systemImage: systemImage)
             .font(.outfit(17, 650))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
@@ -555,16 +551,41 @@ struct ActionButton: View {
     }
 }
 
+/// An icon and its words on a button. Not a Label: in a form that puts the icon a list row's width away from the words.
+struct IconText: View {
+    let title: String
+    let systemImage: String?
+
+    init(_ title: String, systemImage: String?) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let systemImage { Image(systemName: systemImage).contentTransition(.symbolEffect(.replace)).accessibilityHidden(true) }
+            Text(title)
+        }
+    }
+}
+
 /// A small second button beside or under what it belongs to (Kopieer, Genereer, Opnieuw): the same quiet beige as
 /// the large one, never the pale orange of the system's bordered button (Mark).
 struct SmallActionButton: View {
     let title: String
+    /// The longest it can say, where its words change: it keeps that width, so nothing beside it moves.
+    var longest: String?
     var height: CGFloat = 36
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.outfit(15, 600)).lineLimit(1).contentTransition(.opacity)
+            ZStack {
+                if let longest { Text(longest).hidden() }
+                // New words stand in their place at once, without sliding or fading over the old ones.
+                Text(title).id(title).transition(.identity)
+            }
+            .font(.outfit(15, 600)).lineLimit(1)
         }
         .buttonStyle(TonalButtonStyle(fill: false, height: height))
         .fixedSize(horizontal: true, vertical: false)
@@ -578,7 +599,7 @@ struct CodeKindButton: View {
     let onToggle: () -> Void
 
     var body: some View {
-        SmallActionButton(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", height: 40) {
+        SmallActionButton(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", longest: "Code uit de app gebruiken", height: 40) {
             Haptic.tap()
             withAnimation(.calm) { onToggle() }
         }

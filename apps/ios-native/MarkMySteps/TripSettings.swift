@@ -374,7 +374,7 @@ struct TripSettingsPage: View {
         .overlay(alignment: .topTrailing) {
             if isOwner && live {
                 Button { pickCover = true } label: {
-                    Label("Cover kiezen", systemImage: "photo").font(.outfit(14, 600)).foregroundStyle(.white)
+                    IconText("Cover kiezen", systemImage: "photo").font(.outfit(14, 600)).foregroundStyle(.white)
                         .padding(.horizontal, 14).frame(height: 38)
                 }
                 .buttonStyle(.plain)
@@ -720,7 +720,7 @@ private struct DangerSection: View {
                 }
                 HStack(spacing: 8) {
                     Button { pickDay = true } label: {
-                        Label(day.map { Format.shortDay($0) } ?? "Kies een dag", systemImage: "calendar")
+                        IconText(day.map { Format.shortDay($0) } ?? "Kies een dag", systemImage: "calendar")
                             .font(.outfit(15, 600)).foregroundStyle(Brand.ink)
                             .frame(maxWidth: .infinity).frame(height: 44)
                             .background(Brand.sunken, in: .capsule)
@@ -743,7 +743,8 @@ private struct DangerSection: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Getekende routes wissen").font(.outfit(16, 650)).foregroundStyle(Brand.ink)
-                    Text("Alleen de routes die je tekende via **Ingedrukt houden › Route via wegen**. Je eigen getrackte GPS blijft staan.")
+                    // The path in its own weight: the asterisks do nothing on the app's own font.
+                    Text("Alleen de routes die je tekende via \(Text("Ingedrukt houden › Route via wegen").font(.inter(13.5, 650))). Je eigen getrackte GPS blijft staan.")
                         .font(.inter(13.5, 450)).foregroundStyle(Brand.inkSoft)
                 }
                 quiet("Wissen", enabled: true) { ask = .routes }
@@ -756,7 +757,7 @@ private struct DangerSection: View {
                 typed = ""
                 ask = isOwner ? .delete : .leave
             } label: {
-                Label(isOwner ? "Reis verwijderen" : "Reis verlaten", systemImage: isOwner ? "trash" : "rectangle.portrait.and.arrow.right")
+                IconText(isOwner ? "Reis verwijderen" : "Reis verlaten", systemImage: isOwner ? "trash" : "rectangle.portrait.and.arrow.right")
                     .font(.outfit(16, 650))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)

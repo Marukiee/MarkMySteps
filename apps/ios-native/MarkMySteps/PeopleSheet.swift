@@ -154,7 +154,7 @@ struct PeopleSheet: View {
                                     let pw = newPassword
                                     act("newlink") { try await Remote.createShareLink(current, password: pw); newPassword = ""; await loadLinks() }
                                 } label: {
-                                    Label { Text("Deellink") } icon: { Image(systemName: "plus").foregroundStyle(.white) }.font(.inter(15, 600))
+                                    IconText("Deellink", systemImage: "plus").font(.inter(15, 600))
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .buttonBorderShape(.capsule)
@@ -321,7 +321,7 @@ struct PeopleSheet: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Link kopiëren")
             .accessibilityValue(full)
-            SmallActionButton(title: copied == link.id ? "Gekopieerd" : "Kopieer") { copy(link) }
+            SmallActionButton(title: copied == link.id ? "Gekopieerd" : "Kopieer", longest: "Gekopieerd") { copy(link) }
             if canManage {
                 Menu {
                     Button(link.hasPassword ? "Wachtwoord wijzigen" : "Wachtwoord instellen", systemImage: "lock") {

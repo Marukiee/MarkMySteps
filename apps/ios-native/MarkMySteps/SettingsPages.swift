@@ -678,7 +678,7 @@ struct AdminAccountsPage: View {
                                 HStack {
                                     SmallActionButton(title: "Afwijzen") { ask = (.reject, u) }
                                     Spacer()
-                                    Button("Toelaten", systemImage: "checkmark") { act("\(u.displayName) is toegelaten.") { try await SettingsRemote.decide(u.id, approve: true) } }
+                                    Button { act("\(u.displayName) is toegelaten.") { try await SettingsRemote.decide(u.id, approve: true) } } label: { IconText("Toelaten", systemImage: "checkmark") }
                                         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                                 }
                                 .disabled(busy)

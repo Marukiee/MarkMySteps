@@ -434,6 +434,8 @@ struct AccountPage: View {
                 } label: {
                     Label("Tweestapsverificatie", systemImage: twoFactor.enabled ? "checkmark.shield.fill" : "shield")
                 }
+                // The line under it from the card's edge, as the one after it.
+                .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
                 // Real buttons, not lines of coloured text (Mark): a second one, and turning off in red.
                 if twoFactor.enabled {
                     LabeledContent("Herstelcodes over") { Text("\(twoFactor.codesLeft)").foregroundStyle(Brand.inkSoft) }
@@ -456,14 +458,14 @@ struct AccountPage: View {
 }
 
 /// A field as on the sign-in page: its name above it, the field in a sunken box.
-private func accountField<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+private func accountField<Content: View>(_ label: String, height: CGFloat = 50, @ViewBuilder content: () -> Content) -> some View {
     VStack(alignment: .leading, spacing: 6) {
         Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
         content()
             .font(.inter(17))
             .padding(.leading, 16)
             .padding(.trailing, 12)
-            .frame(height: 50)
+            .frame(height: height)
             .background(Brand.sunken, in: .rect(cornerRadius: 16))
     }
 }
@@ -528,7 +530,7 @@ private struct TwoFactorSheet: View {
                             HStack {
                                 Text(setup.secret).font(.system(size: 14, weight: .medium, design: .monospaced)).lineLimit(2).textSelection(.enabled)
                                 Spacer()
-                                SmallActionButton(title: copied ? "Gekopieerd" : "Kopieer") {
+                                SmallActionButton(title: copied ? "Gekopieerd" : "Kopieer", longest: "Gekopieerd") {
                                     Api.copySecret(setup.secret)
                                     copied = true
                                     Haptic.tap()
@@ -556,14 +558,16 @@ private struct TwoFactorSheet: View {
                                 if flow != .enable {
                                     // The app's code in six boxes, as when signing in; a recovery code as typed.
                                     if recovery {
-                                        accountField("Herstelcode") {
+                                        accountField("Herstelcode", height: 56) {
                                             TextField("XXXX-XXXX-XXXX-XXXX", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
                                         }
+                                        .transition(.identity)
                                     } else {
                                         VStack(alignment: .leading, spacing: 6) {
                                             Text("Code uit de app").font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6)
                                             CodeBoxes(code: $code, autoFocus: false)
                                         }
+                                        .transition(.identity)
                                     }
                                     // Under the field it changes, as when signing in.
                                     CodeKindButton(recovery: recovery) { recovery.toggle(); code = "" }
