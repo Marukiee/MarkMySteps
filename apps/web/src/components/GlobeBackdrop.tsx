@@ -9,6 +9,7 @@ import { BOW_LEVELS, bowShow, fadingDashes } from '../lib/bowFade';
 import { airportByCode } from '../lib/airports';
 import { withEndFlights } from '../lib/endFlights';
 import { cardShift, cardTurn, pickCardSide } from '../lib/cardSide';
+import { GLOBE_NAME, inSentence } from '../lib/nameLimits';
 import { getDefaultAirports, getGlobeStops, type GlobeStopsMode } from '../lib/prefs';
 import './globe.css';
 import { localToday } from '../lib/tripDays';
@@ -150,8 +151,8 @@ export function GlobeBackdrop({
     const card = { id: null as string | null, w: 0, h: 0, side: 0, turn: 0, spanLo: 0, spanHi: 0 };
     // Where the camera is heading for the trip on show (before the card's shift), so the card's side is judged by how
     // the trip will lie once it is there, not halfway through the turn (Mark: Japan's card stood over Japan).
-    // `settled`: the camera has arrived. `arrived`: near enough for the card to open.
-    const aim = { id: null as string | null, lon: 0, lat: 0, zoom: 1, settled: false, arrived: false };
+    // `arrived`: near enough for the card to open.
+    const aim = { id: null as string | null, lon: 0, lat: 0, zoom: 1, arrived: false };
     // When each trip first showed up. Trips arrive a beat after the page (the
     // list is fetched), so they ease in with a small per-trip stagger instead of
     // snapping onto the globe all at once.
@@ -205,9 +206,8 @@ export function GlobeBackdrop({
     let rotV = 0;
     let lastFrame = performance.now();
     const LABEL_FONT = `${11 * dpr}px 'Inter Variable', sans-serif`;
-    const labelWidths = new Map<string, number>();
-    /** A long name cut short to the room beside its dot, per name and room. */
-    const labelFits = new Map<string, string>();
+    /** Each name as its card shows it, per name and room: measured once, not on every frame. */
+    const labelFits = new Map<string, { text: string; width: number }>();
     // Screen rects of the drawn labels, so tapping a name opens its trip.
     let labelRects: { id: string; x: number; y: number; w: number; h: number }[] = [];
     /**
@@ -491,7 +491,6 @@ export function GlobeBackdrop({
 
       // Set again below while the camera is heading for a trip.
       aim.id = null;
-      aim.settled = false;
       aim.arrived = false;
 
       // --- Auto-tour (idle only) ---
@@ -618,7 +617,6 @@ export function GlobeBackdrop({
             aim.lat = centre[1] - 3;
             aim.zoom = zoom;
             const tiltOff = Math.abs(tilt - tiltTarget);
-            aim.settled = Math.abs(shortest) < 1.5 && tiltOff < 1.5 && Math.abs(scale - zoom) < zoom * 0.04;
             aim.arrived = Math.abs(shortest) < 4 && tiltOff < 4 && Math.abs(scale - zoom) < zoom * 0.1;
           }
           targetScale = zoom;
@@ -1813,38 +1811,31 @@ export function GlobeBackdrop({
         const mine = card.id === trip.id;
         // The camera is bringing this trip in and will make room for the card on either side.
         const coming = mine && aim.id === trip.id;
-        // Never wider than the roomier side of its dot, so it always fits beside the dot and never over it (Mark):
-        // a long name near the edge is cut short instead. While the camera brings the trip in, it is as wide as the
-        // route leaves free on the other side of the dot.
+        // Never wider than the roomier side of its dot, so it always fits beside the dot and never over it (Mark).
+        // While the camera brings the trip in, what the route leaves free on the other side of the dot.
         const cardFree = () =>
           w - (card.side > 0 ? Math.max(0, -card.spanLo) : Math.max(0, card.spanHi)) - off - 2 * margin;
         const cardRoom =
           coming && card.side !== 0 ? cardFree() : Math.max(projected[0], w - projected[0]) - off - margin;
-        // Nor wider than seven tenths of the box, as on Android: the camera counts on that too (below).
-        const widest = (free: number) => Math.max(90 * dpr, Math.min(w * 0.7, free));
-        const room = widest(cardRoom) - 12 * dpr;
-        let label = trip.title;
-        // Measured once per name, not on every frame.
-        let tw = labelWidths.get(label);
-        if (tw === undefined) {
-          tw = ctx!.measureText(label).width;
-          labelWidths.set(label, tw);
-        }
-        // As wide as the name wants, for moving the trip over (below).
-        const natural = tw + 12 * dpr;
-        if (tw > room && (showIds.has(trip.id) || (labelOpacity.get(trip.id) ?? 0) > 0.03)) {
-          const key = `${label}\u0000${Math.floor(room / (8 * dpr))}`;
-          let short = labelFits.get(key);
-          if (short === undefined) {
-            let cut = label;
-            while (cut.length > 1 && ctx!.measureText(`${cut}…`).width > room) cut = cut.slice(0, -1).trimEnd();
-            short = `${cut}…`;
-            labelFits.set(key, short);
+        // A small card (Mark: they were far too wide): one line, a long name ends in dots.
+        const fit = (free: number) => {
+          const most = Math.max(78, Math.floor((free / dpr - 12) / 8) * 8) * dpr;
+          const key = `${trip.title}\u0000${most}`;
+          let shown = labelFits.get(key);
+          if (!shown) {
+            let text = inSentence(trip.title, GLOBE_NAME);
+            let cut = text.replace(/…$/, '');
+            while (cut.length > 1 && ctx!.measureText(text).width > most) {
+              cut = cut.slice(0, -1).trimEnd();
+              text = `${cut}…`;
+            }
+            shown = { text, width: ctx!.measureText(text).width };
+            labelFits.set(key, shown);
           }
-          label = short;
-          tw = ctx!.measureText(label).width;
-        }
-        const pw = tw + 12 * dpr;
+          return shown;
+        };
+        const label = fit(cardRoom);
+        const pw = label.width + 12 * dpr;
         const ph = 18 * dpr;
         // To the right of the dot, or the left when it fits there and not on the right; clamped only as a last resort.
         const fitsRight = projected[0] + off + pw <= w - margin;
@@ -1913,8 +1904,8 @@ export function GlobeBackdrop({
                 card.spanHi = Math.max(card.spanHi, sp[0] - at[0]);
               }
             }
-            // By the card's full width, not what fits now, so it settles instead of chasing the room it makes.
-            const wide = Math.min(natural, widest(cardFree()));
+            // By the card's own width, not what fits now, so it settles instead of chasing the room it makes.
+            const wide = fit(Infinity).width + 12 * dpr;
             const right = card.side > 0;
             const dotOff = at[0] - w / 2;
             const shift = cardShift(
@@ -1937,8 +1928,9 @@ export function GlobeBackdrop({
             : fitsLeft || !fitsRight
               ? -1
               : 1;
-        // While the camera is still on its way to make that room, the side stays (no flip).
-        if (coming && !aim.settled) pointSide = wantSide;
+        // While the camera holds the trip the side stays: it makes that room itself, and flipped on its last few
+        // pixels the card lay over the route.
+        if (coming) pointSide = wantSide;
         if (mine) {
           card.w = pw;
           card.h = ph;
@@ -1946,7 +1938,7 @@ export function GlobeBackdrop({
         }
         let px = pointSide > 0 ? projected[0] + off : projected[0] - off - pw;
         px = Math.max(margin, Math.min(px, w - pw - margin));
-        const collides = overlaps({ x: px, y: projected[1] - 17 * dpr, w: pw, h: ph });
+        const collides = overlaps({ x: px, y: projected[1] - ph / 2, w: pw, h: ph });
         // Suppress if not in the top-N or it would collide with a placed label.
         // Only once the camera is (nearly) there: a card opening mid-turn stood over the top row (Mark).
         const target = showIds.has(trip.id) && !collides && (aim.id !== trip.id || aim.arrived) ? 1 : 0;
@@ -1960,7 +1952,7 @@ export function GlobeBackdrop({
         }
         if (next > 0.08 && held) held.locked = true;
         // The card sits still; the growth below is what carries it into place.
-        const py = Math.max(margin, Math.min(projected[1] - 8 * dpr, h - ph - margin));
+        const py = Math.max(margin, Math.min(projected[1] - ph / 2, h - ph - margin));
         if (next > 0.5) placed.push({ x: px, y: py, w: pw, h: ph });
         if (next > 0.6) labelRects.push({ id: trip.id, x: px, y: py, w: pw, h: ph });
         // Out of the dot itself: the whole card is scaled about the trip's own
@@ -1990,7 +1982,7 @@ export function GlobeBackdrop({
         ctx!.fill('nonzero');
         ctx!.fillStyle = '#1e2a35';
         ctx!.textBaseline = 'middle';
-        ctx!.fillText(label, px + 6 * dpr, py + 9 * dpr);
+        ctx!.fillText(label.text, px + 6 * dpr, py + 9 * dpr);
         ctx!.restore();
       }
 

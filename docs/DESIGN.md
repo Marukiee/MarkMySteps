@@ -88,6 +88,8 @@ gaat. Opgeschreven uit Marks keuzes bij de aanpassingen uit Simons fork
   kunt er alleen tekens afhalen. Opslaan zonder iets te veranderen, inloggen,
   zoeken, importeren en een back-up terugzetten blijven werken. Gebruik de grens
   dus alleen in een veld waarin je typt.
+- **Op het kaartje op de wereldbol een regel van hooguit 27 tekens, dan puntjes**
+  (Mark, 16 dec 2026: "ZomerZwedenVakantie 2026" moet passen, veel meer niet).
 - **Een naam krijgt hooguit twee regels, dan puntjes.** Knoppen en cijfers
   ernaast blijven heel, ook zonder spaties in de naam, op een smal scherm en met
   grote letters. In een zin (een vraag, een melding) wordt een oude lange naam na

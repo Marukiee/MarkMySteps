@@ -13,6 +13,12 @@ export const NAME_LIMITS = {
   subtitle: 60,
 } as const;
 
+/**
+ * How much of a trip's name its small card on the globe shows: "ZomerZwedenVakantie 2026" and a few more (Mark: the
+ * cards were far too wide). A longer name ends in dots there.
+ */
+export const GLOBE_NAME = 27;
+
 const segmenter =
   typeof Intl !== 'undefined' && 'Segmenter' in Intl
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
