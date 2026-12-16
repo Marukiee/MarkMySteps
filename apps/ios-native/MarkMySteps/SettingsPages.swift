@@ -405,13 +405,8 @@ struct DataPage: View {
 
     private var polarstepsSection: some View {
         Section {
-            Button { importKind = .polarsteps } label: {
-                HStack {
-                    Label("Polarsteps-zip kiezen", systemImage: "square.and.arrow.down")
-                    if busy == "polar" { Spacer(); ProgressView().controlSize(.small) }
-                }
-            }
-            .disabled(busy != nil)
+            ActionButton(title: "Polarsteps-zip kiezen", busy: busy == "polar", enabled: busy == nil) { importKind = .polarsteps }
+                .padding(.vertical, 6)
         } header: { Text("Polarsteps importeren") } footer: {
             if let polarNote { Text(polarNote.0).foregroundStyle(polarNote.1 ? .red : Brand.inkSoft) }
             else { Text("Vraag je export op via **[polarsteps.com](https://www.polarsteps.com/settings) › Settings › Privacy › Download my data** en kies de zip hier.") }
@@ -423,20 +418,11 @@ struct DataPage: View {
             Picker("Reis", selection: $trackTrip) {
                 ForEach(trips) { t in Text(t.title).tag(t.remoteId) }
             }
-            Button { askFormat = true } label: {
-                HStack {
-                    Label("Exporteren", systemImage: "square.and.arrow.up")
-                    if busy == "export" { Spacer(); ProgressView().controlSize(.small) }
-                }
+            HStack(spacing: 10) {
+                ActionButton(title: "Exporteren", kind: .second, busy: busy == "export", enabled: trackTrip != nil && busy == nil) { askFormat = true }
+                ActionButton(title: "Importeren", busy: busy == "track", enabled: trackTrip != nil && busy == nil) { importKind = .track }
             }
-            .disabled(trackTrip == nil || busy != nil)
-            Button { importKind = .track } label: {
-                HStack {
-                    Label("GPX of KML importeren", systemImage: "plus")
-                    if busy == "track" { Spacer(); ProgressView().controlSize(.small) }
-                }
-            }
-            .disabled(trackTrip == nil || busy != nil)
+            .padding(.vertical, 6)
         } header: { Text("Route-bestanden") } footer: {
             if let trackNote { Text(trackNote.0).foregroundStyle(trackNote.1 ? .red : Brand.inkSoft) }
             else { Text("Exporteer een reis als GPX of KML, of voeg een track van elders toe.") }
@@ -445,15 +431,13 @@ struct DataPage: View {
 
     private var cacheSection: some View {
         Section {
-            Button(role: .destructive) {
+            // Quiet, not red, as on Android: nothing is lost, the photos load again.
+            ActionButton(title: cacheCleared ? "Geleegd" : "Foto-cache legen", systemImage: cacheCleared ? "checkmark" : "trash", kind: .second, enabled: !cacheCleared) {
                 ImageLoader.shared.clear()
                 cacheCleared = true
                 Haptic.tap()
-            } label: {
-                Label(cacheCleared ? "Geleegd" : "Foto-cache legen", systemImage: cacheCleared ? "checkmark" : "trash")
-                    .contentTransition(.symbolEffect(.replace))
             }
-            .disabled(cacheCleared)
+            .padding(.vertical, 6)
         } header: { Text("Foto-cache") } footer: {
             Text("Bekeken foto's blijven bewaard zolang de app open is.")
         }
@@ -692,7 +676,7 @@ struct AdminAccountsPage: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 userLine(u)
                                 HStack {
-                                    Button("Afwijzen") { ask = (.reject, u) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                                    SmallActionButton(title: "Afwijzen") { ask = (.reject, u) }
                                     Spacer()
                                     Button("Toelaten", systemImage: "checkmark") { act("\(u.displayName) is toegelaten.") { try await SettingsRemote.decide(u.id, approve: true) } }
                                         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
@@ -742,7 +726,7 @@ struct AdminAccountsPage: View {
                     HStack {
                         TextField("Tijdelijk wachtwoord", text: $newTemp).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .font(.system(size: 16, design: .monospaced))
-                        Button("Genereer") { newTemp = SettingsRemote.tempPassword() }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        SmallActionButton(title: "Genereer") { newTemp = SettingsRemote.tempPassword() }
                     }
                     // The line under this row runs as wide as the others, not only under Genereer.
                     .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }

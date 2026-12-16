@@ -832,10 +832,7 @@ struct RetryBar: View {
             Image(systemName: "wifi.exclamationmark").foregroundStyle(Brand.inkSoft)
             Text(text).font(.inter(14, 500)).foregroundStyle(Brand.ink).lineLimit(2)
             Spacer(minLength: 6)
-            Button("Opnieuw", action: action)
-                .font(.inter(14, 600))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+            SmallActionButton(title: "Opnieuw", action: action)
         }
         .padding(12)
         .background(Brand.raised, in: .rect(cornerRadius: 18))

@@ -321,11 +321,7 @@ struct PeopleSheet: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Link kopiëren")
             .accessibilityValue(full)
-            Button { copy(link) } label: {
-                Text(copied == link.id ? "Gekopieerd" : "Kopieer").font(.inter(14, 600)).contentTransition(.opacity)
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
+            SmallActionButton(title: copied == link.id ? "Gekopieerd" : "Kopieer") { copy(link) }
             if canManage {
                 Menu {
                     Button(link.hasPassword ? "Wachtwoord wijzigen" : "Wachtwoord instellen", systemImage: "lock") {
@@ -412,7 +408,7 @@ private struct AlongSheet: View {
                     .contentTransition(.opacity)
                     .animation(.calm, value: [from, to])
                 RangeCalendar(start: $a, end: $b).padding(.top, 12)
-                Button("Hele reis") { a = first; b = last }.font(.outfit(15, 600)).padding(.top, 4)
+                ActionButton(title: "Hele reis", kind: .second) { Haptic.tap(); a = first; b = last }.padding(.top, 12)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)

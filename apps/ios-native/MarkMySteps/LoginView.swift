@@ -73,22 +73,12 @@ struct LoginView: View {
                     }
                     switch mfaToken == nil ? mode : .login {
                     case .login:
-                        VStack(spacing: 0) {
-                            card
-                            if mfaToken == nil {
-                                SwitchLine(question: "Nog geen account?", action: "Account maken") { go(.register) }
-                                    .padding(.top, 4)
-                            }
-                        }
-                        .id("account")
-                        .transition(accountEntry)
+                        card
+                            .id("account")
+                            .transition(accountEntry)
                     case .register:
-                        VStack(spacing: 0) {
-                            RegisterCard(onApproved: onDone, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
-                            SwitchLine(question: "Heb je al een account?", action: "Inloggen") { go(.login) }
-                                .padding(.top, 4)
-                        }
-                        .transition(accountEntry)
+                        RegisterCard(onApproved: onDone, onPending: onPending, onSwitch: { go(.login) }) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
+                            .transition(accountEntry)
                     case .guest:
                         // As on Android: the new content comes in from the side of the chosen half, every time.
                         guestCard.transition(.asymmetric(insertion: .offset(x: 72).combined(with: .opacity), removal: .identity))
@@ -291,6 +281,8 @@ struct LoginView: View {
                             }
                             .transition(.opacity)
                         }
+                        // Under the field it changes, as on Android and in Account: an action is a button (Mark).
+                        CodeKindButton(recovery: recovery) { recovery.toggle(); code = ""; error = nil }
                     }
                     .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
                 }
@@ -321,17 +313,11 @@ struct LoginView: View {
             .controlSize(.large)
             // Stays in its own colour while busy; a second tap is ignored in submit().
             .disabled(!canSubmit && !busy)
-            .padding(.bottom, 8)
             .id("submit")
 
-            if mfaToken != nil {
-                // Between the app's code and a recovery code, as on Android: a second button, not a line of text (Mark).
-                ActionButton(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", kind: .second) {
-                    Haptic.tap()
-                    withAnimation(.calm) { recovery.toggle(); code = ""; error = nil }
-                }
-                .padding(.bottom, 8)
-                .transition(.opacity)
+            if mfaToken == nil {
+                SwitchButton(title: "Account maken") { go(.register) }
+                    .transition(.opacity)
             }
         }
         .padding(16)
@@ -455,26 +441,18 @@ private struct SpinningCookie: View {
     }
 }
 
-/// "Nog geen account? Account maken": the question and the action as one line, the action an underlined link in the
-/// accent colour right after it. The tap target is at least 44 pt high without showing it.
-struct SwitchLine: View {
-    let question: String
-    let action: String
+/// The quiet second way under the card's main button: turns the sign-in card into the registration form and back. It was
+/// an underlined link with the question before it, but an action is a button (Mark), as on Android and the web.
+struct SwitchButton: View {
+    let title: String
     let onTap: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            Text(question + " ").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
-            Button {
-                Haptic.tap()
-                withAnimation(.calm) { onTap() }
-            } label: {
-                Text(action).font(.inter(15, 600)).underline().foregroundStyle(Brand.accent)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
+        ActionButton(title: title, kind: .second) {
+            Haptic.tap()
+            withAnimation(.calm) { onTap() }
         }
-        .frame(maxWidth: .infinity)
+        // Closer to the main button than the fields are to each other: the two belong together.
+        .padding(.top, -4)
     }
 }

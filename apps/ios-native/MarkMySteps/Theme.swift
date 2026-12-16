@@ -509,13 +509,19 @@ struct ActionButton: View {
     let action: () -> Void
 
     var body: some View {
+        // In a list the line under its row runs from the card's edge, as the others: it started at the words.
+        button.alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
+    }
+
+    @ViewBuilder private var button: some View {
         switch kind {
         case .main, .dangerMain:
             Button(action: action) { label(spinner: .white) }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
-                .tint(kind == .dangerMain ? .red : nil)
+                // Always the app's orange, as on Android: white on a trip's own colour is too faint on many of them.
+                .tint(kind == .dangerMain ? .red : Brand.accent)
                 .disabled(!enabled)
         case .second:
             Button(action: action) { label(spinner: Brand.inkSoft) }
@@ -532,8 +538,10 @@ struct ActionButton: View {
 
     private func label(spinner: Color) -> some View {
         ZStack {
-            Group {
-                if let systemImage { Label(title, systemImage: systemImage).labelStyle(.titleAndIcon) } else { Text(title) }
+            // Not a Label: in a form that puts the icon of a list row's width away from the words.
+            HStack(spacing: 8) {
+                if let systemImage { Image(systemName: systemImage).contentTransition(.symbolEffect(.replace)).accessibilityHidden(true) }
+                Text(title)
             }
             .font(.outfit(17, 650))
             .lineLimit(1)
@@ -544,6 +552,36 @@ struct ActionButton: View {
         .frame(maxWidth: .infinity)
         .frame(minHeight: 22)
         .animation(.easeInOut(duration: 0.2), value: busy)
+    }
+}
+
+/// A small second button beside or under what it belongs to (Kopieer, Genereer, Opnieuw): the same quiet beige as
+/// the large one, never the pale orange of the system's bordered button (Mark).
+struct SmallActionButton: View {
+    let title: String
+    var height: CGFloat = 36
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.outfit(15, 600)).lineLimit(1).contentTransition(.opacity)
+        }
+        .buttonStyle(TonalButtonStyle(fill: false, height: height))
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// Switches between the app's code and a recovery code: a small second button right under the field it changes, when
+/// signing in and in Account alike, as on Android.
+struct CodeKindButton: View {
+    let recovery: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        SmallActionButton(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", height: 40) {
+            Haptic.tap()
+            withAnimation(.calm) { onToggle() }
+        }
     }
 }
 

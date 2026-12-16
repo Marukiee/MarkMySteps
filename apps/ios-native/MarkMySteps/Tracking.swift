@@ -374,19 +374,14 @@ struct TrackingSettings: View {
             Section {
                 if tracker.active {
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            Circle().fill(.green).frame(width: 9, height: 9)
-                            Text("Actief voor \(tracker.tripTitle ?? "je reis")").font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(1)
-                        }
+                        // Only words: no coloured status dot (Mark, all apps).
+                        Text("Actief voor \(tracker.tripTitle ?? "je reis")").font(.inter(16, 600)).foregroundStyle(Brand.ink).lineLimit(1)
                         TimelineView(.periodic(from: .now, by: 30)) { _ in
                             Text(detail).font(.inter(13.5, 450)).foregroundStyle(Brand.inkSoft)
                         }
                     }
-                    Button(role: .destructive) { confirmStop = true } label: {
-                        Text("Stop tracking").font(.outfit(15, 600)).foregroundStyle(.red)
-                            .frame(maxWidth: .infinity).frame(height: 44).background(Color.red.opacity(0.1), in: .capsule)
-                    }
-                    .buttonStyle(.borderless)
+                    ActionButton(title: "Stop tracking", kind: .danger) { confirmStop = true }
+                        .padding(.vertical, 6)
                 } else {
                     if candidates.isEmpty {
                         Text("Geen lopende of komende reizen").font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
@@ -394,15 +389,8 @@ struct TrackingSettings: View {
                         Picker("Reis", selection: Binding(get: { pickedTrip ?? candidates.first.map { $0.remoteId ?? $0.id } }, set: { pickedTrip = $0 })) {
                             ForEach(candidates) { t in Text(t.title).tag(Optional(t.remoteId ?? t.id)) }
                         }
-                        Button {
-                            explainLocation = true
-                        } label: {
-                            Label("Start tracking", systemImage: "location.fill").font(.outfit(15, 650)).foregroundStyle(.white)
-                                .frame(maxWidth: .infinity).frame(height: 46).background(Brand.accent, in: .capsule)
-                        }
-                        .buttonStyle(.borderless)
-                        // The line under it from the card's edge, as the others: it started at the text of the label.
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                        ActionButton(title: "Start tracking", systemImage: "location.fill") { explainLocation = true }
+                            .padding(.vertical, 6)
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -422,8 +410,8 @@ struct TrackingSettings: View {
                 }
                 .padding(.vertical, 4)
                 if tracker.authorization == .authorizedWhenInUse {
-                    Button("Zet locatie op Altijd in Instellingen", systemImage: "gear") { openSettings() }
-                        .font(.inter(14.5, 550))
+                    ActionButton(title: "Locatie op Altijd zetten", systemImage: "gear", kind: .second) { openSettings() }
+                        .padding(.vertical, 6)
                 }
             } header: { Text("Route-tracking") } footer: {
                 if let msg = tracker.autoStopped { Text(msg) }

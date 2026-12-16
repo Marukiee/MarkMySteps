@@ -46,7 +46,7 @@ struct AccountPage: View {
                     Section {
                         Text(Guest.on ? "Je gebruikt de app als gast. Log in om je profiel, wachtwoord en tweestapsverificatie te beheren." : "Je bekijkt de voorbeelden. Log in om je profiel, wachtwoord en tweestapsverificatie te beheren.")
                             .font(.inter(15, 450)).foregroundStyle(Brand.inkSoft)
-                        Button("Inloggen", systemImage: "person.badge.key", action: onSignIn)
+                        ActionButton(title: "Inloggen of account maken", action: onSignIn).padding(.vertical, 6)
                     }
                 } else {
                     photoSection
@@ -528,12 +528,11 @@ private struct TwoFactorSheet: View {
                             HStack {
                                 Text(setup.secret).font(.system(size: 14, weight: .medium, design: .monospaced)).lineLimit(2).textSelection(.enabled)
                                 Spacer()
-                                Button(copied ? "Gekopieerd" : "Kopieer") {
+                                SmallActionButton(title: copied ? "Gekopieerd" : "Kopieer") {
                                     Api.copySecret(setup.secret)
                                     copied = true
                                     Haptic.tap()
                                 }
-                                .buttonStyle(.bordered).buttonBorderShape(.capsule)
                             }
                         } header: { Text("Scan met je authenticator-app") } footer: { Text("Of vul de sleutel met de hand in.") }
                         Section {
@@ -566,19 +565,14 @@ private struct TwoFactorSheet: View {
                                             CodeBoxes(code: $code, autoFocus: false)
                                         }
                                     }
+                                    // Under the field it changes, as when signing in.
+                                    CodeKindButton(recovery: recovery) { recovery.toggle(); code = "" }
                                 }
-                                VStack(spacing: 10) {
-                                    ActionButton(
-                                        title: flow == .enable ? "Verder" : flow == .disable ? "Uitzetten" : "Nieuwe codes maken",
-                                        kind: flow == .disable ? .dangerMain : .main, busy: busy,
-                                        enabled: !password.isEmpty && (flow == .enable || code.trimmingCharacters(in: .whitespaces).count >= 6) && !busy
-                                    ) { go() }
-                                    if flow != .enable {
-                                        ActionButton(title: recovery ? "Code uit de app gebruiken" : "Herstelcode gebruiken", kind: .second) {
-                                            withAnimation(.calm) { recovery.toggle(); code = "" }
-                                        }
-                                    }
-                                }
+                                ActionButton(
+                                    title: flow == .enable ? "Verder" : flow == .disable ? "Uitzetten" : "Nieuwe codes maken",
+                                    kind: flow == .disable ? .dangerMain : .main, busy: busy,
+                                    enabled: !password.isEmpty && (flow == .enable || code.trimmingCharacters(in: .whitespaces).count >= 6) && !busy
+                                ) { go() }
                             }
                             .padding(.vertical, 8)
                         } header: { Text(flow == .enable ? "Bevestig met je wachtwoord" : "Bevestig dat jij het bent") } footer: {

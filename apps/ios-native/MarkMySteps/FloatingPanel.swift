@@ -53,8 +53,9 @@ struct PanelLayer: View {
                     FollowPasswordPanel(ask: ask) { panels.followPassword = nil }
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 8)
+            // The same room on both sides and above the keyboard, as on Android.
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
             // In as a sheet comes in: up 30 points while it appears; out the same way back.
             .transition(.offset(y: 30).combined(with: .opacity))
             .offset(y: drag)
@@ -90,73 +91,52 @@ struct PanelLayer: View {
     }
 }
 
-/// The panel itself: a close button, the title in the middle, what confirms on the right, and the field below.
-struct FloatingPanel<Confirm: View, Content: View>: View {
+/// The panel itself, in the sizes of the Android one: the title large on the left, the field, and the buttons under
+/// it. It closes with a pull down or a tap beside it, and where there is something to cancel with Annuleren.
+struct FloatingPanel<Content: View, Buttons: View>: View {
     let title: String
     let onClose: () -> Void
-    @ViewBuilder var confirm: Confirm
     @ViewBuilder var content: Content
+    @ViewBuilder var buttons: Buttons
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ZStack {
-                Text(title).font(.outfit(17, 650)).foregroundStyle(Brand.ink).lineLimit(1).padding(.horizontal, 110)
-                HStack {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Brand.ink)
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.large)
-                    .accessibilityLabel("Sluiten")
-                    Spacer(minLength: 0)
-                    confirm
-                }
-            }
-            content
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.outfit(26, 650)).foregroundStyle(Brand.ink).lineLimit(1).minimumScaleFactor(0.8)
+                .accessibilityAddTraits(.isHeader)
+            content.padding(.top, 16)
+            HStack(spacing: 8) { buttons }.padding(.top, 18)
         }
-        .padding(14)
-        .background(Brand.paper, in: .rect(cornerRadius: 34, style: .continuous))
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.raised, in: .rect(cornerRadius: 28))
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onClose)
     }
 }
 
-/// The confirming button of a panel: the accent, grey until it can be used.
-struct PanelConfirm: View {
-    var title: String?
-    var busy = false
-    let enabled: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                if let title { Text(title).font(.outfit(16, 650)).opacity(busy ? 0 : 1) }
-                else { Image(systemName: "checkmark").font(.system(size: 17, weight: .bold)).opacity(busy ? 0 : 1) }
-                if busy { ProgressView().controlSize(.small).tint(.white) }
-            }
-        }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(title == nil ? .circle : .capsule)
-        .controlSize(.large)
-        .disabled(!enabled || busy)
-    }
-}
-
-/// A field in a panel: a calm, sunken box with room for something at its end.
+/// A field in a panel: a sunken box as on the sign-in page, with room for something at its end, its name above it
+/// where the title does not already say what goes in.
 struct PanelField<Content: View>: View {
+    var label: String?
     @ViewBuilder var content: Content
 
     var body: some View {
-        HStack(spacing: 8) { content }
-            .font(.inter(17, 500))
-            .padding(.leading, 16)
-            .padding(.trailing, 8)
-            .frame(height: 54)
-            .background(Brand.raised, in: .rect(cornerRadius: 18))
+        VStack(alignment: .leading, spacing: 6) {
+            if let label { Text(label).font(.outfit(14, 600)).foregroundStyle(Brand.inkSoft).padding(.leading, 6) }
+            HStack(spacing: 8) { content }
+                .font(.inter(17))
+                .padding(.leading, 16)
+                .padding(.trailing, 8)
+                .frame(height: 50)
+                .background(Brand.sunken, in: .rect(cornerRadius: 16))
+        }
     }
 }
 
-/// A new name for a trip: the field already filled in, the tick once it is different.
+/// A new name for a trip: the field already filled in, Opslaan once it is different.
 struct RenamePanel: View {
     let trip: Trip
     let onClose: () -> Void
@@ -173,12 +153,10 @@ struct RenamePanel: View {
     }
 
     private var trimmed: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSave: Bool { !busy && !trimmed.isEmpty && trimmed != trip.title }
+    private var canSave: Bool { !trimmed.isEmpty && trimmed != trip.title }
 
     var body: some View {
         FloatingPanel(title: "Hernoemen", onClose: onClose) {
-            PanelConfirm(busy: busy, enabled: canSave, action: save)
-        } content: {
             VStack(alignment: .leading, spacing: 8) {
                 PanelField {
                     TextField("Naam van de reis", text: $title)
@@ -193,16 +171,20 @@ struct RenamePanel: View {
                         }
                 }
                 if let error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 4).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: error)
+        } buttons: {
+            ActionButton(title: "Annuleren", kind: .second, action: onClose)
+            // Stays in its own colour while busy; a second tap is ignored in save().
+            ActionButton(title: "Opslaan", busy: busy, enabled: canSave, action: save)
         }
         .onAppear { focused = true }
     }
 
     private func save() {
-        guard canSave else { return }
+        guard canSave, !busy else { return }
         busy = true
         Task {
             do {
@@ -239,12 +221,6 @@ struct FollowPanel: View {
 
     var body: some View {
         FloatingPanel(title: "Reis volgen", onClose: { flow.presented = false }) {
-            if shown == .link {
-                PanelConfirm(title: "Volgen", busy: working, enabled: !flow.field.trimmingCharacters(in: .whitespaces).isEmpty) { flow.submitLink() }
-            } else {
-                PanelConfirm(title: "Openen", busy: working, enabled: !flow.password.isEmpty) { flow.submitPassword() }
-            }
-        } content: {
             VStack(alignment: .leading, spacing: 8) {
                 if shown == .password {
                     PasswordLine(title: title).transition(.opacity)
@@ -252,8 +228,8 @@ struct FollowPanel: View {
                 // Both fields stay in place, one over the other, so the keyboard goes from the one to the other
                 // without dropping away in between; the panel only grows for the line above.
                 ZStack {
-                    PanelField {
-                        TextField("Link van de reis", text: link)
+                    PanelField(label: "Link van de reis") {
+                        TextField("https://", text: link)
                             .focused($focused, equals: .link)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -273,8 +249,8 @@ struct FollowPanel: View {
                     .allowsHitTesting(shown == .link)
                     .accessibilityHidden(shown != .link)
                     if shown == .password {
-                        PanelField {
-                            SecureField("Wachtwoord van de link", text: $flow.password)
+                        PanelField(label: "Wachtwoord") {
+                            SecureField("", text: $flow.password)
                                 .focused($focused, equals: .password)
                                 .textContentType(.password)
                                 .submitLabel(.go)
@@ -285,11 +261,19 @@ struct FollowPanel: View {
                 // The fields change in place, without a fade.
                 .transaction(value: shown) { $0.animation = nil }
                 if let error = flow.error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 4).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: shown)
             .animation(.calm, value: flow.error)
+        } buttons: {
+            // One button whose words change in place with the field.
+            ActionButton(title: shown == .link ? "Volgen" : "Openen", busy: working,
+                         enabled: shown == .link ? !flow.field.trimmingCharacters(in: .whitespaces).isEmpty : !flow.password.isEmpty) {
+                guard !working else { return }
+                if shown == .link { flow.submitLink() } else { flow.submitPassword() }
+            }
+            .transaction(value: shown) { $0.animation = nil }
         }
         // An error belongs to what was typed when it appeared: typing again clears it.
         .onChange(of: flow.field) { flow.error = nil }
@@ -321,12 +305,10 @@ struct FollowPasswordPanel: View {
 
     var body: some View {
         FloatingPanel(title: "Reis volgen", onClose: onClose) {
-            PanelConfirm(title: "Openen", busy: busy, enabled: !password.isEmpty, action: save)
-        } content: {
             VStack(alignment: .leading, spacing: 8) {
                 PasswordLine(title: ask.title)
-                PanelField {
-                    SecureField("Wachtwoord van de link", text: $password)
+                PanelField(label: "Wachtwoord") {
+                    SecureField("", text: $password)
                         .focused($focused)
                         .textContentType(.password)
                         .submitLabel(.go)
@@ -334,10 +316,12 @@ struct FollowPasswordPanel: View {
                         .onChange(of: password) { error = nil }
                 }
                 if let error {
-                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 4).transition(.opacity)
+                    Text(error).font(.inter(14, 500)).foregroundStyle(.red).padding(.leading, 6).transition(.opacity)
                 }
             }
             .animation(.calm, value: error)
+        } buttons: {
+            ActionButton(title: "Openen", busy: busy, enabled: !password.isEmpty, action: save)
         }
         .onAppear { focused = true }
     }
@@ -365,6 +349,8 @@ private struct PasswordLine: View {
 
     var body: some View {
         Text(title.isEmpty ? "Deze reis heeft een wachtwoord." : "\(title) heeft een wachtwoord.")
-            .font(.inter(15, 500)).foregroundStyle(Brand.inkSoft).lineLimit(2).padding(.leading, 4)
+            .font(.inter(15, 500)).foregroundStyle(Brand.inkSoft).lineLimit(2)
+            // Belongs to the title above it: starts where that starts, with room before the field's own name.
+            .padding(.bottom, 6)
     }
 }

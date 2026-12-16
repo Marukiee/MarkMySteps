@@ -37,12 +37,9 @@ struct RegisterView: View {
                         .padding(.top, 10)
                         .padding(.bottom, 20)
 
-                    RegisterCard(onApproved: onApproved, onPending: onPending) { id, anchor in proxy.scrollTo(id, anchor: anchor) }
+                    RegisterCard(onApproved: onApproved, onPending: onPending, scroll: { id, anchor in proxy.scrollTo(id, anchor: anchor) })
 
-                    Button("Ik heb al een account") { dismiss() }
-                        .font(.outfit(15, 600))
-                        .buttonStyle(.borderless)
-                        .frame(maxWidth: .infinity)
+                    ActionButton(title: "Ik heb al een account", kind: .second) { dismiss() }
                         .padding(.top, 14)
                 }
                 .padding(.horizontal, 20)
@@ -60,6 +57,8 @@ struct RegisterView: View {
 struct RegisterCard: View {
     let onApproved: () -> Void
     let onPending: () -> Void
+    /// Back to signing in, on the sign-in page, where this card takes the place of that one.
+    var onSwitch: (() -> Void)?
     /// Brings a field (or "submit") into view above the keyboard.
     var scroll: (AnyHashable, UnitPoint) -> Void = { _, _ in }
     @State private var server = Api.shared.base
@@ -185,8 +184,9 @@ struct RegisterCard: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .disabled(!ready && !busy)
-            .padding(.bottom, 8)
             .id("submit")
+
+            if let onSwitch { SwitchButton(title: "Inloggen", onTap: onSwitch) }
         }
         .padding(16)
         .background(Brand.raised, in: .rect(cornerRadius: 26))
@@ -278,10 +278,7 @@ struct PendingView: View {
                     .background(Color.red.opacity(0.12), in: .circle)
                 title("Niet goedgekeurd")
                 line("De beheerder van deze server heeft je aanvraag afgewezen. Neem contact met diegene op als je denkt dat dat niet klopt.")
-                Button(action: onSignOut) { Text("Terug naar inloggen").font(.outfit(16, 600)).frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
+                ActionButton(title: "Terug naar inloggen", kind: .second, action: onSignOut)
                     .padding(.top, 6)
             } else {
                 // The needle sweeps round while you wait: something is happening, and it cannot be hurried.
@@ -298,10 +295,7 @@ struct PendingView: View {
                         .contentTransition(.opacity)
                 }
                 .padding(.top, 4)
-                Button(action: onSignOut) { Text("Uitloggen").font(.outfit(16, 600)).frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
+                ActionButton(title: "Uitloggen", kind: .second, action: onSignOut)
                     .padding(.top, 6)
             }
         }
