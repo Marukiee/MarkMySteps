@@ -34,10 +34,13 @@ interface VideoTokenPayload {
   mediaId: string;
 }
 
-/** An empty text takes the story away again. */
+/**
+ * An empty text takes the story away again. The apps stop at 1000 characters as
+ * you see them; one emoji is several here, so this allows more on purpose.
+ */
 export class CaptionDto {
   @IsString()
-  @MaxLength(1000)
+  @MaxLength(6000)
   body: string;
 }
 

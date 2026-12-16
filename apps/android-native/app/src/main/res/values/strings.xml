@@ -547,6 +547,12 @@
     <string name="comments_title">Comments</string>
     <string name="viewer_no_comments">Nobody has commented yet. Be the first.</string>
     <string name="viewer_write_comment">Write a comment</string>
+    <string name="photostory_title">Story with this photo</string>
+    <string name="photostory_title_video">Story with this video</string>
+    <string name="photostory_hint">What happened here?</string>
+    <string name="photostory_write">Write a story</string>
+    <string name="photostory_edit">Edit story</string>
+    <string name="photostory_remove">Remove story</string>
 
     <!-- Planner -->
     <string name="planner_flight_out">Outbound flight</string>

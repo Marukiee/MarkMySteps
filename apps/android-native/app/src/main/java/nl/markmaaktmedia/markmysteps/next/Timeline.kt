@@ -120,7 +120,7 @@ fun Timeline(
     days.forEachIndexed { d, day ->
         val last = d == days.lastIndex
         Column(
-            Modifier.fillMaxWidth().dayLine(line, last, DayGap),
+            Modifier.fillMaxWidth().dayLine(line, first = d == 0, last = last, under = DayGap),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(13.dp).clip(CircleShape).background(cs.primary))
@@ -227,7 +227,7 @@ private fun LiveTimeline(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val me = Data.me?.id
     // Organiser and companions write a story per day; guests read along.
-    val canEdit = !FollowIds.isFollow(trip.id) && trip.remoteId != null && me != null && (trip.ownerId == me || trip.members.any { it.userId == me && it.role != "GUEST" })
+    val canEdit = canWriteStories(trip)
     var editingDay by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var removing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<SocialRemote.DayNote?>(null) }
     val cs = MaterialTheme.colorScheme
@@ -345,7 +345,7 @@ private fun LiveTimeline(
         var all by androidx.compose.runtime.saveable.rememberSaveable(date.toString()) { androidx.compose.runtime.mutableStateOf(false) }
         Column(
             // A day with only a story has no photos below it, just the empty room where they would start.
-            Modifier.fillMaxWidth().dayLine(line, last, if (list.isEmpty()) DayGap + 12.dp else DayGap),
+            Modifier.fillMaxWidth().dayLine(line, first = d == 0, last = last, under = if (list.isEmpty()) DayGap + 12.dp else DayGap),
         ) {
             // The day and its place as one block, and the pencil beside the whole block, centred on it (Mark).
             val dayKey = date.toString()
@@ -453,7 +453,7 @@ private fun LiveTimeline(
                                         // Liked and talked about, top right; too small to read once five share a row.
                                         if (perRow <= 3) TileFlags(
                                             talk.reactions.counts[m.id].orEmpty(), talk.comments.count { it.mediaId == m.id },
-                                            onComments = { onComments(m) }, modifier = Modifier.align(Alignment.TopEnd),
+                                            onComments = { onComments(m) }, modifier = Modifier.align(Alignment.TopEnd), story = PhotoStories.of(m) != null,
                                         )
                                         if (m.video) Box(Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                                             LineIcon(listOf(P("M9 7.5v9l7.5-4.5Z")), Color.White, size = 22.dp, filled = true)
@@ -485,15 +485,16 @@ private fun LiveTimeline(
 private val DayGap = 30.dp
 
 /**
- * The line down the left: from this day's dot to the next one, and on the last day along everything that belongs
- * to it, ending level with the bottom of its last photo or story ([under] is the empty room below that).
+ * The line down the left, one whole from the first day's dot to the end: it passes behind the dots in between, and on
+ * the last day it runs along everything that belongs to it, ending level with the bottom of its last photo or story
+ * ([under] is the empty room below that).
  */
-private fun Modifier.dayLine(color: Color, last: Boolean, under: androidx.compose.ui.unit.Dp): Modifier = drawBehind {
+private fun Modifier.dayLine(color: Color, first: Boolean, last: Boolean, under: androidx.compose.ui.unit.Dp): Modifier = drawBehind {
     val x = 6.dp.toPx()
     val width = 2.dp.toPx()
     // The rounded end sticks out by half the line's width, so it stops that much earlier.
     val end = if (last) size.height - under.toPx() - width / 2 else size.height
-    val start = 22.dp.toPx()
+    val start = if (first) 22.dp.toPx() else 0f
     if (end > start) drawLine(color, Offset(x, start), Offset(x, end), strokeWidth = width, cap = if (last) androidx.compose.ui.graphics.StrokeCap.Round else androidx.compose.ui.graphics.StrokeCap.Butt)
 }
 

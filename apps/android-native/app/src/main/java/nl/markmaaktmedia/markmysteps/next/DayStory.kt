@@ -66,6 +66,12 @@ import androidx.compose.ui.res.stringResource
  * how many wrote something.
  */
 
+/** Who may write stories on a trip, with a day or with a photo: the organiser and the companions, not guests or followers. */
+fun canWriteStories(trip: Trip): Boolean {
+    val me = Data.me?.id
+    return !FollowIds.isFollow(trip.id) && trip.remoteId != null && me != null && (trip.ownerId == me || trip.members.any { it.userId == me && it.role != "GUEST" })
+}
+
 /** The trip's stories, comments and reactions, read once by the trip page and shared by the timeline. */
 class TripTalk(val trip: Trip) {
     var notes by mutableStateOf<List<SocialRemote.DayNote>>(emptyList())
@@ -89,16 +95,20 @@ class TripTalk(val trip: Trip) {
 private val ReactionEmoji = mapOf("heart" to "❤️", "laugh" to "😂", "wow" to "😮", "love" to "😍", "clap" to "👏")
 
 /**
- * Top right on a photo tile, side by side: the most given emoji with the total, and a speech bubble with how
+ * Top right on a photo tile, side by side: lines of text when it has a [story], the most given emoji with the total, and a speech bubble with how
  * many wrote something; a tap on that one goes straight to the conversation.
  */
 @Composable
-fun TileFlags(reactions: List<Pair<String, Int>>, comments: Int, onComments: () -> Unit, modifier: Modifier = Modifier) {
+fun TileFlags(reactions: List<Pair<String, Int>>, comments: Int, onComments: () -> Unit, modifier: Modifier = Modifier, story: Boolean = false) {
     val total = reactions.sumOf { it.second }
-    if (total <= 0 && comments <= 0) return
+    if (total <= 0 && comments <= 0 && !story) return
     val pill = Color.Black.copy(alpha = 0.5f)
     val style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(650), fontSize = 11.5.sp, color = Color.White)
     Row(modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Somebody wrote a story with it: only to be seen, the tap opens the photo as ever.
+        if (story) Box(Modifier.size(width = 26.dp, height = 22.dp).clip(CircleShape).background(pill), contentAlignment = Alignment.Center) {
+            LineIcon(Glyphs.lines, Color.White, size = 12.dp, stroke = 2.4f)
+        }
         if (total > 0) Row(Modifier.heightIn(min = 22.dp).clip(CircleShape).background(pill).padding(horizontal = 7.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             reactions.take(2).forEach { (kind, _) -> Text(ReactionEmoji[kind] ?: "", style = style.copy(fontSize = 11.sp)) }
             Text("$total", style = style, modifier = Modifier.padding(start = 3.dp))

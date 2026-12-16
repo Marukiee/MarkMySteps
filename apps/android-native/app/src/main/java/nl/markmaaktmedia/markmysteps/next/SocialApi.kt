@@ -42,6 +42,15 @@ object SocialRemote {
 
     suspend fun deleteNote(trip: Trip, id: String) { Api.send("DELETE", "/api/trips/${trip.remoteId}/notes/$id") }
 
+    // ---- The story with one photo --------------------------------------------------------------
+
+    /** Writes the story with a photo, or with an empty text takes it away. Answers what is kept. */
+    suspend fun saveCaption(trip: Trip, mediaId: String, body: String): String? {
+        val text = body.trim()
+        Api.send("PUT", "/api/trips/${trip.remoteId}/media/$mediaId/caption", JSONObject().put("body", text))
+        return text.ifEmpty { null }
+    }
+
     // ---- Comments on a day, and likes on comments --------------------------------------------
 
     data class Comment(

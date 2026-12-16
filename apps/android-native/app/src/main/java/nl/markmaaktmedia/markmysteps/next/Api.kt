@@ -609,6 +609,10 @@ data class Media(
     val lat: Double? = null, val lon: Double? = null,
     /** The moment it was taken (epoch ms, 0 when not known), so photos of one day stand in the order they were taken. */
     val at: Long = 0,
+    /** The story written with it, as the server's list gave it; what to show is [PhotoStories.of]. */
+    val caption: String? = null,
+    /** Whether its server keeps stories with photos at all: an older one does not know them. */
+    val captions: Boolean = false,
 )
 
 /** The order photos stand in: by day, then by the moment they were taken (the server's and the phone's mixed). */
@@ -1091,6 +1095,8 @@ object Remote {
                 lat = o.optDouble("latitude").takeIf { !o.isNull("latitude") && !it.isNaN() },
                 lon = o.optDouble("longitude").takeIf { !o.isNull("longitude") && !it.isNaN() },
                 at = runCatching { java.time.Instant.parse(o.getString("takenAt")).toEpochMilli() }.getOrDefault(0L),
+                caption = o.optString("caption").takeIf { !o.isNull("caption") && it.isNotBlank() },
+                captions = o.has("caption"),
             )
         }.plus(DeviceMedia.list(trip)).distinctBy { it.id }.inTakenOrder()
     }

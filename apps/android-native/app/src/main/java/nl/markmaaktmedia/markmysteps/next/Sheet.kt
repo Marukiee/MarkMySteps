@@ -137,7 +137,8 @@ val PanelEdge = 22.dp
 @Composable
 fun PanelHead(title: String, line: AnnotatedString?, closeLabel: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
-    Row(modifier) {
+    // With only a title it stands beside the middle of the cross; with a line under it both start at the top.
+    Row(modifier, verticalAlignment = if (line == null) Alignment.CenterVertically else Alignment.Top) {
         Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
             Text(title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, lineHeight = 28.sp, color = cs.onSurface, lineBreak = LineBreak.Heading))
             if (line != null) Text(

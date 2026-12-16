@@ -86,6 +86,8 @@ object Glyphs {
     val cloud = listOf(P("M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"))
     // A heart that reads as one at a glance: two round tops and a point (Mark: the old one was a blob), as on the web.
     val heart = listOf(P("M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"))
+    /** Lines of text: a photo with a story. */
+    val lines = listOf(P("M4.5 7h15"), P("M4.5 12h15"), P("M4.5 17h9"))
     val comment = listOf(P("M20.5 11.6a8.1 8.1 0 0 1-11.7 7.3L3.8 20l1.2-4.7a8.1 8.1 0 1 1 15.5-3.7Z"))
     val send = listOf(P("M4.5 12h11"), P("M3.6 4.4 20.4 12 3.6 19.6l2.6-7.6Z"))
     /** A paper plane flying up and to the right. Most of its weight sits top right, so it is moved 1.2 down and to

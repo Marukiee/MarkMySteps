@@ -103,6 +103,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -201,6 +206,8 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
     // The five reactions' row; a tap anywhere on the photo folds it away again.
     var picking by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    // The panel where the photo's story is written (PhotoStory.kt), for the photo it was opened on.
+    var writing by remember { mutableStateOf<Media?>(null) }
     // A short word after an action (saved, cover set), as the web's note under the top bar.
     var note by remember { mutableStateOf<String?>(null) }
     var noteSticky by remember { mutableStateOf(false) }
@@ -481,11 +488,24 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
             barsOn, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { alpha = dragFade() },
             enter = fadeIn(motion.defaultEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec()),
         ) {
+            val story = PhotoStories.of(current)
+            // Words need more dark behind them than the buttons, also on a white photo (4.5 to 1), and it has to be
+            // there at their first line: the fade starts higher and is dark where the story begins.
+            val told by animateFloatAsState(if (story != null) 1f else 0f, tween(260, easing = FastOutSlowInEasing), label = "told")
+            val above = 36.dp + 44.dp * told
             Column(
                 Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Black.copy(alpha = 0.34f), 1f to Color.Black.copy(alpha = 0.66f)))
-                    .padding(horizontal = 16.dp).padding(top = 36.dp),
+                    .drawBehind {
+                        fun mix(a: Float, b: Float) = a + (b - a) * told
+                        val top = (mix(0.35f * size.height, above.toPx()) / size.height).coerceIn(0.01f, 0.99f)
+                        drawRect(Brush.verticalGradient(
+                            0f to Color.Transparent, top * 0.5f to Color.Black.copy(alpha = mix(0.17f, 0.26f)),
+                            top to Color.Black.copy(alpha = mix(0.34f, 0.6f)), 1f to Color.Black.copy(alpha = mix(0.66f, 0.74f)),
+                        ))
+                    }
+                    .padding(horizontal = 16.dp).padding(top = above),
             ) {
+                StoryInViewer(current.id, story, most = with(density) { (areaHeight * 0.4f).toDp() })
                 val handle = if (current.video) videos[current.id] else null
                 if (current.video) VideoControls(handle, Modifier.padding(bottom = 12.dp))
                 // Opened from the map: every photo of that spot in a strip, as a gallery app has it.
@@ -505,6 +525,8 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                     },
                     onComments = { sheet = true },
                     picking = picking, onPicking = { picking = it },
+                    // Only on a server that keeps stories with photos, for who may write the day stories too.
+                    onWrite = if (current.captions && canWriteStories(trip)) ({ picking = false; writing = current }) else null, written = story != null,
                 )
                 // Always above the gesture bar, never under it.
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -527,6 +549,7 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                 },
             )
         }
+        writing?.let { m -> StorySheet(trip, m, onDismiss = { writing = null }) }
         hero?.let { h ->
             // The photo grows or shrinks between its tile and its place, cropping itself to the tile's shape.
             val image = remember(h) { h.bitmap.asImageBitmap() }
@@ -550,15 +573,18 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
 
 /** A round see-through button on the photo, as the close button. */
 @Composable
-private fun RoundButton(onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 48.dp, content: @Composable () -> Unit) {
+private fun RoundButton(onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 48.dp, label: String? = null, content: @Composable () -> Unit) {
     val haptics = LocalHapticFeedback.current
+    // The latest one: the tap handler below is made once and would keep the photo it was made for.
+    val click by rememberUpdatedState(onClick)
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (pressed) 0.9f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
     Box(
         Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape).background(Color.White.copy(alpha = 0.18f))
             .pointerInput(Unit) {
-                detectTapGestures(onPress = { pressed = true; tryAwaitRelease(); pressed = false }, onTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); onClick() })
-            },
+                detectTapGestures(onPress = { pressed = true; tryAwaitRelease(); pressed = false }, onTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); click() })
+            }
+            .then(if (label == null) Modifier else Modifier.semantics { contentDescription = label; role = Role.Button; onClick { click(); true } }),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -811,6 +837,7 @@ private fun WhoLiked(names: List<Remote.ReactionName>, total: Int) {
 private fun SocialBar(
     mine: String?, counts: List<Pair<String, Int>>, names: List<Remote.ReactionName>, comments: Int, enabled: Boolean,
     onReact: (String?) -> Unit, onComments: () -> Unit, picking: Boolean, onPicking: (Boolean) -> Unit,
+    onWrite: (() -> Unit)? = null, written: Boolean = false,
 ) {
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
@@ -898,6 +925,10 @@ private fun SocialBar(
                     style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 16.sp, color = Color.White),
                     modifier = Modifier.padding(start = 8.dp),
                 )
+            }
+            if (onWrite != null) {
+                Spacer(Modifier.weight(1f))
+                RoundButton(onWrite, label = stringResource(if (written) R.string.photostory_edit else R.string.photostory_write)) { LineIcon(Glyphs.pencil, Color.White, size = 21.dp, stroke = 2f) }
             }
         }
     }

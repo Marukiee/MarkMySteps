@@ -546,6 +546,12 @@
     <string name="comments_title">Reacties</string>
     <string name="viewer_no_comments">Nog niemand heeft gereageerd. Wees de eerste.</string>
     <string name="viewer_write_comment">Schrijf een reactie</string>
+    <string name="photostory_title">Verhaaltje bij deze foto</string>
+    <string name="photostory_title_video">Verhaaltje bij deze video</string>
+    <string name="photostory_hint">Wat gebeurde hier?</string>
+    <string name="photostory_write">Verhaaltje schrijven</string>
+    <string name="photostory_edit">Verhaaltje aanpassen</string>
+    <string name="photostory_remove">Verhaaltje weghalen</string>
 
     <!-- Planner -->
     <string name="planner_flight_out">Heenvlucht</string>

@@ -47,6 +47,8 @@ object NameLimit {
     const val Stop = 50
     const val Summary = 40
     const val Subtitle = 60
+    /** The story with one photo: a text and not a name, with the same way of stopping. */
+    const val PhotoStory = 1000
 }
 
 /**
@@ -107,8 +109,10 @@ fun rememberNameRoom(): NameRoom = remember { NameRoom() }
 fun NameLine(
     value: String, onChange: (String) -> Unit, limit: Int, room: NameRoom, style: TextStyle, modifier: Modifier = Modifier, enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** Off for a text of several lines; the cursor then starts behind what is already there. */
+    singleLine: Boolean = true,
 ) {
-    var kept by remember { mutableStateOf(TextFieldValue(value)) }
+    var kept by remember { mutableStateOf(TextFieldValue(value, if (singleLine) TextRange.Zero else TextRange(value.length))) }
     // What the field holds now, also between two keys that come before the next frame.
     var last by remember(value) { mutableStateOf(value) }
     // Shorter again, also when it was emptied from outside.
@@ -121,7 +125,7 @@ fun NameLine(
             if (fit.caret != null) room.over = true
             if (fit.text != last) { last = fit.text; onChange(fit.text) }
         },
-        singleLine = true, enabled = enabled, textStyle = style, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        singleLine = singleLine, enabled = enabled, textStyle = style, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
         modifier = modifier.onFocusChanged { if (!it.isFocused) room.over = false },
     )
