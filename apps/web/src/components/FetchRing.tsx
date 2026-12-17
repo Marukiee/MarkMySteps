@@ -4,7 +4,7 @@ import { t } from '../i18n';
 const ROUND = 2 * Math.PI * 7.75;
 
 /**
- * A small ring under the close button while the sharp photo is still coming in for what you zoomed in on. It fills with
+ * A small ring (beside the close button, on a phone under the day) while the sharp photo is still coming in for what you zoomed in on. It fills with
  * what is in (null: not known, then it turns), and waits a moment before it shows: a file that is nearly there needs none.
  */
 export function FetchRing({ part }: { part: number | null | undefined }) {

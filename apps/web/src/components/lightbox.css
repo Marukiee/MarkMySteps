@@ -293,20 +293,30 @@
   z-index: 201;
 }
 
-/* The small ring while the sharp photo comes in: under the close button, on the same middle line. */
+/* The small ring while the sharp photo comes in, in the colours of the buttons: under the day on a phone, where the row
+   of buttons has no room left, and beside the close button on a wider window. */
 .lightbox-fetch {
   position: fixed;
   top: calc(0.9rem + var(--safe-top) + 50px);
-  right: calc(var(--lb-edge, 1rem) + 4px);
+  left: calc(50% - 16px);
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.5);
+  background: rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(6px);
   pointer-events: none;
   z-index: 201;
   animation: lightboxFetchIn 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@media (min-width: 640px) {
+  .lightbox-fetch {
+    top: calc(0.9rem + var(--safe-top) + 4px);
+    left: auto;
+    right: calc(var(--lb-edge, 1rem) + 48px);
+  }
 }
 
 .lightbox-fetch.leaving {
@@ -324,7 +334,7 @@
 }
 
 .lightbox-fetch circle + circle {
-  stroke: #fff;
+  stroke: rgb(255 255 255 / 0.9);
   stroke-linecap: round;
   transition: stroke-dashoffset 0.22s linear;
 }

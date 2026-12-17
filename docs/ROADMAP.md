@@ -108,7 +108,7 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       op bij inzoomen; in een telefoonbrowser is 100 MP daar 25 MP, voor het geheugen. HEIC op het web alleen in Safari.
       Getest met gemaakte foto's van 100 MP (3 tot 21 MB).
 - [x] Inzoomen wacht niet meer op het bestand (17 dec, Mark): meteen zo diep als de foto gaat, eerst wazig, dan in een
-      keer scherp, op alle drie. Een klein rondje rechtsboven laat zien hoeveel er binnen is. Android en iPhone bewaren
+      keer scherp, op alle drie. Een klein rondje naast de puntjes, in de kleur van de knoppen, laat zien hoeveel er binnen is. Android en iPhone bewaren
       originelen ook na een herstart en halen die van de foto ernaast vast op. Getest met gemaakte foto's en een trage lijn.
 - [x] Twee vingers bladeren nooit meer naar de volgende foto, en dubbeltikken om uit te zoomen eindigt zonder schokje
       (17 dec, Mark).

@@ -7,7 +7,6 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.collectAsState
-import androidx.compose.foundation.layout.windowInsetsPadding
 import kotlinx.coroutines.Job
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -56,6 +55,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -137,6 +137,7 @@ import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.math.abs
+import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import java.time.format.TextStyle as DateStyle
 import androidx.compose.ui.res.stringResource
@@ -448,6 +449,14 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
         val barsOn = chrome && !opening && !closing
         val dragFade = { 1f - (progress() * 5f).coerceAtMost(1f) }
 
+        // The ring for a sharp photo on its way stands beside the options, where the HDR mark comes after it. It waits a
+        // moment before it shows: a file that is nearly there needs none.
+        val ring = remember { MutableTransitionState(false) }
+        val fetched = fetching.takeIf { it == current.id && !closing }
+        LaunchedEffect(fetched) { if (fetched != null) delay(350); ring.targetState = fetched != null }
+        val ringRoom by animateDpAsState(if (ring.targetState) 40.dp else 0.dp, tween(260, delayMillis = if (ring.targetState) 0 else 140, easing = FastOutSlowInEasing), label = "room")
+        var options by remember { mutableStateOf<Rect?>(null) }
+
         // Top: close, which day and where, the HDR mark and the photo's options, over a dark fade so they read on any photo, zoomed too.
         AnimatedVisibility(
             barsOn, modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = dragFade() },
@@ -477,7 +486,8 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                             modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
-                    if (trip.remoteId != null) Box {
+                    Spacer(Modifier.width(ringRoom))
+                    if (trip.remoteId != null) Box(Modifier.onGloballyPositioned { options = it.boundsInRoot().translate(-origin.x, -origin.y) }) {
                         var menuOut by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
                         Box(Modifier.graphicsLayer { alpha = 1f - menuOut }) {
                             RoundButton(onClick = { menu = true }) { LineIcon(Glyphs.dotsCircles, Color.White, size = 20.dp, filled = true) }
@@ -489,7 +499,7 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
             }
         }
 
-        FetchRing(fetching.takeIf { it == current.id && !closing }, Modifier.align(Alignment.TopEnd).graphicsLayer { alpha = dragFade() })
+        options?.let { at -> FetchRing(ring, fetched, bars = barsOn, Modifier.offset { IntOffset((at.left - 40.dp.toPx()).roundToInt(), (at.center.y - 16.dp.toPx()).roundToInt()) }.graphicsLayer { alpha = dragFade() }) }
 
         // A short word after an action, under the top bar.
         val noteShown = remember { MutableTransitionState(false) }
@@ -874,17 +884,16 @@ private fun ViewerPhoto(
 
 
 /**
- * A small ring under the photo's options while the sharp photo is still coming in for what you zoomed in on. It fills with
- * what is in, and waits a moment before it shows: a file that is nearly there needs none.
+ * A small ring beside the photo's options while the sharp photo is still coming in for what you zoomed in on, in the
+ * colour of the buttons. It fills with what is in. With the bars away it brings the dark under it itself.
  */
 @Composable
-private fun FetchRing(id: String?, modifier: Modifier = Modifier) {
-    val shown = remember { MutableTransitionState(false) }
-    LaunchedEffect(id) { if (id != null) delay(350); shown.targetState = id != null }
+private fun FetchRing(shown: MutableTransitionState<Boolean>, id: String?, bars: Boolean, modifier: Modifier = Modifier) {
+    val dark by animateFloatAsState(if (bars) 0f else 0.5f, label = "dark")
     var last by remember { mutableStateOf("") }
     if (id != null) last = id
     AnimatedVisibility(
-        shown, modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 66.dp, end = 20.dp),
+        shown, modifier,
         enter = fadeIn(tween(240)) + scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = 0.7f),
         // Closed first, then gone.
         exit = fadeOut(tween(260, delayMillis = 140)) + scaleOut(tween(260, delayMillis = 140, easing = FastOutSlowInEasing), targetScale = 0.7f),
@@ -894,7 +903,7 @@ private fun FetchRing(id: String?, modifier: Modifier = Modifier) {
         val part = parts["$last/original"] ?: 1f
         val filled by animateFloatAsState(part.coerceAtLeast(0f), tween(if (id == null) 120 else 220, easing = androidx.compose.animation.core.LinearEasing), label = "filled")
         val label = stringResource(R.string.viewer_sharpening)
-        Box(Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = dark)).background(Color.White.copy(alpha = 0.18f)).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
             val ring = Modifier.size(18.dp)
             val track = Color.White.copy(alpha = 0.3f)
             if (part < 0f) CircularProgressIndicator(ring, color = Color.White, strokeWidth = 2.5.dp, trackColor = track)

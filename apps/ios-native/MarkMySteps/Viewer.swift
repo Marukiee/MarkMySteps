@@ -2,11 +2,12 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// A small ring under the close button while the sharp photo is still coming in for what you zoomed in on, the same as
-/// Android's. It fills with what is in, and waits a moment before it shows: a file that is nearly there needs none.
+/// A small ring beside the photo's options while the sharp photo is still coming in for what you zoomed in on, the same as
+/// Android's and of the same glass as the buttons. It fills with what is in, and waits a moment before it shows: a file that is nearly there needs none.
 private struct FetchRing: View {
     let id: String?
-    @State private var shown = false
+    /// On screen: the top bar makes room for it.
+    @Binding var shown: Bool
     @State private var last = ""
     @State private var filled = 0.0
 
@@ -27,8 +28,9 @@ private struct FetchRing: View {
                 .transition(.scale(scale: 0.7).combined(with: .opacity))
             }
         }
-        .padding(.top, 68)
-        .padding(.trailing, 29)
+        // In the row of the buttons: the edge, close, options, and the space between them; on their middle line.
+        .padding(.top, 13)
+        .padding(.trailing, 156)
         .allowsHitTesting(false)
         .onChange(of: part, initial: true) { withAnimation(.linear(duration: id == nil ? 0.12 : 0.22)) { filled = max(0, part) } }
         .task(id: id) {
@@ -80,6 +82,7 @@ struct PhotoViewer: View {
     @State private var zoomed = false
     /// The photo whose sharp file is waited for while zoomed in.
     @State private var fetching: String?
+    @State private var ring = false
     @State private var pages = ScrollFinder.Holder()
     @State private var stops: [ViewerApi.StopRow]?
     @State private var immich: String?
@@ -170,7 +173,7 @@ struct PhotoViewer: View {
         .onChange(of: zoomed) {
             if zoomed, abs(pos - CGFloat(index)) > 0.001 || shownId != current { withAnimation(.smooth(duration: 0.25)) { pager.scrollTo(id: current) } }
         }
-        .overlay(alignment: .topTrailing) { FetchRing(id: fetching) }
+        .overlay(alignment: .topTrailing) { FetchRing(id: fetching, shown: $ring) }
         .task(id: current) {
             // The photos either side are fetched ahead, so paging never waits.
             guard let i = item.photos.firstIndex(where: { $0.id == current }) else { return }
@@ -222,9 +225,13 @@ struct PhotoViewer: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(Format.dayHeading(media.takenAt)).font(.outfit(15, 600)).lineLimit(1)
                         // Clearly readable on the dark glass: a soft white, not the system's grey.
-                        Text("\(i + 1)/\(item.photos.count)").font(.inter(12.5, 600)).foregroundStyle(.white.opacity(0.78))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
+                        // Makes way for the ring, which would leave the day no room on a narrow phone.
+                        if !ring {
+                            Text("\(i + 1)/\(item.photos.count)").font(.inter(12.5, 600)).foregroundStyle(.white.opacity(0.78))
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
+                                .transition(.opacity)
+                        }
                     }
                     // Only on trips whose photos know where they were taken, so the line never sits empty everywhere.
                     if knowsPlaces { PlaceLine(media: media, photos: item.photos, index: i, stops: stops) }
@@ -234,6 +241,7 @@ struct PhotoViewer: View {
                 .glassEffect(.regular, in: .capsule)
             }
             Spacer(minLength: 0)
+            if ring { Color.clear.frame(width: 34, height: 1) }
             if live, let media {
                 menu(media)
             }
@@ -248,6 +256,7 @@ struct PhotoViewer: View {
         }
         .padding(.horizontal, 16)
         .animation(.calm, value: index)
+        .animation(.smooth(duration: 0.25), value: ring)
     }
 
     /// The same options as the web's viewer: the trip's or a stop's cover (owner only), the original saved to Foto's,
