@@ -77,6 +77,9 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Android: een portretfoto lag op zijn kant zodra de HDR-versie in de
+  fotospeler kwam (17 dec, Mark; uitgebracht op zijn verzoek). Ook goed bij
+  het bijsnijden van je profielfoto en in het fotoboek voor print.
 - [x] Android: route bijhouden stond stil na een update van de app of een
   herstart van de telefoon, terwijl de app zei dat het aan stond (16 dec;
   branch claude/volgen-na-update). Nu gaat het verder zodra de app opengaat,

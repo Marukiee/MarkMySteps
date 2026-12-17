@@ -206,11 +206,7 @@ private class PdfWriter(private val out: OutputStream, private val dpi: Int) {
 private suspend fun printPhoto(id: String): Bitmap? = withContext(Dispatchers.IO) {
     runCatching {
         val data = DeviceMedia.bytes("$id/original") ?: Api.bytes("/api/media/$id/thumbnail?size=original") ?: return@runCatching null
-        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        android.graphics.BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2400) sample *= 2
-        android.graphics.BitmapFactory.decodeByteArray(data, 0, data.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+        decodeUpright(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), 2400)
     }.getOrNull()
 }
 

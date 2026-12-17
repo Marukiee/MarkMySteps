@@ -3,6 +3,7 @@ package nl.markmaaktmedia.markmysteps.next
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.util.LruCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
@@ -585,12 +586,8 @@ object Photos {
     private val inflight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Bitmap?>>()
 
     private fun decode(key: String, data: ByteArray): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
         // An original can be 50 megapixels: bring it down to about a screen and a half.
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= 2400 || bounds.outHeight / (sample * 2) >= 2400) sample *= 2
-        val bitmap = runCatching { BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample }) }.getOrNull()
+        val bitmap = decodeUpright(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), 2400)
         return bitmap?.also { cache.put(key, it); learn(key, it) }
     }
 

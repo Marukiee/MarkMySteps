@@ -1,7 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -241,13 +240,8 @@ private fun PhotoPanel(account: SettingsRemote.Account?) {
 }
 
 /** A picked photo, read at most about 2000 pixels on its longest side. */
-private fun decodeScaled(context: android.content.Context, uri: android.net.Uri): Bitmap? = runCatching {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2000) sample *= 2
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
-}.getOrNull()
+private fun decodeScaled(context: android.content.Context, uri: android.net.Uri): Bitmap? =
+    decodeUpright(android.graphics.ImageDecoder.createSource(context.contentResolver, uri), 2000)
 
 /** Move and pinch the photo inside the circle; what is inside becomes the profile photo (512 by 512). */
 @Composable
