@@ -436,14 +436,14 @@ object Api {
         } catch (_: java.io.IOException) { null } finally { c.disconnect() }
     }
 
-    fun bytes(path: String, retried: Boolean = false): ByteArray? {
-        if (FollowIds.isFollowPath(path)) return FollowBackend.bytes(path)
+    fun bytes(path: String, retried: Boolean = false, step: ((Int, Int) -> Boolean)? = null): ByteArray? {
+        if (FollowIds.isFollowPath(path)) return FollowBackend.bytes(path, step)
         if (base == LocalMode.BASE) return null
         val c = open("GET", path, auth = true)
         return try {
             val code = c.responseCode
-            if (code == 401 && !retried && renew()) return bytes(path, true)
-            if (code !in 200..299) null else c.inputStream.use { it.readBytes() }
+            if (code == 401 && !retried && renew()) return bytes(path, true, step)
+            if (code !in 200..299) null else c.inputStream.use { it.readSteps(c.contentLength, step) }
         } catch (_: java.io.IOException) { null } finally { c.disconnect() }
     }
 }
@@ -502,6 +502,9 @@ object Photos {
     /** Every photo in memory and on disk (signing out, or Gegevens › Cache leegmaken). */
     fun clear() { cache.evictAll(); PhotoDisk.clear(); Originals.clear() }
 
+    /** The photos in memory only; they are still on disk. */
+    fun letGo() = cache.evictAll()
+
     /** What the photos in memory take now, in bytes. */
     fun usedBytes(): Long = small.size().toLong() + large.size().toLong()
 
@@ -531,14 +534,49 @@ object Photos {
      */
     suspend fun load(id: String, size: String, now: Boolean = false): Bitmap? = loadPath("$id/$size", "/api/media/$id/thumbnail?size=$size", now)
 
-    /** The file of photo [id] as it was taken, for zooming in; fetched again when it is no longer on the phone. */
+    /**
+     * The file of photo [id] as it was taken, for zooming in; fetched when it is not on the phone. There as soon as it
+     * came in, so before the photo on show is unpacked from it.
+     */
     suspend fun originalFile(id: String): java.io.File? {
         val key = "$id/original"
         Originals.file(key)?.let { return it }
-        // Still on its way for the photo on show: that one fetch is enough.
-        load(id, "original", now = true) ?: return null
-        Originals.file(key)?.let { return it }
-        return urgent.withPermitCompat { Api.bytes("/api/media/$id/thumbnail?size=original")?.let { Originals.put(key, it) }; Originals.file(key) }
+        original(key, "/api/media/$id/thumbnail?size=original") ?: return null
+        return Originals.file(key)
+    }
+
+    /** The bytes of an original, fetched once for whoever asks: the photo on show, and zooming in on it. */
+    private suspend fun original(key: String, path: String): ByteArray? = once(originals, key) {
+        val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        try {
+            urgent.withPermitCompat {
+                // Twenty megabytes nobody looks at any more (swiped on) must not hold up the photo on show.
+                Api.bytes(path) { got, all -> Originals.coming(key, got, all); job?.isActive != false }?.also { Originals.put(key, it) }
+            }
+        } finally { Originals.came(key) }
+    }
+    private val originals = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<ByteArray?>>()
+
+    /** One fetch per key: who asks for what is already on its way waits for that, and takes over when it was stopped. */
+    private suspend fun <T> once(running: java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<T>>, key: String, fetch: suspend () -> T): T {
+        while (true) {
+            val mine = kotlinx.coroutines.CompletableDeferred<T>()
+            val other = running.putIfAbsent(key, mine)
+            if (other != null) {
+                try { return other.await() } catch (e: java.util.concurrent.CancellationException) {
+                    if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) throw e
+                    continue
+                }
+            }
+            try {
+                return fetch().also { mine.complete(it) }
+            } catch (e: Throwable) {
+                mine.completeExceptionally(if (e is java.util.concurrent.CancellationException) e else java.util.concurrent.CancellationException(e.message))
+                throw e
+            } finally {
+                running.remove(key, mine)
+            }
+        }
     }
 
     /**
@@ -564,33 +602,14 @@ object Photos {
         // A photo already kept on the phone is read straight away: it never waits in the queue behind the photos
         // that still come from the server (on a cold start that queue made every kept cover look like it loaded).
         withContext(Dispatchers.IO) { (DeviceMedia.bytes(key) ?: PhotoDisk.get(key) ?: Originals.file(key)?.readBytes())?.let { decode(key, it) } }?.let { return it }
-        while (true) {
-            // One fetch per photo: a tile on screen whose cover is already being fetched ahead waits for that
-            // fetch instead of queueing behind fifty others for a second copy (it stayed empty until its turn).
-            val mine = kotlinx.coroutines.CompletableDeferred<Bitmap?>()
-            val running = inflight.putIfAbsent(key, mine)
-            if (running != null) {
-                // The fetch it waited for was stopped (its tile left the screen): fetch it itself.
-                try { return running.await() } catch (e: java.util.concurrent.CancellationException) {
-                    if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) throw e
-                    cache.get(key)?.let { return it }
-                    continue
-                }
-            }
-            try {
-                val bitmap = (lane ?: if (now) urgent else lanes).withPermitCompat {
-                    cache.get(key)?.let { return@withPermitCompat it }
-                    // From the server, and then kept on the phone (AppCore.kt).
-                    val data = Api.bytes(path)?.also { PhotoDisk.put(key, it); Originals.put(key, it) } ?: return@withPermitCompat null
-                    decode(key, data)
-                }
-                mine.complete(bitmap)
-                return bitmap
-            } catch (e: Throwable) {
-                mine.completeExceptionally(if (e is java.util.concurrent.CancellationException) e else java.util.concurrent.CancellationException(e.message))
-                throw e
-            } finally {
-                inflight.remove(key, mine)
+        // One fetch per photo: a tile on screen whose cover is already being fetched ahead waits for that fetch instead
+        // of queueing behind fifty others for a second copy (it stayed empty until its turn).
+        return once(inflight, key) {
+            if (Originals.wanted(key)) {
+                cache.get(key) ?: original(key, path)?.let { withContext(Dispatchers.IO) { decode(key, it) } }
+            } else (lane ?: if (now) urgent else lanes).withPermitCompat {
+                // From the server, and then kept on the phone (AppCore.kt).
+                cache.get(key) ?: Api.bytes(path)?.also { PhotoDisk.put(key, it) }?.let { decode(key, it) }
             }
         }
     }
@@ -611,6 +630,8 @@ object Photos {
 /** A photo of a trip, with when it was taken. */
 data class Media(
     val id: String, val takenAt: LocalDate, val video: Boolean, val ratio: Float, val sized: Boolean = true,
+    /** How many pixels it has as you look at it; 0 when the server does not know. Says how far it may be zoomed before its file is in. */
+    val width: Int = 0, val height: Int = 0,
     /** Whose photo it is, and where it sits in their Immich (for "Openen in Immich"). */
     val userId: String = "", val immichAssetId: String? = null,
     /** Where it was taken, when the photo knows: the viewer turns it into a place name. */
@@ -1131,6 +1152,7 @@ object Remote {
                 video = o.optString("assetType") == "VIDEO",
                 ratio = if (w > 0 && h > 0) w.toFloat() / h else 1f,
                 sized = w > 0 && h > 0,
+                width = w, height = h,
                 userId = o.optString("userId"),
                 immichAssetId = o.optString("immichAssetId").takeIf { it.isNotBlank() && it != "null" },
                 lat = o.optDouble("latitude").takeIf { !o.isNull("latitude") && !it.isNaN() },

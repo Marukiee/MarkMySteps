@@ -12,6 +12,7 @@ class MmsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.init(this)
         Lang.init(this)
         Updates.init(this)
     }

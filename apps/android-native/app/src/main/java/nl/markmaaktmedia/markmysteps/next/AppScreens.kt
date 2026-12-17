@@ -107,7 +107,7 @@ fun PhotoCachePanel() {
     var custom by remember { mutableStateOf(AppPrefs.photoCacheMb != 0 && AppPrefs.photoCacheMb !in presets) }
     var customText by remember { mutableStateOf(AppPrefs.photoCacheMb.toString()) }
     val scope = rememberCoroutineScope()
-    fun measure() = scope.launch { used = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PhotoDisk.usedBytes() } }
+    fun measure() = scope.launch { used = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PhotoDisk.usedBytes() + Originals.usedBytes() } }
     LaunchedEffect(AppPrefs.photoCacheMb) { delay(if (used < 0) 0 else 1700); measure() }
     Header(stringResource(R.string.cache_title))
     Panel {

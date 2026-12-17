@@ -537,6 +537,7 @@
     <string name="viewer_cover_trip">Cover van de reis</string>
     <string name="viewer_cover_stop">Cover van %1$s</string>
     <string name="viewer_download">%1$s downloaden</string>
+    <string name="viewer_sharpening">Scherpe foto laden</string>
     <string name="viewer_downloading">Downloaden…</string>
     <string name="viewer_saved">Opgeslagen in je galerij</string>
     <string name="viewer_download_failed">Downloaden lukte niet</string>

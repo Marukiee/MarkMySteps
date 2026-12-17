@@ -5,6 +5,10 @@ import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.windowInsetsPadding
+import kotlinx.coroutines.Job
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -21,8 +25,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +40,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -270,6 +277,10 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
     var zoomed by remember { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(pager.currentPage) { zoomed = false }
+    // The photo whose full original is in: only then are the ones beside it fetched, so on a slow line the photo you
+    // look at never shares it. And the photo zoomed in on further than it is sharp, while its file is on its way.
+    var full by remember { mutableStateOf<String?>(null) }
+    var fetching by remember { mutableStateOf<String?>(null) }
     fun progress() = maxOf((drag.y.coerceAtLeast(0f) / (areaHeight * DISMISS_RANGE)).coerceIn(0f, 1f), closeFade)
     fun fitted(b: Bitmap): Rect {
         val fit = minOf(pagerRect.width / b.width, pagerRect.height / b.height)
@@ -379,7 +390,12 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                     while (true) {
                         // Seen before the pager and the photo, so a swipe down is never taken for paging.
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.changes.size > 1) { dragging = false; return@awaitEachGesture }
+                        if (event.changes.size > 1) {
+                            // A second finger: this becomes zooming, and the photo goes back to its place.
+                            dragging = false
+                            if (pulling) springBack(Velocity.Zero)
+                            return@awaitEachGesture
+                        }
                         val change = event.changes.first()
                         if (!change.pressed) break
                         val delta = change.positionChange()
@@ -421,7 +437,9 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                 ViewerVideo(m, handle, active = active && !opening, seed = tileSeed, onTap = { if (picking) picking = false else chrome = !chrome }, cornerPx = corner, onShown = onShown)
             } else {
                 ViewerPhoto(m, seed = tileSeed, active = active, onHdr = { if (active) hdr = it }, onTap = { if (picking) picking = false else chrome = !chrome },
-                    onZoomed = { if (active) zoomed = it }, cornerPx = corner, onShown = onShown)
+                    onZoomed = { if (active) zoomed = it }, cornerPx = corner, onShown = onShown,
+                    mayFetch = active || list.getOrNull(pager.currentPage)?.let { it.video || it.id == full } == true, onFull = { if (active) full = m.id },
+                    onFetching = { if (it) fetching = m.id else if (fetching == m.id) fetching = null })
             }
         }
 
@@ -470,6 +488,8 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                 Spacer(Modifier.height(28.dp))
             }
         }
+
+        FetchRing(fetching.takeIf { it == current.id && !closing }, Modifier.align(Alignment.TopEnd).graphicsLayer { alpha = dragFade() })
 
         // A short word after an action, under the top bar.
         val noteShown = remember { MutableTransitionState(false) }
@@ -687,16 +707,28 @@ private fun ViewerMenu(trip: Trip, media: Media, stops: List<ViewerApi.StopRow>?
 private fun ViewerPhoto(
     media: Media, seed: Bitmap?, active: Boolean, onHdr: (Boolean) -> Unit, onTap: () -> Unit, onZoomed: (Boolean) -> Unit = {},
     cornerPx: Density.() -> Float = { 0f }, onShown: (Bitmap, LayoutCoordinates) -> Unit = { _, _ -> },
+    mayFetch: Boolean = true, onFull: () -> Unit = {}, onFetching: (Boolean) -> Unit = {},
 ) {
     // Opens on what is already here (the tile's own picture), so there is never an empty frame or a spinner;
     // then the preview, then the original replaces it. Kept per photo, never carried over from another page.
     val preview = remember(media.id) { mutableStateOf(Photos.cached("${media.id}/preview") ?: seed ?: Photos.cached("${media.id}/thumbnail")) }
     val original = remember(media.id) { mutableStateOf(Photos.cached("${media.id}/original")) }
+    val mayFetchNow by rememberUpdatedState(mayFetch)
+    // Asked for, whether it came or not (no connection): the photos beside it may go then.
+    var tried by remember(media.id) { mutableStateOf(false) }
     LaunchedEffect(media.id) {
-        if (preview.value == null) Photos.load(media.id, "thumbnail", now = true)?.let { if (preview.value == null) preview.value = it }
-        Photos.load(media.id, "preview", now = true)?.let { preview.value = it }
-        if (original.value == null) original.value = Photos.load(media.id, "original", now = true)
+        launch {
+            if (preview.value == null) Photos.load(media.id, "thumbnail", now = true)?.let { if (preview.value == null) preview.value = it }
+            Photos.load(media.id, "preview", now = true)?.let { preview.value = it }
+        }
+        // At the same time: HDR is only in the original, and waiting for the preview first was time lost.
+        if (original.value == null) {
+            snapshotFlow { mayFetchNow }.first { it }
+            original.value = Photos.load(media.id, "original", now = true)
+        }
+        tried = true
     }
+    LaunchedEffect(tried, active) { if (tried && active) onFull() }
     // Told again when the page becomes the one on show, so a neighbour that loaded early sets the mark right.
     LaunchedEffect(original.value, active) {
         if (active) onHdr(Build.VERSION.SDK_INT >= 34 && original.value?.hasGainmap() == true)
@@ -708,15 +740,18 @@ private fun ViewerPhoto(
     // The room there is, and the photo in it at its normal size.
     var box by remember { mutableStateOf(Size.Zero) }
     var laid by remember { mutableStateOf(Size.Zero) }
-    var deepest by remember(media.id) { mutableFloatStateOf(SharpMath.ZOOM) }
-    val transform = rememberTransformableState { at: Offset, z: Float, p: Offset, _: Float ->
-        // What lies between the fingers stays between them, and the edges stay out of the view.
-        val to = (zoom * z).coerceIn(1f, deepest)
-        pan = SharpMath.clamp(SharpMath.around(at - Offset(box.width / 2, box.height / 2), pan, zoom, to) + p, box, laid, to)
+    // How wide the file is: what the server says of it, so it can be zoomed all the way before the file is in.
+    var fileWidth by remember(media.id) { mutableIntStateOf(media.width) }
+    // What lies between the fingers stays between them, and the edges stay out of the view.
+    fun transform(at: Offset, by: Float, move: Offset) {
+        // Deeper than this photo turns out to go is never taken back, it only goes no further.
+        val to = (zoom * by).coerceIn(1f, maxOf(zoom, SharpMath.limit(fileWidth, laid.width)))
+        pan = SharpMath.clamp(SharpMath.around(at - Offset(box.width / 2, box.height / 2), pan, zoom, to) + move, box, laid, to)
         zoom = to
     }
     // Zoomed in further than the copy in memory is sharp: the piece in view, read from the photo's own file, lies over it.
     var sharp by remember(media.id) { mutableStateOf<SharpPiece?>(null) }
+    val fetchingNow by rememberUpdatedState(onFetching)
     LaunchedEffect(media.id, active) {
         if (!active) { sharp = null; return@LaunchedEffect }
         var source: SharpSource? = null
@@ -725,26 +760,34 @@ private fun ViewerPhoto(
             snapshotFlow { Triple(zoom, pan, (original.value ?: preview.value)?.let { maxOf(it.width, it.height) } ?: 0) }.conflate().collect { (z, p, have) ->
                 if (z <= 1.01f) { sharp = null; return@collect }
                 if (laid.width <= 0f || maxOf(laid.width, laid.height) * z < have * 0.9f) return@collect
+                // The copy on screen is already all there is.
+                if (media.width > 0 && maxOf(media.width, media.height) <= have) return@collect
                 val file = source ?: run {
                     // Not there (no connection): tried again after a few seconds, not at every move of a finger.
                     if (System.currentTimeMillis() - missed < 5000) return@collect
-                    SharpSource.open(media.id).also { source = it; if (it == null) missed = System.currentTimeMillis() } ?: return@collect
+                    fetchingNow(true)
+                    SharpSource.open(media.id).also { source = it; if (it == null) { missed = System.currentTimeMillis(); fetchingNow(false) } } ?: return@collect
                 }
-                deepest = SharpMath.deepest(file.width, laid.width)
-                if (maxOf(file.width, file.height) <= have) return@collect
+                fileWidth = file.width
+                // Zoomed back out while it came in: nothing to read.
+                if (zoom <= 1.01f) { fetchingNow(false); return@collect }
+                if (maxOf(file.width, file.height) <= have) { fetchingNow(false); return@collect }
                 val view = SharpMath.inView(box, laid, zoom, pan) ?: return@collect
                 val part = SharpMath.withMargin(view)
                 val sample = SharpMath.sample(file.width / (laid.width * zoom), part.width * file.width * (part.height * file.height))
                 if (sharp?.let { it.sample <= sample && SharpMath.covers(it.part, view) } == true) return@collect
                 withContext(Dispatchers.IO) { file.piece(part, sample) }?.let { sharp = it }
+                fetchingNow(false)
                 // The next one only once this one has been on screen: reading never piles up under a moving finger.
                 delay(60)
             }
         } finally {
+            fetchingNow(false)
             withContext(NonCancellable + Dispatchers.IO) { source?.close() }
         }
     }
     val motion = MaterialTheme.motionScheme
+    var glide by remember { mutableStateOf<Job?>(null) }
     Box(
         Modifier.fillMaxSize()
             .onSizeChanged { box = Size(it.width.toFloat(), it.height.toFloat()) }
@@ -764,18 +807,48 @@ private fun ViewerPhoto(
                     if (double) {
                         lastUp = 0L
                         val c = Offset(size.width / 2f, size.height / 2f)
-                        val toZoom = if (zoom > 1f) 1f else 2.5f
+                        val z0 = zoom; val p0 = pan
+                        val toZoom = if (z0 > 1f) 1f else 2.5f
                         val toPan = if (toZoom == 1f) Offset.Zero else SharpMath.clamp((c - at) * (toZoom - 1f), box, laid, toZoom)
-                        scope.launch {
-                            val z0 = zoom; val p0 = pan
-                            animate(0f, 1f, animationSpec = motion.defaultSpatialSpec()) { t, _ ->
-                                zoom = (z0 + (toZoom - z0) * t).coerceAtLeast(1f); pan = p0 + (toPan - p0) * t
+                        glide?.cancel()
+                        glide = scope.launch {
+                            // Back out without a bounce: smaller than the screen there is nothing to bounce into. The place
+                            // follows the size, so both arrive together (a bounce in the place alone was a small jolt sideways).
+                            val spec = if (toZoom == 1f) spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f) else motion.defaultSpatialSpec<Float>()
+                            animate(z0, toZoom, animationSpec = spec) { z, _ ->
+                                zoom = z.coerceAtLeast(1f)
+                                pan = p0 + (toPan - p0) * ((zoom - z0) / (toZoom - z0))
                             }
                         }
                     } else { lastUp = up.uptimeMillis; lastAt = at }
                 }
             }
-            .transformable(transform, canPan = { zoom > 1f }),
+            .pointerInput(media.id) {
+                // Two fingers zoom, one moves the photo once it is zoomed. From the second finger on, all fingers are the
+                // photo's: the pager saw one of them move sideways first, took that for paging, and the zooming stopped.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var two = false
+                    var moving = false
+                    var travelled = Offset.Zero
+                    do {
+                        val event = awaitPointerEvent()
+                        if (!two && event.changes.count { it.pressed } > 1) { two = true; glide?.cancel() }
+                        if (two) {
+                            val move = event.calculatePan()
+                            val by = event.calculateZoom()
+                            if (by != 1f || (zoom > 1f && move != Offset.Zero)) transform(event.calculateCentroid(useCurrent = false), by, move)
+                            event.changes.forEach { it.consume() }
+                        } else if (zoom > 1f) {
+                            val finger = event.changes.first()
+                            if (finger.isConsumed) break
+                            travelled += finger.positionChange()
+                            if (!moving && travelled.getDistance() > viewConfiguration.touchSlop) { moving = true; glide?.cancel() }
+                            if (moving) { transform(finger.previousPosition, 1f, finger.positionChange()); finger.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         val shown = original.value ?: preview.value
@@ -799,6 +872,36 @@ private fun ViewerPhoto(
     }
 }
 
+
+/**
+ * A small ring under the photo's options while the sharp photo is still coming in for what you zoomed in on. It fills with
+ * what is in, and waits a moment before it shows: a file that is nearly there needs none.
+ */
+@Composable
+private fun FetchRing(id: String?, modifier: Modifier = Modifier) {
+    val shown = remember { MutableTransitionState(false) }
+    LaunchedEffect(id) { if (id != null) delay(350); shown.targetState = id != null }
+    var last by remember { mutableStateOf("") }
+    if (id != null) last = id
+    AnimatedVisibility(
+        shown, modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 66.dp, end = 20.dp),
+        enter = fadeIn(tween(240)) + scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = 0.7f),
+        // Closed first, then gone.
+        exit = fadeOut(tween(260, delayMillis = 140)) + scaleOut(tween(260, delayMillis = 140, easing = FastOutSlowInEasing), targetScale = 0.7f),
+    ) {
+        val parts by Originals.progress.collectAsState()
+        // In and being read: full, not gone.
+        val part = parts["$last/original"] ?: 1f
+        val filled by animateFloatAsState(part.coerceAtLeast(0f), tween(if (id == null) 120 else 220, easing = androidx.compose.animation.core.LinearEasing), label = "filled")
+        val label = stringResource(R.string.viewer_sharpening)
+        Box(Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+            val ring = Modifier.size(18.dp)
+            val track = Color.White.copy(alpha = 0.3f)
+            if (part < 0f) CircularProgressIndicator(ring, color = Color.White, strokeWidth = 2.5.dp, trackColor = track)
+            else CircularProgressIndicator({ filled }, ring, color = Color.White, strokeWidth = 2.5.dp, trackColor = track, gapSize = 0.dp)
+        }
+    }
+}
 
 private val Kinds = listOf("heart" to "❤️", "laugh" to "😂", "wow" to "😮", "love" to "😍", "clap" to "👏")
 private fun emojiOf(kind: String) = Kinds.firstOrNull { it.first == kind }?.second ?: "❤️"
