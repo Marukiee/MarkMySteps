@@ -78,7 +78,7 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 ### Gebouwd, wacht op Marks akkoord
 
 - [x] Een reis die je al eens opende staat er meteen, ook zonder verbinding
-  (17 dec, Mark: foto's laadden niet altijd; branch claude/reis-uit-cache).
+  (17 dec, Mark: foto's laadden niet altijd; uitgebracht op zijn verzoek).
   De foto's stonden al op de telefoon, de lijst van welke foto's bij de reis
   horen niet. Nu blijven foto's, stops en dagverhalen van een reis bewaard
   zoals de server ze het laatst gaf, op Android en iPhone. Wat niet geladen
