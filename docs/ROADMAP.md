@@ -102,6 +102,10 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
   plaatsbepaling mee, ook als je stilstaat. Web deed dat al.
 - [ ] iPhone: dezelfde melding na een update of herstart. Openen van de app
   zet het bijhouden daar al weer aan.
+- [x] Vlucht is alleen de stippellijn (16 dec, Mark; op de server gezet met
+  zijn akkoord op 17 dec): een punt of foto die tijdens een vlucht
+  uit het plan is vastgelegd, telt niet mee voor de lijn en de kilometers.
+  Het punt blijft bewaard. Zit in de server, dus meteen goed in alle apps.
 - [x] Verhaaltje bij een foto (16 dec, akkoord en uitgebracht; Mark: zoals de notities in Google
   Photos), op alle drie: te lezen onderin de foto (drie regels, tik voor
   alles), schrijven met het potlood rechtsonder (organisator en

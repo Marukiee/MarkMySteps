@@ -13,6 +13,7 @@ import { coded } from '../common/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { addDays, type FlightEnd, isoDay, LEG_NAMES, PLAN_STOP_SELECT, planTrip } from '../trips/trip-schedule';
 import { trackedLine, type TrackedLineRow, trackedLinesSql, travellerKm } from '../trips/ground-km';
+import { flownIds } from '../trips/flown-fixes';
 import { deleteAccount } from './delete-account';
 import { USERNAME_PATTERN } from './dto/profile.dto';
 
@@ -445,7 +446,7 @@ export class UsersService {
       const lines = await this.prisma.$queryRaw<TrackedLineRow[]>(
         trackedLinesSql(Prisma.sql`"tripId" = ${trip.id}::uuid
           AND "recordedAt" >= ${new Date(`${from}T00:00:00Z`)}
-          AND "recordedAt" < ${new Date(`${addDays(to, 1)}T00:00:00Z`)}`),
+          AND "recordedAt" < ${new Date(`${addDays(to, 1)}T00:00:00Z`)}`, await flownIds(this.prisma, [trip])),
       );
       km += travellerKm(lines.map(trackedLine), plan.flights.map((f) => f.path));
       // Often one person takes the pictures for everyone.
