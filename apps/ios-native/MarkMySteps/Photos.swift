@@ -119,14 +119,14 @@ final class ImageLoader {
         return await UIImageReader(configuration: config).image(data: data)
     }
 
-    func clear() { cache.removeAllObjects(); tones.removeAll(); Task.detached(priority: .utility) { PhotoDisk.clear() } }
+    func clear() { cache.removeAllObjects(); tones.removeAll(); Task.detached(priority: .utility) { PhotoDisk.clear(); Originals.clear() } }
 
     /// Drops one picture (a new avatar), so it is fetched again.
     func forget(_ key: String) { cache.removeObject(forKey: key as NSString); PhotoDisk.remove(key) }
 
     /// A photo kept on the phone, read and decoded off the main thread.
     @concurrent nonisolated private static func fromDisk(_ key: String, original: Bool) async -> UIImage? {
-        guard let data = PhotoDisk.get(key) else { return nil }
+        guard let data = PhotoDisk.get(key) ?? Originals.file(key).flatMap({ try? Data(contentsOf: $0, options: .mappedIfSafe) }) else { return nil }
         return await decode(data, original: original)
     }
 
@@ -183,6 +183,20 @@ final class ImageLoader {
         await load(key: "\(id)/\(size)", path: "/api/media/\(id)/thumbnail?size=\(size)", original: size == "original")
     }
 
+    /// The file of a photo as it was taken, for zooming in; fetched again when it is no longer on the phone.
+    func originalFile(_ id: String) async -> URL? {
+        let key = "\(id)/original"
+        if let url = Originals.file(key) { return url }
+        // Still on its way for the photo on show: that one fetch is enough.
+        guard await load(id, "original") != nil else { return nil }
+        if let url = Originals.file(key) { return url }
+        guard let data = await Api.shared.bytes("/api/media/\(id)/thumbnail?size=original") else { return nil }
+        await Self.keepFile(key, data)
+        return Originals.file(key)
+    }
+
+    @concurrent nonisolated private static func keepFile(_ key: String, _ data: Data) async { Originals.put(key, data) }
+
     /// A person's avatar, from /api/users/:id/avatar.
     func avatar(_ userId: String) async -> UIImage? {
         await load(key: "avatar/\(userId)", path: "/api/users/\(userId)/avatar", original: false)
@@ -210,7 +224,7 @@ final class ImageLoader {
             guard let data = await Api.shared.bytes(path) else { return nil }
             guard let image = await Self.decode(data, original: original) else { return nil }
             keep(image, key)
-            Task.detached(priority: .utility) { PhotoDisk.put(key, data) }
+            if original { await Self.keepFile(key, data) } else { Task.detached(priority: .utility) { PhotoDisk.put(key, data) } }
             return image
         }
         inFlight[key] = task
@@ -421,9 +435,10 @@ struct ViewerItem: Identifiable {
     var id: String { start.id }
 }
 
-/// One photo that can be pinched (to 6x) or double-tapped (2.5x around the tap) bigger
+/// One photo that can be pinched (6x, or as deep as it has pixels) or double-tapped (2.5x around the tap) bigger
 /// and moved around while big, kept inside its edges. It opens on the thumbnail the
 /// timeline already has, then the preview, then the original with its HDR gain map.
+/// Zoomed in further than that copy is sharp, the piece in view is read from the photo's own file and lies over it.
 struct ZoomablePhoto: View {
     let media: Media
     @Binding var zoomed: Bool
@@ -435,6 +450,17 @@ struct ZoomablePhoto: View {
     @State private var offset: CGSize = .zero
     @State private var lastOffset: CGSize = .zero
     @State private var box: CGSize = .zero
+    @State private var deepest = SharpMath.zoom
+    /// Where the two fingers came down, from the middle: what lies there stays there.
+    @State private var pinch: CGSize?
+    /// What the finger had moved when the pinch ended: moving on starts from there.
+    @State private var dragZero: CGSize = .zero
+    @State private var sharp: SharpPiece?
+    @State private var source: SharpSource?
+    /// The file could not be had (no connection): tried again after a few seconds, not at every move.
+    @State private var missed = Date.distantPast
+    @State private var reading = false
+    @Environment(\.displayScale) private var displayScale
 
     init(media: Media, zoomed: Binding<Bool>, onTap: @escaping () -> Void = {}) {
         self.media = media
@@ -454,6 +480,18 @@ struct ZoomablePhoto: View {
                     .resizable()
                     .scaledToFit()
                     .allowedDynamicRange(.high)
+                    .overlay {
+                        if let sharp {
+                            GeometryReader { geo in
+                                Image(uiImage: sharp.image)
+                                    .resizable()
+                                    .allowedDynamicRange(.high)
+                                    .frame(width: sharp.part.width * geo.size.width, height: sharp.part.height * geo.size.height)
+                                    .offset(x: sharp.part.minX * geo.size.width, y: sharp.part.minY * geo.size.height)
+                            }
+                            .transition(.identity)
+                        }
+                    }
             } else {
                 // The photo's own shape while it loads, so nothing jumps when it arrives.
                 Rectangle().fill(.white.opacity(0.06)).aspectRatio(media.ratio, contentMode: .fit)
@@ -466,23 +504,36 @@ struct ZoomablePhoto: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { box = $0 }
         .gesture(
             MagnifyGesture()
-                .onChanged { v in scale = min(6, max(1, base * v.magnification)) }
+                .onChanged { v in
+                    let at = pinch ?? CGSize(width: v.startLocation.x - box.width / 2, height: v.startLocation.y - box.height / 2)
+                    if pinch == nil { pinch = at; lastOffset = offset }
+                    scale = min(deepest, max(1, base * v.magnification))
+                    offset = SharpMath.around(at, pan: lastOffset, from: base, to: scale)
+                    sharpen()
+                }
                 .onEnded { _ in
-                    base = scale
+                    base = scale; pinch = nil
                     withAnimation(.spring(duration: 0.3)) {
                         if scale <= 1.01 { reset() } else { offset = clamped(offset); lastOffset = offset }
                     }
                     zoomed = scale > 1.01
+                    sharpen()
                 }
         )
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { v in
-                    offset = CGSize(width: lastOffset.width + v.translation.width, height: lastOffset.height + v.translation.height)
+                    // While two fingers pinch, the pinch alone places the photo.
+                    if pinch != nil { dragZero = v.translation; return }
+                    offset = CGSize(width: lastOffset.width + v.translation.width - dragZero.width, height: lastOffset.height + v.translation.height - dragZero.height)
+                    sharpen()
                 }
                 .onEnded { _ in
+                    dragZero = .zero
+                    guard pinch == nil else { return }
                     withAnimation(.spring(duration: 0.3)) { offset = clamped(offset) }
                     lastOffset = offset
+                    sharpen()
                 },
             isEnabled: scale > 1.01
         )
@@ -502,6 +553,7 @@ struct ZoomablePhoto: View {
                     zoomed = true
                 }
             }
+            sharpen()
         }
         .task(id: media.id) {
             guard media.scene == nil else { return }
@@ -509,24 +561,41 @@ struct ZoomablePhoto: View {
                 image = quick
             }
             if let full = await ImageLoader.shared.load(media.id, "original") { image = full }
+            sharpen()
         }
-        .onDisappear { reset() }
+        .onDisappear { reset(); source = nil }
     }
+
+    /// Reads the piece in view when the copy on screen is not sharp enough for it, one at a time: what moved on in the
+    /// meantime is looked at once more when it is there.
+    private func sharpen() {
+        guard !reading, media.scene == nil, scale > 1.01, let image, box.width > 0 else { return }
+        let photo = fitted, have = max(image.size.width, image.size.height) * image.scale
+        guard max(photo.width, photo.height) * displayScale * scale >= have * 0.9, Date().timeIntervalSince(missed) > 5 else { return }
+        reading = true
+        Task {
+            defer { reading = false }
+            while scale > 1.01 {
+                if source == nil, let url = await ImageLoader.shared.originalFile(media.id) { source = await SharpSource.open(url) }
+                guard let source else { missed = Date(); return }
+                deepest = SharpMath.deepest(fileWidth: source.width, photoWidth: photo.width * displayScale)
+                guard max(source.width, source.height) > have, let view = SharpMath.inView(box: box, photo: photo, zoom: scale, pan: offset) else { return }
+                let part = SharpMath.withMargin(view)
+                let sample = SharpMath.sample(source.width / (photo.width * displayScale * scale), filePixels: part.width * source.width * part.height * source.height)
+                if let sharp, sharp.sample <= sample, SharpMath.covers(sharp.part, view) { return }
+                guard let piece = await source.piece(part, sample: sample) else { return }
+                if scale > 1.01 { sharp = piece }
+            }
+        }
+    }
+
+    private var fitted: CGSize { SharpMath.fitted(image.map { $0.size.width / max($0.size.height, 1) } ?? media.ratio, in: box) }
 
     /// Keeps a zoomed photo from being dragged away from its edges.
-    private func clamped(_ o: CGSize) -> CGSize {
-        let fitted: CGSize = {
-            guard box.width > 0, box.height > 0 else { return box }
-            let r = media.ratio
-            return box.width / box.height > r ? CGSize(width: box.height * r, height: box.height) : CGSize(width: box.width, height: box.width / r)
-        }()
-        let maxX = max(0, (fitted.width * scale - box.width) / 2)
-        let maxY = max(0, (fitted.height * scale - box.height) / 2)
-        return CGSize(width: min(maxX, max(-maxX, o.width)), height: min(maxY, max(-maxY, o.height)))
-    }
+    private func clamped(_ o: CGSize) -> CGSize { SharpMath.clamp(o, box: box, photo: fitted, zoom: scale) }
 
     private func reset() {
-        scale = 1; base = 1; offset = .zero; lastOffset = .zero; zoomed = false
+        scale = 1; base = 1; offset = .zero; lastOffset = .zero; zoomed = false; sharp = nil
     }
 }
 
