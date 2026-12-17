@@ -58,6 +58,25 @@ export function fetchOriginal(item: MediaItem, srcFor?: SrcFor, signal?: AbortSi
   });
 }
 
+/** The whole body of an answer; `step` hears how much of it is in, 0 to 1, or null when the server did not say how large it is. */
+export async function readAll(res: Response, step: (part: number | null) => void): Promise<Blob> {
+  const all = Number(res.headers.get('content-length')) || 0;
+  const type = res.headers.get('content-type') ?? '';
+  step(all ? 0 : null);
+  if (!res.body) return res.blob();
+  const reader = res.body.getReader();
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value as Uint8Array<ArrayBuffer>);
+    got += value.length;
+    step(all ? Math.min(1, got / all) : null);
+  }
+  return new Blob(parts, { type });
+}
+
 /**
  * Saves one photo or video the way the device saves things.
  *

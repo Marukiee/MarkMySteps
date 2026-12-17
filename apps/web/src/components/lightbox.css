@@ -293,6 +293,91 @@
   z-index: 201;
 }
 
+/* The small ring while the sharp photo comes in: under the close button, on the same middle line. */
+.lightbox-fetch {
+  position: fixed;
+  top: calc(0.9rem + var(--safe-top) + 50px);
+  right: calc(var(--lb-edge, 1rem) + 4px);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.5);
+  pointer-events: none;
+  z-index: 201;
+  animation: lightboxFetchIn 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.lightbox-fetch.leaving {
+  animation: lightboxFetchOut 0.26s cubic-bezier(0.4, 0, 1, 1) 0.12s both;
+}
+
+.lightbox-fetch svg {
+  transform: rotate(-90deg);
+}
+
+.lightbox-fetch circle {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 2.5;
+}
+
+.lightbox-fetch circle + circle {
+  stroke: #fff;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.22s linear;
+}
+
+.lightbox-fetch svg.turning {
+  animation: lightboxFetchTurn 1s linear infinite;
+}
+
+/* Less motion: it fades and fills, and turns for a file of unknown size, since that is all it then says. */
+@media (prefers-reduced-motion: reduce) {
+  .lightbox-fetch,
+  .lightbox-fetch.leaving {
+    animation-name: lightboxFetchFade;
+  }
+
+  .lightbox-fetch.leaving {
+    animation-direction: reverse;
+  }
+}
+
+@keyframes lightboxFetchFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lightboxFetchIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes lightboxFetchOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes lightboxFetchTurn {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+
 .lightbox-imgwrap {
   position: relative;
   display: inline-grid;

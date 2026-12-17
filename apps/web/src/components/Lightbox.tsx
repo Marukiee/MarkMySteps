@@ -20,7 +20,8 @@ import { nativeViewerAvailable } from '../lib/nativeViewer';
 import { ZOOM } from '../lib/sharpMath';
 import { cachedImage, decoded, loadImage, preloadImage, retainImage } from './AuthImage';
 import { Icon } from './Icon';
-import { SharpPiece } from './SharpPiece';
+import { deepestBefore, SharpPiece } from './SharpPiece';
+import { FetchRing } from './FetchRing';
 import { NativeLightbox } from './NativeLightbox';
 import { ViewerStrip } from './ViewerStrip';
 import { PhotoCommentsAdapter, PhotoCommentsPanel } from './PhotoComments';
@@ -182,9 +183,18 @@ function WebLightbox({
   // ---- Zoom ------------------------------------------------------------
   const wrapRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(FIT);
-  /** Six times, or deeper when the photo has the pixels for it (see SharpPiece). */
-  const zoomMax = useRef(ZOOM);
-  const clampScale = (s: number) => Math.min(zoomMax.current, Math.max(1, s));
+  /** How deep the file of this photo goes, once it is in (see SharpPiece); until then by the size the server gave. */
+  const zoomMax = useRef<number | null>(null);
+  /** How much of that file is in while it is on its way; undefined when none is. */
+  const [fetching, setFetching] = useState<number | null | undefined>(undefined);
+  const clampScale = (s: number) => {
+    const most =
+      item?.assetType === 'VIDEO'
+        ? ZOOM
+        : (zoomMax.current ?? (item ? deepestBefore(item, (photoEl()?.offsetWidth ?? 0) * (window.devicePixelRatio || 1)) : ZOOM));
+    // Deeper than the photo turns out to go is never taken back, it only goes no further.
+    return Math.min(Math.max(most, view.scale), Math.max(1, s));
+  };
   // Off while a finger is down (the photo must track the finger exactly), on
   // for the jumps a double-tap or a released pinch make.
   const [eased, setEased] = useState(false);
@@ -270,7 +280,8 @@ function WebLightbox({
   useEffect(() => {
     setEased(false);
     setView(FIT);
-    zoomMax.current = ZOOM;
+    zoomMax.current = null;
+    setFetching(undefined);
     closeMenu();
     // A half-written story stays with its photo, not on the next one.
     setStoryOpen(false);
@@ -464,9 +475,11 @@ function WebLightbox({
       g.dist = Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
       g.fx = (a.clientX + b.clientX) / 2;
       g.fy = (a.clientY + b.clientY) / 2;
-      g.cx = origin.x;
+      // The first finger may have started to page: the photo goes back to its place, and this is only zooming.
+      g.cx = origin.x - swipeDx;
       g.cy = origin.y;
       g.moved = true;
+      setSwipeDx(0);
       return;
     }
 
@@ -734,6 +747,8 @@ function WebLightbox({
         <Icon name="close" size={22} />
       </button>
 
+      <FetchRing part={zoomed && !closing ? fetching : undefined} />
+
       {/* The stage swallows clicks so tapping the photo does not dismiss the
           viewer, which also kept them from reaching the menu. Touching the
           picture is still "never mind" as far as the menu is concerned. */}
@@ -840,6 +855,7 @@ function WebLightbox({
                 onDeepest={(zoom) => {
                   zoomMax.current = zoom;
                 }}
+                onFetching={setFetching}
               />
             )}
           </div>
