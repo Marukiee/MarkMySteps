@@ -138,6 +138,7 @@ object FollowStore {
         prefs?.edit()?.remove("pw.$key")?.apply()
         write()
         PhotoDisk.removeFollow(key)
+        Originals.clear()
         TripKeep.forget(FollowIds.tripId(key))
         CardSizePref.set(FollowIds.tripId(key), null)
         app?.let { if (items.isEmpty()) FollowJob.cancel(it) }

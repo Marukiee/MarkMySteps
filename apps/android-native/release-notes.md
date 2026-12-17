@@ -1,3 +1,2 @@
-- Reis opent ook zonder verbinding
-- Foto's staan er meteen
-- Lege foto's laden vanzelf alsnog
+- Foto's scherp bij inzoomen
+- Grote foto's zoom je veel verder in

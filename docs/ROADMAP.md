@@ -102,6 +102,11 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
   plaatsbepaling mee, ook als je stilstaat. Web deed dat al.
 - [ ] iPhone: dezelfde melding na een update of herstart. Openen van de app
   zet het bijhouden daar al weer aan.
+- [x] Inzoomen op een foto is scherp tot op zijn eigen pixels (17 dec, Mark: "kan ik mn 100mp fotos beter tot zn recht
+      laten komen?"), op Android, iPhone en web. Alleen het stuk in beeld komt uit het originele bestand. Een foto van
+      100 MP gaat tot 16 keer (staand) of 21 keer (liggend), kleine foto's blijven 6 keer. Het web haalt het origineel pas
+      op bij inzoomen; in een telefoonbrowser is 100 MP daar 25 MP, voor het geheugen. HEIC op het web alleen in Safari.
+      Getest met gemaakte foto's van 100 MP (3 tot 21 MB); nog niet op een echte telefoon gezien.
 - [x] Vlucht is alleen de stippellijn (16 dec, Mark; op de server gezet met
   zijn akkoord op 17 dec): een punt of foto die tijdens een vlucht
   uit het plan is vastgelegd, telt niet mee voor de lijn en de kilometers.

@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         Onboarding.init(applicationContext)
         LocalMode.init(applicationContext)
         PhotoDisk.init(applicationContext)
+        Originals.init(applicationContext)
         TripKeep.init(applicationContext)
         DeviceMedia.init(applicationContext)
         Offline.init(applicationContext)

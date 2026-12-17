@@ -104,6 +104,8 @@ struct PhotoViewer: View {
         .sheet(item: $sharing) { file in ActivityView(items: [file.url]).ignoresSafeArea().presentationDetents([.medium, .large]) }
         .environment(\.colorScheme, .dark)
         .statusBarHidden(zoomed || !chrome)
+        // Zoomed in, pinching back or moving down is about the photo; it never closes the viewer.
+        .interactiveDismissDisabled(zoomed)
         .onChange(of: current) { picking = false }
         .task(id: current) {
             // The photos either side are fetched ahead, so paging never waits.

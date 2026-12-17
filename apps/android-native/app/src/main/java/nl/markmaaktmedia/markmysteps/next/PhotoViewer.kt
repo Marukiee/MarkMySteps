@@ -83,8 +83,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -100,6 +102,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -116,10 +119,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.math.abs
@@ -698,13 +705,49 @@ private fun ViewerPhoto(
     var pan by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(zoom > 1.01f) { onZoomed(zoom > 1.01f) }
-    val transform = rememberTransformableState { z, p, _ ->
-        zoom = (zoom * z).coerceIn(1f, 6f)
-        pan = if (zoom == 1f) Offset.Zero else pan + p
+    // The room there is, and the photo in it at its normal size.
+    var box by remember { mutableStateOf(Size.Zero) }
+    var laid by remember { mutableStateOf(Size.Zero) }
+    var deepest by remember(media.id) { mutableFloatStateOf(SharpMath.ZOOM) }
+    val transform = rememberTransformableState { at: Offset, z: Float, p: Offset, _: Float ->
+        // What lies between the fingers stays between them, and the edges stay out of the view.
+        val to = (zoom * z).coerceIn(1f, deepest)
+        pan = SharpMath.clamp(SharpMath.around(at - Offset(box.width / 2, box.height / 2), pan, zoom, to) + p, box, laid, to)
+        zoom = to
+    }
+    // Zoomed in further than the copy in memory is sharp: the piece in view, read from the photo's own file, lies over it.
+    var sharp by remember(media.id) { mutableStateOf<SharpPiece?>(null) }
+    LaunchedEffect(media.id, active) {
+        if (!active) { sharp = null; return@LaunchedEffect }
+        var source: SharpSource? = null
+        var missed = 0L
+        try {
+            snapshotFlow { Triple(zoom, pan, (original.value ?: preview.value)?.let { maxOf(it.width, it.height) } ?: 0) }.conflate().collect { (z, p, have) ->
+                if (z <= 1.01f) { sharp = null; return@collect }
+                if (laid.width <= 0f || maxOf(laid.width, laid.height) * z < have * 0.9f) return@collect
+                val file = source ?: run {
+                    // Not there (no connection): tried again after a few seconds, not at every move of a finger.
+                    if (System.currentTimeMillis() - missed < 5000) return@collect
+                    SharpSource.open(media.id).also { source = it; if (it == null) missed = System.currentTimeMillis() } ?: return@collect
+                }
+                deepest = SharpMath.deepest(file.width, laid.width)
+                if (maxOf(file.width, file.height) <= have) return@collect
+                val view = SharpMath.inView(box, laid, zoom, pan) ?: return@collect
+                val part = SharpMath.withMargin(view)
+                val sample = SharpMath.sample(file.width / (laid.width * zoom), part.width * file.width * (part.height * file.height))
+                if (sharp?.let { it.sample <= sample && SharpMath.covers(it.part, view) } == true) return@collect
+                withContext(Dispatchers.IO) { file.piece(part, sample) }?.let { sharp = it }
+                // The next one only once this one has been on screen: reading never piles up under a moving finger.
+                delay(60)
+            }
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { source?.close() }
+        }
     }
     val motion = MaterialTheme.motionScheme
     Box(
         Modifier.fillMaxSize()
+            .onSizeChanged { box = Size(it.width.toFloat(), it.height.toFloat()) }
             .pointerInput(Unit) {
                 // A tap shows or hides the buttons at once (waiting to see whether a second tap follows made it
                 // lag); a second tap right after puts them back and zooms 2.5x around that spot, as on the web, and
@@ -722,7 +765,7 @@ private fun ViewerPhoto(
                         lastUp = 0L
                         val c = Offset(size.width / 2f, size.height / 2f)
                         val toZoom = if (zoom > 1f) 1f else 2.5f
-                        val toPan = if (toZoom == 1f) Offset.Zero else (c - at) * (toZoom - 1f)
+                        val toPan = if (toZoom == 1f) Offset.Zero else SharpMath.clamp((c - at) * (toZoom - 1f), box, laid, toZoom)
                         scope.launch {
                             val z0 = zoom; val p0 = pan
                             animate(0f, 1f, animationSpec = motion.defaultSpatialSpec()) { t, _ ->
@@ -748,6 +791,8 @@ private fun ViewerPhoto(
                         scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y
                         shape = RoundedCornerShape(cornerPx()); clip = true
                     }
+                    .onSizeChanged { laid = Size(it.width.toFloat(), it.height.toFloat()) }
+                    .drawWithContent { drawContent(); sharp?.draw(this) }
                     .onGloballyPositioned { onShown(shown, it) },
             )
         }

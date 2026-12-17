@@ -147,7 +147,7 @@ final class FollowStore {
         CardSizes.shared.set(r.id, nil)
         TripKeep.forget(r.id)
         OpenedTrips.shared.forget(r.id)
-        Task.detached(priority: .utility) { PhotoDisk.removeFollow(key) }
+        Task.detached(priority: .utility) { PhotoDisk.removeFollow(key); Originals.clear() }
     }
 
     /// The trip was opened and its photos counted: nothing counts as new until more come.
