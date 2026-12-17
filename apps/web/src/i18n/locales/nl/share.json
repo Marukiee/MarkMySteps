@@ -42,6 +42,8 @@
   "share.now.label": "Nu onderweg",
   "share.now.day": "Dag {day} van {total}",
   "share.now.clock": "{time} daar",
+  "share.now.gap_one": "{gap} uur",
+  "share.now.gap_other": "{gap} uur",
   "share.newest.title": "Nieuwste foto's",
   "share.newest.more": "Naar de nieuwste foto's",
   "share.invite.title": "Volg deze reis in de app",

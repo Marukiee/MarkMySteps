@@ -1,5 +1,5 @@
 import { Style, StatusBar } from '@capacitor/status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   CSSProperties,
   MouseEvent as ReactMouseEvent,
@@ -26,6 +26,7 @@ import { NativeLightbox } from './NativeLightbox';
 import { ViewerStrip } from './ViewerStrip';
 import { PhotoCommentsAdapter, PhotoCommentsPanel } from './PhotoComments';
 import { useExit } from '../lib/useExit';
+import { useMedia } from '../lib/useMedia';
 import { ReactionBar, ReactionsAdapter } from './PhotoReactions';
 import { StoryPanel, StoryText, type StoryAdapter } from './PhotoStory';
 import { usePlaceName, useViewerTools } from './viewerTools';
@@ -42,6 +43,21 @@ interface View {
 const FIT: View = { scale: 1, x: 0, y: 0 };
 /** Where one double-tap lands. Enough to read a sign, not so far you are lost. */
 const ZOOM_TAP = 2.5;
+
+/**
+ * On a phone, and on any other touch screen, the photo fills the screen and moves as it does in the app
+ * (PhotoViewer.kt): the next one slides in beside it, and pulled down it follows the thumb. With a mouse there is
+ * nothing to swipe, so a computer keeps the arrows and the frame around the photo.
+ */
+const FULL = '(max-width: 720px), (pointer: coarse)';
+/** The app's own measures: how far down it is all the way small, where letting go closes it, and how small that is. */
+const PULL_RANGE = 0.35;
+const PULL_CLOSE = 0.15;
+const PULL_SCALE = 0.6;
+/** Let go faster than this (in pixels a millisecond) counts as a flick. */
+const FLICK = 0.4;
+/** The corners of a photo while it is pulled, as on its tile. */
+const PULL_ROUND = 16;
 
 export interface LightboxProps {
   items: MediaItem[];
@@ -155,17 +171,16 @@ function WebLightbox({
    * swiped from, a short way, rather than the dragged frame sliding back.
    */
   const [enterFrom, setEnterFrom] = useState<number | null>(null);
-  useEffect(() => {
+  // Measured there first, so it glides from that spot, and in the same frame: waiting for one would be a hitch.
+  useLayoutEffect(() => {
     if (enterFrom === null) return;
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setEnterFrom(null));
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
-    };
+    wrapRef.current?.getBoundingClientRect();
+    setEnterFrom(null);
   }, [enterFrom]);
+  /** The photo fills the screen, as in the app. */
+  const full = useMedia(FULL);
+  /** How far it is pulled away from its place, down to close it. */
+  const [pull, setPull] = useState<{ x: number; y: number } | null>(null);
   // Read by the back gesture below, which is registered once per session.
   const layersRef = useRef({ comments: false, reactions: false, story: false });
   layersRef.current = { comments: commentsOpen, reactions: reactionsOpen, story: storyOpen };
@@ -214,6 +229,15 @@ function WebLightbox({
     cy: 0,
     moved: false,
     at: 0,
+    // Full screen: which way this drag goes once that is clear, where the finger was then, how far the photos were
+    // still away from their place when it landed, and its last moments, for how fast it was let go.
+    way: null as null | 'page' | 'pull',
+    ox: 0,
+    oy: 0,
+    base: 0,
+    /** The menu was open when the finger landed: that touch only closes it. */
+    menu: false,
+    trail: [] as { at: number; x: number; y: number }[],
   });
   const tap = useRef({ at: 0, x: 0, y: 0 });
   /**
@@ -225,10 +249,17 @@ function WebLightbox({
    */
   const lastTouch = useRef(0);
 
-  const photoEl = () => wrapRef.current?.querySelector('.lightbox-img') as HTMLElement | null;
+  const photoEl = () => wrapRef.current?.querySelector('.lightbox-page.current .lightbox-img') as HTMLElement | null;
+  /** The room there is for the photo, full screen. */
+  const room = () => {
+    const el = wrapRef.current?.parentElement;
+    return { w: el?.clientWidth || window.innerWidth, h: el?.clientHeight || window.innerHeight };
+  };
 
   /** Where the photo's centre sits when the given view is applied to it. */
   const originOf = (v: View) => {
+    // Full screen it lies in the middle, also while it is still gliding there.
+    if (full) return { x: room().w / 2, y: room().h / 2 };
     const el = photoEl();
     if (!el) return { x: 0, y: 0 };
     const r = el.getBoundingClientRect();
@@ -239,8 +270,11 @@ function WebLightbox({
   const clamp = (v: View): View => {
     const el = photoEl();
     const scale = clampScale(v.scale);
-    const mx = ((el?.offsetWidth ?? 0) * (scale - 1)) / 2;
-    const my = ((el?.offsetHeight ?? 0) * (scale - 1)) / 2;
+    const w = el?.offsetWidth ?? 0;
+    const h = el?.offsetHeight ?? 0;
+    const most = full ? room() : { w, h };
+    const mx = Math.max(0, w * scale - most.w) / 2;
+    const my = Math.max(0, h * scale - most.h) / 2;
     return {
       scale,
       x: Math.min(mx, Math.max(-mx, v.x)),
@@ -462,6 +496,7 @@ function WebLightbox({
     closeMenu();
     setEased(false);
     const g = gesture.current;
+    g.menu = menuOpen;
     const origin = originOf(view);
     // A video has its own scrubber and play button; zooming it would fight
     // them, so it keeps the paging and dismiss swipes and nothing else.
@@ -476,10 +511,11 @@ function WebLightbox({
       g.fx = (a.clientX + b.clientX) / 2;
       g.fy = (a.clientY + b.clientY) / 2;
       // The first finger may have started to page: the photo goes back to its place, and this is only zooming.
-      g.cx = origin.x - swipeDx;
+      g.cx = full ? origin.x : origin.x - swipeDx;
       g.cy = origin.y;
       g.moved = true;
       setSwipeDx(0);
+      setPull(null);
       return;
     }
 
@@ -499,6 +535,12 @@ function WebLightbox({
     g.start = view;
     g.moved = false;
     g.at = now;
+    g.way = null;
+    g.trail = [{ at: now, x: t.clientX, y: t.clientY }];
+    // Caught while the photos were still gliding: they stay under the finger from where they are.
+    g.base = full && wrapRef.current ? new DOMMatrixReadOnly(getComputedStyle(wrapRef.current).transform).m41 : 0;
+    if (Math.abs(g.base) > 1) setSwipeDx(g.base);
+    else g.base = 0;
     touchRef.current = { x: t.clientX, y: t.clientY };
 
     // The second tap acts the moment it lands, not when it lifts. Waiting for
@@ -516,6 +558,14 @@ function WebLightbox({
       g.cy = origin.y;
       tap.current = { at: 0, x: 0, y: 0 };
     }
+  };
+
+  /** Full screen: how far the photos are from their place with the finger this far along. */
+  const pagedBy = (dx: number) => {
+    const g = gesture.current;
+    const by = g.base + dx - g.ox;
+    const edge = (by > 0 && index === 0) || (by < 0 && index === items.length - 1);
+    return edge ? by * 0.25 : by;
   };
 
   const onTouchMove = (e: ReactTouchEvent) => {
@@ -556,6 +606,21 @@ function WebLightbox({
 
     if (g.mode === 'pan') {
       setView(clamp({ scale: g.start.scale, x: g.start.x + dx, y: g.start.y + dy }));
+      return;
+    }
+
+    if (full) {
+      if (g.mode !== 'swipe' || !g.moved) return;
+      g.trail = [...g.trail.filter((p) => Date.now() - p.at < 100), { at: Date.now(), x: t.clientX, y: t.clientY }];
+      if (!g.way) {
+        // More down than sideways pulls the photo away, sideways pages; from there, so nothing jumps.
+        if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 0.8 && g.base === 0) g.way = 'pull';
+        else if (Math.abs(dx) > Math.abs(dy)) g.way = 'page';
+        g.ox = dx;
+        g.oy = dy;
+      }
+      if (g.way === 'pull') setPull({ x: dx - g.ox, y: dy - g.oy });
+      if (g.way === 'page') setSwipeDx(pagedBy(dx));
       return;
     }
 
@@ -600,8 +665,10 @@ function WebLightbox({
       tap.current = { at: now, x: t.clientX, y: t.clientY };
       // A tap shows or hides the buttons at once, without waiting to see
       // whether a second tap follows. With the reactions or the reaction
-      // choices open, the tap only closes those.
-      if (commentsOpen) setCommentsOpen(false);
+      // choices open, the tap only closes those; the same for the menu and the panel to write in.
+      if (g.menu) g.menu = false;
+      else if (storyOpen) setStoryOpen(false);
+      else if (commentsOpen) setCommentsOpen(false);
       else if (reactionsOpen) setReactionsOpen(false);
       else if (!pressClosedChoices()) setChrome((c) => !c);
     }
@@ -609,6 +676,35 @@ function WebLightbox({
     if (g.mode === 'pan') {
       settle(view);
       g.mode = 'none';
+      return;
+    }
+
+    if (full) {
+      const dx = t.clientX - g.sx;
+      const dy = t.clientY - g.sy;
+      const first = g.trail.find((p) => now - p.at < 100);
+      const took = Math.max(1, now - (first?.at ?? now));
+      const { w, h } = room();
+      g.mode = 'none';
+      touchRef.current = null;
+      setSwipeDx(0);
+      if (g.way === 'pull') {
+        const away = { x: dx - g.ox, y: dy - g.oy };
+        const speed = first ? (t.clientY - first.y) / took : 0;
+        if (away.y > h * PULL_CLOSE || (speed > FLICK * 1.5 && away.y > 16)) {
+          // On down where it was heading, while everything fades.
+          setPull({ x: away.x, y: away.y + h * 0.25 });
+          close();
+        } else setPull(null);
+      } else if (g.way === 'page') {
+        const by = pagedBy(dx);
+        const speed = first ? (t.clientX - first.x) / took : 0;
+        const to = by < 0 && (by < -w * 0.3 || speed < -FLICK) ? index + 1 : by > 0 && (by > w * 0.3 || speed > FLICK) ? index - 1 : index;
+        if (to !== index && items[to]) {
+          setEnterFrom(by + (to - index) * w);
+          onNavigate(to);
+        }
+      }
       return;
     }
 
@@ -670,9 +766,22 @@ function WebLightbox({
 
   // Portal to <body> so it sits above the fixed tab bar and any page stacking
   // context (the trip detail is itself position:fixed on mobile).
+  const pulled = pull ? Math.min(1, Math.max(0, pull.y) / (room().h * PULL_RANGE)) : 0;
+  const pullScale = 1 - (1 - PULL_SCALE) * pulled;
+  /** The photos there are to see: full screen also the ones beside it, which slide in with a swipe. */
+  const pages = full ? [index - 1, index, index + 1].filter((i) => items[i]) : [index];
   return createPortal(
     <div
-      className={`lightbox ${closing ? 'closing' : ''} ${chrome ? '' : 'chrome-off'} ${
+      style={
+        pull
+          ? ({
+              '--lb-dark': 1 - Math.min(1, pulled * 1.8),
+              '--lb-bars': 1 - Math.min(1, pulled * 5),
+              '--lb-round': `${PULL_ROUND / pullScale}px`,
+            } as CSSProperties)
+          : undefined
+      }
+      className={`lightbox ${full ? 'full' : ''} ${pull ? 'pulled' : ''} ${closing ? 'closing' : ''} ${chrome ? '' : 'chrome-off'} ${
         items.length > 1 ? 'has-strip' : ''
       } ${canWriteStory ? 'has-pencil' : ''} ${story ? 'has-story' : ''} ${storyShown ? 'story-editing' : ''}`}
       // With the menu or a panel open, a tap outside it means "never mind": it
@@ -695,12 +804,20 @@ function WebLightbox({
         {formatPhotoDay(photoDay(item))}
         {/* Keyed on the name: the same place keeps the same element and stays
             put, a different one is a new element and fades in. */}
-        {place && (
-          <span key={place} className="lightbox-place">
+        {(place || full) && (
+          <span key={place ?? ''} className="lightbox-place">
             {place}
           </span>
         )}
+        {full && (
+          <span className="lightbox-at">
+            {index + 1} / {items.length}
+          </span>
+        )}
       </div>
+      {/* Dark behind the bars, now that the photo lies under them. */}
+      {full && <div className="lightbox-veil top" aria-hidden="true" />}
+      {full && !story && <div className="lightbox-veil" aria-hidden="true" />}
 
       {note && (
         <div className="lightbox-note" role="status">
@@ -754,6 +871,7 @@ function WebLightbox({
           picture is still "never mind" as far as the menu is concerned. */}
       <figure
         className="lightbox-stage"
+        style={pull ? { transform: `translate(${pull.x}px, ${pull.y}px) scale(${pullScale})` } : undefined}
         onClick={(e) => {
           e.stopPropagation();
           if (menuOpen) {
@@ -801,64 +919,83 @@ function WebLightbox({
               photo already runs an arrival animation, and a running animation
               outranks an inline transform, so for a third of a second the two
               would be arguing over the same property. */}
-          <div
-            className="lightbox-zoom"
-            style={{
-              transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
-              transition: eased ? 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-            }}
-          >
-            {item.assetType === 'VIDEO' && videoUrl ? (
-              <video className="lightbox-img" src={videoUrl} controls autoPlay playsInline />
-            ) : (
-              <LightboxPhoto
-                id={item.id}
-                // What the grid you tapped in already has in hand: a cached blob
-                // in the app, a URL the browser has cached on a share link.
-                lowSrc={
-                  srcFor
-                    ? srcFor(item, 'thumbnail')
-                    : cachedImage(`/media/${item.id}/thumbnail?size=thumbnail`)
-                }
-                // The two cache entries this photo is shown from, so neither can
-                // be evicted out from under it while it is on screen. A share
-                // link fetches by URL and has no cache to hold anything in.
-                fullPath={srcFor ? undefined : `/media/${item.id}/thumbnail`}
-                lowPath={srcFor ? undefined : `/media/${item.id}/thumbnail?size=thumbnail`}
-                // A video that has not resolved its playback URL yet shows its
-                // still, not a preview render of a file that isn't an image.
-                loadFull={
-                  srcFor
-                    ? () =>
-                        Promise.resolve(
-                          srcFor(item, item.assetType === 'VIDEO' ? 'thumbnail' : 'preview'),
-                        )
-                    : () => loadImage(`/media/${item.id}/thumbnail`)
-                }
-                // The shape of the photo, which is known before any of its
-                // pixels are: it fixes the frame at the size the full-size
-                // rendition will fill, so the small one shown first is shown
-                // at that size too instead of appearing at its own — a few
-                // hundred pixels in the middle of the screen that then jumped
-                // to full size the moment the real photo landed.
-                ratio={item.width && item.height ? item.width / item.height : null}
-                className="lightbox-img"
-              />
-            )}
-            {item.assetType !== 'VIDEO' && !isDeviceMediaId(item.id) && !isLocalMode() && (
-              <SharpPiece
-                key={`sharp-${item.id}`}
-                item={item}
-                view={view}
-                settling={eased}
-                srcFor={srcFor}
-                onDeepest={(zoom) => {
-                  zoomMax.current = zoom;
-                }}
-                onFetching={setFetching}
-              />
-            )}
-          </div>
+          {pages.map((i) => {
+            const shown = items[i]!;
+            const here = i === index;
+            return (
+              // Full screen each photo is its own element, which stays the same one when it slides into place; in the
+              // frame it is one element, where the photo stays until the next is ready.
+              <div
+                key={full ? shown.id : 'one'}
+                className={`lightbox-page ${here ? 'current' : ''} ${shown.assetType === 'VIDEO' ? 'film' : ''}`}
+                style={full ? { transform: `translateX(${(i - index) * 100}%)` } : undefined}
+                aria-hidden={!here || undefined}
+              >
+                <div
+                  className="lightbox-zoom"
+                  style={
+                    here
+                      ? {
+                          transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+                          transition: eased ? 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+                        }
+                      : undefined
+                  }
+                >
+                  {here && shown.assetType === 'VIDEO' && videoUrl ? (
+                    <video className="lightbox-img" src={videoUrl} controls autoPlay playsInline />
+                  ) : (
+                    <LightboxPhoto
+                      id={shown.id}
+                      // What the grid you tapped in already has in hand: a cached blob
+                      // in the app, a URL the browser has cached on a share link.
+                      lowSrc={
+                        srcFor
+                          ? srcFor(shown, 'thumbnail')
+                          : cachedImage(`/media/${shown.id}/thumbnail?size=thumbnail`)
+                      }
+                      // The two cache entries this photo is shown from, so neither can
+                      // be evicted out from under it while it is on screen. A share
+                      // link fetches by URL and has no cache to hold anything in.
+                      fullPath={srcFor ? undefined : `/media/${shown.id}/thumbnail`}
+                      lowPath={srcFor ? undefined : `/media/${shown.id}/thumbnail?size=thumbnail`}
+                      // A video that has not resolved its playback URL yet shows its
+                      // still, not a preview render of a file that isn't an image.
+                      loadFull={
+                        srcFor
+                          ? () =>
+                              Promise.resolve(
+                                srcFor(shown, shown.assetType === 'VIDEO' ? 'thumbnail' : 'preview'),
+                              )
+                          : () => loadImage(`/media/${shown.id}/thumbnail`)
+                      }
+                      // The shape of the photo, which is known before any of its
+                      // pixels are: it fixes the frame at the size the full-size
+                      // rendition will fill, so the small one shown first is shown
+                      // at that size too instead of appearing at its own: a few
+                      // hundred pixels in the middle of the screen that then jumped
+                      // to full size the moment the real photo landed.
+                      ratio={shown.width && shown.height ? shown.width / shown.height : null}
+                      className="lightbox-img"
+                    />
+                  )}
+                  {here && shown.assetType !== 'VIDEO' && !isDeviceMediaId(shown.id) && !isLocalMode() && (
+                    <SharpPiece
+                      key={`sharp-${shown.id}`}
+                      item={shown}
+                      view={view}
+                      settling={eased}
+                      srcFor={srcFor}
+                      onDeepest={(zoom) => {
+                        zoomMax.current = zoom;
+                      }}
+                      onFetching={setFetching}
+                    />
+                  )}
+                </div>
+              </div>
+            );
+          })}
           {item.assetType === 'VIDEO' && !videoUrl && (
             <p className="lightbox-videohint">{t('trip.viewer.videoLoading')}</p>
           )}
@@ -867,7 +1004,7 @@ function WebLightbox({
               the drag that would reach them is a pan now — so they fade out
               rather than being taken out of the document, which was a DOM
               change landing on the first frame of the zoom. */}
-          {index > 0 && (
+          {!full && index > 0 && (
             <button
               className={`lightbox-nav lightbox-prev ${zoomed ? 'away' : ''}`}
               aria-label={t('common.previous')}
@@ -881,7 +1018,7 @@ function WebLightbox({
               <Icon name="chevron-left" size={30} />
             </button>
           )}
-          {index < items.length - 1 && (
+          {!full && index < items.length - 1 && (
             <button
               className={`lightbox-nav lightbox-next ${zoomed ? 'away' : ''}`}
               aria-label={t('common.next')}
@@ -901,19 +1038,21 @@ function WebLightbox({
             the screen as you paged, and on a tall photo they sat inside the
             frame's own drop shadow. They are in the menu at the top instead,
             which is in the same place whatever you are looking at. */}
-        <figcaption className="lightbox-bar">
-          <span className="lightbox-count">
-            {index + 1} / {items.length}
-          </span>
-        </figcaption>
+        {!full && (
+          <figcaption className="lightbox-bar">
+            <span className="lightbox-count">
+              {index + 1} / {items.length}
+            </span>
+          </figcaption>
+        )}
       </figure>
 
       {/* Every photo in this viewer as a strip of tiles, full width. It stays while the comments are open: the
           sheet lies over it (Mark: it vanished for no reason). */}
       <ViewerStrip
         items={items}
-        position={index - swipeDx / Math.max(1, window.innerWidth)}
-        following={swipeDx !== 0}
+        position={index - (swipeDx || (full ? enterFrom : 0) || 0) / Math.max(1, window.innerWidth)}
+        following={swipeDx !== 0 || (full && enterFrom !== null)}
         onNavigate={onNavigate}
         srcFor={srcFor}
       />

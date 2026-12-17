@@ -115,6 +115,11 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 - [x] HDR sneller (17 dec, Mark: "kan dat korter?"): het origineel komt nu tegelijk met de kleine versie, niet erna.
 - [ ] HDR nog sneller: alleen het stukje met de lichtkaart uit het origineel halen en dat op de kleine versie leggen. De
       server moet daarvoor een deel van een origineel kunnen geven.
+- [x] Web op een telefoon of tablet: de foto vult het scherm en beweegt zoals in de Android-app (17 dec, Mark: "pijltjes weg
+      en fotos volledig in beeld"): de volgende schuift mee met je vinger, omlaag trekken volgt je duim, geen rand en geen
+      ronde hoeken. Knoppen staan waar ze stonden, in het lichte van de app. Op een computer blijft het kader met pijltjes.
+- [ ] Web: de foto groeit nog niet uit zijn tegel en vliegt er bij het sluiten niet in terug, zoals de app doet.
+- [x] Deelpagina: het tijdsverschil achter de klok daar, "01:35 daar (+3 uur)" (17 dec, Mark). De apps hebben die klok niet.
 - [ ] Android: app stopt soms als je terugkomt en er stond nog een foto open (17 dec, Mark). Niet kunnen nadoen. Wel
       gedaan: op de achtergrond geeft de app geheugen terug, de open foto komt terug als Android de app had gestopt, en
       Instellingen, Over, "Crashlog delen" zegt wat er misging. Wacht op een log van Mark.

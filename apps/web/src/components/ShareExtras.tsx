@@ -8,6 +8,7 @@ import { Flag } from './Flag';
 import { Icon } from './Icon';
 import { useExit } from '../lib/useExit';
 import { inSentence } from '../lib/nameLimits';
+import { timeGap } from '../lib/timeGap';
 
 /** Today in the visitor's own calendar, yyyy-mm-dd. */
 function today(): string {
@@ -72,6 +73,8 @@ export function ShareNow({
   const day = dayNumber(startDate.slice(0, 10), today());
   const total = dayNumber(startDate.slice(0, 10), endDate.slice(0, 10));
   const clock = weather ? new Date(Date.now() + weather.utcOffsetSeconds * 1000).toISOString().slice(11, 16) : null;
+  // How far that is from the visitor's own clock (Mark), left out when both say the same.
+  const gap = weather ? timeGap(weather.utcOffsetSeconds, -new Date().getTimezoneOffset()) : null;
   return (
     <button type="button" className="share-now" onClick={onOpen} disabled={!onOpen}>
       {/* No breathing dot before it (Mark: too much like an AI design); the words say it. */}
@@ -82,7 +85,12 @@ export function ShareNow({
       </span>
       <span className="share-now-meta">
         <span>{t('share.now.day', { day, total })}</span>
-        {clock && <span>{t('share.now.clock', { time: clock })}</span>}
+        {clock && (
+          <span>
+            {t('share.now.clock', { time: clock })}
+            {gap && ` (${t('share.now.gap', { count: gap.one ? 1 : 2, gap: gap.text })})`}
+          </span>
+        )}
         {weather && (
           <span>
             {weather.emoji} {weather.temperature}°
