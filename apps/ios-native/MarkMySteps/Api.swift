@@ -498,7 +498,10 @@ enum Remote {
     static func trips(me: String) async throws -> [Trip] {
         let data = try await Api.shared.get("/api/trips")
         Cache.save("trips", data)
-        return parseTrips(data, me: me)
+        let trips = parseTrips(data, me: me)
+        // Only when it really was a list: what was kept of a trip that is no longer yours goes.
+        if (try? listed(data)) != nil { TripKeep.only(trips.map(\.id)) }
+        return trips
     }
 
     static func parseTrips(_ data: Data, me: String) -> [Trip] {
@@ -576,9 +579,21 @@ enum Remote {
 
     /// The planned stops with their day trips under them, and the way there and back, with their dates worked out
     /// from the trip's start.
-    static func stops(_ trip: Trip) async throws -> (stops: [Stop], outbound: Leg?, back: Leg?) {
+    static func stops(_ trip: Trip) async throws -> TripPlan {
         guard let rid = trip.remoteId else { return (trip.stops, trip.outbound, trip.back) }
-        let list = try JSONSerialization.jsonObject(with: await Api.shared.get("/api/trips/\(rid)/stops")) as? [[String: Any]] ?? []
+        let asked = TripKeep.turn
+        let data = try await Api.shared.get("/api/trips/\(rid)/stops")
+        let plan = try parseStops(trip, data)
+        TripKeep.put(trip.id, .stops, data, asked: asked)
+        if asked == TripKeep.turn { OpenedTrips.shared[trip.id].plan = plan }
+        return plan
+    }
+
+    /// The stops as they were read last, from the phone; nil when this trip was never read.
+    static func keptStops(_ trip: Trip) -> TripPlan? { TripKeep.get(trip.id, .stops).flatMap { try? parseStops(trip, $0) } }
+
+    private static func parseStops(_ trip: Trip, _ data: Data) throws -> TripPlan {
+        let list = try listed(data)
         func isChild(_ o: [String: Any]) -> Bool { !(o["parentStopId"] == nil || o["parentStopId"] is NSNull) }
         let rows = list.filter { !isChild($0) }.sorted { ($0["orderIndex"] as? Int ?? 0) < ($1["orderIndex"] as? Int ?? 0) }
         let children = Dictionary(grouping: list.filter(isChild), by: { $0["parentStopId"] as? String ?? "" })
@@ -1002,8 +1017,25 @@ enum Remote {
 
     static func media(_ trip: Trip) async throws -> [Media] {
         guard let rid = trip.remoteId else { return [] }
-        let list = try JSONSerialization.jsonObject(with: await Api.shared.get("/api/trips/\(rid)/media")) as? [[String: Any]] ?? []
-        return list.compactMap { o -> Media? in
+        let asked = TripKeep.turn
+        let data = try await Api.shared.get("/api/trips/\(rid)/media")
+        let list = try parseMedia(data)
+        TripKeep.put(trip.id, .media, data, asked: asked)
+        if asked == TripKeep.turn { OpenedTrips.shared[trip.id].media = list }
+        return list
+    }
+
+    /// The photos as they were read last, from the phone; nil when this trip was never read.
+    static func keptMedia(_ trip: Trip) -> [Media]? { TripKeep.get(trip.id, .media).flatMap { try? parseMedia($0) } }
+
+    /// A list the server gave. Anything else (the sign-in page of a hotel's wifi) is no empty list but a failed read.
+    private static func listed(_ data: Data) throws -> [[String: Any]] {
+        guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { throw Api.Failure(message: "Onverwacht antwoord van de server") }
+        return list
+    }
+
+    private static func parseMedia(_ data: Data) throws -> [Media] {
+        try listed(data).compactMap { o -> Media? in
             // The day it was taken where it was taken (PhotoDay), else its UTC date.
             guard let id = o["id"] as? String, let taken = PhotoDay.of(takenAt: o["takenAt"] as? String, takenAtLocal: o["takenAtLocal"] as? String) else { return nil }
             let w = o["width"] as? Double ?? 0, h = o["height"] as? Double ?? 0
@@ -1027,6 +1059,38 @@ enum Cache {
     static func save(_ name: String, _ data: Data) { try? data.write(to: dir.appendingPathComponent("mms-\(name).json")) }
     static func load(_ name: String) -> Data? { try? Data(contentsOf: dir.appendingPathComponent("mms-\(name).json")) }
     static func clear() { for n in ["me", "trips", "stats", "friends", "planned"] { try? FileManager.default.removeItem(at: dir.appendingPathComponent("mms-\(n).json")) } }
+}
+
+/// The stops of a trip with the way there and back.
+typealias TripPlan = (stops: [Stop], outbound: Leg?, back: Leg?)
+
+extension Trip {
+    /// This trip with its stops in it.
+    func planned(_ plan: TripPlan) -> Trip {
+        var t = self
+        (t.stops, t.outbound, t.back) = plan
+        return t
+    }
+}
+
+/// Trips as they showed last while the app runs, so opening one again has everything in the very first frame.
+final class OpenedTrips {
+    static let shared = OpenedTrips()
+    struct Opened {
+        var plan: TripPlan?
+        var media: [Media]?
+        var notes: [Remote.Note]?
+    }
+
+    private var trips: [String: Opened] = [:]
+    subscript(_ id: String) -> Opened {
+        get { trips[id] ?? Opened() }
+        set { trips[id] = newValue }
+    }
+
+    func forget(_ id: String) { trips[id] = nil }
+    /// Signing out: the trips you follow by a link are no part of the account.
+    func clear() { trips = trips.filter { FollowLogic.isFollowId($0.key) } }
 }
 
 /// Where the pages get their trips: the invented ones, or after signing in the account's own.
@@ -1162,6 +1226,8 @@ final class Store {
         Notices.schedule()
         Api.shared.signOut()
         Cache.clear()
+        TripKeep.clear()
+        OpenedTrips.shared.clear()
         plannedCountries = []
         trips = Guest.on ? [] : Demo.past + [Demo.upcoming]
         me = nil

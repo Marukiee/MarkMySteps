@@ -145,6 +145,8 @@ final class FollowStore {
         needsPassword.remove(key)
         Keychain.set(Self.passwordAccount(key), nil)
         CardSizes.shared.set(r.id, nil)
+        TripKeep.forget(r.id)
+        OpenedTrips.shared.forget(r.id)
         Task.detached(priority: .utility) { PhotoDisk.removeFollow(key) }
     }
 

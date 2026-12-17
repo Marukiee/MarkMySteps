@@ -67,6 +67,8 @@ struct TimelineRows: View {
     let ns: Namespace.ID
     /// The photo the viewer is on: its tile stays empty while it is open.
     var hidden: String?
+    /// The photos could not be read: the bar above says why, so no block that keeps on waiting.
+    var unread = false
     let onPhoto: (ViewerItem) -> Void
     let onPlace: (Date) -> Void
     var stories = DayStories()
@@ -83,7 +85,7 @@ struct TimelineRows: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
         }
-        if media == nil && trip.remoteId != nil {
+        if media == nil && trip.remoteId != nil && !unread {
             // The photos are on their way: a calm block in the size of a day, so nothing jumps.
             CompassSpinner()
                 .frame(maxWidth: .infinity, minHeight: 220)

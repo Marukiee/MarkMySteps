@@ -69,7 +69,11 @@ struct TripView: View {
 
     init(base: Trip) {
         self.base = base
-        _trip = State(initialValue: base)
+        // What this trip showed last while the app runs, in the first frame already (loadMore reads the phone's own copy).
+        let last = OpenedTrips.shared[base.id]
+        _trip = State(initialValue: last.plan.map { base.planned($0) } ?? base)
+        _media = State(initialValue: last.media)
+        _notes = State(initialValue: last.notes ?? [])
         _tab = State(initialValue: Launch.page == "planner" ? .planner : .timeline)
         _plan = State(initialValue: PlanState(trip: base))
         _stopsKnown = State(initialValue: base.remoteId == nil)
@@ -116,7 +120,7 @@ struct TripView: View {
                 if let stopsError {
                     RetryBar(text: stopsError) {
                         withAnimation(.calm) { self.stopsError = nil }
-                        Task { await loadMore() }
+                        Task { await loadMore(again: true) }
                     }
                     .plainRow(bottom: 14)
                     .transition(.opacity)
@@ -124,7 +128,7 @@ struct TripView: View {
 
                 switch tab {
                 case .timeline:
-                    TimelineRows(trip: trip, media: media, days: days, ns: ns, hidden: nil, onPhoto: { item in
+                    TimelineRows(trip: trip, media: media, days: days, ns: ns, hidden: nil, unread: stopsError != nil, onPhoto: { item in
                         viewerCurrent = item.start.id
                         viewer = item
                     }, onPlace: { date in
@@ -341,6 +345,17 @@ struct TripView: View {
                 .navigationTransition(.zoom(sourceID: item.source ?? viewerCurrent, in: ns))
         }
         .task(id: "\(base.id)/\(store.version)") { await loadMore() }
+        .task(id: stopsError == nil) {
+            // Something could not be read: asked again by itself, longer between two tries each time.
+            var wait = 5
+            while stopsError != nil {
+                guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
+                wait = min(60, wait * 2)
+                // Its own task: the page is done waiting (and this one stops) while that one still reads on.
+                await Task { await loadMore(again: true) }.value
+            }
+        }
+        .onChange(of: notes) { _, now in if base.remoteId != nil { OpenedTrips.shared[base.id].notes = now } }
         .onChange(of: mapDay) { _, day in Task { await showDay(day) } }
         .onAppear {
             // Screenshots only (`-menuPreview YES`): a demo trip shows a day story as yours, to see how it looks.
@@ -670,44 +685,76 @@ struct TripView: View {
         trip = t
     }
 
-    /// A trip from the server brings its stops and photos in only when it is opened.
-    private func loadMore() async {
+    /// The trip as it was read last, from the phone, so it opens on that at once and also without a connection
+    /// (TripKeep). Only to be seen: the planner still waits for the server's own stops, so nobody changes an old plan.
+    private func showKept() {
+        if !stopsKnown, trip.stops.isEmpty, let plan = Remote.keptStops(base) {
+            trip = base.planned(plan)
+            if mapDay == nil { withAnimation(.smooth(duration: 0.6)) { mapPosition = .rect(trip.fittedRect(size: mapSize, insets: TripView.mapInsets)) } }
+        }
+        if media == nil { media = Remote.keptMedia(base) }
+        if notes.isEmpty, let kept = Remote.keptNotes(base) { notes = kept }
+    }
+
+    /// A trip from the server brings its stops and photos in only when it is opened. `again`: only what could not be
+    /// read before, so a planner that is already in use keeps what you did.
+    private func loadMore(again: Bool = false) async {
         guard base.remoteId != nil else { return }
+        showKept()
         var origin = base
         if let key = base.followKey {
             // A followed trip: a good session first (its password may be asked again), then the trip as the link gives it.
-            guard await readyToRead(key) else { return }
+            guard await readyToRead(key) else {
+                // The link has ended or has another password now: its photos are not for this phone any more.
+                TripKeep.forget(base.id)
+                OpenedTrips.shared.forget(base.id)
+                media = nil
+                notes = []
+                return
+            }
             if let object = try? await FollowBackend.tripObject(key), let fresh = FollowStore.build(object, record: FollowStore.shared.record(key)) {
                 origin = fresh
-                trip = fresh
-                if mapDay == nil { mapPosition = .rect(fresh.fittedRect(size: mapSize, insets: TripView.mapInsets)) }
+                trip = fresh.planned((trip.stops, trip.outbound, trip.back))
+                if mapDay == nil { mapPosition = .rect(trip.fittedRect(size: mapSize, insets: TripView.mapInsets)) }
             }
         }
+        // Side by side, and each for itself: the photos no longer wait for the stops, nor stay away when those fail.
+        async let photos = Remote.media(base)
+        var why: String?
+        if !(again && stopsKnown) {
+            do {
+                let plan = try await Remote.stops(origin)
+                let t = origin.planned(plan)
+                let same = t.stops.map(\.at) == trip.stops.map(\.at)
+                trip = t
+                self.plan = PlanState(trip: t)
+                // The camera glides to the stops at the pace of Android's 700 ms fly, not in a quick jump; it stays
+                // where it is when they are the ones it already showed.
+                if mapDay == nil, !same { withAnimation(.smooth(duration: 0.6)) { mapPosition = .rect(t.fittedRect(size: mapSize, insets: TripView.mapInsets)) } }
+                withAnimation(.calm) { stopsKnown = true }
+            } catch {
+                // Not read is not empty: the figures keep waiting, the planner stays shut, and the page says why.
+                // A read that was only cancelled (the page reloads) says nothing.
+                guard !Task.isCancelled else { return }
+                why = (error as? Api.Failure)?.message ?? "Kan de server niet bereiken"
+                // The link's password changed since: asked again here, as when the trip opens.
+                if let key = base.followKey, FollowStore.shared.needsPassword.contains(key) { askPassword = true }
+            }
+        }
+        let loaded: [Media]
         do {
-            let (stops, outbound, back) = try await Remote.stops(origin)
-            var t = origin
-            t.stops = stops
-            t.outbound = outbound
-            t.back = back
-            trip = t
-            plan = PlanState(trip: t)
-            // The camera glides to the stops at the pace of Android's 700 ms fly, not in a quick jump.
-            if mapDay == nil { withAnimation(.smooth(duration: 0.6)) { mapPosition = .rect(t.fittedRect(size: mapSize, insets: TripView.mapInsets)) } }
+            loaded = try await photos
         } catch {
-            // Not read is not empty: the figures keep waiting, the planner stays shut, and the page says why.
-            // A read that was only cancelled (the page reloads) says nothing.
             guard !Task.isCancelled else { return }
-            withAnimation(.calm) { stopsError = (error as? Api.Failure)?.message ?? "Kan de server niet bereiken" }
-            // The link's password changed since: asked again here, as when the trip opens.
-            if let key = base.followKey, FollowStore.shared.needsPassword.contains(key) { askPassword = true }
+            // Not read is not "no photos" either: what stood there stays.
+            withAnimation(.calm) { stopsError = why ?? (error as? Api.Failure)?.message ?? "Kan de server niet bereiken" }
             return
         }
-        withAnimation(.calm) { stopsError = nil; stopsKnown = true }
-        let loaded = (try? await Remote.media(base)) ?? []
+        withAnimation(.calm) { stopsError = why }
         // The days fade in where the waiting block was, instead of popping in at once.
         // What the server sends now is the truth again: a story kept from saving in the viewer is no longer needed.
         Captions.shared.forget(loaded.map(\.id))
-        withAnimation(.smooth(duration: 0.35)) { media = loaded }
+        if loaded != media { withAnimation(.smooth(duration: 0.35)) { media = loaded } }
         // Opened: whatever is on the trip now counts as seen, so "n nieuw" starts again from here.
         if let key = base.followKey {
             let latest = try? await FollowBackend.latest(key)

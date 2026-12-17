@@ -1,5 +1,3 @@
-- Portretfoto's met HDR staan rechtop
-- Ook bij profielfoto en fotoboek
-- Route bijhouden gaat door na update
-- Melding als je route stilstaat
-- Wachtende punten komen sneller binnen
+- Reis opent ook zonder verbinding
+- Foto's staan er meteen
+- Lege foto's laden vanzelf alsnog

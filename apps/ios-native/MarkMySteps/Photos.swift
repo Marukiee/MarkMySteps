@@ -273,16 +273,22 @@ struct RemotePhoto: View {
             .task(id: "\(ids.first ?? "")/\(ids.count)/\(size)") {
                 if let first = ids.first, let hit = ImageLoader.shared.cached(first, size) { image = hit; return }
                 let born = Date()
-                for id in ids.prefix(8) {
-                    guard let loaded = await ImageLoader.shared.load(id, size) else { continue }
-                    if Date().timeIntervalSince(born) < 0.25 || image != nil {
-                        image = loaded
-                    } else {
-                        withAnimation(.easeOut(duration: 0.25)) { image = loaded }
+                // Not there because the connection dropped: again after a while, as long as it is on screen. It used to
+                // stay an empty tile until the page was opened anew.
+                for wait in [4, 10, 25, 60, 0] {
+                    for id in ids.prefix(8) {
+                        guard let loaded = await ImageLoader.shared.load(id, size) else { continue }
+                        if Date().timeIntervalSince(born) < 0.25 || image != nil {
+                            image = loaded
+                        } else {
+                            withAnimation(.easeOut(duration: 0.25)) { image = loaded }
+                        }
+                        return
                     }
-                    return
+                    guard !Task.isCancelled else { return }
+                    failed = true
+                    guard wait > 0, (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
                 }
-                failed = !Task.isCancelled
             }
     }
 }

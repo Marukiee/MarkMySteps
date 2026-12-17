@@ -77,6 +77,17 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 
 ### Gebouwd, wacht op Marks akkoord
 
+- [x] Een reis die je al eens opende staat er meteen, ook zonder verbinding
+  (17 dec, Mark: foto's laadden niet altijd; branch claude/reis-uit-cache).
+  De foto's stonden al op de telefoon, de lijst van welke foto's bij de reis
+  horen niet. Nu blijven foto's, stops en dagverhalen van een reis bewaard
+  zoals de server ze het laatst gaf, op Android en iPhone. Wat niet geladen
+  kon worden, ook een losse lege foto, komt vanzelf zodra er weer verbinding
+  is. Na uitloggen blijft er niets van over.
+- [ ] Zonder verbinding: de routeplanner en de gereden lijn op de kaart
+  wachten nog wel op de server.
+- [ ] Web: lukt het laden van de fotolijst niet, dan lijkt het of er geen
+  foto's zijn.
 - [x] Android: een portretfoto lag op zijn kant zodra de HDR-versie in de
   fotospeler kwam (17 dec, Mark; uitgebracht op zijn verzoek). Ook goed bij
   het bijsnijden van je profielfoto en in het fotoboek voor print.

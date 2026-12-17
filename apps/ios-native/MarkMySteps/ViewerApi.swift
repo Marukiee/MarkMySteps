@@ -242,7 +242,9 @@ extension Remote {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let data = try await Api.shared.send("PUT", "/api/trips/\(rid)/media/\(mediaId)/caption", body: ["body": body])
         let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        if let o, o.keys.contains("caption") { return (o["caption"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-        return body.isEmpty ? nil : body
+        var kept = body.isEmpty ? nil : body
+        if let o, o.keys.contains("caption") { kept = (o["caption"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+        TripKeep.story(trip.id, mediaId: mediaId, text: kept)
+        return kept
     }
 }

@@ -683,7 +683,7 @@ private struct CoverPicker: View {
             }
             .animation(.calm, value: chosen)
         }
-        .task { media = (try? await Remote.media(trip)) ?? [] }
+        .task { media = (try? await Remote.media(trip)) ?? Remote.keptMedia(trip) ?? [] }
     }
 
     private func choose(_ id: String?) {

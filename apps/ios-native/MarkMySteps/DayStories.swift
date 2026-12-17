@@ -27,20 +27,31 @@ extension Remote {
 
     static func notes(_ trip: Trip) async throws -> [Note] {
         guard let rid = trip.remoteId else { return [] }
-        return parseNotes(try await Api.shared.get("/api/trips/\(rid)/notes"))
+        let asked = TripKeep.turn
+        let data = try await Api.shared.get("/api/trips/\(rid)/notes")
+        if (try? JSONSerialization.jsonObject(with: data)) is [Any] { TripKeep.put(trip.id, .notes, data, asked: asked) }
+        return parseNotes(data)
     }
+
+    /// The day stories as they were read last, from the phone.
+    static func keptNotes(_ trip: Trip) -> [Note]? { TripKeep.get(trip.id, .notes).map(parseNotes) }
 
     /// Your own story of a day, new or changed (one per author per day); answers the trip's stories when the server
     /// sends them back, nil in test mode.
     static func saveNote(_ trip: Trip, day: String, body: String) async throws -> [Note]? {
         guard let rid = trip.remoteId else { return nil }
+        let asked = TripKeep.turn
         let data = try await Api.shared.send("PUT", "/api/trips/\(rid)/notes", body: ["day": day, "body": body.trimmingCharacters(in: .whitespacesAndNewlines)])
-        return (try? JSONSerialization.jsonObject(with: data)) is [Any] ? parseNotes(data) : nil
+        // What the phone kept is from before this one.
+        guard (try? JSONSerialization.jsonObject(with: data)) is [Any] else { TripKeep.drop(trip.id, .notes); return nil }
+        TripKeep.put(trip.id, .notes, data, asked: asked)
+        return parseNotes(data)
     }
 
     static func deleteNote(_ trip: Trip, _ id: String) async throws {
         guard let rid = trip.remoteId else { return }
         try await Api.shared.send("DELETE", "/api/trips/\(rid)/notes/\(id)")
+        TripKeep.drop(trip.id, .notes)
     }
 
     // MARK: Weather

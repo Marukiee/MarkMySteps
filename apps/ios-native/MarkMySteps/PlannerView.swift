@@ -317,7 +317,7 @@ struct PlannerRows: View {
         .task(id: trip.remoteId) {
             // The photos for the stop thumbnails, once, when the page did not hand them over.
             guard media == nil, loadedMedia == nil, trip.remoteId != nil else { return }
-            loadedMedia = try? await Remote.media(trip)
+            loadedMedia = (try? await Remote.media(trip)) ?? Remote.keptMedia(trip)
         }
 
         if let error = plan.error {
