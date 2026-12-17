@@ -25,6 +25,7 @@ check(SharpMath.clamp(CGSize(width: 40, height: -80), box: box, photo: photo, zo
 check([0.5, 1.9, 2, 3.9, 4, 100].map { SharpMath.sample($0) } == [1, 1, 2, 2, 4, 8], "at least one pixel of the file for each on screen")
 check(SharpMath.sample(1.9, filePixels: 15_000_000) == 1 && SharpMath.sample(1.9, filePixels: 30_000_000) == 2, "a piece for a very large screen is read smaller")
 check(SharpMath.deepest(fileWidth: 3000, photoWidth: 1080) == 6 && near(SharpMath.deepest(fileWidth: 10800, photoWidth: 1080), 20) && SharpMath.deepest(fileWidth: 40000, photoWidth: 1080) == 24, "100 megapixels may be zoomed deeper than a small photo")
+check(SharpMath.limit(known: 10800, photoWidth: 1080) == 20 && SharpMath.limit(known: 0, photoWidth: 1080) == 24, "as deep at once, before the file is in")
 let at = CGSize(width: 200, height: -300), pan = CGSize(width: 50, height: 20), moved = SharpMath.around(at, pan: pan, from: 2, to: 5)
 check(near((at.width - pan.width) / 2, (at.width - moved.width) / 5) && near((at.height - pan.height) / 2, (at.height - moved.height) / 5), "what is under the fingers stays there")
 let m = SharpMath.withMargin(CGRect(x: 0, y: 0.4, width: 0.5, height: 0.6))

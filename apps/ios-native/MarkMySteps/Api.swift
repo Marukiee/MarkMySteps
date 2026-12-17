@@ -247,17 +247,18 @@ final class Api {
     func bytes(_ path: String, fresh: Bool = false) async -> Data? { try? await request("GET", path, accept: "image/*", fresh: fresh) }
 
     /// A whole file from the server (an original photo or a film), streamed to a temporary file instead of held in
-    /// memory, with the token and one retry after a refresh. Answers the file and the server's response.
-    func file(_ path: String, retried: Bool = false) async throws -> (URL, HTTPURLResponse) {
-        if FollowLogic.concerns(path) { return try await FollowBackend.file(path) }
+    /// memory, with the token and one retry after a refresh. Answers the file and the server's response. `watch` hears how
+    /// much of it is in.
+    func file(_ path: String, retried: Bool = false, watch: DownloadWatch? = nil) async throws -> (URL, HTTPURLResponse) {
+        if FollowLogic.concerns(path) { return try await FollowBackend.file(path, watch: watch) }
         guard let url = URL(string: base + path) else { throw Failure(message: "Dat serveradres klopt niet") }
         var req = URLRequest(url: url, timeoutInterval: 120)
         req.setValue("*/*", forHTTPHeaderField: "Accept")
         if let access { req.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization") }
         let (temp, response): (URL, URLResponse)
-        do { (temp, response) = try await URLSession.shared.download(for: req) } catch { throw Failure(message: "Kan de server niet bereiken") }
+        do { (temp, response) = try await URLSession.shared.download(for: req, delegate: watch) } catch { throw Failure(message: "Kan de server niet bereiken") }
         guard let http = response as? HTTPURLResponse else { throw Failure(message: "Onverwacht antwoord van de server") }
-        if http.statusCode == 401 && !retried, await renew() == .renewed { return try await file(path, retried: true) }
+        if http.statusCode == 401 && !retried, await renew() == .renewed { return try await file(path, retried: true, watch: watch) }
         guard (200..<300).contains(http.statusCode) else { throw Failure(message: "De server gaf \(http.statusCode)", status: http.statusCode) }
         // The system removes its own temporary file once this call returns: moved somewhere that stays.
         let kept = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1044,7 +1045,7 @@ enum Remote {
             let asset = (o["immichAssetId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             // A missing `caption` key is an older server; null is a photo without a story.
             let caption = (o["caption"] as? String).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
-            return Media(id: id, takenAt: taken, video: (o["assetType"] as? String) == "VIDEO", ratio: w > 0 && h > 0 ? w / h : 1, lat: lat, lon: lon,
+            return Media(id: id, takenAt: taken, video: (o["assetType"] as? String) == "VIDEO", ratio: w > 0 && h > 0 ? w / h : 1, width: w > 0 ? w : nil, lat: lat, lon: lon,
                          userId: o["userId"] as? String, immichAssetId: asset, captionKnown: o.keys.contains("caption"), caption: caption)
         }
         // By day; within a day the server's order stands, which is the order they were taken in.

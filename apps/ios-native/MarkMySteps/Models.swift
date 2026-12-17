@@ -204,6 +204,8 @@ struct Media: Identifiable, Hashable {
     let video: Bool
     /// Width over height.
     let ratio: Double
+    /// How many pixels wide the file is, when the server knows: how deep it may be zoomed, before it is in.
+    var width: Double? = nil
     var scene: Landscape? = nil
     /// Where it was taken, when the photo knows.
     var lat: Double? = nil

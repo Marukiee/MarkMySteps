@@ -799,6 +799,8 @@ struct ScrollFinder: UIViewRepresentable {
         var jumps = 0
     }
     let holder: Holder
+    /// What to set on the scroll view once it is found.
+    var found: (UIScrollView) -> Void = { _ in }
 
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
@@ -810,7 +812,7 @@ struct ScrollFinder: UIViewRepresentable {
         DispatchQueue.main.async {
             var next = view.superview
             while let s = next, !(s is UIScrollView) { next = s.superview }
-            if let found = next as? UIScrollView { holder.view = found }
+            if let scroll = next as? UIScrollView { holder.view = scroll; found(scroll) }
         }
     }
 }

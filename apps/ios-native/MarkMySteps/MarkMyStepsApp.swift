@@ -6,7 +6,6 @@ import UserNotifications
 struct MarkMyStepsApp: App {
     init() {
         Fonts.register()
-        Task.detached(priority: .utility) { Originals.start() }
         // Navigation titles in the brand font; the bars themselves stay the system's glass.
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: Fonts.ui("Outfit", 34, 680)]
         UINavigationBar.appearance().titleTextAttributes = [.font: Fonts.ui("Outfit", 17, 620)]

@@ -108,12 +108,24 @@ final class ImageLoader {
     private var running = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
+    /// The file of an original on its way, and how many wait for it.
+    private final class Fetch {
+        let task: Task<URL?, Never>
+        var askers = 0
+        init(_ task: Task<URL?, Never>) { self.task = task }
+    }
+    private var files: [String: Fetch] = [:]
+
     /// Decoding happens off the main thread. HDR originals keep their gain map,
     /// so the viewer can show them bright; an original of 50 megapixels is
     /// brought down to about a screen and a half.
     @concurrent nonisolated private static func decode(_ data: Data, original: Bool) async -> UIImage? {
         var config = UIImageReader.Configuration()
         config.prefersHighDynamicRange = true
+        #if targetEnvironment(simulator)
+        // The simulator reads such a photo as all black; the Mac itself reads the same file well.
+        config.prefersHighDynamicRange = false
+        #endif
         config.preparesImagesForDisplay = true
         if original { config.preferredThumbnailSize = CGSize(width: 2400, height: 2400) }
         return await UIImageReader(configuration: config).image(data: data)
@@ -125,9 +137,9 @@ final class ImageLoader {
     func forget(_ key: String) { cache.removeObject(forKey: key as NSString); PhotoDisk.remove(key) }
 
     /// A photo kept on the phone, read and decoded off the main thread.
-    @concurrent nonisolated private static func fromDisk(_ key: String, original: Bool) async -> UIImage? {
-        guard let data = PhotoDisk.get(key) ?? Originals.file(key).flatMap({ try? Data(contentsOf: $0, options: .mappedIfSafe) }) else { return nil }
-        return await decode(data, original: original)
+    @concurrent nonisolated private static func fromDisk(_ key: String) async -> UIImage? {
+        guard let data = PhotoDisk.get(key) else { return nil }
+        return await decode(data, original: false)
     }
 
     private var tones: [String: Color] = [:]
@@ -179,27 +191,58 @@ final class ImageLoader {
 
     /// `size` is the server's rendition: "thumbnail" for grids, "preview" for a screen,
     /// "original" for the file as taken, the one that still carries an HDR gain map.
-    func load(_ id: String, _ size: String) async -> UIImage? {
-        await load(key: "\(id)/\(size)", path: "/api/media/\(id)/thumbnail?size=\(size)", original: size == "original")
+    /// `first`: the photo just opened goes before the tiles that still wait.
+    func load(_ id: String, _ size: String, first: Bool = false) async -> UIImage? {
+        guard size == "original" else { return await load(key: "\(id)/\(size)", path: "/api/media/\(id)/thumbnail?size=\(size)", first: first) }
+        let key = "\(id)/original"
+        if let hit = cache.object(forKey: key as NSString) { return hit }
+        guard let url = await originalFile(id), !Task.isCancelled else { return nil }
+        if let hit = cache.object(forKey: key as NSString) { return hit }
+        guard let image = await Self.read(url) else { return nil }
+        keep(image, key)
+        return image
     }
 
-    /// The file of a photo as it was taken, for zooming in; fetched again when it is no longer on the phone.
+    /// The file of a photo as it was taken, there before a picture is made of it, so zooming in can start on it; fetched
+    /// again when it is no longer on the phone. One fetch for everyone who asks, outside the queue of small photos; it stops
+    /// when nobody waits for it any more.
     func originalFile(_ id: String) async -> URL? {
         let key = "\(id)/original"
         if let url = Originals.file(key) { return url }
-        // Still on its way for the photo on show: that one fetch is enough.
-        guard await load(id, "original") != nil else { return nil }
-        if let url = Originals.file(key) { return url }
-        guard let data = await Api.shared.bytes("/api/media/\(id)/thumbnail?size=original") else { return nil }
-        await Self.keepFile(key, data)
-        return Originals.file(key)
+        let fetch = files[key] ?? start(key, "/api/media/\(id)/thumbnail?size=original")
+        fetch.askers += 1
+        return await withTaskCancellationHandler { await fetch.task.value } onCancel: { Task { await self.leave(key, fetch) } }
     }
 
-    @concurrent nonisolated private static func keepFile(_ key: String, _ data: Data) async { Originals.put(key, data) }
+    private func start(_ key: String, _ path: String) -> Fetch {
+        let fetch = Fetch(Task {
+            defer { files[key] = nil; OriginalsProgress.shared.part(key, nil) }
+            OriginalsProgress.shared.part(key, 0)
+            let watch = DownloadWatch { part in Task { @MainActor in if self.files[key] != nil { OriginalsProgress.shared.part(key, part) } } }
+            guard let (temp, _) = try? await Api.shared.file(path, watch: watch) else { return nil }
+            return await Self.keepFile(key, temp)
+        })
+        files[key] = fetch
+        return fetch
+    }
+
+    /// One waits no longer. A moment later, so a photo fetched ahead goes on when it is the one you swiped to.
+    private func leave(_ key: String, _ fetch: Fetch) async {
+        fetch.askers -= 1
+        try? await Task.sleep(for: .milliseconds(400))
+        if fetch.askers <= 0 { fetch.task.cancel() }
+    }
+
+    @concurrent nonisolated private static func keepFile(_ key: String, _ temp: URL) async -> URL? { Originals.take(key, temp); return Originals.file(key) }
+
+    @concurrent nonisolated private static func read(_ url: URL) async -> UIImage? {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        return await decode(data, original: true)
+    }
 
     /// A person's avatar, from /api/users/:id/avatar.
     func avatar(_ userId: String) async -> UIImage? {
-        await load(key: "avatar/\(userId)", path: "/api/users/\(userId)/avatar", original: false)
+        await load(key: "avatar/\(userId)", path: "/api/users/\(userId)/avatar")
     }
 
     /// Your own new photo: shown from memory at once, and asked of the server itself once. A face may be kept for an
@@ -209,22 +252,22 @@ final class ImageLoader {
         _ = await Api.shared.bytes("/api/users/\(userId)/avatar", fresh: true)
     }
 
-    private func load(key: String, path: String, original: Bool) async -> UIImage? {
+    private func load(key: String, path: String, first: Bool = false) async -> UIImage? {
         if let hit = cache.object(forKey: key as NSString) { return hit }
         if let task = inFlight[key] { return await task.value }
         let task = Task<UIImage?, Never> {
             // A photo already kept on the phone never waits in the queue behind those that still come from the
             // server: on a cold start that queue made every kept cover look as if it loaded.
-            if let kept = await Self.fromDisk(key, original: original) {
+            if let kept = await Self.fromDisk(key) {
                 keep(kept, key)
                 return kept
             }
-            await acquire()
+            await acquire(first)
             defer { release() }
             guard let data = await Api.shared.bytes(path) else { return nil }
-            guard let image = await Self.decode(data, original: original) else { return nil }
+            guard let image = await Self.decode(data, original: false) else { return nil }
             keep(image, key)
-            if original { await Self.keepFile(key, data) } else { Task.detached(priority: .utility) { PhotoDisk.put(key, data) } }
+            Task.detached(priority: .utility) { PhotoDisk.put(key, data) }
             return image
         }
         inFlight[key] = task
@@ -238,9 +281,9 @@ final class ImageLoader {
         cache.setObject(image, forKey: key as NSString, cost: cost)
     }
 
-    private func acquire() async {
+    private func acquire(_ first: Bool) async {
         if running < lanes { running += 1; return }
-        await withCheckedContinuation { waiting.append($0) }
+        await withCheckedContinuation { if first { waiting.insert($0, at: 0) } else { waiting.append($0) } }
     }
 
     private func release() {
@@ -438,10 +481,15 @@ struct ViewerItem: Identifiable {
 /// One photo that can be pinched (6x, or as deep as it has pixels) or double-tapped (2.5x around the tap) bigger
 /// and moved around while big, kept inside its edges. It opens on the thumbnail the
 /// timeline already has, then the preview, then the original with its HDR gain map.
-/// Zoomed in further than that copy is sharp, the piece in view is read from the photo's own file and lies over it.
+/// Zoomed in further than that copy is sharp, the piece in view is read from the photo's own file and lies over it. How deep
+/// it goes does not wait for that file: blurry at first, sharp once it is in.
 struct ZoomablePhoto: View {
     let media: Media
+    /// The photo on show; the ones beside it wait with their original until this one has its own.
+    let active: Bool
     @Binding var zoomed: Bool
+    /// The photo whose file is waited for while zoomed in, for the small ring.
+    @Binding var fetching: String?
     /// Every tap, at once (a double tap is two of them, so the buttons end as they were).
     var onTap: () -> Void = {}
     @State private var image: UIImage?
@@ -450,7 +498,6 @@ struct ZoomablePhoto: View {
     @State private var offset: CGSize = .zero
     @State private var lastOffset: CGSize = .zero
     @State private var box: CGSize = .zero
-    @State private var deepest = SharpMath.zoom
     /// Where the two fingers came down, from the middle: what lies there stays there.
     @State private var pinch: CGSize?
     /// What the finger had moved when the pinch ended: moving on starts from there.
@@ -462,9 +509,11 @@ struct ZoomablePhoto: View {
     @State private var reading = false
     @Environment(\.displayScale) private var displayScale
 
-    init(media: Media, zoomed: Binding<Bool>, onTap: @escaping () -> Void = {}) {
+    init(media: Media, active: Bool, zoomed: Binding<Bool>, fetching: Binding<String?>, onTap: @escaping () -> Void = {}) {
         self.media = media
+        self.active = active
         _zoomed = zoomed
+        _fetching = fetching
         self.onTap = onTap
         // Whatever is already in memory shows at once: no spinner, no wait.
         let cache = ImageLoader.shared
@@ -507,8 +556,11 @@ struct ZoomablePhoto: View {
                 .onChanged { v in
                     let at = pinch ?? CGSize(width: v.startLocation.x - box.width / 2, height: v.startLocation.y - box.height / 2)
                     if pinch == nil { pinch = at; lastOffset = offset }
-                    scale = min(deepest, max(1, base * v.magnification))
+                    // Never back from where the last pinch got to, when the file turns out to have less.
+                    scale = min(max(deepest, base), max(1, base * v.magnification))
                     offset = SharpMath.around(at, pan: lastOffset, from: base, to: scale)
+                    // From the first moment: two fingers on a photo never turn the page as well.
+                    if scale > 1.01, !zoomed { zoomed = true }
                     sharpen()
                 }
                 .onEnded { _ in
@@ -557,9 +609,13 @@ struct ZoomablePhoto: View {
         }
         .task(id: media.id) {
             guard media.scene == nil else { return }
-            if let quick = await ImageLoader.shared.load(media.id, "preview"), image == nil || image!.size.width < quick.size.width {
+            if let quick = await ImageLoader.shared.load(media.id, "preview", first: true), image == nil || image!.size.width < quick.size.width {
                 image = quick
             }
+        }
+        // At the same time: HDR is only in the original, and waiting for the preview first was time lost.
+        .task(id: active) {
+            guard active, media.scene == nil else { return }
             if let full = await ImageLoader.shared.load(media.id, "original") { image = full }
             sharpen()
         }
@@ -574,19 +630,29 @@ struct ZoomablePhoto: View {
         guard max(photo.width, photo.height) * displayScale * scale >= have * 0.9, Date().timeIntervalSince(missed) > 5 else { return }
         reading = true
         Task {
-            defer { reading = false }
+            defer { reading = false; waited() }
             while scale > 1.01 {
-                if source == nil, let url = await ImageLoader.shared.originalFile(media.id) { source = await SharpSource.open(url) }
-                guard let source else { missed = Date(); return }
-                deepest = SharpMath.deepest(fileWidth: source.width, photoWidth: photo.width * displayScale)
+                if source == nil {
+                    fetching = media.id
+                    if let url = await ImageLoader.shared.originalFile(media.id) { source = await SharpSource.open(url) }
+                }
+                guard let source else { missed = Date(); waited(); return }
                 guard max(source.width, source.height) > have, let view = SharpMath.inView(box: box, photo: photo, zoom: scale, pan: offset) else { return }
                 let part = SharpMath.withMargin(view)
                 let sample = SharpMath.sample(source.width / (photo.width * displayScale * scale), filePixels: part.width * source.width * part.height * source.height)
                 if let sharp, sharp.sample <= sample, SharpMath.covers(sharp.part, view) { return }
                 guard let piece = await source.piece(part, sample: sample) else { return }
                 if scale > 1.01 { sharp = piece }
+                waited()
             }
         }
+    }
+
+    private func waited() { if fetching == media.id { fetching = nil } }
+
+    /// As far as its pixels go, by what the server said of it until the file is in. A drawn photo of the demo has none.
+    private var deepest: CGFloat {
+        media.scene != nil ? SharpMath.zoom : SharpMath.limit(known: source?.width ?? CGFloat(media.width ?? 0), photoWidth: fitted.width * displayScale)
     }
 
     private var fitted: CGSize { SharpMath.fitted(image.map { $0.size.width / max($0.size.height, 1) } ?? media.ratio, in: box) }
@@ -595,7 +661,7 @@ struct ZoomablePhoto: View {
     private func clamped(_ o: CGSize) -> CGSize { SharpMath.clamp(o, box: box, photo: fitted, zoom: scale) }
 
     private func reset() {
-        scale = 1; base = 1; offset = .zero; lastOffset = .zero; zoomed = false; sharp = nil
+        scale = 1; base = 1; offset = .zero; lastOffset = .zero; zoomed = false; sharp = nil; waited()
     }
 }
 

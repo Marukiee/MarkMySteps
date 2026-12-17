@@ -2,6 +2,60 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
+/// A small ring under the close button while the sharp photo is still coming in for what you zoomed in on, the same as
+/// Android's. It fills with what is in, and waits a moment before it shows: a file that is nearly there needs none.
+private struct FetchRing: View {
+    let id: String?
+    @State private var shown = false
+    @State private var last = ""
+    @State private var filled = 0.0
+
+    var body: some View {
+        // In and being read: full, not gone.
+        let part = OriginalsProgress.shared.parts["\(id ?? last)/original"] ?? 1
+        ZStack {
+            if shown {
+                ZStack {
+                    Circle().stroke(.primary.opacity(0.3), lineWidth: 2.5)
+                    if part < 0 { Turning() } else { Circle().trim(from: 0, to: filled).stroke(.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)) }
+                }
+                .frame(width: 18, height: 18)
+                .frame(width: 34, height: 34)
+                .glassEffect(.regular, in: .circle)
+                .accessibilityElement()
+                .accessibilityLabel("Scherpe foto laden")
+                .transition(.scale(scale: 0.7).combined(with: .opacity))
+            }
+        }
+        .padding(.top, 68)
+        .padding(.trailing, 29)
+        .allowsHitTesting(false)
+        .onChange(of: part, initial: true) { withAnimation(.linear(duration: id == nil ? 0.12 : 0.22)) { filled = max(0, part) } }
+        .task(id: id) {
+            if let id {
+                last = id
+                guard !shown, (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
+                filled = max(0, OriginalsProgress.shared.parts["\(id)/original"] ?? 1)
+                withAnimation(.easeOut(duration: 0.24)) { shown = true }
+            } else if shown {
+                // Closed first, then gone.
+                guard (try? await Task.sleep(for: .milliseconds(140))) != nil else { return }
+                withAnimation(.easeIn(duration: 0.26)) { shown = false }
+            }
+        }
+    }
+
+    /// The server did not say how large the file is.
+    private struct Turning: View {
+        @State private var round = false
+        var body: some View {
+            Circle().trim(from: 0, to: 0.28).stroke(.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(round ? 360 : 0))
+                .onAppear { withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { round = true } }
+        }
+    }
+}
+
 /// Photos full screen, the whole trip to swipe through, growing out of their tile and back into it (the system
 /// zoom transition, swipe down to close). Pinch or double-tap to zoom; originals keep HDR. On top the day with the
 /// place it was taken under it, the ⋯ menu (covers, download, open in or share, Immich) and close. Below, for a
@@ -24,6 +78,9 @@ struct PhotoViewer: View {
     @State private var picking = false
     @State private var showComments = false
     @State private var zoomed = false
+    /// The photo whose sharp file is waited for while zoomed in.
+    @State private var fetching: String?
+    @State private var pages = ScrollFinder.Holder()
     @State private var stops: [ViewerApi.StopRow]?
     @State private var immich: String?
     @State private var note: String?
@@ -63,7 +120,7 @@ struct PhotoViewer: View {
                         if media.video {
                             VideoPage(media: media, active: current == media.id, handle: video, onTap: tapped)
                         } else {
-                            ZoomablePhoto(media: media, zoomed: $zoomed, onTap: tapped)
+                            ZoomablePhoto(media: media, active: current == media.id, zoomed: $zoomed, fetching: $fetching, onTap: tapped)
                         }
                     }
                     .containerRelativeFrame([.horizontal, .vertical])
@@ -71,6 +128,8 @@ struct PhotoViewer: View {
                 }
             }
             .scrollTargetLayout()
+            // One finger turns the page, two never do: they are for the photo.
+            .background { ScrollFinder(holder: pages) { $0.panGestureRecognizer.maximumNumberOfTouches = 1 }.frame(width: 0, height: 0) }
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition($pager)
@@ -107,11 +166,23 @@ struct PhotoViewer: View {
         // Zoomed in, pinching back or moving down is about the photo; it never closes the viewer.
         .interactiveDismissDisabled(zoomed)
         .onChange(of: current) { picking = false }
+        // The first finger had already moved the page a little when the second came down: back to this photo.
+        .onChange(of: zoomed) {
+            if zoomed, abs(pos - CGFloat(index)) > 0.001 || shownId != current { withAnimation(.smooth(duration: 0.25)) { pager.scrollTo(id: current) } }
+        }
+        .overlay(alignment: .topTrailing) { FetchRing(id: fetching) }
         .task(id: current) {
             // The photos either side are fetched ahead, so paging never waits.
             guard let i = item.photos.firstIndex(where: { $0.id == current }) else { return }
             for j in [i + 1, i - 1] where item.photos.indices.contains(j) && item.photos[j].scene == nil {
                 _ = await ImageLoader.shared.load(item.photos[j].id, "preview")
+            }
+            // Then their originals, once the photo on show has its own: the next one is in HDR at once too.
+            guard !Task.isCancelled, item.photos[i].scene == nil else { return }
+            if !item.photos[i].video { guard await ImageLoader.shared.originalFile(item.photos[i].id) != nil else { return } }
+            for j in [i + 1, i - 1] where item.photos.indices.contains(j) && item.photos[j].scene == nil && !item.photos[j].video {
+                guard !Task.isCancelled else { return }
+                _ = await ImageLoader.shared.originalFile(item.photos[j].id)
             }
         }
         .task {
