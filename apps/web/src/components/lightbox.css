@@ -95,6 +95,26 @@
   backface-visibility: hidden;
 }
 
+/* The piece in view from the photo's own file, over the copy that is shown at first. Cut to the photo's round corners. */
+.lightbox-sharp {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  pointer-events: none;
+}
+
+.lightbox-sharp canvas {
+  position: absolute;
+  display: block;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.lightbox-sharp canvas[hidden] {
+  display: none;
+}
+
 /* Dragging a zoomed photo with a mouse should say so. */
 .lightbox-imgwrap.zoomed {
   cursor: grab;

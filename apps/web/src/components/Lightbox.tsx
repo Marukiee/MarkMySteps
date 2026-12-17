@@ -14,10 +14,13 @@ import { formatPhotoDay } from '../lib/colors';
 import { photoDay } from '../lib/photoDay';
 import { deviceMediaUri, isDeviceMediaId } from '../lib/deviceMedia';
 import { mediaSrc } from '../lib/gallery';
+import { isLocalMode } from '../lib/localMode';
 import { isNativeApp } from '../lib/native';
 import { nativeViewerAvailable } from '../lib/nativeViewer';
+import { ZOOM } from '../lib/sharpMath';
 import { cachedImage, decoded, loadImage, preloadImage, retainImage } from './AuthImage';
 import { Icon } from './Icon';
+import { SharpPiece } from './SharpPiece';
 import { NativeLightbox } from './NativeLightbox';
 import { ViewerStrip } from './ViewerStrip';
 import { PhotoCommentsAdapter, PhotoCommentsPanel } from './PhotoComments';
@@ -36,11 +39,8 @@ interface View {
 }
 
 const FIT: View = { scale: 1, x: 0, y: 0 };
-const ZOOM_MAX = 6;
 /** Where one double-tap lands. Enough to read a sign, not so far you are lost. */
 const ZOOM_TAP = 2.5;
-
-const clampScale = (s: number) => Math.min(ZOOM_MAX, Math.max(1, s));
 
 export interface LightboxProps {
   items: MediaItem[];
@@ -182,6 +182,9 @@ function WebLightbox({
   // ---- Zoom ------------------------------------------------------------
   const wrapRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(FIT);
+  /** Six times, or deeper when the photo has the pixels for it (see SharpPiece). */
+  const zoomMax = useRef(ZOOM);
+  const clampScale = (s: number) => Math.min(zoomMax.current, Math.max(1, s));
   // Off while a finger is down (the photo must track the finger exactly), on
   // for the jumps a double-tap or a released pinch make.
   const [eased, setEased] = useState(false);
@@ -267,6 +270,7 @@ function WebLightbox({
   useEffect(() => {
     setEased(false);
     setView(FIT);
+    zoomMax.current = ZOOM;
     closeMenu();
     // A half-written story stays with its photo, not on the next one.
     setStoryOpen(false);
@@ -824,6 +828,18 @@ function WebLightbox({
                 // to full size the moment the real photo landed.
                 ratio={item.width && item.height ? item.width / item.height : null}
                 className="lightbox-img"
+              />
+            )}
+            {item.assetType !== 'VIDEO' && !isDeviceMediaId(item.id) && !isLocalMode() && (
+              <SharpPiece
+                key={`sharp-${item.id}`}
+                item={item}
+                view={view}
+                settling={eased}
+                srcFor={srcFor}
+                onDeepest={(zoom) => {
+                  zoomMax.current = zoom;
+                }}
               />
             )}
           </div>

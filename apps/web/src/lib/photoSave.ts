@@ -45,6 +45,19 @@ function safeName(name: string): string {
   return name.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120);
 }
 
+/** Where a page without a session (the share page) gets a photo from. */
+export type SrcFor = (item: MediaItem, size: 'thumbnail' | 'preview' | 'original') => string;
+
+/** The file as it was uploaded: for saving it, and for zooming in on it. */
+export function fetchOriginal(item: MediaItem, srcFor?: SrcFor, signal?: AbortSignal): Promise<Response> {
+  if (srcFor) return fetch(srcFor(item, 'original'), { signal });
+  const token = getAccessToken();
+  return fetch(`${getServerBase()}/api/media/${item.id}/thumbnail?size=original`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+    signal,
+  });
+}
+
 /**
  * Saves one photo or video the way the device saves things.
  *
@@ -57,17 +70,11 @@ function safeName(name: string): string {
  */
 export async function savePhoto(
   item: MediaItem,
-  srcFor?: (item: MediaItem, size: 'thumbnail' | 'preview' | 'original') => string,
+  srcFor?: SrcFor,
 ): Promise<ShareOutcome> {
-  const token = getAccessToken();
-  const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
   let res: Response;
   try {
-    res = srcFor
-      ? await fetch(srcFor(item, 'original'))
-      : await fetch(`${getServerBase()}/api/media/${item.id}/thumbnail?size=original`, {
-          headers,
-        });
+    res = await fetchOriginal(item, srcFor);
   } catch {
     return 'failed';
   }
