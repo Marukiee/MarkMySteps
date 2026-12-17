@@ -86,6 +86,9 @@ object DeviceMedia {
         }.getOrNull()
     }
 
+    /** The file behind a photo of this phone, to read pieces of it. */
+    fun open(id: String): java.io.InputStream? = app?.contentResolver?.openInputStream(uriOf(id))
+
     private fun isVideo(uri: Uri) = uri.toString().contains("/video/")
 
     /** The address a video plays from: its own content URI. */

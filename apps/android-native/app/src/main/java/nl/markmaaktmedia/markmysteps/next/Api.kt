@@ -500,7 +500,7 @@ object Photos {
     private var flushing = false
 
     /** Every photo in memory and on disk (signing out, or Gegevens › Cache leegmaken). */
-    fun clear() { cache.evictAll(); PhotoDisk.clear() }
+    fun clear() { cache.evictAll(); PhotoDisk.clear(); Originals.clear() }
 
     /** What the photos in memory take now, in bytes. */
     fun usedBytes(): Long = small.size().toLong() + large.size().toLong()
@@ -531,6 +531,16 @@ object Photos {
      */
     suspend fun load(id: String, size: String, now: Boolean = false): Bitmap? = loadPath("$id/$size", "/api/media/$id/thumbnail?size=$size", now)
 
+    /** The file of photo [id] as it was taken, for zooming in; fetched again when it is no longer on the phone. */
+    suspend fun originalFile(id: String): java.io.File? {
+        val key = "$id/original"
+        Originals.file(key)?.let { return it }
+        // Still on its way for the photo on show: that one fetch is enough.
+        load(id, "original", now = true) ?: return null
+        Originals.file(key)?.let { return it }
+        return urgent.withPermitCompat { Api.bytes("/api/media/$id/thumbnail?size=original")?.let { Originals.put(key, it) }; Originals.file(key) }
+    }
+
     /**
      * Someone's profile photo. A face is small and on screen at once, so it skips the queue the covers and
      * grid photos wait in (at a cold start fifty covers are fetched ahead, and the faces waited behind them),
@@ -553,7 +563,7 @@ object Photos {
         cache.get(key)?.let { return it }
         // A photo already kept on the phone is read straight away: it never waits in the queue behind the photos
         // that still come from the server (on a cold start that queue made every kept cover look like it loaded).
-        withContext(Dispatchers.IO) { (DeviceMedia.bytes(key) ?: PhotoDisk.get(key))?.let { decode(key, it) } }?.let { return it }
+        withContext(Dispatchers.IO) { (DeviceMedia.bytes(key) ?: PhotoDisk.get(key) ?: Originals.file(key)?.readBytes())?.let { decode(key, it) } }?.let { return it }
         while (true) {
             // One fetch per photo: a tile on screen whose cover is already being fetched ahead waits for that
             // fetch instead of queueing behind fifty others for a second copy (it stayed empty until its turn).
@@ -571,7 +581,7 @@ object Photos {
                 val bitmap = (lane ?: if (now) urgent else lanes).withPermitCompat {
                     cache.get(key)?.let { return@withPermitCompat it }
                     // From the server, and then kept on the phone (AppCore.kt).
-                    val data = Api.bytes(path)?.also { PhotoDisk.put(key, it) } ?: return@withPermitCompat null
+                    val data = Api.bytes(path)?.also { PhotoDisk.put(key, it); Originals.put(key, it) } ?: return@withPermitCompat null
                     decode(key, data)
                 }
                 mine.complete(bitmap)
