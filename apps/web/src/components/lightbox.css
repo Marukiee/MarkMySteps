@@ -293,12 +293,12 @@
   z-index: 201;
 }
 
-/* The small ring while the sharp photo comes in, in the colours of the buttons: under the day on a phone, where the row
-   of buttons has no room left, and beside the close button on a wider window. */
+/* The small ring while the sharp photo comes in, in the colours of the buttons: beside the close button, and full
+   screen under the day, where the row of buttons has no room left. */
 .lightbox-fetch {
   position: fixed;
-  top: calc(0.9rem + var(--safe-top) + 50px);
-  left: calc(50% - 16px);
+  top: calc(0.9rem + var(--safe-top) + 4px);
+  right: calc(var(--lb-edge, 1rem) + 48px);
   display: grid;
   place-items: center;
   width: 32px;
@@ -309,14 +309,6 @@
   pointer-events: none;
   z-index: 201;
   animation: lightboxFetchIn 0.22s cubic-bezier(0.2, 0, 0, 1) both;
-}
-
-@media (min-width: 640px) {
-  .lightbox-fetch {
-    top: calc(0.9rem + var(--safe-top) + 4px);
-    left: auto;
-    right: calc(var(--lb-edge, 1rem) + 48px);
-  }
 }
 
 .lightbox-fetch.leaving {
@@ -441,36 +433,6 @@
   right: 0.5rem;
 }
 
-/* --- Phone: keep the caption bar compact so pills don't dominate --- */
-@media (max-width: 720px) {
-  /*
-   * The date and the place under it are pinned across the top of the viewer,
-   * and the photo is centred in the whole screen as though they were not
-   * there. A landscape shot is short enough for that never to matter; a
-   * portrait one fills the height and came up against the place name with a
-   * few pixels between them. So the top of the screen is reserved, and the
-   * photo gives back the height it takes.
-   */
-  .lightbox {
-    padding-top: calc(3.4rem + var(--safe-top));
-  }
-
-  .lightbox-stage {
-    max-width: 100vw;
-    padding: 0 0.6rem calc(0.6rem + var(--safe-bottom));
-  }
-
-  .lightbox-img {
-    --maxh: min(70vh, calc(100dvh - 13rem));
-    /* The stage runs the full width here, inside the viewer's own gutter. */
-    --maxw: calc(100vw - 3.2rem);
-  }
-
-  .lightbox-bar {
-    font-size: 0.82rem;
-  }
-}
-
 /* City + country under the date, when the photo has a coordinate. */
 .lightbox-place {
   display: block;
@@ -526,16 +488,6 @@
   --maxh: min(70vh, calc(100dvh - 17rem));
 }
 
-@media (max-width: 720px) {
-  .lightbox.has-strip .lightbox-img {
-    --maxh: min(64vh, calc(100dvh - 18rem));
-  }
-
-  .lightbox.has-strip .lightbox-stage {
-    padding-bottom: calc(5rem + var(--safe-bottom));
-  }
-}
-
 /* On a wide window the buttons and the strip keep to a frame around the photo (at most 1100 px wide) instead of the
    window's corners, where they stood far from what they act on. A phone keeps the app's layout. */
 @media (min-width: 900px) and (pointer: fine) {
@@ -565,4 +517,183 @@
     -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
     mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
   }
+}
+
+/* ---- Full screen ----
+   On a phone and any other touch screen the photo fills the screen, edge to edge, as in the app: no frame, no round
+   corners, no arrows. The bars lie over it on a soft dark. Lightbox.tsx says when (FULL). */
+.lightbox.full {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: rgb(0 0 0 / var(--lb-dark, 1));
+  transition: background-color 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.lightbox.full .lightbox-stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  max-width: none;
+  padding: 0;
+  /* What slides in beside the photo stays out of sight while this one is pulled away and small. */
+  overflow: hidden;
+  transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.lightbox.full .lightbox-imgwrap {
+  position: absolute;
+  inset: 0;
+  display: block;
+  justify-self: stretch;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lightbox.full .lightbox-imgwrap:not(.following) {
+  /* As long as the strip under it takes. */
+  transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* In the frame the page is no box of its own. */
+.lightbox-page {
+  display: contents;
+}
+
+.lightbox.full .lightbox-page {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+}
+
+.lightbox.full .lightbox-img {
+  --maxh: 100dvh;
+  --maxw: 100vw;
+  border-radius: var(--lb-round, 0);
+  transition: border-radius 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.lightbox.full .lightbox-sharp {
+  border-radius: var(--lb-round, 0);
+}
+
+/* A film has its own controls along its bottom: they stay clear of the strip and the buttons. */
+.lightbox.full .lightbox-page.film {
+  padding: calc(5.4rem + var(--safe-top)) 0 var(--lb-below);
+}
+
+.lightbox.full .lightbox-page.film .lightbox-zoom {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  place-items: center;
+}
+
+.lightbox.full .lightbox-page.film .lightbox-img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* The app's own dark behind the bars, so they read on any photo. */
+.lightbox-veil {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--lb-below) + 2.5rem);
+  z-index: 200;
+  background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.17) 17%, rgb(0 0 0 / 0.34) 35%, rgb(0 0 0 / 0.66));
+  pointer-events: none;
+  transition: opacity 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.lightbox-veil.top {
+  top: 0;
+  bottom: auto;
+  height: calc(7.5rem + var(--safe-top));
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.66), rgb(0 0 0 / 0.34) 65%, transparent);
+}
+
+.lightbox.chrome-off .lightbox-veil {
+  opacity: 0;
+}
+
+/* The place keeps its line, also without a name, so the count under it never moves. */
+.lightbox.full .lightbox-place {
+  height: 1.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lightbox-at {
+  display: block;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.lightbox.full .lightbox-fetch {
+  top: calc(5.6rem + var(--safe-top));
+  left: calc(50% - 16px);
+  right: auto;
+}
+
+/* The app's light see-through buttons: dark ones are lost on the black beside a photo. */
+.lightbox.full .lightbox-menu-btn,
+.lightbox.full .lightbox-close,
+.lightbox.full .lightbox-fetch,
+.lightbox.full .reaction-toggle,
+.lightbox.full .lightbox-story-btn,
+.lightbox.full .lightbox-comments-btn:not(.has) {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.lightbox.full .reaction-toggle.has {
+  background: rgb(255 255 255 / 0.28);
+}
+
+/* Pulled away: the photo and the dark follow the thumb exactly, and the bars go first. */
+.lightbox.pulled,
+.lightbox.pulled:not(.closing) .lightbox-stage {
+  transition: none;
+}
+
+.lightbox.pulled .lightbox-date,
+.lightbox.pulled .lightbox-menu,
+.lightbox.pulled .lightbox-close,
+.lightbox.pulled .lightbox-fetch,
+.lightbox.pulled .lightbox-veil,
+.lightbox.pulled .lightbox-story,
+.lightbox.pulled .lightbox-story-btn,
+.lightbox.pulled .lightbox-comments-btn,
+.lightbox.pulled .reaction-bar,
+.lightbox.pulled .vstrip {
+  opacity: var(--lb-bars, 1);
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox.full .lightbox-img {
+    animation: none;
+  }
+}
+
+/* The veil behind a story is the viewer's own dark, which is black here. */
+.lightbox.full .lightbox-story {
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0) 0,
+    rgb(0 0 0 / 0.2) 1rem,
+    rgb(0 0 0 / 0.42) 2.2rem,
+    rgb(0 0 0 / 0.6) 3.4rem,
+    rgb(0 0 0 / 0.8) 6.4rem,
+    rgb(0 0 0 / 0.86) 100%
+  );
 }

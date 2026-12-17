@@ -42,6 +42,8 @@
   "share.now.label": "On the road now",
   "share.now.day": "Day {day} of {total}",
   "share.now.clock": "{time} there",
+  "share.now.gap_one": "{gap} hour",
+  "share.now.gap_other": "{gap} hours",
   "share.newest.title": "Latest photos",
   "share.newest.more": "To the latest photos",
   "share.invite.title": "Follow this trip in the app",
