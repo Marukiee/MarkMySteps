@@ -164,7 +164,8 @@ object PhotoDisk {
 
     private fun trim() {
         if (AppPrefs.photoCacheMb <= 0) return
-        val limit = AppPrefs.photoCacheMb.toLong() * 1024 * 1024 - Originals.usedBytes()
+        // The originals take their part of it, never all: after the limit was made smaller they may still be over theirs.
+        val limit = (AppPrefs.photoCacheMb.toLong() * 1024 * 1024).let { it - minOf(Originals.usedBytes(), it / 2) }
         // Sorted on a snapshot of the times: photos are written, touched and removed while this runs, and a
         // time that changes in the middle of a sort makes the sort itself fail. A cleanup never takes the app down.
         runCatching {
