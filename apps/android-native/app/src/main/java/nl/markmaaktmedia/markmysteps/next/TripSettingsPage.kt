@@ -311,7 +311,7 @@ private fun rangeText(start: String, end: String): String = runCatching {
 private fun CoverSheet(trip: Trip, current: String?, onDismiss: () -> Unit, onPicked: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    val media by produceState<List<Media>?>(null, trip.id) { value = runCatching { Remote.media(trip) }.getOrDefault(emptyList()) }
+    val media by produceState<List<Media>?>(null, trip.id) { value = runCatching { Remote.media(trip) }.getOrNull() ?: Remote.keptMedia(trip).orEmpty() }
     var chosen by remember { mutableStateOf(current) }
     val haptics = rememberHaptics()
     fun choose(mediaId: String?) {

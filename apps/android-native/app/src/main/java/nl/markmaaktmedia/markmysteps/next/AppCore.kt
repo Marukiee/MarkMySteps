@@ -212,7 +212,11 @@ object Offline {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         runCatching {
             cm?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { scope.launch { kotlinx.coroutines.delay(800); probe(); flush() } }
+                override fun onAvailable(network: Network) {
+                    // Without an account there is no server to ask: a connection is all there is to know.
+                    if (!Api.signedIn) reachable = true
+                    scope.launch { kotlinx.coroutines.delay(800); probe(); flush() }
+                }
                 override fun onLost(network: Network) { if (cm.activeNetwork == null) reachable = false }
             })
         }

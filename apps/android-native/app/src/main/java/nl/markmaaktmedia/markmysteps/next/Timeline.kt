@@ -83,10 +83,10 @@ private fun daysOf(trip: Trip): List<Day> {
 @Composable
 fun Timeline(
     trip: Trip, dark: Boolean, media: List<Media>? = null, onPhoto: (Media) -> Unit = {}, bounds: TileBounds? = null, hidden: String? = null, onJump: (() -> Float?) -> Unit = {},
-    talk: TripTalk? = null, onComments: (Media) -> Unit = {}, marks: TimelineMarks? = null, photosUnknown: Boolean = false,
+    talk: TripTalk? = null, onComments: (Media) -> Unit = {}, marks: TimelineMarks? = null, photosUnknown: Boolean = false, looked: Boolean = true,
 ) {
     if (media != null) { LiveTimeline(trip, media, onPhoto, bounds, hidden, onJump, talk, onComments, marks, photosUnknown); return }
-    if (trip.remoteId != null) { TimelinePlaceholder(); return }
+    if (trip.remoteId != null) { TimelinePlaceholder(looked); return }
     val cs = MaterialTheme.colorScheme
     val scenes = Scene.entries
 
@@ -532,12 +532,12 @@ private fun slot(m: Media): Float = if (Photos.ratioOf(m) > 1.6f) 2f else 1f
 
 /** While a real trip's photos are read: quiet shapes where the day and its photos will be, never the demo. */
 @Composable
-private fun TimelinePlaceholder() {
+private fun TimelinePlaceholder(shown: Boolean) {
     val cs = MaterialTheme.colorScheme
     val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse").animateFloat(
         0.55f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween<Float>(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "a",
     )
-    Column(Modifier.graphicsLayer { alpha = pulse }) {
+    Column(Modifier.graphicsLayer { alpha = if (shown) pulse else 0f }) {
         repeat(2) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(13.dp).clip(CircleShape).background(cs.surfaceContainerHigh))

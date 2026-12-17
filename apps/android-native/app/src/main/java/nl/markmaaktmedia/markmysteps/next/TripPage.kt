@@ -140,18 +140,33 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     // A failed read is not an empty trip: the page says so and offers to try again (stopsTry).
     var stopsError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var stopsTry by remember { mutableIntStateOf(0) }
-    val trip by androidx.compose.runtime.produceState(base, base.id, Data.version, PlannerSync.settled, stopsTry) {
+    // Something could not be read for want of a connection: read again by itself once there is one.
+    var missed by remember(base.id) { androidx.compose.runtime.mutableStateOf(false) }
+    var again by remember(base.id) { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(missed, Offline.reachable) {
+        if (missed && Offline.reachable) {
+            // Longer between two tries each time, up to half a minute.
+            kotlinx.coroutines.delay((1_500L shl again.coerceAtMost(5)).coerceAtMost(30_000))
+            again++; missed = false; stopsTry++
+        }
+    }
+    fun planned(p: TripKeep.Plan) = base.copy(stops = p.stops, outbound = p.outbound, back = p.back)
+    // Opens on the stops as they were read last (TripKeep.kt), only to be seen: the planner still waits for the
+    // server's own (stopsKnown), so nobody changes an old plan.
+    val opened = remember(base.id) { TripKeep.opened(base.id) }
+    val trip by androidx.compose.runtime.produceState(opened.plan?.let(::planned) ?: base, base.id, Data.version, PlannerSync.settled, stopsTry) {
         val version = Data.version
         if (base.remoteId != null) {
+            if (readFor < 0 && opened.plan == null) Remote.keptStops(base)?.let { value = planned(it) }
             try {
-                val (stops, legs) = Remote.stops(base)
-                value = base.copy(stops = stops, outbound = legs.first, back = legs.second)
+                value = planned(Remote.stops(base))
                 readFor = version
                 stopsError = null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w("MmsStops", "stops of ${base.remoteId} not loaded", e)
+                if ((e as? Api.Failure)?.status == 0) missed = true
                 // The server's own words, or the connection; never a parser's English.
                 stopsError = (e as? Api.Failure)?.message?.takeIf { it.isNotBlank() } ?: Lang.text(R.string.common_unreachable)
             }
@@ -192,10 +207,16 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     var tripSettings by remember { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
     // Why the photos could not be read, while there are none to show; Opnieuw asks for them again too (stopsTry).
     var photosError by remember(base.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    val media by androidx.compose.runtime.produceState<List<Media>?>(null, base.id, Data.version, DeviceMedia.version.intValue, stopsTry) {
+    // Whether the phone's own copy of the list has been looked for: until then no waiting blocks, it is only a moment.
+    var looked by remember(base.id) { androidx.compose.runtime.mutableStateOf(opened.photos != null) }
+    val media by androidx.compose.runtime.produceState(opened.photos, base.id, Data.version, DeviceMedia.version.intValue, stopsTry) {
         // A failed load is not "no photos": it tries again (the first call after a while can be slow on the
         // server), keeps what it already showed, and only an empty list from the server says there are none.
         if (base.remoteId != null) {
+            // The photos this trip had last time (TripKeep.kt), at once and also without a connection; the server's
+            // answer takes their place.
+            if (value == null) Remote.keptMedia(base)?.let { value = it }
+            looked = true
             var tries = 0
             while (true) {
                 val got = runCatching { Remote.media(base) }
@@ -203,7 +224,11 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 // Only stopped because a new read took over: that one says how it went.
                 (got.exceptionOrNull() as? kotlinx.coroutines.CancellationException)?.let { throw it }
                 android.util.Log.w("MmsMedia", "photos of ${base.remoteId} not loaded (try ${tries + 1})", got.exceptionOrNull())
+                val status = (got.exceptionOrNull() as? Api.Failure)?.status
+                // A link that has ended or has another password now: its photos are not for this phone any more.
+                if (following && (status == 401 || status == 404)) { TripKeep.forget(base.id); value = null }
                 if (++tries >= 3) {
+                    if (status == 0) missed = true
                     if (value == null) photosError = (got.exceptionOrNull() as? Api.Failure)?.message?.takeIf { it.isNotBlank() } ?: Lang.text(R.string.common_unreachable)
                     return@produceState
                 }
@@ -446,7 +471,9 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                     }
                 }
 
-                (stopsError.takeIf { !following } ?: photosError)?.let { why ->
+                // Over the timeline it would only say again what the strip at the top says, when the photos stand there.
+                val saidAbove = tab == 0 && media != null && Data.live && !Offline.reachable
+                (stopsError.takeIf { !following } ?: photosError)?.takeIf { !saidAbove }?.let { why ->
                     StopsRetryBar(why, Modifier.padding(top = 12.dp)) { stopsError = null; photosError = null; stopsTry++ }
                 }
 
@@ -474,7 +501,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                         ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
                         Column(Modifier.graphicsLayer { alpha = shown; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) {
                             if (which == 0) Timeline(
-                                trip, dark, media ?: emptyList<Media>().takeIf { photosError != null }, photosUnknown = media == null,
+                                trip, dark, media ?: emptyList<Media>().takeIf { photosError != null }, photosUnknown = media == null, looked = looked,
                                 onPhoto = { m -> viewing = m.id }, bounds = tiles, hidden = openPhoto, onJump = { where -> scope.launch {
                                     // Up to three passes: each one lands where the day is now, until it is in place.
                                     repeat(3) {

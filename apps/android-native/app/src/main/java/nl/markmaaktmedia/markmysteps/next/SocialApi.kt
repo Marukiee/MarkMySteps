@@ -33,14 +33,31 @@ object SocialRemote {
         }
     }
 
-    suspend fun notes(trip: Trip): List<DayNote> = parseNotes(Api.get("/api/trips/${trip.remoteId}/notes"))
+    suspend fun notes(trip: Trip): List<DayNote> {
+        val asked = TripKeep.turn
+        val raw = Api.get("/api/trips/${trip.remoteId}/notes")
+        return parseNotes(raw).also { withContext(Dispatchers.IO) { TripKeep.put(trip.id, TripKeep.Part.Notes, raw, asked) } }
+    }
+
+    /** The day stories as they were read last, from the phone. */
+    suspend fun keptNotes(trip: Trip): List<DayNote>? = withContext(Dispatchers.IO) {
+        TripKeep.get(trip.id, TripKeep.Part.Notes)?.let { runCatching { parseNotes(it) }.getOrNull() }
+    }
 
     /** The server keeps one story per author per day, so saving is the same for a new one and a changed one. Null when the answer was no list. */
-    suspend fun saveNote(trip: Trip, day: String, body: String): List<DayNote>? =
-        runCatching { parseNotes(Api.send("PUT", "/api/trips/${trip.remoteId}/notes", JSONObject().put("day", day).put("body", body.trim().take(8000)))) }
-            .getOrElse { if (it is Api.Failure) throw it else null }
+    suspend fun saveNote(trip: Trip, day: String, body: String): List<DayNote>? {
+        val asked = TripKeep.turn
+        val raw = Api.send("PUT", "/api/trips/${trip.remoteId}/notes", JSONObject().put("day", day).put("body", body.trim().take(8000)))
+        val list = runCatching { parseNotes(raw) }.getOrNull()
+        // What the phone kept is from before this one.
+        withContext(Dispatchers.IO) { if (list != null) TripKeep.put(trip.id, TripKeep.Part.Notes, raw, asked) else TripKeep.drop(trip.id, TripKeep.Part.Notes) }
+        return list
+    }
 
-    suspend fun deleteNote(trip: Trip, id: String) { Api.send("DELETE", "/api/trips/${trip.remoteId}/notes/$id") }
+    suspend fun deleteNote(trip: Trip, id: String) {
+        Api.send("DELETE", "/api/trips/${trip.remoteId}/notes/$id")
+        withContext(Dispatchers.IO) { TripKeep.drop(trip.id, TripKeep.Part.Notes) }
+    }
 
     // ---- The story with one photo --------------------------------------------------------------
 
@@ -48,7 +65,7 @@ object SocialRemote {
     suspend fun saveCaption(trip: Trip, mediaId: String, body: String): String? {
         val text = body.trim()
         Api.send("PUT", "/api/trips/${trip.remoteId}/media/$mediaId/caption", JSONObject().put("body", text))
-        return text.ifEmpty { null }
+        return text.ifEmpty { null }.also { withContext(Dispatchers.IO) { TripKeep.story(trip.id, mediaId, it) } }
     }
 
     // ---- Comments on a day, and likes on comments --------------------------------------------

@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.flow.first
 
 /**
  * Where the pages get their trips: the invented ones of the demo, or after
@@ -135,7 +136,15 @@ fun RemotePhoto(id: String, modifier: Modifier, size: String = "thumbnail", eage
     val state = androidx.compose.runtime.remember(id, size) { mutableStateOf(Photos.cached("$id/$size")) }
     val wanted = seen || eager
     androidx.compose.runtime.LaunchedEffect(id, size, wanted) {
-        if (state.value == null && wanted) Photos.load(id, size)?.let { state.value = it }
+        // Not there because the connection dropped: again once there is one, and else twice more after a while. It used
+        // to stay an empty tile until the page was opened anew (Mark).
+        var tries = 0
+        while (state.value == null && wanted) {
+            Photos.load(id, size)?.let { state.value = it; return@LaunchedEffect }
+            if (!Offline.reachable) androidx.compose.runtime.snapshotFlow { Offline.reachable }.first { it }
+            else if (++tries > 2) return@LaunchedEffect
+            kotlinx.coroutines.delay(2_500L * tries.coerceAtLeast(1))
+        }
     }
     val bitmap = state.value
     if (bitmap != null && onShown != null) androidx.compose.runtime.SideEffect { onShown(bitmap) }

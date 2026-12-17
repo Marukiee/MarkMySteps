@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         Onboarding.init(applicationContext)
         LocalMode.init(applicationContext)
         PhotoDisk.init(applicationContext)
+        TripKeep.init(applicationContext)
         DeviceMedia.init(applicationContext)
         Offline.init(applicationContext)
         // Followed trips are checked for new photos about hourly, also without an account.

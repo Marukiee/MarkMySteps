@@ -83,6 +83,7 @@ object Api {
         }.apply()
         Photos.clear()
         app?.let { c ->
+            TripKeep.clear(c)
             Tracker.wipe(c)
             Offline.clear()
             NotifyJob.cancel(c)
@@ -930,7 +931,7 @@ object Remote {
     suspend fun trips(): List<Trip> {
         val raw = Api.get("/api/trips")
         Api.remember("trips", raw)
-        return parseTrips(raw)
+        return parseTrips(raw).also { list -> withContext(Dispatchers.IO) { TripKeep.only(list.map { it.id }) } }
     }
 
     /** The trips as last read, so the app opens on them straight away. */
@@ -1005,8 +1006,22 @@ object Remote {
     }
 
     /** The planned stops of a trip, each with its day trips, with their dates worked out from the trip's start. */
-    suspend fun stops(trip: Trip): Pair<List<Stop>, Pair<Leg?, Leg?>> {
-        val list = JSONArray(Api.get("/api/trips/${trip.remoteId}/stops"))
+    suspend fun stops(trip: Trip): TripKeep.Plan {
+        val asked = TripKeep.turn
+        val raw = Api.get("/api/trips/${trip.remoteId}/stops")
+        return parseStops(trip, raw).also { plan ->
+            TripKeep.show(trip.id, asked) { this.plan = plan }
+            withContext(Dispatchers.IO) { TripKeep.put(trip.id, TripKeep.Part.Stops, raw, asked) }
+        }
+    }
+
+    /** The stops as they were read last, from the phone; null when this trip was never read. */
+    suspend fun keptStops(trip: Trip): TripKeep.Plan? = withContext(Dispatchers.IO) {
+        TripKeep.get(trip.id, TripKeep.Part.Stops)?.let { runCatching { parseStops(trip, it) }.getOrNull() }
+    }
+
+    internal fun parseStops(trip: Trip, raw: String): TripKeep.Plan {
+        val list = JSONArray(raw)
         val start = trip.start ?: LocalDate.now()
         var day = start
         val stops = mutableListOf<Stop>()
@@ -1073,11 +1088,30 @@ object Remote {
             )
         }
         trip.remoteId?.let { legStopIds[it] = outboundId to backId }
-        return stops to (outbound to back)
+        return TripKeep.Plan(stops, outbound, back)
     }
 
     suspend fun media(trip: Trip): List<Media> {
-        val list = JSONArray(Api.get("/api/trips/${trip.remoteId}/media"))
+        val asked = TripKeep.turn
+        val raw = Api.get("/api/trips/${trip.remoteId}/media")
+        return withContext(Dispatchers.IO) {
+            withDevice(parseMedia(raw), trip).also {
+                TripKeep.show(trip.id, asked) { photos = it }
+                TripKeep.put(trip.id, TripKeep.Part.Media, raw, asked)
+            }
+        }
+    }
+
+    /** The photos as they were read last, from the phone; null when this trip was never read. */
+    suspend fun keptMedia(trip: Trip): List<Media>? = withContext(Dispatchers.IO) {
+        TripKeep.get(trip.id, TripKeep.Part.Media)?.let { runCatching { withDevice(parseMedia(it), trip) }.getOrNull() }
+    }
+
+    /** With the photos of this phone's own gallery that were linked to the trip. */
+    private fun withDevice(list: List<Media>, trip: Trip): List<Media> = list.plus(DeviceMedia.list(trip)).distinctBy { it.id }.inTakenOrder()
+
+    internal fun parseMedia(raw: String): List<Media> {
+        val list = JSONArray(raw)
         return (0 until list.length()).map { list.getJSONObject(it) }.map { o ->
             val w = o.optInt("width", 0); val h = o.optInt("height", 0)
             Media(
@@ -1095,6 +1129,6 @@ object Remote {
                 caption = o.optString("caption").takeIf { !o.isNull("caption") && it.isNotBlank() },
                 captions = o.has("caption"),
             )
-        }.plus(DeviceMedia.list(trip)).distinctBy { it.id }.inTakenOrder()
+        }
     }
 }

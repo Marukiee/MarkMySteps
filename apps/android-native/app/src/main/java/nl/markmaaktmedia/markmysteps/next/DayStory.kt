@@ -74,12 +74,18 @@ fun canWriteStories(trip: Trip): Boolean {
 
 /** The trip's stories, comments and reactions, read once by the trip page and shared by the timeline. */
 class TripTalk(val trip: Trip) {
-    var notes by mutableStateOf<List<SocialRemote.DayNote>>(emptyList())
+    private val stories = mutableStateOf(TripKeep.opened(trip.id).notes.orEmpty())
+    /** The day stories: what the page showed last at once, and what changes here is what the next opening starts on. */
+    var notes: List<SocialRemote.DayNote>
+        get() = stories.value
+        set(list) { stories.value = list; TripKeep.opened(trip.id).notes = list }
     var comments by mutableStateOf<List<SocialRemote.Comment>>(emptyList())
     var reactions by mutableStateOf(Remote.Reactions(emptyMap(), emptyMap(), emptyMap()))
 
     suspend fun load() {
         if (trip.remoteId == null) return
+        // First as they were read last, so a day with only a story does not push the rest down later (TripKeep.kt).
+        if (TripKeep.opened(trip.id).notes == null) SocialRemote.keptNotes(trip)?.let { notes = it }
         runCatching { SocialRemote.notes(trip) }.getOrNull()?.let { notes = it }
         loadTalk()
     }
