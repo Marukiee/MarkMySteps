@@ -106,7 +106,18 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       laten komen?"), op Android, iPhone en web. Alleen het stuk in beeld komt uit het originele bestand. Een foto van
       100 MP gaat tot 16 keer (staand) of 21 keer (liggend), kleine foto's blijven 6 keer. Het web haalt het origineel pas
       op bij inzoomen; in een telefoonbrowser is 100 MP daar 25 MP, voor het geheugen. HEIC op het web alleen in Safari.
-      Getest met gemaakte foto's van 100 MP (3 tot 21 MB); nog niet op een echte telefoon gezien.
+      Getest met gemaakte foto's van 100 MP (3 tot 21 MB).
+- [x] Inzoomen wacht niet meer op het bestand (17 dec, Mark): meteen zo diep als de foto gaat, eerst wazig, dan in een
+      keer scherp, op alle drie. Een klein rondje rechtsboven laat zien hoeveel er binnen is. Android en iPhone bewaren
+      originelen ook na een herstart en halen die van de foto ernaast vast op. Getest met gemaakte foto's en een trage lijn.
+- [x] Twee vingers bladeren nooit meer naar de volgende foto, en dubbeltikken om uit te zoomen eindigt zonder schokje
+      (17 dec, Mark).
+- [x] HDR sneller (17 dec, Mark: "kan dat korter?"): het origineel komt nu tegelijk met de kleine versie, niet erna.
+- [ ] HDR nog sneller: alleen het stukje met de lichtkaart uit het origineel halen en dat op de kleine versie leggen. De
+      server moet daarvoor een deel van een origineel kunnen geven.
+- [ ] Android: app stopt soms als je terugkomt en er stond nog een foto open (17 dec, Mark). Niet kunnen nadoen. Wel
+      gedaan: op de achtergrond geeft de app geheugen terug, de open foto komt terug als Android de app had gestopt, en
+      Instellingen, Over, "Crashlog delen" zegt wat er misging. Wacht op een log van Mark.
 - [x] Vlucht is alleen de stippellijn (16 dec, Mark; op de server gezet met
   zijn akkoord op 17 dec): een punt of foto die tijdens een vlucht
   uit het plan is vastgelegd, telt niet mee voor de lijn en de kilometers.
@@ -127,7 +138,8 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 - [ ] Hartjes en reacties als labeltje op de foto's in de iPhone-tijdlijn
   (Android en web hebben ze wel).
 - [ ] Android: de telefoon draaien sluit de open foto, en een verhaaltje dat
-  je net schrijft is dan weg.
+  je net schrijft is dan weg. De foto blijft sinds 17 dec bewaard (draaien
+  zelf nog niet getest), het halve verhaaltje nog niet.
 - [x] UI-jacht 14 dec (branch claude/ui-fouten, nog niet samengevoegd):
       Android: één toetsenbordmodel (adjustResize), velden en zoeklijsten
       boven het toetsenbord, draaien sluit niets meer, voorspellend terug
