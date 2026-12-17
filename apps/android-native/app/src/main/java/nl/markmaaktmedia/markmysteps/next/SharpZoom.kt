@@ -62,7 +62,7 @@ object Originals {
 internal object SharpMath {
     /** How deep a photo may be zoomed at least, also when it has no more to show. */
     const val ZOOM = 6f
-    private const val DEEPEST = 16f
+    private const val DEEPEST = 24f
     /** How much around the view is read along with it, so a small move needs nothing new. */
     private const val MARGIN = 0.15f
 
@@ -115,9 +115,9 @@ internal object SharpMath {
         return s
     }
 
-    /** As far as the photo has something to show: one of its pixels for each on screen, and never less than six times. */
+    /** As far as the photo has something to show: each of its pixels two wide on screen, and never less than six times. */
     fun deepest(fileWidth: Int, photoWidth: Float): Float =
-        if (photoWidth <= 0f) ZOOM else (fileWidth / photoWidth).coerceIn(ZOOM, DEEPEST)
+        if (photoWidth <= 0f) ZOOM else (2 * fileWidth / photoWidth).coerceIn(ZOOM, DEEPEST)
 
     /** Keeps the edges of the photo out of the view: moved no further than what sticks out at each side. */
     fun clamp(pan: Offset, box: Size, photo: Size, zoom: Float): Offset {

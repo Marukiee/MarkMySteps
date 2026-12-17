@@ -56,9 +56,9 @@ class SharpMathTest {
     }
 
     @Test fun aHundredMegapixelsMayBeZoomedDeeperThanASmallPhoto() {
-        assertEquals(6f, SharpMath.deepest(4000, 1080f), 0f)
-        assertEquals(10.785f, SharpMath.deepest(11648, 1080f), 0.01f)
-        assertEquals(16f, SharpMath.deepest(40000, 1080f), 0f)
+        assertEquals(6f, SharpMath.deepest(3000, 1080f), 0f)
+        assertEquals(21.57f, SharpMath.deepest(11648, 1080f), 0.01f)
+        assertEquals(24f, SharpMath.deepest(40000, 1080f), 0f)
     }
 
     @Test fun whatIsUnderTheFingersStaysThere() {
