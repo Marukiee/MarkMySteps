@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { MediaItem } from '../api/types';
-import { fetchOriginal, type SrcFor } from '../lib/photoSave';
-import { covers, deepest, finest, inView, sample, withMargin, type Part } from '../lib/sharpMath';
+import { fetchOriginal, readAll, type SrcFor } from '../lib/photoSave';
+import { covers, deepest, DEEPEST, finest, inView, sample, withMargin, ZOOM, type Part } from '../lib/sharpMath';
 
 /** Safari (every browser on an iPhone): reads HEIC, and unpacks a photo smaller when it is drawn at half size. */
 const APPLE = typeof navigator !== 'undefined' && /apple/i.test(navigator.vendor);
@@ -9,8 +9,26 @@ const APPLE = typeof navigator !== 'undefined' && /apple/i.test(navigator.vendor
 /** A phone or tablet: little memory for a page, so a large photo is read at half size there (see finest). */
 const onPhone = () => window.matchMedia('(pointer: coarse)').matches;
 
+/** The reader asked for less data: then the copy on screen is all there is. */
+const sparing = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+
+/**
+ * How deep a photo may be zoomed while its file is not in yet, by the size the server gave: zooming never waits for the
+ * file, it is only less sharp until then. `wide` is the photo at 1x, in pixels of the screen.
+ */
+export function deepestBefore(item: MediaItem, wide: number): number {
+  if (sparing()) return ZOOM;
+  if (!item.width || !item.height) return DEEPEST;
+  return deepest(item.width / finest(item.width * item.height, onPhone()), wide);
+}
+
 /** The photo's own file, opened; null when this browser cannot show it (HEIC outside Safari). Throws when it cannot be had. */
-async function open(item: MediaItem, srcFor: SrcFor | undefined, signal: AbortSignal): Promise<HTMLImageElement | null> {
+async function open(
+  item: MediaItem,
+  srcFor: SrcFor | undefined,
+  signal: AbortSignal,
+  step: (part: number | null) => void,
+): Promise<HTMLImageElement | null> {
   const res = await fetchOriginal(item, srcFor, signal);
   if (!res.ok) throw new Error(`original: ${res.status}`);
   const type = res.headers.get('content-type') ?? '';
@@ -19,7 +37,7 @@ async function open(item: MediaItem, srcFor: SrcFor | undefined, signal: AbortSi
     return null;
   }
   const image = new Image();
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(await readAll(res, step));
   try {
     await new Promise((ok, no) => {
       image.onload = ok;
@@ -37,7 +55,8 @@ async function open(item: MediaItem, srcFor: SrcFor | undefined, signal: AbortSi
 
 /**
  * Zoomed in further than the photo on screen (a copy of about 1440 pixels) is sharp, the piece in view is read from the
- * photo's own file and lies exactly over it. The file is only fetched once you zoom in, never for just looking.
+ * photo's own file and lies exactly over it. The file is only fetched once you zoom in, never for just looking, and then
+ * at once, while your fingers are still moving.
  */
 export function SharpPiece({
   item,
@@ -45,6 +64,7 @@ export function SharpPiece({
   settling,
   srcFor,
   onDeepest,
+  onFetching,
 }: {
   item: MediaItem;
   /** How the photo is framed now; a new object for every move. */
@@ -54,19 +74,22 @@ export function SharpPiece({
   srcFor?: SrcFor;
   /** How deep this photo may be zoomed, once its file is known. */
   onDeepest: (zoom: number) => void;
+  /** How much of the file is in, 0 to 1, or null when that is not known; undefined when nothing is on its way. */
+  onFetching: (part: number | null | undefined) => void;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawn = useRef<{ part: Part; sample: number } | null>(null);
   const file = useRef<{ ask: Promise<HTMLImageElement | null> | null; image: HTMLImageElement | null; wait: number; gone: AbortController }>(null);
-  const latest = useRef({ view, onDeepest });
-  latest.current = { view, onDeepest };
+  const latest = useRef({ view, onDeepest, onFetching });
+  latest.current = { view, onDeepest, onFetching };
 
   useEffect(() => {
     const mine = { ask: null, image: null as HTMLImageElement | null, wait: 0, gone: new AbortController() };
     file.current = mine;
     return () => {
       mine.gone.abort();
+      latest.current.onFetching(undefined);
       if (mine.image) {
         URL.revokeObjectURL(mine.image.src);
         mine.image.removeAttribute('src');
@@ -74,40 +97,53 @@ export function SharpPiece({
     };
   }, [item.id]);
 
-  const sharpen = async () => {
+  const photoOf = () => frame.current?.parentElement?.querySelector<HTMLImageElement>('img.lightbox-img') ?? null;
+
+  /** Gets the file, once; what is in view is made sharp with it when it is there. */
+  const fetchFile = async () => {
     const f = file.current;
-    const photo = frame.current?.parentElement?.querySelector<HTMLImageElement>('img.lightbox-img');
+    const photo = photoOf();
+    if (!f || f.image || f.ask || sparing() || Date.now() < f.wait) return;
+    // The copy on screen is already all there is.
+    if (photo?.naturalWidth && item.width && item.height && Math.max(item.width, item.height) <= Math.max(photo.naturalWidth, photo.naturalHeight)) return;
+    f.ask = open(item, srcFor, f.gone.signal, (part) => {
+      if (!f.gone.signal.aborted) latest.current.onFetching(part);
+    });
+    // No connection is worth another try in a moment, a photo this browser cannot read is not.
+    let again = Infinity;
+    const image = await f.ask.catch(() => {
+      again = Date.now() + 5000;
+      return null;
+    });
+    f.ask = null;
+    if (f.gone.signal.aborted) {
+      if (image) URL.revokeObjectURL(image.src);
+      return;
+    }
+    if (image) {
+      f.image = image;
+      sharpen();
+    } else {
+      f.wait = again;
+      if (again === Infinity) latest.current.onDeepest(ZOOM);
+    }
+    latest.current.onFetching(undefined);
+  };
+
+  const sharpen = () => {
+    const f = file.current;
+    const photo = photoOf();
     if (!f || !photo || latest.current.view.scale <= 1.02) return;
+    if (!f.image) return void fetchFile();
     const dpr = window.devicePixelRatio || 1;
     const wide = photo.offsetWidth * dpr;
-    if (wide * latest.current.view.scale < photo.naturalWidth * 0.9) return;
-    if (!f.image) {
-      const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-      if (saving || f.ask || Date.now() < f.wait) return;
-      f.ask = open(item, srcFor, f.gone.signal);
-      // No connection is worth another try in a moment, a photo this browser cannot read is not.
-      let again = Infinity;
-      const image = await f.ask.catch(() => {
-        again = Date.now() + 5000;
-        return null;
-      });
-      f.ask = null;
-      if (f.gone.signal.aborted) {
-        if (image) URL.revokeObjectURL(image.src);
-        return;
-      }
-      if (!image) {
-        f.wait = again;
-        return;
-      }
-      f.image = image;
-    }
     const { naturalWidth: w, naturalHeight: h } = f.image;
     const box = frame.current?.getBoundingClientRect();
     const to = canvas.current;
     if (!box || !to || Math.max(w, h) <= Math.max(photo.naturalWidth, photo.naturalHeight)) return;
     const least = finest(w * h, onPhone());
     latest.current.onDeepest(deepest(w / least, wide));
+    if (wide * latest.current.view.scale < photo.naturalWidth * 0.9) return;
     const seen = inView(box, { width: window.innerWidth, height: window.innerHeight });
     if (!seen || latest.current.view.scale <= 1.02) return;
     const part = withMargin(seen);
@@ -145,12 +181,19 @@ export function SharpPiece({
       if (!drawn.current) return;
       drawn.current = null;
       if (canvas.current) canvas.current.hidden = true;
-      void sharpen();
+      sharpen();
     });
     watch.observe(el);
     return () => watch.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The moment you zoom in the file is asked for, with the fingers still on the glass.
+  const zoomed = view.scale > 1.02;
+  useEffect(() => {
+    if (zoomed) void fetchFile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoomed, item.id]);
 
   // Once the photo lies still: reading a piece takes a moment, and a moving finger must not wait for it.
   useEffect(() => {
@@ -163,7 +206,7 @@ export function SharpPiece({
       }
       return;
     }
-    const timer = window.setTimeout(() => void sharpen(), settling ? 300 : 120);
+    const timer = window.setTimeout(() => sharpen(), settling ? 300 : 120);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, settling, item.id]);

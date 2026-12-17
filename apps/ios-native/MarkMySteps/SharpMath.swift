@@ -69,6 +69,9 @@ nonisolated enum SharpMath {
         photoWidth <= 0 ? zoom : min(max(2 * fileWidth / photoWidth, zoom), deepestOfAll)
     }
 
+    /// The same, while the file may still be on its way: by the size the server gave, and as far as any when it gave none (0).
+    static func limit(known: CGFloat, photoWidth: CGFloat) -> CGFloat { known > 0 ? deepest(fileWidth: known, photoWidth: photoWidth) : deepestOfAll }
+
     /// Keeps the edges of the photo out of the view: moved no further than what sticks out at each side.
     static func clamp(_ pan: CGSize, box: CGSize, photo: CGSize, zoom: CGFloat) -> CGSize {
         let x = max(0, (photo.width * zoom - box.width) / 2), y = max(0, (photo.height * zoom - box.height) / 2)

@@ -79,8 +79,8 @@ object ScreenPreview {
 
 /**
  * Photos kept on disk, as the web keeps them in its cache storage: thumbnails, previews and faces you looked at
- * stay on the phone across restarts, so they show at once and without a connection. Originals never: they are
- * big and only the viewer asks for them. When the folder grows past the limit in Gegevens, the photos looked at
+ * stay on the phone across restarts, so they show at once and without a connection. Originals are big and have a
+ * place of their own with a part of the limit (SharpZoom.kt). When the folder grows past the limit in Gegevens, the photos looked at
  * longest ago go first.
  */
 object PhotoDisk {
@@ -163,8 +163,9 @@ object PhotoDisk {
     }
 
     private fun trim() {
-        val limit = AppPrefs.photoCacheMb.toLong() * 1024 * 1024
-        if (limit <= 0) return
+        if (AppPrefs.photoCacheMb <= 0) return
+        // The originals take their part of it, never all: after the limit was made smaller they may still be over theirs.
+        val limit = (AppPrefs.photoCacheMb.toLong() * 1024 * 1024).let { it - minOf(Originals.usedBytes(), it / 2) }
         // Sorted on a snapshot of the times: photos are written, touched and removed while this runs, and a
         // time that changes in the middle of a sort makes the sort itself fail. A cleanup never takes the app down.
         runCatching {

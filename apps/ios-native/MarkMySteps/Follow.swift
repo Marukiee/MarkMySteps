@@ -328,7 +328,7 @@ enum FollowBackend {
     }
 
     /// An original photo or film to a temporary file; nothing else of a followed trip is a file.
-    static func file(_ path: String, retried: Bool = false) async throws -> (URL, HTTPURLResponse) {
+    static func file(_ path: String, retried: Bool = false, watch: DownloadWatch? = nil) async throws -> (URL, HTTPURLResponse) {
         guard let (key, route) = FollowLogic.classify(method: "GET", path: path), case let .image(media, size) = route,
               let r = FollowStore.shared.record(key) else { throw refusal() }
         let token = try await FollowStore.shared.token(key)
@@ -337,11 +337,11 @@ enum FollowBackend {
         req.setValue("*/*", forHTTPHeaderField: "Accept")
         req.setValue(token, forHTTPHeaderField: "x-share-token")
         let (temp, response): (URL, URLResponse)
-        do { (temp, response) = try await URLSession.shared.download(for: req) } catch { throw Api.Failure(message: "Kan de server niet bereiken") }
+        do { (temp, response) = try await URLSession.shared.download(for: req, delegate: watch) } catch { throw Api.Failure(message: "Kan de server niet bereiken") }
         guard let http = response as? HTTPURLResponse else { throw Api.Failure(message: "Onverwacht antwoord van de server") }
         if http.statusCode == 401 && !retried {
             _ = try await FollowStore.shared.renewToken(key)
-            return try await file(path, retried: true)
+            return try await file(path, retried: true, watch: watch)
         }
         guard (200..<300).contains(http.statusCode) else { throw Api.Failure(message: "De server gaf \(http.statusCode)", status: http.statusCode) }
         let kept = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

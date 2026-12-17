@@ -61,6 +61,22 @@ class SharpMathTest {
         assertEquals(24f, SharpMath.deepest(40000, 1080f), 0f)
     }
 
+    @Test fun theLimitIsKnownBeforeTheFileIsIn() {
+        assertEquals(SharpMath.deepest(11648, 1080f), SharpMath.limit(11648, 1080f), 0f)
+        assertEquals(6f, SharpMath.limit(400, 1080f), 0f)
+        assertEquals(24f, SharpMath.limit(0, 1080f), 0f)
+    }
+
+    @Test fun aFileIsReadToItsEndAndStopsWhenNobodyWaitsForIt() {
+        val data = ByteArray(300_000) { (it * 31).toByte() }
+        for (all in listOf(300_000, -1, 1000, 500_000)) {
+            var last = 0
+            org.junit.Assert.assertArrayEquals(data, data.inputStream().readSteps(all) { got, _ -> last = got; true })
+            assertEquals(300_000, last)
+        }
+        org.junit.Assert.assertNull(data.inputStream().readSteps(300_000) { got, _ -> got < 100_000 })
+    }
+
     @Test fun whatIsUnderTheFingersStaysThere() {
         val at = Offset(200f, -300f); val pan = Offset(50f, 20f)
         val moved = SharpMath.around(at, pan, 2f, 5f)

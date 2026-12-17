@@ -179,7 +179,9 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     // a reload of the app, never after the planner's own writes, so what you did stays as you left it.
     val plannerMemory = remember(base.id, if (base.remoteId == null) 0 else readFor) { PlannerMemory() }
     // The id of the photo open in the viewer: the tapped photo itself, never a position in a list.
-    var viewing by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // Kept, with the one paged to ([openPhoto]): Android may stop the app in the background, or the phone is turned, and
+    // coming back to a trip without the photo you were looking at felt like a crash (Mark).
+    var viewing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     // A photo or a group tapped on the map: just those photos, paged through over the map; closing leaves the
     // map exactly where it was (it does not go to the timeline).
     var mapViewing by remember { androidx.compose.runtime.mutableStateOf<Pair<List<Media>, String>?>(null) }
@@ -200,7 +202,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     // The big map is full screen: the navigation bar on "Altijd" stays away from it (AppCore.kt).
     Chrome.Immersive(bigMap)
     val tiles = remember(base.id) { TileBounds() }
-    var openPhoto by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var openPhoto by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    remember { if (viewing != null) openPhoto?.let { viewing = it } }
     var mapSheet by remember { androidx.compose.runtime.mutableStateOf(false) }
     var followMenu by remember { androidx.compose.runtime.mutableStateOf(false) }
     // The trip's settings, a page that slides over this one (TripSettingsPage.kt).

@@ -174,7 +174,7 @@ object FollowBackend {
     }
 
     /** A photo's bytes, or null (also for everything that is no photo address of a followed trip). Blocking. */
-    fun bytes(path: String): ByteArray? = file(path) { c -> c.inputStream.use { it.readBytes() } }
+    fun bytes(path: String, step: ((Int, Int) -> Boolean)? = null): ByteArray? = file(path) { c -> c.inputStream.use { it.readSteps(c.contentLength, step) } }
 
     /** A file read as a stream (the original of a photo to save), or null. Blocking. */
     fun <T> stream(path: String, block: (HttpURLConnection) -> T): T? = file(path, block)

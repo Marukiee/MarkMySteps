@@ -14,22 +14,27 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 
 /**
  * The files of photos opened in the viewer, as they were taken. A photo on screen is a smaller copy in memory (a
- * 100 megapixel one would take 400 MB); zooming in reads the piece in view from here at full size. Only for now, not
- * part of the photo cache and its limit: the last few photos, gone at the next start of the app.
+ * 100 megapixel one would take 400 MB); zooming in reads the piece in view from here at full size. The last ones stay on
+ * the phone, so a photo opened before is in HDR and sharp at once; they take at most a part of the photo cache's limit.
  */
 object Originals {
-    private const val LIMIT = 150L * 1024 * 1024
+    private const val MOST = 400L * 1024 * 1024
+    private val limit get() = AppPrefs.photoCacheMb.let { if (it <= 0) MOST else minOf(MOST, it * 1024L * 1024 * 2 / 5) }
     private var dir: File? = null
 
     fun init(context: Context) {
         dir = File(context.cacheDir, "originals").apply { mkdirs() }
-        Thread { clear() }.start()
+        // Left behind when the app was closed while one was being written.
+        Thread { dir?.listFiles()?.forEach { if (it.name.endsWith(".tmp")) it.delete() } }.start()
     }
 
     fun wanted(key: String): Boolean = key.endsWith("/original") && !key.startsWith("device:")
@@ -52,10 +57,45 @@ object Originals {
     private fun trim() {
         val files = (dir?.listFiles() ?: return).map { Triple(it, it.lastModified(), it.length()) }.sortedByDescending { it.second }
         var total = 0L
-        files.forEachIndexed { i, (f, _, size) -> total += size; if (i > 0 && total > LIMIT) f.delete() }
+        files.forEachIndexed { i, (f, _, size) -> total += size; if (i > 0 && total > limit) f.delete() }
     }
 
+    fun usedBytes(): Long = dir?.listFiles()?.sumOf { it.length() } ?: 0L
+
     fun clear() { dir?.listFiles()?.forEach { it.delete() } }
+
+    /** How far the files on their way are, 0 to 1 (-1 when the server did not say how large it is), for the small ring in the viewer. */
+    val progress = MutableStateFlow<Map<String, Float>>(emptyMap())
+
+    fun coming(key: String, got: Int, all: Int) {
+        val part = if (all > 0) (got.toFloat() / all).coerceIn(0f, 1f) else -1f
+        // By whole percents: a file comes in thousands of small pieces.
+        if (progress.value[key]?.let { (it * 100).toInt() == (part * 100).toInt() } != true) progress.update { it + (key to part) }
+    }
+
+    fun came(key: String) = progress.update { it - key }
+}
+
+/**
+ * Reads this to its end. [step] hears how much is in, and of how much (-1 when the server did not say); when it answers
+ * false the reading stops there and there is nothing.
+ */
+internal fun InputStream.readSteps(all: Int, step: ((Int, Int) -> Boolean)?): ByteArray? {
+    if (step == null) return readBytes()
+    var buffer = ByteArray(if (all > 0) all else 256 * 1024)
+    var got = 0
+    while (true) {
+        if (!step(got, all)) return null
+        if (got == buffer.size) {
+            val more = read()
+            if (more < 0) return buffer
+            buffer = buffer.copyOf(buffer.size * 2)
+            buffer[got++] = more.toByte()
+        }
+        val n = read(buffer, got, minOf(64 * 1024, buffer.size - got))
+        if (n < 0) return if (got == buffer.size) buffer else buffer.copyOf(got)
+        got += n
+    }
 }
 
 /** The sums behind zooming in sharply, apart from Android so they can be tested. Places are fractions, 0 to 1. */
@@ -118,6 +158,9 @@ internal object SharpMath {
     /** As far as the photo has something to show: each of its pixels two wide on screen, and never less than six times. */
     fun deepest(fileWidth: Int, photoWidth: Float): Float =
         if (photoWidth <= 0f) ZOOM else (2 * fileWidth / photoWidth).coerceIn(ZOOM, DEEPEST)
+
+    /** The same, while the file may still be on its way: by the size the server gave, and as far as any when it gave none (0). */
+    fun limit(knownWidth: Int, photoWidth: Float): Float = if (knownWidth > 0) deepest(knownWidth, photoWidth) else DEEPEST
 
     /** Keeps the edges of the photo out of the view: moved no further than what sticks out at each side. */
     fun clamp(pan: Offset, box: Size, photo: Size, zoom: Float): Offset {

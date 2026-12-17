@@ -1,2 +1,5 @@
-- Foto's scherp bij inzoomen
-- Grote foto's zoom je veel verder in
+- Meteen ver inzoomen op foto's
+- Rondje zolang de scherpe foto laadt
+- Twee vingers bladeren niet meer
+- HDR sneller in beeld
+- Crashlog delen via Instellingen, Over

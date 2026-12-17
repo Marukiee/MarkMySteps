@@ -60,6 +60,7 @@ object DeviceMedia {
                 video = o.optBoolean("video"),
                 ratio = if (w > 0 && h > 0) w.toFloat() / h else 1f,
                 sized = w > 0 && h > 0,
+                width = w, height = h,
                 userId = Data.me?.id ?: "",
                 lat = o.optDouble("lat").takeIf { o.has("lat") && !it.isNaN() },
                 lon = o.optDouble("lon").takeIf { o.has("lon") && !it.isNaN() },

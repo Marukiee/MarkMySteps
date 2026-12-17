@@ -1128,6 +1128,7 @@ private fun AboutPage(onBack: () -> Unit) {
 @Composable
 private fun AboutBody(onBack: () -> Unit, version: String, open: (String) -> () -> Unit, onPrivacy: () -> Unit, onWhatsNew: () -> Unit) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
     SettingsScaffold(stringResource(R.string.settings_about), onBack) {
         Spacer(Modifier.height(12.dp))
         Panel {
@@ -1149,6 +1150,7 @@ private fun AboutBody(onBack: () -> Unit, version: String, open: (String) -> () 
             Item(Glyphs.code, stringResource(R.string.settings_about_source), "github.com/Marukiee/MarkMySteps", external = true, action = open("https://github.com/Marukiee/MarkMySteps")),
             Item(Glyphs.shield, stringResource(R.string.settings_about_licence), "AGPL-3.0", external = true, action = open("https://www.gnu.org/licenses/agpl-3.0.html")),
             Item(Glyphs.lock, stringResource(R.string.settings_privacy), stringResource(R.string.settings_privacy_summary), action = onPrivacy),
+            Item(Glyphs.share, stringResource(R.string.settings_crash_log), stringResource(R.string.settings_crash_log_summary), action = { CrashLog.share(context) }),
         ))
         UpdatePanel()
     }

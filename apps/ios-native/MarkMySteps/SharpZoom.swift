@@ -4,19 +4,15 @@ import ImageIO
 import UIKit
 
 /// The files of photos opened in the viewer, as they were taken. A photo on screen is a smaller copy in memory (a 100
-/// megapixel one would take 400 MB); zooming in reads the piece in view from here at full size. Only for now, not part of
-/// the kept photos and their limit: the last few, gone at the next start of the app. As Android's Originals.
+/// megapixel one would take 400 MB); zooming in reads the piece in view from here at full size. The last ones stay on the
+/// phone, so a photo opened before is in HDR and sharp at once. As Android's Originals.
 nonisolated enum Originals {
-    private static let limit = 150 * 1024 * 1024
+    private static let limit = 400 * 1024 * 1024
     private static let dir: URL = {
         let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("originals", isDirectory: true)
-        try? FileManager.default.removeItem(at: d)
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d
     }()
-
-    /// At the start of the app: what the last time left goes.
-    static func start() { _ = dir }
 
     static func wanted(_ key: String) -> Bool { key.hasSuffix("/original") }
 
@@ -32,9 +28,11 @@ nonisolated enum Originals {
         return url
     }
 
-    static func put(_ key: String, _ data: Data) {
+    /// Takes over a file that just came in.
+    static func take(_ key: String, _ file: URL) {
         guard wanted(key) else { return }
-        try? data.write(to: at(key), options: .atomic)
+        try? FileManager.default.removeItem(at: at(key))
+        try? FileManager.default.moveItem(at: file, to: at(key))
         let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
         let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: Array(keys))) ?? []).compactMap { url -> (URL, Int, Date)? in
             guard let v = try? url.resourceValues(forKeys: keys) else { return nil }
@@ -45,6 +43,34 @@ nonisolated enum Originals {
     }
 
     static func clear() { for url in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: url) } }
+}
+
+/// How far the originals on their way are, for the small ring in the viewer: 0 to 1, or -1 when the server did not say how
+/// large the file is.
+@Observable final class OriginalsProgress {
+    static let shared = OriginalsProgress()
+    fileprivate(set) var parts: [String: Double] = [:]
+    func part(_ key: String, _ value: Double?) { if parts[key] != value { parts[key] = value } }
+}
+
+/// Tells how much of a download is in, by whole percents: a file comes in thousands of small pieces.
+nonisolated final class DownloadWatch: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let step: @Sendable (Double) -> Void
+    private var seen: NSKeyValueObservation?
+    private var last = -2
+
+    init(_ step: @escaping @Sendable (Double) -> Void) { self.step = step }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        seen = task.observe(\.countOfBytesReceived) { [weak self] task, _ in
+            guard let self else { return }
+            let all = task.countOfBytesExpectedToReceive, part = all > 0 ? min(Double(task.countOfBytesReceived) / Double(all), 1) : -1
+            let now = part < 0 ? -1 : Int(part * 100)
+            guard now != last else { return }
+            last = now
+            step(part)
+        }
+    }
 }
 
 /// A piece of a photo at full size: `part` is where it goes on the photo as you look at it.

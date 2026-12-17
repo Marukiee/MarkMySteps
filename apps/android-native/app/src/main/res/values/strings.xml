@@ -538,6 +538,7 @@
     <string name="viewer_cover_trip">Cover of the trip</string>
     <string name="viewer_cover_stop">Cover of %1$s</string>
     <string name="viewer_download">Download %1$s</string>
+    <string name="viewer_sharpening">Loading the sharp photo</string>
     <string name="viewer_downloading">Downloading…</string>
     <string name="viewer_saved">Saved in your gallery</string>
     <string name="viewer_download_failed">Downloading did not work</string>

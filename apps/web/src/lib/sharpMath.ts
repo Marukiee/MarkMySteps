@@ -11,7 +11,7 @@ export interface Part {
 
 /** How deep a photo may be zoomed at least, also when it has no more to show. */
 export const ZOOM = 6;
-const DEEPEST = 24;
+export const DEEPEST = 24;
 /** How much around the view is read along with it, so a small move needs nothing new. */
 const MARGIN = 0.15;
 /** At most this many pixels in one piece; an iPhone draws no larger canvas. */
