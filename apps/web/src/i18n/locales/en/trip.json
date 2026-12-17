@@ -100,6 +100,7 @@
   "trip.tab.route": "Route",
   "trip.leave": "Leave trip",
   "trip.timeline.emptyOther": "{name} hasn't added any photos to this trip yet.",
+  "trip.timeline.loadFailed": "The photos could not be loaded.",
   "trip.timeline.empty": "No photos yet. Connect Immich in Settings and press Sync.",
   "trip.note.write": "Write something about this day",
   "trip.note.placeholder": "Write something about this day…",

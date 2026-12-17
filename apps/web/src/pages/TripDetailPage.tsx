@@ -74,6 +74,8 @@ export function TripDetailPage() {
   const [day, setDay] = useState<string | null>(null);
   const [days, setDays] = useState<TripDay[]>([]);
   const [media, setMedia] = useState<MediaItem[]>([]);
+  // The photo list could not be read: that is not a trip without photos, so the page says so.
+  const [mediaFailed, setMediaFailed] = useState(false);
   const [visibleUsers, setVisibleUsers] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   /** The trip refused to open: you are not on it (or it is gone). */
@@ -532,16 +534,20 @@ export function TripDetailPage() {
     // same thing to everything downstream — timeline, map, lightbox — so they
     // arrive as one list, sorted by when they were taken like the server's own.
     Promise.all([
-      api<MediaItem[]>(`/trips/${tripId}/media`).catch(() => [] as MediaItem[]),
+      api<MediaItem[]>(`/trips/${tripId}/media`).catch(() => null),
       listDeviceMedia(tripId).catch(() => [] as MediaItem[]),
     ])
-      .then(([remote, local]) =>
-        setMedia(
-          local.length === 0
-            ? remote
-            : [...remote, ...local].sort((a, b) => a.takenAt.localeCompare(b.takenAt)),
-        ),
-      )
+      .then(([remote, local]) => {
+        setMediaFailed(remote === null);
+        // Not read: what the page already showed stays, else at least the photos on this phone.
+        if (remote === null) setMedia((shown) => (shown.length > 0 ? shown : local));
+        else
+          setMedia(
+            local.length === 0
+              ? remote
+              : [...remote, ...local].sort((a, b) => a.takenAt.localeCompare(b.takenAt)),
+          );
+      })
       .catch(() => undefined);
     api<PlannedStop[]>(`/trips/${tripId}/stops`)
       .then((list) => {
@@ -1515,9 +1521,18 @@ export function TripDetailPage() {
           </button>
         </div>
 
+        {tab === 'timeline' && mediaFailed && media.length === 0 && (
+          <div className="plan-empty">
+            <p className="error-text">{t('trip.timeline.loadFailed')}</p>
+            <button className="btn btn-primary" onClick={loadData}>
+              {t('planner.retry')}
+            </button>
+          </div>
+        )}
         {tab === 'timeline' ? (
           <Timeline
             media={visibleMedia}
+            unread={mediaFailed && media.length === 0}
             visibleUsers={visibleUsers}
             showOwner={(trip?.members.length ?? 0) > 1}
             onPhotoClick={(item) => {

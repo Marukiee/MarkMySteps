@@ -86,18 +86,19 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
   is. Na uitloggen blijft er niets van over.
 - [ ] Zonder verbinding: de routeplanner en de gereden lijn op de kaart
   wachten nog wel op de server.
-- [ ] Web: lukt het laden van de fotolijst niet, dan lijkt het of er geen
-  foto's zijn.
+- [x] Web: lukt het laden van de fotolijst niet, dan staat dat er nu met
+  Opnieuw erbij, in plaats van "Nog geen foto's" (zelfde branch). Zonder
+  verbinding gaat de website zelf niet open.
 - [x] Android: een portretfoto lag op zijn kant zodra de HDR-versie in de
-  fotospeler kwam (17 dec, Mark; uitgebracht op zijn verzoek). Ook goed bij
+  fotospeler kwam (17 dec, Mark; uitgebracht op zijn verzoek, v296). Ook goed bij
   het bijsnijden van je profielfoto en in het fotoboek voor print.
 - [x] Android: route bijhouden stond stil na een update van de app of een
   herstart van de telefoon, terwijl de app zei dat het aan stond (16 dec;
-  branch claude/volgen-na-update). Nu gaat het verder zodra de app opengaat,
+  uitgebracht in v296). Nu gaat het verder zodra de app opengaat,
   en een melding zegt dat het stilstaat.
 - [x] Android en iPhone: lukte het versturen van een punt een keer niet, dan
   bleef het wachten tot je meer dan 40 meter verder was (16 dec, na de
-  herstart van de server; zelfde branch). Nu gaat het bij de volgende
+  herstart van de server; Android in v296). Nu gaat het bij de volgende
   plaatsbepaling mee, ook als je stilstaat. Web deed dat al.
 - [ ] iPhone: dezelfde melding na een update of herstart. Openen van de app
   zet het bijhouden daar al weer aan.

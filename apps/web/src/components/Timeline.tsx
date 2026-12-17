@@ -50,6 +50,8 @@ interface TimelineProps {
   canEditNotes?: boolean;
   /** Whose trip this is when it isn't yours — changes what "empty" means. */
   emptyOwnerName?: string | null;
+  /** The photos could not be read: the page says so above, so nothing here that there are none. */
+  unread?: boolean;
   ownUserId?: string;
   onSaveNote?: (day: string, body: string) => Promise<void>;
   onDeleteNote?: (noteId: string) => Promise<void>;
@@ -69,6 +71,7 @@ export function Timeline({
   notes = [],
   canEditNotes = false,
   emptyOwnerName,
+  unread = false,
   ownUserId,
   onSaveNote,
   onDeleteNote,
@@ -144,6 +147,7 @@ export function Timeline({
   const [editingDay, setEditingDay] = useState<string | null>(null);
 
   if (days.length === 0) {
+    if (unread) return null;
     return (
       <p className="muted timeline-empty">
         {emptyOwnerName

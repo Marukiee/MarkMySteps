@@ -100,6 +100,7 @@
   "trip.tab.route": "Route",
   "trip.leave": "Reis verlaten",
   "trip.timeline.emptyOther": "{name} heeft nog geen foto's toegevoegd aan deze reis.",
+  "trip.timeline.loadFailed": "De foto's konden niet worden geladen.",
   "trip.timeline.empty": "Nog geen foto's. Koppel Immich in Instellingen en druk op Sync.",
   "trip.note.write": "Schrijf iets over deze dag",
   "trip.note.placeholder": "Schrijf iets over deze dag…",
