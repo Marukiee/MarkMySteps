@@ -20,6 +20,20 @@ object SessionRules {
     enum class Replay { Done, Keep, Drop }
 
     /**
+     * Whose a token is: the server and the account id in it, "https://example.org|id"; null without a readable token. The
+     * points and changes kept when the server ended a session belong to that (Api.sessionOver).
+     */
+    fun owner(base: String, token: String?): String? {
+        val part = token?.split('.')?.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        val json = runCatching { String(java.util.Base64.getUrlDecoder().decode(part.trimEnd('='))) }.getOrNull() ?: return null
+        val sub = Regex("\"sub\"\\s*:\\s*\"?([^\",}]+)").find(json)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return base.trimEnd('/') + "|" + sub
+    }
+
+    /** Whether what waited from an ended session may go out with the account signed in now. */
+    fun keepsHeld(held: String?, now: String?): Boolean = held != null && now != null && held == now
+
+    /**
      * What to do with a queued change after trying it. Kept (stop the run, try later): no connection, a
      * rate limit, a server error, and a session that is over (the change is fine; it goes out after signing
      * in again). Dropped: a change the server rejected (4xx), and one a server error keeps failing on, so it

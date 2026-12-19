@@ -198,11 +198,14 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
         var loginStart by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
         // In after signing in, signing up or starting without a server: waiting for the admin, the tour, or the app.
         fun enter() {
+            Data.sessionEnded = false
             GuestMode.stop()
             gate = when { Api.pending -> "pending"; !Onboarding.done -> "onboarding"; else -> "app" }
             if (gate != "pending") { Data.begin(); scope.launch { Data.load() } }
         }
         LaunchedEffect(Unit) { Data.load() }
+        // The server ended the session: to the sign-in page, not on in the app with its examples as if still signed in.
+        LaunchedEffect(Data.sessionEnded) { if (Data.sessionEnded && gate == "app" && !GuestMode.on) { loginStart = 0; gate = "login" } }
         // The old app's sign-in came along (OldApp.kt): straight into the app, no sign-in page, no tour.
         LaunchedEffect(OldApp.adopted) { if (OldApp.adopted && gate == "login") { GuestMode.stop(); Onboarding.finish(); gate = "app"; Data.begin() } }
         // Every time the app comes to the front (also back from the background, not only a cold start), at most

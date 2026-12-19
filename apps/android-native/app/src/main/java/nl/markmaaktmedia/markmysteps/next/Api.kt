@@ -65,6 +65,7 @@ object Api {
      * next one (or sent with its token).
      */
     fun signOut() {
+        prefs.edit().remove("held").apply()
         val oldRefresh = refresh
         val oldBase = base
         if (oldRefresh != null && oldBase.startsWith("https://") && !dryRun) Thread {
@@ -76,6 +77,23 @@ object Api {
                 c.responseCode; c.disconnect()
             }
         }.start()
+        forget(keepUnsent = false)
+    }
+
+    /**
+     * The server turned the session down (its refresh token is no good any more): signed out as by hand, except for what
+     * this account had not sent yet. The waiting route points and planner changes stay, with whose they are: signing in
+     * again to that account sends them, another account makes them go first (settleHeld). Signing out by hand, or
+     * starting without a server, throws them away as before. They used to go at once (quality report, 23 nov).
+     */
+    fun sessionOver() {
+        // Ended twice before a new sign-in: the first time knew whose they are.
+        if (!prefs.contains("held")) prefs.edit().putString("held", SessionRules.owner(base, access) ?: "?").apply()
+        forget(keepUnsent = true)
+    }
+
+    /** What the last account sent or kept: what goes on any sign-out; with [keepUnsent] the points and queue stay. */
+    private fun forget(keepUnsent: Boolean) {
         access = null; refresh = null
         prefs.edit().apply {
             remove("access"); remove("refresh")
@@ -84,8 +102,7 @@ object Api {
         Photos.clear()
         app?.let { c ->
             TripKeep.clear(c)
-            Tracker.wipe(c)
-            Offline.clear()
+            if (!keepUnsent) { Tracker.wipe(c); Offline.clear() }
             NotifyJob.cancel(c)
             listOf("mms.next.notify", "mms.next.device").forEach { c.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
             java.io.File(c.cacheDir, "shared").deleteRecursively()
@@ -164,6 +181,20 @@ object Api {
         access = o.getString("accessToken")
         refresh = o.getString("refreshToken")
         save()
+        settleHeld()
+    }
+
+    /**
+     * Signed in after the server had ended the session: the points and changes that waited go out when this is the same
+     * account on the same server, and are thrown away when it is not, before anything of the new account is sent.
+     */
+    private fun settleHeld() {
+        val held = prefs.getString("held", null) ?: return
+        prefs.edit().remove("held").apply()
+        if (SessionRules.keepsHeld(held, SessionRules.owner(base, access))) {
+            Tracker.flush()
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { Offline.flush() }
+        } else app?.let { c -> Tracker.wipe(c); Offline.clear() }
     }
 
     /**
@@ -244,6 +275,7 @@ object Api {
 
     /** "Doorgaan zonder server": from now on the app's server is the phone itself (Local.kt). */
     fun startLocal() {
+        if (prefs.getString("held", null) != null) { prefs.edit().remove("held").apply(); app?.let { c -> Tracker.wipe(c); Offline.clear() } }
         base = LocalMode.BASE
         access = LocalMode.BASE
         refresh = null

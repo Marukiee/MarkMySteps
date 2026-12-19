@@ -1,5 +1,5 @@
-- Meteen ver inzoomen op foto's
-- Rondje zolang de scherpe foto laadt
-- Twee vingers bladeren niet meer
-- HDR sneller in beeld
-- Crashlog delen via Instellingen, Over
+- Routepunten blijven bij verlopen inlog
+- Verlopen inlog opent het inlogscherm
+- Half verhaaltje blijft bij draaien
+- Geen verbindingsmelding over de speler
+- Meldingen-vraag als laag paneel

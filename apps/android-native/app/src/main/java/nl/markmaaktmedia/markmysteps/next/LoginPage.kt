@@ -104,7 +104,8 @@ fun LoginPage(
     // No phone at hand: one of the recovery codes instead of the app's code, as on the web.
     var recovery by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    // After the server ended the session it says so here, as on the iPhone.
+    var error by remember { mutableStateOf(if (Data.sessionEnded) Lang.text(R.string.login_session_over) else null) }
 
     fun submit() {
         if (busy) return

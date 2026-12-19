@@ -110,4 +110,24 @@ class TailRuleTest {
     fun theTailIsNeverAheadOfTheHead() {
         assertEquals(3.0, TailRule.next(5.0, 3.0, trail = 6.0, waiting = false, sweep = 1.0), 1e-9)
     }
+
+    private fun token(payload: String) = "x." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray()) + ".y"
+
+    @Test
+    fun theOwnerOfATokenIsItsServerAndAccount() {
+        assertEquals("https://example.org|u-1", SessionRules.owner("https://example.org/", token("""{"sub":"u-1","email":"a@b.c"}""")))
+        assertEquals("https://example.org|42", SessionRules.owner("https://example.org", token("""{"sub": 42}""")))
+        assertNull(SessionRules.owner("https://example.org", null))
+        assertNull(SessionRules.owner("https://example.org", "not-a-token"))
+        assertNull(SessionRules.owner("https://example.org", token("""{"email":"a@b.c"}""")))
+    }
+
+    @Test
+    fun keptPointsGoOutOnlyWithTheSameAccount() {
+        assertEquals(true, SessionRules.keepsHeld("https://example.org|u-1", "https://example.org|u-1"))
+        assertEquals(false, SessionRules.keepsHeld("https://example.org|u-1", "https://example.org|u-2"))
+        assertEquals(false, SessionRules.keepsHeld("https://example.org|u-1", "https://other.org|u-1"))
+        assertEquals(false, SessionRules.keepsHeld("?", "https://example.org|u-1"))
+        assertEquals(false, SessionRules.keepsHeld(null, "https://example.org|u-1"))
+    }
 }

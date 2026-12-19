@@ -142,7 +142,8 @@ fun StorySheet(trip: Trip, photo: Media, onDismiss: () -> Unit) {
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val before = remember { PhotoStories.of(photo).orEmpty() }
-    var draft by remember { mutableStateOf(before) }
+    // Kept when the phone is turned: half a story is not lost.
+    var draft by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(before) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     HapticOn(error, Haptic.Reject)

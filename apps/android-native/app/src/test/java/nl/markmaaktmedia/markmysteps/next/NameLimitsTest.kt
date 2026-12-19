@@ -70,4 +70,10 @@ class NameLimitsTest {
         for (name in listOf("ZomerZwedenVakantie 2026", "ZomerZwedenVakantie 2026 en")) assertEquals(name, inSentence(name, GLOBE_NAME))
         assertEquals("ZomerZwedenVakantie 2026 m\u2026", inSentence("ZomerZwedenVakantie 2026 met", GLOBE_NAME))
     }
+
+    @Test fun summaryNameStaysWithinItsLimit() {
+        assertEquals("Georgie 2026 \u00b7 4 t/m 7 dec", summaryName("Georgie 2026", "4 t/m 7 dec"))
+        assertEquals("Georgie 2026", summaryName("Georgie 2026", ""))
+        assertEquals("4 t/m 7 dec", summaryName("Een hele lange reisnaam van veertig tek", "4 t/m 7 dec"))
+    }
 }

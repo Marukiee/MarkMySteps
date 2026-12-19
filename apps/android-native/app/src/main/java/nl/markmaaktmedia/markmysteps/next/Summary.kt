@@ -498,7 +498,7 @@ fun SummaryScreen(trip: Trip, dark: Boolean, onBack: () -> Unit, exportAll: Bool
                                         val range = scopeRange(trip, options)
                                         val label = if (range == null) "" else cut.first.dates
                                         note = runCatching {
-                                            SummaryRemote.save(trip, listOfNotNull(trip.title, label.takeIf { it.isNotBlank() }).joinToString(", "), template, label, options.spec(template, format), bitmaps)
+                                            SummaryRemote.save(trip, summaryName(trip.title, label), template, label, options.spec(template, format), bitmaps)
                                         }.fold({ savedVersion to false }, { (it.message ?: saveFailed) to true })
                                     }
                                 }
@@ -901,4 +901,13 @@ private fun StatsPoster(data: PosterData, format: Format, u: Dp) {
             }
         }
     }
+}
+
+/**
+ * The name a new summary gets, as on the web: the trip and the days it covers, "Georgie 2026 · 4 t/m 7 dec". Longer than a
+ * summary's name may be, it is only the days (or, for the whole trip, the trip): the summary sits in its trip anyway.
+ */
+internal fun summaryName(trip: String, days: String): String {
+    val both = listOf(trip, days).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
+    return if (both.codePointCount(0, both.length) <= NameLimit.Summary) both else days.ifBlank { trip }
 }

@@ -207,7 +207,8 @@ private fun SmallPill(label: String, icon: List<Shape24>, bg: Color, fg: Color, 
 private fun StoryEditor(day: String, start: String, onCancel: () -> Unit, onSave: suspend (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    var draft by remember(day) { mutableStateOf(start) }
+    // Kept when the phone is turned: half a story is not lost.
+    var draft by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf(start) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     HapticOn(error, Haptic.Reject)

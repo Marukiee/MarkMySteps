@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { characters, fitName, GLOBE_NAME, inSentence } from './nameLimits';
+import { characters, fitName, GLOBE_NAME, inSentence, summaryName } from './nameLimits';
 
 const family = '👨‍👩‍👧';
 const a = (n: number) => 'a'.repeat(n);
@@ -68,5 +68,14 @@ describe('inSentence', () => {
   it('shows Marks longest name whole on the globe, with three characters to spare', () => {
     for (const name of ['ZomerZwedenVakantie 2026', 'ZomerZwedenVakantie 2026 en']) expect(inSentence(name, GLOBE_NAME)).toBe(name);
     expect(inSentence('ZomerZwedenVakantie 2026 met', GLOBE_NAME)).toBe('ZomerZwedenVakantie 2026 m…');
+  });
+});
+
+describe('summaryName', () => {
+  it('keeps the trip in front when it fits', () => {
+    expect(summaryName('Georgie 2026', 'Hele reis')).toBe('Georgie 2026 · Hele reis');
+  });
+  it('is only the scope when both are too long together', () => {
+    expect(summaryName('Een hele lange reisnaam van veertig tek', 'Hele reis')).toBe('Hele reis');
   });
 });

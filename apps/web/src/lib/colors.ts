@@ -82,6 +82,13 @@ export function formatDate(iso: string): string {
   });
 }
 
+/** A trip's two dates in full ("6 feb 2026 t/m 9 feb 2026"); one date when it is one day, never "6 t/m 6". */
+export function formatDates(from: string, to: string): string {
+  const a = formatDate(from);
+  const b = formatDate(to);
+  return a === b ? a : t('common.dateRange', { from: a, to: b });
+}
+
 /** Day and month only ("3 apr"), for a day inside a trip whose year the page already shows. */
 export function formatDayMonth(iso: string): string {
   return new Date(iso).toLocaleDateString(intlLocale(), {

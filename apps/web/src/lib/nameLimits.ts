@@ -61,3 +61,12 @@ export function inSentence(name: string, most: number = NAME_LIMITS.trip): strin
   const c = characters(name);
   return c.length <= most ? name : `${c.slice(0, most - 1).join('').trimEnd()}…`;
 }
+
+/**
+ * The name a new summary gets: the trip and what it covers, "Georgie 2026 · Hele reis". Longer than a summary's name may
+ * be, it is only what it covers: the summary sits in its trip anyway.
+ */
+export function summaryName(trip: string, scope: string): string {
+  const both = `${trip} · ${scope}`;
+  return characters(both).length <= NAME_LIMITS.summary ? both : scope;
+}

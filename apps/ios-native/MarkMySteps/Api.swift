@@ -310,6 +310,20 @@ final class Api {
         refresh = r
         Keychain.set("access", a)
         Keychain.set("refresh", r)
+        settleHeld()
+    }
+
+    /// The server and account of this session (SessionOwner).
+    var owner: String? { SessionOwner.of(base: base, token: access) }
+
+    /// Signed in after the server had ended the session (Store.sessionOver): the route points that waited go out when
+    /// this is the same account on the same server, and are thrown away when it is not, before this account sends any.
+    private func settleHeld() {
+        let d = UserDefaults.standard
+        guard let held = d.string(forKey: "track.held") else { return }
+        d.removeObject(forKey: "track.held")
+        let keep = SessionOwner.keeps(held: held, now: owner)
+        Task { @MainActor in if keep { Tracker.shared.flush() } else { Tracker.shared.reset() } }
     }
 
     private func renew() async -> Renewal {
@@ -1183,7 +1197,7 @@ final class Store {
             await loadPlanned()
         } catch let failure as Api.Failure {
             if failure.status == 401 {
-                signOut()
+                sessionOver()
                 sessionExpired = true
             } else {
                 error = failure.message
@@ -1218,9 +1232,23 @@ final class Store {
         version += 1
     }
 
-    func signOut() {
+    /// The server ended the session (its refresh token is no good any more): signed out as by hand, except that tracking
+    /// goes on and its waiting points stay, with whose they are. Signing in again to that account sends them; another
+    /// account makes them go first (Api.settleHeld). They used to go at once, as on Android.
+    func sessionOver() {
+        let d = UserDefaults.standard
+        // Ended twice before a new sign-in: the first time knew whose they are.
+        if d.string(forKey: "track.held") == nil { d.set(Api.shared.owner ?? "?", forKey: "track.held") }
+        signOut(keepTracking: true)
+    }
+
+    func signOut(keepTracking: Bool = false) {
         // Nothing of this account keeps running: tracking stops, its waiting points go, the notifications check ends.
-        Tracker.shared.reset()
+        // Unless the server ended the session: then the points wait for the same account (sessionOver).
+        if !keepTracking {
+            UserDefaults.standard.removeObject(forKey: "track.held")
+            Tracker.shared.reset()
+        }
         Notices.enabled = false
         Notices.cancel()
         // The follows stay (and their quiet check for new photos with them): they belong to the phone.

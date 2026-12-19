@@ -324,6 +324,7 @@
     <string name="login_code_wrong">Die code klopt niet</string>
     <string name="login_too_often">Even te vaak geprobeerd, wacht een minuut</string>
     <string name="login_tagline">Log in op je eigen server om je reizen te zien.</string>
+    <string name="login_session_over">Je sessie is verlopen. Log opnieuw in.</string>
     <string name="login_identifier">Gebruikersnaam of e-mail</string>
     <string name="login_recovery_hint">Voer een van je herstelcodes in. Elke code werkt maar één keer.</string>
     <string name="login_app_hint">Open je authenticator-app (bijvoorbeeld Proton Authenticator) en voer de code van 6 cijfers in.</string>
@@ -749,8 +750,8 @@
     <string name="follow_stop">Niet meer volgen</string>
     <string name="follow_badge">%d nieuw</string>
     <string name="follow_ask_notify">Wil je een melding als er nieuwe foto\'s zijn?</string>
-    <string name="follow_ask_yes">Ja</string>
     <string name="follow_ask_no">Niet nu</string>
+    <string name="follow_ask_on">Meldingen aan</string>
     <string name="follow_guest_explain">Volg reizen die met je gedeeld zijn, zonder account.</string>
     <string name="follow_name_title">Je naam voor reacties</string>
     <string name="follow_name_field">Je naam</string>
