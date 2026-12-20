@@ -52,6 +52,8 @@ jobs:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       # TestFlight needs a higher build number for every upload of a version.
       BUILD_NUMBER: ${{ github.run_number }}
+      # The server the sign-in page starts with; kept out of the repo (see the Archive step).
+      MMS_DEFAULT_SERVER: ${{ secrets.MMS_DEFAULT_SERVER }}
     steps:
       - uses: actions/checkout@v4
 
@@ -79,6 +81,8 @@ jobs:
         # The native SwiftUI app replaces the old web-wrapper app: same bundle id, version 2.0.
         working-directory: apps/ios-native
         run: |
+          # The server the sign-in page starts with (ServerAddress.standard), kept out of the repo. Empty without the secret.
+          if [ -n "$MMS_DEFAULT_SERVER" ]; then printf '%s' "$MMS_DEFAULT_SERVER" > MarkMySteps/Resources/default-server.txt; fi
           xcodebuild archive \
             -project MarkMySteps.xcodeproj \
             -scheme MarkMySteps \

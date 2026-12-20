@@ -3,4 +3,5 @@
 - Half verhaaltje blijft bij draaien
 - Geen verbindingsmelding over de speler
 - Meldingen-vraag als laag paneel
-- Inloggen begint met markmysteps.nl
+- Serveradres met of zonder www
+- Deellink vult het serveradres in

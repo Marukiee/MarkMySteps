@@ -138,6 +138,9 @@ final class FollowStore {
         records.append(r)
     }
 
+    /// The server of the trip followed last: whoever came in through a share link signs in there without typing it.
+    var lastServer: String? { records.last.map(\.base).flatMap { $0.isEmpty ? nil : $0 } }
+
     /// Takes a follow away with its link password and its kept photos. Opening the link again brings it back.
     func remove(_ key: String) {
         guard let r = record(key) else { return }

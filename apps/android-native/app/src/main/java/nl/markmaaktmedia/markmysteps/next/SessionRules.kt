@@ -57,7 +57,7 @@ object SessionRules {
 
     /**
      * The same server name with "www." put in front or taken off, for a sign-in whose typed address cannot be reached
-     * or has no MarkMySteps on it: "markmysteps.nl" and "www.markmysteps.nl" are then both fine to type. Null for a
+     * or has no MarkMySteps on it: "example.org" and "www.example.org" are then both fine to type. Null for a
      * number address, localhost or a name without a dot, where that means nothing.
      */
     fun otherBase(base: String): String? {

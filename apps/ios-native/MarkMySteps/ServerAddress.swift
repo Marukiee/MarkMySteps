@@ -4,8 +4,13 @@ import Foundation
 /// otherBase on Android.
 enum ServerAddress {
     /// The server the sign-in page starts with when nobody signed in here yet, so most people only type their name
-    /// and password (BuildConfig.DEFAULT_SERVER on Android). Without www, which works as well.
-    static let standard = "markmysteps.nl"
+    /// and password (BuildConfig.DEFAULT_SERVER on Android). Never in the repo: Resources/default-server.txt is
+    /// git-ignored and written by whoever builds the app (the TestFlight workflow from a secret). Without it, empty.
+    static let standard: String = {
+        guard let url = Bundle.main.url(forResource: "default-server", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }()
 
     /// https unless a scheme was typed: "httpserver.nl" starts with "http" but has no scheme.
     static func base(_ typed: String) -> String {

@@ -176,9 +176,11 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       aan- en uitzetten, vernieuwen en de beheerdersbevestiging.
 - [x] Een reis van één dag toont één datum, ook op de omslag van de website, de deelpagina en in het fotoboek (19 dec).
       Android en iPhone deden dat al.
-- [x] Inloggen zonder www (20 dec, Mark): het serverveld begint op Android en iPhone met markmysteps.nl, zodat
-      de meeste mensen niets typen. Lukt een getypt adres niet, dan probeert de app het één keer met of zonder
-      www. De website heeft geen serverveld.
+- [x] Inloggen zonder www (20 dec, Mark): lukt een getypt serveradres niet, dan probeert de app het één keer met
+      of zonder www. Wie via een deellink een reis volgt, krijgt bij inloggen en account maken het adres van die
+      deelpagina vooraf ingevuld (Mark). Een vast adres staat nooit in de code (Mark): Android leest defaultServer
+      uit local.properties of het geheim MMS_DEFAULT_SERVER, iPhone het niet bijgehouden bestand
+      Resources/default-server.txt. Zonder deellink en zonder die waarde begint het veld leeg, zoals eerst.
 - [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de
       kilometers, de route wordt een rechte lijn naar een echte stad, daarna
       de cirkel van alles op die afstand. Vlag in het paneel, steden op de
