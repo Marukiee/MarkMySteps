@@ -52,6 +52,19 @@ class SessionRulesTest {
     }
 
     @Test
+    fun aServerNameIsAlsoTriedWithOrWithoutWww() {
+        assertEquals("https://www.example.org", SessionRules.otherBase("https://example.org"))
+        assertEquals("https://example.org", SessionRules.otherBase("https://www.example.org"))
+        assertEquals("https://example.org", SessionRules.otherBase("https://WWW.example.org"))
+        assertEquals("http://www.example.org:3000/mms", SessionRules.otherBase("http://example.org:3000/mms"))
+        assertEquals(null, SessionRules.otherBase("http://192.168.1.2:3000"))
+        assertEquals(null, SessionRules.otherBase("http://localhost:3921"))
+        assertEquals(null, SessionRules.otherBase("http://[::1]:3000"))
+        assertEquals(null, SessionRules.otherBase("https://www.com"))
+        assertEquals(null, SessionRules.otherBase("example.org"))
+    }
+
+    @Test
     fun aTrackBatchTheServerWillNeverTakeIsDropped() {
         assertEquals(true, SessionRules.dropTrackBatch(403))
         assertEquals(true, SessionRules.dropTrackBatch(404))
@@ -109,5 +122,25 @@ class TailRuleTest {
     @Test
     fun theTailIsNeverAheadOfTheHead() {
         assertEquals(3.0, TailRule.next(5.0, 3.0, trail = 6.0, waiting = false, sweep = 1.0), 1e-9)
+    }
+
+    private fun token(payload: String) = "x." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray()) + ".y"
+
+    @Test
+    fun theOwnerOfATokenIsItsServerAndAccount() {
+        assertEquals("https://example.org|u-1", SessionRules.owner("https://example.org/", token("""{"sub":"u-1","email":"a@b.c"}""")))
+        assertEquals("https://example.org|42", SessionRules.owner("https://example.org", token("""{"sub": 42}""")))
+        assertNull(SessionRules.owner("https://example.org", null))
+        assertNull(SessionRules.owner("https://example.org", "not-a-token"))
+        assertNull(SessionRules.owner("https://example.org", token("""{"email":"a@b.c"}""")))
+    }
+
+    @Test
+    fun keptPointsGoOutOnlyWithTheSameAccount() {
+        assertEquals(true, SessionRules.keepsHeld("https://example.org|u-1", "https://example.org|u-1"))
+        assertEquals(false, SessionRules.keepsHeld("https://example.org|u-1", "https://example.org|u-2"))
+        assertEquals(false, SessionRules.keepsHeld("https://example.org|u-1", "https://other.org|u-1"))
+        assertEquals(false, SessionRules.keepsHeld("?", "https://example.org|u-1"))
+        assertEquals(false, SessionRules.keepsHeld(null, "https://example.org|u-1"))
     }
 }

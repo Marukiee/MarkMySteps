@@ -16,7 +16,9 @@ struct LoginView: View {
     /// A new account that waits for the server's admin.
     var onPending: () -> Void = {}
 
-    @State private var server = Api.shared.base
+    /// Nobody signed in here yet: the server of the share link this person came in through (the trip followed last),
+    /// else the one the build was given (never in the repo), else empty. So most people only type name and password.
+    @State private var server = LoginView.startServer
     @State private var name = ""
     @State private var password = ""
     @State private var code = ""
@@ -35,7 +37,12 @@ struct LoginView: View {
     /// instead of jumping there in one frame when the shorter half and the leaving keyboard clamp the scroll.
     @State private var toTop = 0
     /// The server is set once and rarely changed: one line to tap, a field only then.
-    @State private var editServer = Api.shared.base.isEmpty
+    @State private var editServer = LoginView.startServer.isEmpty
+
+    private static var startServer: String {
+        if !Api.shared.base.isEmpty { return Api.shared.base }
+        return FollowStore.shared.lastServer ?? ServerAddress.standard
+    }
 
     private enum Field { case server, name, password, code }
     private enum Mode: Hashable { case login, register, guest }
@@ -139,6 +146,16 @@ struct LoginView: View {
             }
         }
         .onAppear { if startsOnRegister { mode = .register } }
+        // Sent here by a share page to download the app: that page copied its link (ShareExtras.tsx), so its server is
+        // filled in, as on Android. Read only when the clipboard holds a link, and only while the field is still empty.
+        .task {
+            guard server.isEmpty else { return }
+            let board = UIPasteboard.general
+            guard let found = try? await board.detectedPatterns(for: [\.probableWebURL]), found.contains(\.probableWebURL) else { return }
+            guard server.isEmpty, let text = board.string, let link = FollowLogic.parseLink(text) else { return }
+            server = link.base
+            editServer = false
+        }
         // An error belongs to what was typed when it came: typing again clears it, as on Android.
         .onChange(of: server) { error = nil }
         .onChange(of: name) { error = nil }

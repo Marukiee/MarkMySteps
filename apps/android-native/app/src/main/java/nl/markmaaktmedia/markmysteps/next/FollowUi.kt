@@ -363,16 +363,20 @@ fun FollowFlowPage(link: FollowLink, onBack: () -> Unit, onOpenTrip: (Trip) -> U
         }
         Spacer(Modifier.height(48.dp))
     }
-    askNotify?.let {
-        androidx.compose.material3.AlertDialog(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow, 
-            onDismissRequest = { askNotify?.let { t -> askNotify = null; onOpenTrip(t) } },
-            text = { Text(stringResource(R.string.follow_ask_notify), style = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 22.sp)) },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TonalButton(stringResource(R.string.follow_ask_no), { askNotify?.let { t -> askNotify = null; onOpenTrip(t) } }, height = 44.dp)
-                    MainButton(stringResource(R.string.follow_ask_yes), { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }, Modifier.height(44.dp))
-                }
-            },
-        )
+    // A low panel as the others (Mark): the question on top, the cross says not now, one wide button turns them on. The
+    // trip opens after either; after the button, once Android's own question is answered.
+    askNotify?.let { t ->
+        var asking by remember(t.id) { mutableStateOf(false) }
+        AppSheet(onDismiss = { if (!asking) { askNotify = null; onOpenTrip(t) } }, floating = true) {
+            val sheet = this
+            Column(Modifier.padding(start = PanelEdge, end = PanelEdge, bottom = 2.dp)) {
+                PanelHead(stringResource(R.string.follow_ask_notify), null, stringResource(R.string.follow_ask_no), { sheet.close() })
+                MainButton(
+                    stringResource(R.string.follow_ask_on),
+                    { if (!asking) { asking = true; permission.launch(Manifest.permission.POST_NOTIFICATIONS) } },
+                    Modifier.padding(top = 18.dp).fillMaxWidth(),
+                )
+            }
+        }
     }
 }

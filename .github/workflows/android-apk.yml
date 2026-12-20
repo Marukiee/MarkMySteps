@@ -46,6 +46,8 @@ jobs:
           MMS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           MMS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           MMS_VERSION_CODE: ${{ github.run_number }}
+          # The server the sign-in page starts with; kept out of the repo. Empty when the secret is not set.
+          MMS_DEFAULT_SERVER: ${{ secrets.MMS_DEFAULT_SERVER }}
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Build debug APK (fallback, unsigned)

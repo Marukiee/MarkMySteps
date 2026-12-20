@@ -20,6 +20,20 @@ object SessionRules {
     enum class Replay { Done, Keep, Drop }
 
     /**
+     * Whose a token is: the server and the account id in it, "https://example.org|id"; null without a readable token. The
+     * points and changes kept when the server ended a session belong to that (Api.sessionOver).
+     */
+    fun owner(base: String, token: String?): String? {
+        val part = token?.split('.')?.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        val json = runCatching { String(java.util.Base64.getUrlDecoder().decode(part.trimEnd('='))) }.getOrNull() ?: return null
+        val sub = Regex("\"sub\"\\s*:\\s*\"?([^\",}]+)").find(json)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return base.trimEnd('/') + "|" + sub
+    }
+
+    /** Whether what waited from an ended session may go out with the account signed in now. */
+    fun keepsHeld(held: String?, now: String?): Boolean = held != null && now != null && held == now
+
+    /**
      * What to do with a queued change after trying it. Kept (stop the run, try later): no connection, a
      * rate limit, a server error, and a session that is over (the change is fine; it goes out after signing
      * in again). Dropped: a change the server rejected (4xx), and one a server error keeps failing on, so it
@@ -39,6 +53,22 @@ object SessionRules {
     fun serverBase(typed: String): String {
         val t = typed.trim().trimEnd('/')
         return if (t.startsWith("https://") || t.startsWith("http://")) t else "https://$t"
+    }
+
+    /**
+     * The same server name with "www." put in front or taken off, for a sign-in whose typed address cannot be reached
+     * or has no MarkMySteps on it: "example.org" and "www.example.org" are then both fine to type. Null for a
+     * number address, localhost or a name without a dot, where that means nothing.
+     */
+    fun otherBase(base: String): String? {
+        val scheme = base.substringBefore("://", "").ifEmpty { return null }
+        val rest = base.substringAfter("://")
+        if (rest.startsWith("[")) return null
+        val host = rest.substringBefore('/').substringBefore(':')
+        if ('.' !in host || host.all { it.isDigit() || it == '.' }) return null
+        val other = if (host.startsWith("www.", ignoreCase = true)) host.substring(4) else "www.$host"
+        if ('.' !in other) return null
+        return "$scheme://$other${rest.removePrefix(host)}"
     }
 
     /**

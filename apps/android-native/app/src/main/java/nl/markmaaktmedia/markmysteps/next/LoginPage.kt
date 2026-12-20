@@ -95,7 +95,9 @@ fun LoginPage(
     var mode by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(startMode) }
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    var server by rememberSaveable { mutableStateOf(Api.base) }
+    // Nobody signed in here yet: the server of the share link this person came in through (the trip followed last),
+    // else the one the build was given (never in the repo), else empty. So most people only type name and password.
+    var server by rememberSaveable { mutableStateOf(Api.base.ifBlank { FollowStore.lastServer() ?: BuildConfig.DEFAULT_SERVER }) }
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -104,7 +106,8 @@ fun LoginPage(
     // No phone at hand: one of the recovery codes instead of the app's code, as on the web.
     var recovery by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    // After the server ended the session it says so here, as on the iPhone.
+    var error by remember { mutableStateOf(if (Data.sessionEnded) Lang.text(R.string.login_session_over) else null) }
 
     fun submit() {
         if (busy) return
@@ -153,6 +156,15 @@ fun LoginPage(
     }
     // The server is set once and rarely changed: shown as one line you can tap to change, a field only then.
     var editServer by rememberSaveable { mutableStateOf(server.isBlank()) }
+    // Sent here by a share page to download the app: that page copied its link (ShareExtras.tsx), so its server is
+    // filled in. Only while the field is still empty; the home later offers to follow that trip, without reading again.
+    val clipContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (server.isNotBlank()) return@LaunchedEffect
+        kotlinx.coroutines.delay(500)
+        val link = FollowClip.text(clipContext)?.second?.let { FollowLink.parse(it) } ?: return@LaunchedEffect
+        if (server.isBlank()) { server = link.base; editServer = false }
+    }
     // imePadding shrinks the page above the keyboard, so the focused field is scrolled into view.
     val pageScroll = rememberScrollState()
     val haze = dev.chrisbanes.haze.rememberHazeState()

@@ -5,7 +5,7 @@ import type { MediaItem, PhotoComment, RouteCollection } from '../api/types';
 import type { PlannedStop } from '../lib/arc';
 import { ArcOverlay, createArcOverlay, drawPlannedStops, groundRuns } from '../lib/mapRoute';
 import { PhotoLayer } from '../lib/photoGroups';
-import { formatDate, formatPhotoDay, routeColors } from '../lib/colors';
+import { formatDate, formatDates, formatPhotoDay, routeColors } from '../lib/colors';
 import { getMapStyle, getMapStyleId, resolvedTheme } from '../lib/prefs';
 import { tintGround } from '../lib/mapTint';
 import { localLabels } from '../lib/mapLabels';
@@ -833,7 +833,7 @@ function SharedTripView({
       <SharedCover
         shareKey={slug}
         title={trip?.title ?? '\u00a0'}
-        dates={trip ? t('common.dateRange', { from: formatDate(trip.startDate), to: formatDate(trip.endDate) }) : null}
+        dates={trip ? formatDates(trip.startDate, trip.endDate) : null}
         coverSrc={coverSrc}
         onCoverReady={setCoverDone}
         tone={toneOf(coverTone, trip?.color)}

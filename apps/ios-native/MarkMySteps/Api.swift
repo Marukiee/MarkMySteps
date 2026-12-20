@@ -121,16 +121,36 @@ final class Api {
     }
 
     func login(server: String, identifier: String, password: String) async throws -> Login {
-        var b = server.trimmingCharacters(in: .whitespacesAndNewlines)
-        while b.hasSuffix("/") { b.removeLast() }
-        // "httpserver.nl" starts with "http" but has no scheme.
-        if !b.hasPrefix("https://") && !b.hasPrefix("http://") { b = "https://" + b }
-        base = b
-        UserDefaults.standard.set(b, forKey: "server")
-        let answer = try json(await request("POST", "/api/auth/login", body: ["identifier": identifier.trimmingCharacters(in: .whitespaces), "password": password], auth: false))
+        let answer = try json(await firstCall(server, "/api/auth/login", body: ["identifier": identifier.trimmingCharacters(in: .whitespaces), "password": password]))
         if answer["mfaRequired"] as? Bool == true, let token = answer["mfaToken"] as? String { return .needsCode(token) }
         try tokens(answer)
         return .done
+    }
+
+    /// The first call to a typed server (signing in, a new account). When that address cannot be reached or has no
+    /// MarkMySteps on it (404), the same name with or without "www." is tried once (ServerAddress.other), so nobody
+    /// has to know which of the two to type. The address that answered is the one kept. As firstCall on Android.
+    private func firstCall(_ typed: String, _ path: String, body: [String: Any]) async throws -> Data {
+        let typedBase = ServerAddress.base(typed)
+        useServer(typedBase)
+        do {
+            return try await request("POST", path, body: body, auth: false)
+        } catch let first as Failure where first.status == 0 || first.status == 404 {
+            guard let other = ServerAddress.other(typedBase) else { throw first }
+            useServer(other)
+            do {
+                return try await request("POST", path, body: body, auth: false)
+            } catch let second as Failure where second.status == 0 || second.status == 404 {
+                // No server there either: the error of what was typed. A real answer (a wrong password) goes through.
+                useServer(typedBase)
+                throw first
+            }
+        }
+    }
+
+    private func useServer(_ b: String) {
+        base = b
+        UserDefaults.standard.set(b, forKey: "server")
     }
 
     func loginCode(mfaToken: String, code: String) async throws {
@@ -145,16 +165,10 @@ final class Api {
             Api.log.notice("dryRun: POST /api/auth/register not sent")
             throw Failure(message: "Testmodus: er is niets verstuurd en geen account gemaakt.")
         }
-        var b = server.trimmingCharacters(in: .whitespacesAndNewlines)
-        while b.hasSuffix("/") { b.removeLast() }
-        // "httpserver.nl" starts with "http" but has no scheme.
-        if !b.hasPrefix("https://") && !b.hasPrefix("http://") { b = "https://" + b }
-        base = b
-        UserDefaults.standard.set(b, forKey: "server")
-        let answer = try json(await request("POST", "/api/auth/register", body: [
+        let answer = try json(await firstCall(server, "/api/auth/register", body: [
             "email": email.trimmingCharacters(in: .whitespaces), "username": username.trimmingCharacters(in: .whitespaces),
             "displayName": displayName.trimmingCharacters(in: .whitespaces), "password": password,
-        ], auth: false))
+        ]))
         try tokens(answer)
         return answer["status"] as? String ?? "PENDING"
     }
@@ -310,6 +324,20 @@ final class Api {
         refresh = r
         Keychain.set("access", a)
         Keychain.set("refresh", r)
+        settleHeld()
+    }
+
+    /// The server and account of this session (SessionOwner).
+    var owner: String? { SessionOwner.of(base: base, token: access) }
+
+    /// Signed in after the server had ended the session (Store.sessionOver): the route points that waited go out when
+    /// this is the same account on the same server, and are thrown away when it is not, before this account sends any.
+    private func settleHeld() {
+        let d = UserDefaults.standard
+        guard let held = d.string(forKey: "track.held") else { return }
+        d.removeObject(forKey: "track.held")
+        let keep = SessionOwner.keeps(held: held, now: owner)
+        Task { @MainActor in if keep { Tracker.shared.flush() } else { Tracker.shared.reset() } }
     }
 
     private func renew() async -> Renewal {
@@ -1183,7 +1211,7 @@ final class Store {
             await loadPlanned()
         } catch let failure as Api.Failure {
             if failure.status == 401 {
-                signOut()
+                sessionOver()
                 sessionExpired = true
             } else {
                 error = failure.message
@@ -1218,9 +1246,23 @@ final class Store {
         version += 1
     }
 
-    func signOut() {
+    /// The server ended the session (its refresh token is no good any more): signed out as by hand, except that tracking
+    /// goes on and its waiting points stay, with whose they are. Signing in again to that account sends them; another
+    /// account makes them go first (Api.settleHeld). They used to go at once, as on Android.
+    func sessionOver() {
+        let d = UserDefaults.standard
+        // Ended twice before a new sign-in: the first time knew whose they are.
+        if d.string(forKey: "track.held") == nil { d.set(Api.shared.owner ?? "?", forKey: "track.held") }
+        signOut(keepTracking: true)
+    }
+
+    func signOut(keepTracking: Bool = false) {
         // Nothing of this account keeps running: tracking stops, its waiting points go, the notifications check ends.
-        Tracker.shared.reset()
+        // Unless the server ended the session: then the points wait for the same account (sessionOver).
+        if !keepTracking {
+            UserDefaults.standard.removeObject(forKey: "track.held")
+            Tracker.shared.reset()
+        }
         Notices.enabled = false
         Notices.cancel()
         // The follows stay (and their quiet check for new photos with them): they belong to the phone.

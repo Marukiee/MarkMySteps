@@ -349,7 +349,8 @@ fun DeveloperPage(onBack: () -> Unit, onPreview: (String) -> Unit) {
 
 /**
  * The web's OfflineBanner: while the server cannot be reached, a strip at the top says so, with how many
- * changes wait on the phone. It can be put away for this outage; the next one says it again.
+ * changes wait on the phone. It can be put away for this outage; the next one says it again. Not over anything
+ * full screen.
  */
 @Composable
 fun OfflineBanner(modifier: Modifier = Modifier) {
@@ -358,7 +359,9 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
     LaunchedEffect(Offline.reachable) { if (Offline.reachable) dismissed = false }
     val offline = Data.live && !Offline.reachable && !Api.dryRun && !LocalMode.on
     val waiting = Offline.count > 0 && Data.live
-    val shown = (offline && !dismissed) || waiting
+    // Not over something full screen (the photo viewer, the big map, the summary): there it lay over the close button and
+    // the day (seen 18 dec). Closing that brings it back, unless it was put away.
+    val shown = ((offline && !dismissed) || waiting) && Chrome.immersive == 0
     val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         shown, modifier = modifier,

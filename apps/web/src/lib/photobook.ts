@@ -1363,6 +1363,8 @@ function dateRange(from: string, to: string): string {
     month: 'long',
     year: 'numeric',
   });
+  // One day is that day, not "6 t/m 6 februari".
+  if (start.toDateString() === end.toDateString()) return endText;
   return t('common.dateRange', { from: startText, to: endText });
 }
 

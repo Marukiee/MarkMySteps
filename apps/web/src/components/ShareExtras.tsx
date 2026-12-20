@@ -158,7 +158,8 @@ const INVITE_KEY = 'mms.appInvite.seen';
  * around a little (past the map, or twenty seconds). A phone is known from its browser; a computer is asked which
  * phone it is about and gets a code to scan. Android gets the newest APK straight away, an iPhone the public
  * TestFlight link (both from GET /app/install); "Open in de app" is there for who has it already. The download also
- * copies this share link, so the app offers to follow the trip the first time it opens (it looks at the clipboard).
+ * copies this share link, so the app fills in its server at sign-in and offers to follow the trip (it looks at the
+ * clipboard the first time it opens).
  */
 export function AppInvite({ slug, owner, open, onOpenChange }: { slug: string; owner: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const phone = useMemo(
@@ -244,7 +245,8 @@ export function AppInvite({ slug, owner, open, onOpenChange }: { slug: string; o
   };
   const openApp = () => {
     if (phone === 'android') {
-      // Opens the app, or downloads it when it is not there.
+      // Opens the app, or downloads it when it is not there: then the copied link fills in the server (see download).
+      void navigator.clipboard?.writeText(share).catch(() => undefined);
       window.location.href = androidIntent(share, links?.android ?? window.location.href);
       return;
     }

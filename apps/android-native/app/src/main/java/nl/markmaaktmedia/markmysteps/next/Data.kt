@@ -44,6 +44,8 @@ object Data {
     /** Bumped on every reload, so pages that read more per trip read it again. */
     var version by mutableIntStateOf(0)
         private set
+    /** The server ended the session: the sign-in page opens and says so, as on the iPhone. */
+    var sessionEnded by mutableStateOf(false)
 
     val all: List<Trip> get() = trips
     /** A trip by its id, among your own and the ones you follow (those live on this phone, not in your account). */
@@ -70,7 +72,7 @@ object Data {
             readOnce = true
             version++
         } catch (e: Api.Failure) {
-            if (e.status == 401) signOut() else error = e.message
+            if (e.status == 401) sessionOver() else error = e.message
         }
     }
 
@@ -90,6 +92,16 @@ object Data {
         me = null
         live = true
         error = null
+    }
+
+    /** The server ended the session: to the sign-in page, keeping what this account had not sent yet (Api.sessionOver). */
+    fun sessionOver() {
+        Api.sessionOver()
+        sessionEnded = true
+        trips = DemoPast + DemoUpcoming
+        me = null
+        live = false
+        version++
     }
 
     fun signOut() {

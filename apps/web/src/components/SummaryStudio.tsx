@@ -37,7 +37,7 @@ import { t } from '../i18n';
 import './summary.css';
 import { photoDay } from '../lib/photoDay';
 import NameInput from './NameInput';
-import { NAME_LIMITS } from '../lib/nameLimits';
+import { NAME_LIMITS, summaryName } from '../lib/nameLimits';
 
 /**
  * Where a summary is made.
@@ -158,7 +158,7 @@ export function SummaryStudio({
   );
 
   const label = scopeLabel(scope);
-  const effectiveTitle = title.trim() || `${trip.title} · ${label}`;
+  const effectiveTitle = title.trim() || summaryName(trip.title, label);
 
   // How much this slice of trip contains, which is also what decides the
   // suggested layout.

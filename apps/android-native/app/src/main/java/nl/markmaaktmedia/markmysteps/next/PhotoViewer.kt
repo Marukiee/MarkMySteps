@@ -221,8 +221,9 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
     // The five reactions' row; a tap anywhere on the photo folds it away again.
     var picking by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    // The panel where the photo's story is written (PhotoStory.kt), for the photo it was opened on.
-    var writing by remember { mutableStateOf<Media?>(null) }
+    // The panel where the photo's story is written (PhotoStory.kt), for the photo it was opened on: by its id, so turning
+    // the phone keeps it open, and what you wrote with it.
+    var writingId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     // A short word after an action (saved, cover set), as the web's note under the top bar.
     var note by remember { mutableStateOf<String?>(null) }
     var noteSticky by remember { mutableStateOf(false) }
@@ -563,7 +564,7 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                     onComments = { sheet = true },
                     picking = picking, onPicking = { picking = it },
                     // Only on a server that keeps stories with photos, for who may write the day stories too.
-                    onWrite = if (current.captions && canWriteStories(trip)) ({ picking = false; writing = current }) else null, written = story != null,
+                    onWrite = if (current.captions && canWriteStories(trip)) ({ picking = false; writingId = current.id }) else null, written = story != null,
                 )
                 // Always above the gesture bar, never under it.
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -586,7 +587,7 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                 },
             )
         }
-        writing?.let { m -> StorySheet(trip, m, onDismiss = { writing = null }) }
+        writingId?.let { id -> list.firstOrNull { it.id == id } }?.let { m -> StorySheet(trip, m, onDismiss = { writingId = null }) }
         hero?.let { h ->
             // The photo grows or shrinks between its tile and its place, cropping itself to the tile's shape.
             val image = remember(h) { h.bitmap.asImageBitmap() }

@@ -142,9 +142,13 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
 - [ ] Verhaaltjes bij foto's, later: ook in de back-up en het fotoboek.
 - [ ] Hartjes en reacties als labeltje op de foto's in de iPhone-tijdlijn
   (Android en web hebben ze wel).
-- [ ] Android: de telefoon draaien sluit de open foto, en een verhaaltje dat
-  je net schrijft is dan weg. De foto blijft sinds 17 dec bewaard (draaien
-  zelf nog niet getest), het halve verhaaltje nog niet.
+- [x] Android: de telefoon draaien sluit de open foto niet meer (v299, 18 dec
+  op een testtoestel nagelopen, ook ingezoomd op een grote foto) en een half
+  verhaaltje bij een foto of een dag blijft staan (19 dec). Website ook
+  nagelopen: de foto blijft open.
+- [x] Android: de melding "Geen verbinding met de server" lag in de fotospeler
+  over het kruisje en de datum. Nu niet over iets schermvullends; bij het
+  sluiten komt hij terug (19 dec). Web lag er al onder, iPhone heeft hem niet.
 - [x] UI-jacht 14 dec (branch claude/ui-fouten, nog niet samengevoegd):
       Android: één toetsenbordmodel (adjustResize), velden en zoeklijsten
       boven het toetsenbord, draaien sluit niets meer, voorspellend terug
@@ -170,7 +174,15 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       op Android en web (doorschuiven, wissen terug, plakken in elk vakje
       vult alle zes, autofill, herstelcode via de knop eronder) bij inloggen,
       aan- en uitzetten, vernieuwen en de beheerdersbevestiging.
-- [ ] Klein, nog niet gedaan: een reis van één dag toont "6 t/m 6 feb".
+- [x] Een reis van één dag toont één datum, ook op de omslag van de website, de deelpagina en in het fotoboek (19 dec).
+      Android en iPhone deden dat al.
+- [x] Inloggen zonder www (20 dec, Mark): lukt een getypt serveradres niet, dan probeert de app het één keer met
+      of zonder www. Wie via een deellink een reis volgt, krijgt bij inloggen en account maken het adres van die
+      deelpagina vooraf ingevuld (Mark). Ook na downloaden via de deelpagina en de app daarna zelf openen: de
+      deelpagina zet de link op het klembord en het inlogscherm leest die één keer (Mark koos het klembord, 20 dec;
+      iPhone vraagt dan om plakken toe te staan). Een vast adres staat nooit in de code (Mark): Android leest defaultServer
+      uit local.properties of het geheim MMS_DEFAULT_SERVER, iPhone het niet bijgehouden bestand
+      Resources/default-server.txt. Zonder deellink en zonder die waarde begint het veld leeg, zoals eerst.
 - [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de
       kilometers, de route wordt een rechte lijn naar een echte stad, daarna
       de cirkel van alles op die afstand. Vlag in het paneel, steden op de
@@ -265,8 +277,8 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       soepel, "Gevolgd" valt onder de kaart van een gevolgde reis, naar
       beneden trekken op het beginscherm veert niet goed terug, Instellingen
       opent als gast een Account-pagina. Een iPhone-foutenjacht loopt.
-- [ ] Na "Stop toevoegen" blijft het toetsenbord open op Android (iPhone sluit
-      het wel), uit de foutenjacht van 14 dec (punt 12).
+- [x] Na "Stop toevoegen" blijft het toetsenbord open op Android (iPhone sluit
+      het wel), uit de foutenjacht van 14 dec (punt 12). Was al opgelost op 14 dec (17bccc05).
 - [x] Inloggen (13 dec, Mark): een tik op een veld zet de hele kaart boven
       het toetsenbord, de knop en "Account maken" erbij, op Android en iPhone.
       Bij de code staat nu kort "Herstelcode gebruiken" en "Code uit de app
@@ -602,8 +614,9 @@ iPhone
 - [x] Track wissen wist ook handmatige punten terwijl de uitleg zegt dat die blijven: wat is bedoeld?
 - [x] Weer (Open-Meteo) en plaatsen (Komoot) gaan van de telefoon of browser naar derden; via je eigen
       server laten lopen?
-- [ ] Een verlopen sessie op Android wist nog steeds wachtrij en punten (alleen nog bij een echte
-      weigering, niet meer bij slecht bereik).
+- [x] Een verlopen sessie wist de wachtende routepunten (Android en iPhone) en de wachtrij van de planner (Android)
+      niet meer (19 dec). Ze blijven met van wie ze zijn; weer inloggen op hetzelfde account op dezelfde server
+      stuurt ze, een ander account gooit ze eerst weg. Zelf uitloggen wist ze zoals altijd.
 
 ### Open (laag, later)
 
@@ -732,7 +745,10 @@ Nog open:
       grote omslag met de naam erop, rond kruisje rechtsboven in plaats van Later, Afwijzen als tekst naast Meedoen.
 - [x] Android: het venster na een gekopieerde link is een laag paneel met kruisje en een brede knop Volgen, zoals de
       iPhone (Mark). Een link van een eigen reis roept het niet meer op. Het web leest het klembord niet.
-- [ ] Android: de vraag "Wil je een melding als er nieuwe foto's zijn?" na het volgen heeft nog het oude venster.
+- [x] Android: de vraag "Wil je een melding als er nieuwe foto's zijn?" na het volgen is een laag paneel met kruisje
+      (Niet nu) en een brede knop Meldingen aan (19 dec).
 - [x] Web: de nieuwe uitnodiging en de smalle naamkaartjes op de wereldbol op het scherm nagekeken.
-- [ ] De titel van een dagverhaal (grens 60) heeft in Android en web nog geen veld.
-- [ ] Een samenvatting heet vanzelf "reisnaam · Hele reis" en is met een reisnaam van 40 dus langer dan 40.
+- [ ] De titel van een dagverhaal (grens 60) heeft in geen van de drie een veld; de iPhone toont hem alleen. Nieuw
+      ontwerp, eerst aan Mark vragen of hij het wil.
+- [x] Een nieuwe samenvatting heet "reisnaam · Hele reis" (Android: "reisnaam · 4 t/m 7 dec") zolang dat in 40 past,
+      anders alleen wat hij beslaat (19 dec). Android gebruikt nu ook de middenpunt zoals het web.

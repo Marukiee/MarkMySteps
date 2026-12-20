@@ -325,6 +325,7 @@
     <string name="login_code_wrong">That code is wrong</string>
     <string name="login_too_often">Tried too often, wait a minute</string>
     <string name="login_tagline">Sign in to your own server to see your trips.</string>
+    <string name="login_session_over">Your session has expired. Sign in again.</string>
     <string name="login_identifier">Username or email</string>
     <string name="login_recovery_hint">Enter one of your recovery codes. Each code works only once.</string>
     <string name="login_app_hint">Open your authenticator app (for example Proton Authenticator) and enter the 6 digit code.</string>
@@ -750,8 +751,8 @@
     <string name="follow_stop">Stop following</string>
     <string name="follow_badge">%d new</string>
     <string name="follow_ask_notify">Do you want a notification when there are new photos?</string>
-    <string name="follow_ask_yes">Yes</string>
     <string name="follow_ask_no">Not now</string>
+    <string name="follow_ask_on">Turn on notifications</string>
     <string name="follow_guest_explain">Follow trips shared with you, without an account.</string>
     <string name="follow_name_title">Your name for comments</string>
     <string name="follow_name_field">Your name</string>

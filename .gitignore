@@ -34,3 +34,6 @@ docker/data/
 
 # iOS simulator builds (xcodebuild -derivedDataPath)
 apps/web/build-ios/
+
+# The server the iPhone sign-in page starts with (ServerAddress.standard): never in the repo.
+apps/ios-native/MarkMySteps/Resources/default-server.txt

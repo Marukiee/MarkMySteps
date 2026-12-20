@@ -4,7 +4,7 @@ vi.mock('../i18n', () => ({
   t: (_key: string, v: { from: string; to: string }) => `${v.from} - ${v.to}`,
   intlLocale: () => 'nl-NL',
 }));
-import { formatDate, formatDateRange, formatDay } from './colors';
+import { formatDate, formatDateRange, formatDates, formatDay } from './colors';
 
 // West of Greenwich a trip date ("2026-06-15", or midnight UTC from a DATE
 // column) used to be read as the evening before.
@@ -47,5 +47,14 @@ describe('trip dates west of Greenwich', () => {
   it('formatDateRange can leave the year out within one year', () => {
     expect(formatDateRange('2027-04-03', '2027-04-07', false)).not.toMatch(/2027/);
     expect(formatDateRange('2026-12-30', '2027-01-02', false)).toMatch(/2027/);
+  });
+});
+
+describe('formatDates', () => {
+  it('gives one date for a trip of one day', () => {
+    expect(formatDates('2026-02-06', '2026-02-06')).toBe(formatDate('2026-02-06'));
+  });
+  it('gives both dates for a longer trip', () => {
+    expect(formatDates('2026-02-06', '2026-02-09')).toBe(`${formatDate('2026-02-06')} - ${formatDate('2026-02-09')}`);
   });
 });

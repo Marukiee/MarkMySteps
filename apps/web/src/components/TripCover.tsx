@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Trip, TripMember } from '../api/types';
-import { formatDate, tripCoverBg } from '../lib/colors';
+import { formatDates, tripCoverBg } from '../lib/colors';
 import { useCoverTone } from '../lib/coverTone';
 import type { Fact } from '../lib/tripFacts';
 import { tripGlyph, tripGlyphSize, tripGlyphStroke } from '../lib/tripGlyph';
@@ -63,7 +63,7 @@ export function TripCover({
         )}
         <div className="td-cover-text">
           <h1>{trip.title}</h1>
-          <p>{t('common.dateRange', { from: formatDate(trip.startDate), to: formatDate(trip.endDate) })}</p>
+          <p>{formatDates(trip.startDate, trip.endDate)}</p>
         </div>
       </div>
       <FactTiles tripId={trip.id} facts={facts} tone={tone} onKm={onKm} />

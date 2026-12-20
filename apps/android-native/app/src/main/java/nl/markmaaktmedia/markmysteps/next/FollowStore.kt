@@ -117,6 +117,9 @@ object FollowStore {
     /** The trip of a followed trip's id ("follow~key"), or null. */
     fun trip(id: String): Trip? = trips.firstOrNull { it.id == id }
 
+    /** The server of the trip followed last: whoever came in through a share link signs in there without typing it. */
+    fun lastServer(): String? = items.lastOrNull()?.base?.takeIf { it.isNotBlank() }
+
     @Synchronized
     fun add(r: FollowRecord) {
         items = items.filter { it.key != r.key } + r
