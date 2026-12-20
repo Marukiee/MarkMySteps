@@ -156,6 +156,15 @@ fun LoginPage(
     }
     // The server is set once and rarely changed: shown as one line you can tap to change, a field only then.
     var editServer by rememberSaveable { mutableStateOf(server.isBlank()) }
+    // Sent here by a share page to download the app: that page copied its link (ShareExtras.tsx), so its server is
+    // filled in. Only while the field is still empty; the home later offers to follow that trip, without reading again.
+    val clipContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (server.isNotBlank()) return@LaunchedEffect
+        kotlinx.coroutines.delay(500)
+        val link = FollowClip.text(clipContext)?.second?.let { FollowLink.parse(it) } ?: return@LaunchedEffect
+        if (server.isBlank()) { server = link.base; editServer = false }
+    }
     // imePadding shrinks the page above the keyboard, so the focused field is scrolled into view.
     val pageScroll = rememberScrollState()
     val haze = dev.chrisbanes.haze.rememberHazeState()

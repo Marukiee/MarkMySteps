@@ -273,10 +273,8 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             scope.launch {
                 // The clipboard may only be read once the window has focus.
                 kotlinx.coroutines.delay(500)
-                val cm = clipContext.getSystemService(android.content.ClipboardManager::class.java) ?: return@launch
-                val stamp = runCatching { cm.primaryClipDescription?.timestamp }.getOrNull() ?: return@launch
-                if (!FollowClip.changed(stamp, FollowStore.lastClip) || clipAsk != null || outside != null) return@launch
-                val text = runCatching { cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() }.getOrNull() ?: return@launch
+                if (clipAsk != null || outside != null) return@launch
+                val (stamp, text) = FollowClip.text(clipContext) ?: return@launch
                 FollowStore.lastClip = stamp
                 val link = FollowClip.candidate(text, FollowStore.items.map { it.key }.toSet(), FollowStore.dismissedKeys()) ?: return@launch
                 val info = runCatching { FollowBackend.info(link) }.getOrNull() ?: return@launch

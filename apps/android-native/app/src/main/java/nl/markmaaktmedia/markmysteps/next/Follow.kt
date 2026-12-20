@@ -205,6 +205,22 @@ object FollowClip {
         val link = FollowLink.parse(text ?: return null) ?: return null
         return link.takeIf { it.key !in followed && it.key !in dismissed }
     }
+
+    /** What the sign-in page read, kept so the home does not read the same clipboard again (one system notice). */
+    private var read: Pair<Long, String>? = null
+
+    /**
+     * The clipboard's text when it changed since the home last looked, or null. Read at most once per clipboard: the
+     * sign-in page and the home share it. Only once the window has focus (Android gives nothing before).
+     */
+    fun text(context: android.content.Context): Pair<Long, String>? {
+        val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return null
+        val stamp = runCatching { cm.primaryClipDescription?.timestamp }.getOrNull() ?: return null
+        if (!changed(stamp, FollowStore.lastClip)) return null
+        read?.takeIf { it.first == stamp }?.let { return it }
+        val text = runCatching { cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() }.getOrNull() ?: return null
+        return (stamp to text).also { read = it }
+    }
 }
 
 /** When the share token is renewed, and the notification rule. */

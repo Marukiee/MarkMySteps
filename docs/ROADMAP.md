@@ -178,7 +178,9 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       Android en iPhone deden dat al.
 - [x] Inloggen zonder www (20 dec, Mark): lukt een getypt serveradres niet, dan probeert de app het één keer met
       of zonder www. Wie via een deellink een reis volgt, krijgt bij inloggen en account maken het adres van die
-      deelpagina vooraf ingevuld (Mark). Een vast adres staat nooit in de code (Mark): Android leest defaultServer
+      deelpagina vooraf ingevuld (Mark). Ook na downloaden via de deelpagina en de app daarna zelf openen: de
+      deelpagina zet de link op het klembord en het inlogscherm leest die één keer (Mark koos het klembord, 20 dec;
+      iPhone vraagt dan om plakken toe te staan). Een vast adres staat nooit in de code (Mark): Android leest defaultServer
       uit local.properties of het geheim MMS_DEFAULT_SERVER, iPhone het niet bijgehouden bestand
       Resources/default-server.txt. Zonder deellink en zonder die waarde begint het veld leeg, zoals eerst.
 - [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de

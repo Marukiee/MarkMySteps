@@ -146,6 +146,16 @@ struct LoginView: View {
             }
         }
         .onAppear { if startsOnRegister { mode = .register } }
+        // Sent here by a share page to download the app: that page copied its link (ShareExtras.tsx), so its server is
+        // filled in, as on Android. Read only when the clipboard holds a link, and only while the field is still empty.
+        .task {
+            guard server.isEmpty else { return }
+            let board = UIPasteboard.general
+            guard let found = try? await board.detectedPatterns(for: [\.probableWebURL]), found.contains(\.probableWebURL) else { return }
+            guard server.isEmpty, let text = board.string, let link = FollowLogic.parseLink(text) else { return }
+            server = link.base
+            editServer = false
+        }
         // An error belongs to what was typed when it came: typing again clears it, as on Android.
         .onChange(of: server) { error = nil }
         .onChange(of: name) { error = nil }
