@@ -16,7 +16,8 @@ struct LoginView: View {
     /// A new account that waits for the server's admin.
     var onPending: () -> Void = {}
 
-    @State private var server = Api.shared.base
+    /// Nobody signed in here yet: the public server, so most people only type their name and password.
+    @State private var server = Api.shared.base.isEmpty ? ServerAddress.standard : Api.shared.base
     @State private var name = ""
     @State private var password = ""
     @State private var code = ""
@@ -35,7 +36,7 @@ struct LoginView: View {
     /// instead of jumping there in one frame when the shorter half and the leaving keyboard clamp the scroll.
     @State private var toTop = 0
     /// The server is set once and rarely changed: one line to tap, a field only then.
-    @State private var editServer = Api.shared.base.isEmpty
+    @State private var editServer = false
 
     private enum Field { case server, name, password, code }
     private enum Mode: Hashable { case login, register, guest }

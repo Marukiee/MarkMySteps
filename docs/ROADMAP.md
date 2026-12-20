@@ -176,6 +176,9 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       aan- en uitzetten, vernieuwen en de beheerdersbevestiging.
 - [x] Een reis van één dag toont één datum, ook op de omslag van de website, de deelpagina en in het fotoboek (19 dec).
       Android en iPhone deden dat al.
+- [x] Inloggen zonder www (20 dec, Mark): het serverveld begint op Android en iPhone met markmysteps.nl, zodat
+      de meeste mensen niets typen. Lukt een getypt adres niet, dan probeert de app het één keer met of zonder
+      www. De website heeft geen serverveld.
 - [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de
       kilometers, de route wordt een rechte lijn naar een echte stad, daarna
       de cirkel van alles op die afstand. Vlag in het paneel, steden op de

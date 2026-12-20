@@ -37,6 +37,9 @@ android {
         manifestPlaceholders["linkHost"] = linkHost
         // The address share links of that server may also come on (SHARE_URL on the server): shareHost in local.properties.
         manifestPlaceholders["shareHost"] = props.getProperty("shareHost") ?: "markmysteps.nl"
+        // The server the sign-in page starts with, so most people type nothing: defaultServer in local.properties, else
+        // the public address (without www, which works as well).
+        buildConfigField("String", "DEFAULT_SERVER", "\"${props.getProperty("defaultServer") ?: "markmysteps.nl"}\"")
         resValue("string", "link_host", linkHost)
     }
 

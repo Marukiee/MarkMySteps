@@ -56,6 +56,22 @@ object SessionRules {
     }
 
     /**
+     * The same server name with "www." put in front or taken off, for a sign-in whose typed address cannot be reached
+     * or has no MarkMySteps on it: "markmysteps.nl" and "www.markmysteps.nl" are then both fine to type. Null for a
+     * number address, localhost or a name without a dot, where that means nothing.
+     */
+    fun otherBase(base: String): String? {
+        val scheme = base.substringBefore("://", "").ifEmpty { return null }
+        val rest = base.substringAfter("://")
+        if (rest.startsWith("[")) return null
+        val host = rest.substringBefore('/').substringBefore(':')
+        if ('.' !in host || host.all { it.isDigit() || it == '.' }) return null
+        val other = if (host.startsWith("www.", ignoreCase = true)) host.substring(4) else "www.$host"
+        if ('.' !in other) return null
+        return "$scheme://$other${rest.removePrefix(host)}"
+    }
+
+    /**
      * Whether a batch of route points the server refused can be thrown away: a trip that is gone (404), one
      * this person may not track (403) or a batch it cannot read (400) never takes it, and keeping it at the
      * head of the buffer blocked every later point. A session that is over, a rate limit, a timeout or a

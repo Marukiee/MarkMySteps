@@ -95,7 +95,8 @@ fun LoginPage(
     var mode by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(startMode) }
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    var server by rememberSaveable { mutableStateOf(Api.base) }
+    // Nobody signed in here yet: the public server, so most people only type their name and password.
+    var server by rememberSaveable { mutableStateOf(Api.base.ifBlank { BuildConfig.DEFAULT_SERVER }) }
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }

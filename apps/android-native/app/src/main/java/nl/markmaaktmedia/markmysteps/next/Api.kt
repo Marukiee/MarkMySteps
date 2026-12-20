@@ -145,9 +145,8 @@ object Api {
             android.util.Log.i("MmsDryRun", "POST /api/auth/register {email,username,displayName,password}")
             throw Failure(Lang.text(R.string.auth_preview_note), -1)
         }
-        base = SessionRules.serverBase(server)
         val body = JSONObject().put("email", email.trim()).put("username", username.trim()).put("displayName", displayName.trim()).put("password", password)
-        val answer = JSONObject(request("POST", "/api/auth/register", body.toString(), auth = false))
+        val answer = JSONObject(firstCall(server, "/api/auth/register", body.toString()))
         tokens(answer)
         answer.optString("status", "PENDING")
     }
@@ -163,12 +162,34 @@ object Api {
 
     suspend fun login(server: String, identifier: String, password: String): Login = withContext(Dispatchers.IO) {
         if (previewing) throw Failure(Lang.text(R.string.auth_preview_note), -1)
-        base = SessionRules.serverBase(server)
         val body = JSONObject().put("identifier", identifier.trim()).put("password", password)
-        val answer = JSONObject(request("POST", "/api/auth/login", body.toString(), auth = false))
+        val answer = JSONObject(firstCall(server, "/api/auth/login", body.toString()))
         if (answer.optBoolean("mfaRequired")) return@withContext Login.NeedsCode(answer.getString("mfaToken"))
         tokens(answer)
         Login.Done
+    }
+
+    /**
+     * The first call to a typed server (signing in, a new account). When that address cannot be reached or has no
+     * MarkMySteps on it (404), the same name with or without "www." is tried once (SessionRules.otherBase), so
+     * nobody has to know which of the two to type. The address that answered is the one kept.
+     */
+    private fun firstCall(typed: String, path: String, body: String): String {
+        val typedBase = SessionRules.serverBase(typed)
+        base = typedBase
+        try {
+            return request("POST", path, body, auth = false)
+        } catch (first: Failure) {
+            if (first.status != 0 && first.status != 404) throw first
+            base = SessionRules.otherBase(typedBase) ?: throw first
+            try {
+                return request("POST", path, body, auth = false)
+            } catch (second: Failure) {
+                // No server there either: the error of what was typed. A real answer (a wrong password): that one.
+                if (second.status == 0 || second.status == 404) { base = typedBase; throw first }
+                throw second
+            }
+        }
     }
 
     suspend fun loginCode(mfaToken: String, code: String) = withContext(Dispatchers.IO) {

@@ -52,6 +52,19 @@ class SessionRulesTest {
     }
 
     @Test
+    fun aServerNameIsAlsoTriedWithOrWithoutWww() {
+        assertEquals("https://www.example.org", SessionRules.otherBase("https://example.org"))
+        assertEquals("https://example.org", SessionRules.otherBase("https://www.example.org"))
+        assertEquals("https://example.org", SessionRules.otherBase("https://WWW.example.org"))
+        assertEquals("http://www.example.org:3000/mms", SessionRules.otherBase("http://example.org:3000/mms"))
+        assertEquals(null, SessionRules.otherBase("http://192.168.1.2:3000"))
+        assertEquals(null, SessionRules.otherBase("http://localhost:3921"))
+        assertEquals(null, SessionRules.otherBase("http://[::1]:3000"))
+        assertEquals(null, SessionRules.otherBase("https://www.com"))
+        assertEquals(null, SessionRules.otherBase("example.org"))
+    }
+
+    @Test
     fun aTrackBatchTheServerWillNeverTakeIsDropped() {
         assertEquals(true, SessionRules.dropTrackBatch(403))
         assertEquals(true, SessionRules.dropTrackBatch(404))

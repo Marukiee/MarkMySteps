@@ -121,16 +121,36 @@ final class Api {
     }
 
     func login(server: String, identifier: String, password: String) async throws -> Login {
-        var b = server.trimmingCharacters(in: .whitespacesAndNewlines)
-        while b.hasSuffix("/") { b.removeLast() }
-        // "httpserver.nl" starts with "http" but has no scheme.
-        if !b.hasPrefix("https://") && !b.hasPrefix("http://") { b = "https://" + b }
-        base = b
-        UserDefaults.standard.set(b, forKey: "server")
-        let answer = try json(await request("POST", "/api/auth/login", body: ["identifier": identifier.trimmingCharacters(in: .whitespaces), "password": password], auth: false))
+        let answer = try json(await firstCall(server, "/api/auth/login", body: ["identifier": identifier.trimmingCharacters(in: .whitespaces), "password": password]))
         if answer["mfaRequired"] as? Bool == true, let token = answer["mfaToken"] as? String { return .needsCode(token) }
         try tokens(answer)
         return .done
+    }
+
+    /// The first call to a typed server (signing in, a new account). When that address cannot be reached or has no
+    /// MarkMySteps on it (404), the same name with or without "www." is tried once (ServerAddress.other), so nobody
+    /// has to know which of the two to type. The address that answered is the one kept. As firstCall on Android.
+    private func firstCall(_ typed: String, _ path: String, body: [String: Any]) async throws -> Data {
+        let typedBase = ServerAddress.base(typed)
+        useServer(typedBase)
+        do {
+            return try await request("POST", path, body: body, auth: false)
+        } catch let first as Failure where first.status == 0 || first.status == 404 {
+            guard let other = ServerAddress.other(typedBase) else { throw first }
+            useServer(other)
+            do {
+                return try await request("POST", path, body: body, auth: false)
+            } catch let second as Failure where second.status == 0 || second.status == 404 {
+                // No server there either: the error of what was typed. A real answer (a wrong password) goes through.
+                useServer(typedBase)
+                throw first
+            }
+        }
+    }
+
+    private func useServer(_ b: String) {
+        base = b
+        UserDefaults.standard.set(b, forKey: "server")
     }
 
     func loginCode(mfaToken: String, code: String) async throws {
@@ -145,16 +165,10 @@ final class Api {
             Api.log.notice("dryRun: POST /api/auth/register not sent")
             throw Failure(message: "Testmodus: er is niets verstuurd en geen account gemaakt.")
         }
-        var b = server.trimmingCharacters(in: .whitespacesAndNewlines)
-        while b.hasSuffix("/") { b.removeLast() }
-        // "httpserver.nl" starts with "http" but has no scheme.
-        if !b.hasPrefix("https://") && !b.hasPrefix("http://") { b = "https://" + b }
-        base = b
-        UserDefaults.standard.set(b, forKey: "server")
-        let answer = try json(await request("POST", "/api/auth/register", body: [
+        let answer = try json(await firstCall(server, "/api/auth/register", body: [
             "email": email.trimmingCharacters(in: .whitespaces), "username": username.trimmingCharacters(in: .whitespaces),
             "displayName": displayName.trimmingCharacters(in: .whitespaces), "password": password,
-        ], auth: false))
+        ]))
         try tokens(answer)
         return answer["status"] as? String ?? "PENDING"
     }
