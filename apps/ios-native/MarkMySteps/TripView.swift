@@ -131,7 +131,8 @@ struct TripView: View {
                         withAnimation(.calm) { tab = .timeline }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { go(to: newest, in: days, proxy: proxy) }
                     }
-                    .plainRow(top: 12)
+                    // As much room above it as the tabs under it have (Mark).
+                    .plainRow(top: 18)
                     .transition(.opacity)
                 }
 
