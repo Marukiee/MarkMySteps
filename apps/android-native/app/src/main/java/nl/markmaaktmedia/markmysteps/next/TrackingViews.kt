@@ -135,10 +135,10 @@ fun TrackingLog(now: Long) {
             }
         }
     }
-    if (full) AppSheet(onDismiss = { full = false }) {
+    if (full) AppSheet(onDismiss = { full = false }, runsOn = true) {
         Text(stringResource(R.string.trackview_log), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 22.sp, color = cs.onSurface), modifier = Modifier.padding(horizontal = 20.dp))
         Text(pluralStringResource(R.plurals.trackview_checks, log.size, log.size), style = ValueStyle.copy(color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 20.dp, top = 2.dp, bottom = 8.dp))
-        LazyColumn(Modifier.heightIn(max = 600.dp).padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+        LazyColumn(Modifier.heightIn(max = 600.dp).padding(horizontal = 20.dp), contentPadding = barRoom(16.dp)) {
             items(log) { LogRow(it, now, full = true) }
         }
     }

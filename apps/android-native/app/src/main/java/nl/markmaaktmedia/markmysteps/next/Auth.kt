@@ -354,7 +354,7 @@ private fun notifyApproved(context: Context) {
 @Composable
 fun LocalModeSheet(onDismiss: () -> Unit, onStart: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.local_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 26.sp, color = cs.onSurface))
             Text(stringResource(R.string.local_intro), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 15.sp, lineHeight = 21.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))

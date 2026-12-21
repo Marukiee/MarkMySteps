@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,8 +76,8 @@ private fun NewTripSheetBody(onDismiss: () -> Unit, onCreated: (String) -> Unit)
     var start by remember { mutableStateOf(startKept?.let(java.time.LocalDate::parse)) }
     var end by remember { mutableStateOf(endKept?.let(java.time.LocalDate::parse)) }
     androidx.compose.runtime.LaunchedEffect(start, end) { startKept = start?.toString(); endKept = end?.toString() }
-    AppSheet(onDismiss = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(stringResource(R.string.newtrip_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
                 Text(stringResource(R.string.newtrip_name), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(600), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
