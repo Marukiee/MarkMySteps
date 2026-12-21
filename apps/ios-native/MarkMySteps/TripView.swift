@@ -308,10 +308,16 @@ struct TripView: View {
             }
         } message: { _ in Text("Dit kan niet ongedaan worden gemaakt.") }
         .sheet(isPresented: $showPeople) { PeopleSheet(trip: trip) }
+        // The link got another password while the trip is open: asked for at once, or when the photo or the big map over it
+        // closes. The page used to go on with empty photos and say nothing.
+        .onChange(of: viewer == nil && !showMap && base.followKey.map(FollowStore.shared.needsPassword.contains) == true) { _, ask in
+            if ask { askPassword = true }
+        }
         .onChange(of: askPassword) { _, ask in
             guard ask else { return }
             askPassword = false
-            if let key = base.followKey {
+            // Once, not over what you were typing.
+            if let key = base.followKey, Panels.shared.followPassword?.key != key {
                 Panels.shared.followPassword = FollowPasswordAsk(key: key, title: trip.title) { Task { await loadMore() } }
             }
         }

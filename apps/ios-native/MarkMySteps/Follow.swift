@@ -67,6 +67,8 @@ final class FollowStore {
     }
     /// Follows whose link password no longer works: opening them asks for it again.
     var needsPassword: Set<String> = []
+    /// Counts up when a password worked again: the photos that stayed empty for want of it are asked for at once.
+    private(set) var unlocks = 0
     /// Someone asks a trip to be opened (a link, a notification): the home screen goes to it.
     var openRequest: String?
     private var renewing: [String: Task<String, Error>] = [:]
@@ -233,6 +235,7 @@ final class FollowStore {
         update(key) { $0.hasPassword = true }
         do {
             _ = try await renewToken(key)
+            unlocks += 1
             return nil
         } catch let failure as Api.Failure {
             return failure.status == 401 || failure.status == 403 ? "Verkeerd wachtwoord" : failure.message

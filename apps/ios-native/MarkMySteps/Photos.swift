@@ -334,7 +334,7 @@ struct RemotePhoto: View {
                 }
             }
             .clipped()
-            .task(id: "\(ids.first ?? "")/\(ids.count)/\(size)") {
+            .task(id: "\(ids.first ?? "")/\(ids.count)/\(size)/\(FollowStore.shared.unlocks)") {
                 if let first = ids.first, let hit = ImageLoader.shared.cached(first, size) { image = hit; return }
                 let born = Date()
                 // Not there because the connection dropped: again after a while, as long as it is on screen. It used to

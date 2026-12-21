@@ -114,6 +114,9 @@ object FollowStore {
 
     fun find(key: String): FollowRecord? = items.firstOrNull { it.key == key }
 
+    /** Whether the link of the followed trip or photo [id] waits for its password. */
+    fun locked(id: String): Boolean = FollowIds.parse(id)?.let { find(it.first)?.needsPassword } == true
+
     /** The trip of a followed trip's id ("follow~key"), or null. */
     fun trip(id: String): Trip? = trips.firstOrNull { it.id == id }
 

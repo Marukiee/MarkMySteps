@@ -203,8 +203,11 @@ object Offline {
     var reachable by mutableStateOf(true); private set
     /** Whether the phone has a connection at all. */
     private var online by mutableStateOf(true)
-    /** Whether asking again makes sense for the trip or photo [id]: a followed one is not on your own server. */
-    fun canTry(id: String): Boolean = if (FollowIds.isFollow(id)) online else reachable
+    /**
+     * Whether asking again makes sense for the trip or photo [id]: a followed one is not on your own server, and waits
+     * for its password when the link got another one.
+     */
+    fun canTry(id: String): Boolean = if (FollowIds.isFollow(id)) online && !FollowStore.locked(id) else reachable
 
     /** The paths the web queues: the planner's writes on a trip's stops. */
     private val queueable = Regex("^/api/trips/[^/]+/stops(/.*)?$")

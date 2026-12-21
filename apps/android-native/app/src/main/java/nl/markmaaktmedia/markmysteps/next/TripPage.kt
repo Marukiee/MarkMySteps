@@ -151,6 +151,9 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
             again++; missed = false; stopsTry++
         }
     }
+    // The link got another password while the trip is open: asked for at once, or when the photo or the big map over it
+    // closes. The page used to go on with empty photos and say nothing.
+    var askPassword by remember(base.id) { androidx.compose.runtime.mutableStateOf(false) }
     fun planned(p: TripKeep.Plan) = base.copy(stops = p.stops, outbound = p.outbound, back = p.back)
     // Opens on the stops as they were read last (TripKeep.kt), only to be seen: the planner still waits for the
     // server's own (stopsKnown), so nobody changes an old plan.
@@ -683,6 +686,11 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                 },
             )
         })
+        val locked = following && viewing == null && mapViewing == null && !bigMap && FollowStore.locked(base.id)
+        androidx.compose.runtime.LaunchedEffect(locked) { if (locked) askPassword = true }
+        if (askPassword) FollowIds.parse(base.id)?.first?.let { key ->
+            FollowPasswordSheet(key, onDismiss = { askPassword = false }, onOpened = { stopsTry++ })
+        }
         if (daySheet) DaySheet(mapState, onPick = { d -> dayPicked = true; mapState.day = d }, onDismiss = { daySheet = false },
             placeOf = { d -> trip.stops.lastOrNull { s -> s.start != null && !s.start.isAfter(d) }?.name }, tripStart = trip.start)
         lineAt?.let { at ->

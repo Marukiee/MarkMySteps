@@ -770,7 +770,7 @@ Nog open:
 - [x] iPhone: vlak na het bladeren met twee vingers inzoomen zoomt in, en bladert niet door naar de volgende foto.
 - [x] Web: de knop naar boven staat in de hoek zoals in de apps, de eerste tik na het scrollen werkt op een iPhone, en
       inloggen met een kort bestaand wachtwoord kan.
-- [ ] Android en iPhone: verandert het wachtwoord van een gevolgde reis terwijl die open staat, dan blijven nieuwe foto's
-      leeg tot je de reis opnieuw opent; pas dan komt de vraag. Mooier is die vraag meteen.
+- [x] Android en iPhone: verandert het wachtwoord van een gevolgde reis terwijl die open staat, dan komt de vraag meteen
+      op de reis zelf en vullen de lege foto's zich na het goede wachtwoord.
 - [ ] `GET /trips` leest bij elke keer openen de punten en foto's rond geplande vluchten (`flown-fixes.ts`): meten bij een
       grote reis.

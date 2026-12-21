@@ -155,6 +155,8 @@ fun RemotePhoto(id: String, modifier: Modifier, size: String = "thumbnail", eage
         var tries = 0
         while (state.value == null && wanted) {
             Photos.load(id, size)?.let { state.value = it; return@LaunchedEffect }
+            // Waiting for the password of its link: at once when that is there.
+            if (FollowStore.locked(id)) { androidx.compose.runtime.snapshotFlow { FollowStore.locked(id) }.first { !it }; continue }
             if (!Offline.canTry(id)) androidx.compose.runtime.snapshotFlow { Offline.canTry(id) }.first { it }
             else if (++tries > 2) return@LaunchedEffect
             kotlinx.coroutines.delay(2_500L * tries.coerceAtLeast(1))
