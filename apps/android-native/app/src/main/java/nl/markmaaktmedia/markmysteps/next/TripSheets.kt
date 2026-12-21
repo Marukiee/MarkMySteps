@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,8 +59,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun MapSheet(onDismiss: () -> Unit, layers: MapLayers? = null) {
     val cs = MaterialTheme.colorScheme
-    AppSheet(onDismiss = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
+        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
             Text(if (layers != null) stringResource(R.string.mapsheet_settings) else stringResource(R.string.mapsheet_map), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
             // The style first (Mark: the first thing you look for), then whose routes and photos are on this map.
             if (layers != null) {

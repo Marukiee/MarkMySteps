@@ -73,13 +73,13 @@ fun StatsListSheet(kind: StatsKind, lists: SocialRemote.Lists, onDismiss: () -> 
         lists.flights.sumOf { f -> FlightAirports.km(FlightAirports.byCode(f.from.airport)!!, FlightAirports.byCode(f.to.airport)!!) }
     }.getOrNull() else null
     val maxH = (LocalConfiguration.current.screenHeightDp * 0.78f).dp
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         val sheet = this
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
             airKm?.let { Text(stringResource(R.string.stats_km_air, "%,d".format(Lang.locale, it)), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 2.dp)) }
             val go: (String) -> Unit = { id -> sheet.close(); onGo(id) }
-            LazyColumn(Modifier.padding(top = 14.dp).heightIn(max = maxH), verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+            LazyColumn(Modifier.padding(top = 14.dp).heightIn(max = maxH), verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = barRoom(24.dp)) {
                 when (kind) {
                     // The same kilometres as the trip's card and page (the stats list counts its own way otherwise).
                     StatsKind.Trips -> itemsIndexed(lists.trips, key = { _, t -> t.id }) { i, t ->

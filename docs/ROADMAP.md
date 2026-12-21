@@ -185,6 +185,7 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       Resources/default-server.txt. Zonder deellink en zonder die waarde begint het veld leeg, zoals eerst.
 - [x] Crash in de fotospeler (21 dec, Mark): een foto kort naar beneden vegen en terug laten springen sloot de Android-app. Naar de volgende foto vegen ook, als de duim een beetje omlaag begon. De veer van de hoekafronding schoot even onder nul en Android weigert een negatieve hoek. Dezelfde soort fout voorkomen bij de ruimte boven een reis op de beginpagina. iPhone en web hebben deze veer niet.
 - [x] Laadring bij inzoomen (21 dec, Mark), alleen Android: de ring stond vol zolang er nog niets binnen was, en leek dus klaar. Nu draait hij tot de server begint, vult hij zich, en gaat hij weg zodra de foto binnen is. Een foto waar je al voorbij bent, houdt de wachtrij niet meer bezet als de server nog moet antwoorden. iPhone en web tonen geen volle ring voor het begin.
+- [x] Panelen lopen onder de navigatiebalk door (21 dec, Mark), alleen Android: in Mensen en andere panelen met een lange lijst stopte de lijst boven de streep, met een kale strook eronder. Nu loopt hij door zoals op de reispagina, met pas onderaan de lijst ruimte. Korte panelen blijven zoals ze zijn.
 - [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de
       kilometers, de route wordt een rechte lijn naar een echte stad, daarna
       de cirkel van alles op die afstand. Vlag in het paneel, steden op de

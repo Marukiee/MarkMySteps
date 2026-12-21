@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import android.view.View
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -819,9 +820,9 @@ private fun PlaceSheet(title: String, hint: String, trip: Trip, onPick: (Remote.
     // dropped off the top of the screen halfway through typing (Mark).
     var grown by remember { mutableStateOf(false) }
     if (query.isNotEmpty() && !grown) grown = true
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         val sheet = this
-        Column(Modifier.fillMaxWidth().then(if (grown) Modifier.fillMaxHeight() else Modifier).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().then(if (grown) Modifier.fillMaxHeight() else Modifier).imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
             Text(title, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface), modifier = Modifier.padding(bottom = 14.dp))
             SearchField(query, { query = it }, hint, Modifier.focusRequester(focus))
             val matches = placeMatches(trip, query, emptySet())
@@ -1503,9 +1504,9 @@ private fun FlightSheet(target: FlightTarget, color: Color, dark: Boolean, onDis
             target.vias,
         )
     }
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         val sheet = this
-        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
             Text(target.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
             target.subtitle?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 14.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(top = 2.dp)) }
             Label(stringResource(R.string.planner_flight_number))

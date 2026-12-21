@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -101,8 +102,8 @@ fun PeopleSheet(trip: Trip, onDismiss: () -> Unit, onChanged: () -> Unit, onMake
     val tripFirst = trip.start
     val tripLast = trip.start?.plusDays((trip.days - 1).toLong().coerceAtLeast(0))
 
-    AppSheet(onDismiss = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
             Text(stringResource(R.string.people_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
             Text(
                 stringResource(R.string.people_hint),
@@ -543,9 +544,9 @@ private fun DaysAlongSheet(m: Member, first: java.time.LocalDate, last: java.tim
     val cs = MaterialTheme.colorScheme
     var a by remember { mutableStateOf(parseDay(m.from) ?: first) }
     var b by remember { mutableStateOf<java.time.LocalDate?>(parseDay(m.to) ?: last) }
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         val sheet = this
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
             Text(stringResource(R.string.people_days_along), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface))
             Text(
                 stringResource(R.string.people_days_question, inSentence(m.name), shortRange(a, b ?: a)),

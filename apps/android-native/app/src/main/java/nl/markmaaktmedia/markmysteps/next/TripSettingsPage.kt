@@ -1,5 +1,6 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
@@ -322,7 +323,7 @@ private fun CoverSheet(trip: Trip, current: String?, onDismiss: () -> Unit, onPi
             onDismiss()
         }
     }
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tripsettings_cover_photo), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface), modifier = Modifier.weight(1f))
@@ -333,7 +334,7 @@ private fun CoverSheet(trip: Trip, current: String?, onDismiss: () -> Unit, onPi
             if (list == null) LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(360.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), userScrollEnabled = false) {
                 items(List(9) { it }) { Placeholder(Modifier.aspectRatio(1f).clip(RoundedCornerShape(10.dp))) }
             } else if (list.isEmpty()) Hint(stringResource(R.string.tripsettings_cover_none), Modifier.padding(bottom = 24.dp))
-            else LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(480.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            else LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(520.dp), contentPadding = barRoom(24.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(list.filter { !it.video }, key = { it.id }) { m ->
                     val on = m.id == chosen
                     Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(if (on) 22.dp else 10.dp)).dip { choose(m.id) }) {
@@ -344,7 +345,8 @@ private fun CoverSheet(trip: Trip, current: String?, onDismiss: () -> Unit, onPi
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            // The photos bring their own room at the end.
+            if (list.isNullOrEmpty()) Spacer(Modifier.navigationBarsPadding().height(24.dp))
         }
     }
 }

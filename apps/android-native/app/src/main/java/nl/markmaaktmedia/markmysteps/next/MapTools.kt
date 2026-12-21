@@ -131,7 +131,7 @@ fun DaySheet(state: TripMapState, onPick: (LocalDate?) -> Unit, onDismiss: () ->
     val cs = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
     val motion = MaterialTheme.motionScheme
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         Text(stringResource(R.string.map_day_title), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 22.sp, color = cs.onSurface), modifier = Modifier.padding(horizontal = 20.dp))
         Text(stringResource(R.string.map_day_hint), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight(500), fontSize = 13.5.sp, color = cs.onSurfaceVariant), modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp))
         @Composable fun DayRow(chosen: Boolean, title: String, subtitle: String, photos: Int?, tile: @Composable (Color) -> Unit, onClick: () -> Unit) {
@@ -160,7 +160,7 @@ fun DaySheet(state: TripMapState, onPick: (LocalDate?) -> Unit, onDismiss: () ->
             }
         }
         val dismiss = { close() }
-        LazyColumn(Modifier.heightIn(max = 520.dp).padding(bottom = 16.dp)) {
+        LazyColumn(Modifier.heightIn(max = 520.dp), contentPadding = barRoom(16.dp)) {
             item {
                 DayRow(state.day == null, stringResource(R.string.map_whole_trip), stringResource(R.string.map_days_count, state.days.size), null,
                     tile = { fg -> LineIcon(CalendarGlyph, fg, size = 22.dp, stroke = 2f) }) { onPick(null); dismiss() }

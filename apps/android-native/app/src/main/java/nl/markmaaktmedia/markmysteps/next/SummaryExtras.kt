@@ -219,7 +219,7 @@ fun stopPage(trip: Trip, picked: Picked, stop: Stop, o: SummaryOptions): Pair<Tr
 fun SummaryOptionsSheet(trip: Trip, options: SummaryOptions, onChange: (SummaryOptions) -> Unit, onDismiss: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val days = remember(trip) { tripDays(trip) }
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.summary_adjust), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface), modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
             Header(stringResource(R.string.summary_scope), top = true)
@@ -343,7 +343,7 @@ fun SummaryVersionsSheet(trip: Trip, onDismiss: () -> Unit) {
     var renaming by remember { mutableStateOf<SummaryVersion?>(null) }
     var deleting by remember { mutableStateOf<SummaryVersion?>(null) }
     var name by remember { mutableStateOf("") }
-    AppSheet(onDismiss = onDismiss) {
+    AppSheet(onDismiss = onDismiss, runsOn = true) {
         Column(Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.summary_versions), style = TextStyle(fontFamily = Outfit, fontWeight = FontWeight(650), fontSize = 24.sp, color = cs.onSurface), modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
             val l = list

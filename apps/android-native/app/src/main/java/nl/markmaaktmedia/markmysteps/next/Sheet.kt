@@ -1,5 +1,8 @@
 package nl.markmaaktmedia.markmysteps.next
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
@@ -75,10 +78,14 @@ private object PanelMotion : MotionScheme by MotionScheme.expressive() {
  * [floating] is for a small panel of a field or two (Reis volgen, a password, Hernoemen): a card with round corners
  * and room on both sides that floats just above the keyboard and rides up with it, instead of a sheet that runs on
  * down under the keyboard (Mark). Panels with a lot in them stay full sheets.
+ *
+ * [runsOn] is for a sheet that ends in something that scrolls: it runs on under the navigation bar, as the pages do,
+ * instead of stopping at a bare strip above it (Mark). Its content keeps the bar's room itself, at the end of what
+ * scrolls: navigationBarsPadding after verticalScroll, or [barRoom] in a list.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AppSheet(onDismiss: () -> Unit, floating: Boolean = false, content: @Composable AppSheetScope.() -> Unit) {
+fun AppSheet(onDismiss: () -> Unit, floating: Boolean = false, runsOn: Boolean = false, content: @Composable AppSheetScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     MaterialTheme(colorScheme = cs, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, motionScheme = PanelMotion) {
         val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -98,7 +105,11 @@ fun AppSheet(onDismiss: () -> Unit, floating: Boolean = false, content: @Composa
             containerColor = if (floating) Color.Transparent else cs.surfaceContainerLow,
             tonalElevation = 0.dp,
             dragHandle = if (floating) null else { { BottomSheetDefaults.DragHandle() } },
-            contentWindowInsets = if (floating) { { WindowInsets(0) } } else { { BottomSheetDefaults.windowInsets } },
+            contentWindowInsets = when {
+                floating -> { { WindowInsets(0) } }
+                runsOn -> { { BottomSheetDefaults.windowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) } }
+                else -> { { BottomSheetDefaults.windowInsets } }
+            },
         ) {
             val body = if (floating) {
                 // The room around the card is the scrim's: a tap there closes the panel, as a tap above it does.
@@ -123,6 +134,10 @@ fun AppSheet(onDismiss: () -> Unit, floating: Boolean = false, content: @Composa
         }
     }
 }
+
+/** The room under the last row of a list in a sheet that runs on under the navigation bar: [extra] above the bar. */
+@Composable
+fun barRoom(extra: Dp): PaddingValues = PaddingValues(bottom = extra + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
 
 /** The room on both sides of a floating panel and between it and the keyboard. */
 private val FloatingMargin = 12.dp
