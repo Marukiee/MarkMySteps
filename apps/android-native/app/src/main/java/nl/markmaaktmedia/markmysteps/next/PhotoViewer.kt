@@ -290,7 +290,9 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
         return Rect(c.x - b.width * fit / 2f, c.y - b.height * fit / 2f, c.x + b.width * fit / 2f, c.y + b.height * fit / 2f)
     }
     // The corners round to the tile's rounding as soon as the photo is pulled, not a sliver at a time.
-    val round by animateFloatAsState(if (dragging || drag.y > 1f) 1f else 0f, motion.fastSpatialSpec(), label = "round")
+    val roundSpring by animateFloatAsState(if (dragging || drag.y > 1f) 1f else 0f, motion.fastSpatialSpec(), label = "round")
+    // The spring swings a little past zero when the photo goes back to its place, and a corner below zero crashes.
+    fun round() = roundSpring.coerceAtLeast(0f)
 
     LaunchedEffect(Unit) {
         // Hide the tile at once: the hero covering it is already drawn in this same first frame.
@@ -333,7 +335,7 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
         scope.launch {
             if (bitmap != null && tile != null && from != null && from.width > 0f) {
                 heroT = 0f
-                hero = Hero(bitmap, from, tile, tileCorner * round, tileCorner)
+                hero = Hero(bitmap, from, tile, tileCorner * round(), tileCorner)
                 coroutineScope {
                     launch { animate(closeFade, 1f, animationSpec = motion.defaultEffectsSpec()) { v, _ -> closeFade = v } }
                     // The standard scheme's spring: it lands in the tile without bouncing past it.
@@ -428,7 +430,7 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
             val m = list[page]
             val active = page == pager.currentPage
             // Rounded to the tile's corners while pulled, divided by the shrink so they look the same size on screen.
-            val corner: Density.() -> Float = { val scale = 1f - (1f - MIN_DRAG_SCALE) * progress(); tileCorner * round / scale }
+            val corner: Density.() -> Float = { val scale = 1f - (1f - MIN_DRAG_SCALE) * progress(); tileCorner * round() / scale }
             val onShown: (Bitmap, LayoutCoordinates) -> Unit = { b, c -> showing[m.id] = b; placed[m.id] = c }
             val tileSeed = bounds.image(m.id)
             if (m.video) {

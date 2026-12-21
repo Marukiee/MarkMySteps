@@ -629,7 +629,7 @@ private fun HomeNewContent(dark: Boolean, onLogoTap: () -> Unit, onOpenTrip: (Tr
                                         rowTop = if (startOfRun) 26.dp else 6.dp, rowBottom = if (endOfRun) 26.dp else 6.dp,
                                         onOpen = { onOpenTrip(trip) }, onPeopleTrip = onPeople,
                                         // Arrives once with the page; changing its size never plays that again.
-                                        modifier = Modifier.padding(top = gap).arrive(4 + order),
+                                        modifier = Modifier.padding(top = gap.coerceAtLeast(0.dp)).arrive(4 + order), // the spring dips below zero, which padding refuses
                                     )
                                 }
                             }

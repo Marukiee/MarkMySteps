@@ -183,6 +183,7 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       iPhone vraagt dan om plakken toe te staan). Een vast adres staat nooit in de code (Mark): Android leest defaultServer
       uit local.properties of het geheim MMS_DEFAULT_SERVER, iPhone het niet bijgehouden bestand
       Resources/default-server.txt. Zonder deellink en zonder die waarde begint het veld leeg, zoals eerst.
+- [x] Crash in de fotospeler (21 dec, Mark): een foto kort naar beneden vegen en terug laten springen sloot de Android-app. De veer van de hoekafronding schoot even onder nul en Android weigert een negatieve hoek. Dezelfde soort fout voorkomen bij de ruimte boven een reis op de beginpagina. iPhone en web hebben deze veer niet.
 - [ ] Kilometerpagina (13 dec, branch claude/km-dagen-ontwerp): tik op de
       kilometers, de route wordt een rechte lijn naar een echte stad, daarna
       de cirkel van alles op die afstand. Vlag in het paneel, steden op de
