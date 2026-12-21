@@ -351,6 +351,9 @@ struct TripView: View {
             while stopsError != nil {
                 guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
                 wait = min(60, wait * 2)
+                // Waiting for its password, or for good: asking by itself only put the same question up again, over what
+                // you were typing.
+                if let key = base.followKey, FollowStore.shared.needsPassword.contains(key) || FollowStore.shared.record(key)?.gone == true { continue }
                 // Its own task: the page is done waiting (and this one stops) while that one still reads on.
                 await Task { await loadMore(again: true) }.value
             }

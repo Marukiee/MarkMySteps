@@ -16,6 +16,18 @@ enum SessionOwner {
         return b + "|" + sub
     }
 
-    /// Whether what waited from an ended session may go out with the account signed in now.
-    static func keeps(held: String?, now: String?) -> Bool { held != nil && now != nil && held == now }
+    /// Whether what waited from an ended session may go out with the account signed in now. The same server is the same
+    /// with or without "www." and in capitals: signing in may take either (Api.firstCall).
+    static func keeps(held: String?, now: String?) -> Bool {
+        guard let held, let now, held.contains("|") else { return false }
+        return plain(held) == plain(now)
+    }
+
+    /// The owner with its server in one way of writing it; the account is left as it is.
+    private static func plain(_ owner: String) -> String {
+        guard let at = owner.lastIndex(of: "|") else { return owner }
+        var server = owner[..<at].lowercased()
+        while server.hasSuffix("/") { server.removeLast() }
+        return server.replacingOccurrences(of: "://www.", with: "://") + owner[at...]
+    }
 }

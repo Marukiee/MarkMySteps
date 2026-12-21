@@ -131,7 +131,13 @@ final class ImageLoader {
         return await UIImageReader(configuration: config).image(data: data)
     }
 
-    func clear() { cache.removeAllObjects(); tones.removeAll(); Task.detached(priority: .utility) { PhotoDisk.clear(); Originals.clear() } }
+    func clear() {
+        // An original still on its way belongs to nobody any more: it would be written after everything was thrown away.
+        files.values.forEach { $0.task.cancel() }
+        files.removeAll()
+        cache.removeAllObjects(); tones.removeAll()
+        Task.detached(priority: .utility) { PhotoDisk.clear(); Originals.clear() }
+    }
 
     /// Drops one picture (a new avatar), so it is fetched again.
     func forget(_ key: String) { cache.removeObject(forKey: key as NSString); PhotoDisk.remove(key) }
@@ -220,6 +226,7 @@ final class ImageLoader {
             OriginalsProgress.shared.part(key, 0)
             let watch = DownloadWatch { part in Task { @MainActor in if self.files[key] != nil { OriginalsProgress.shared.part(key, part) } } }
             guard let (temp, _) = try? await Api.shared.file(path, watch: watch) else { return nil }
+            guard !Task.isCancelled else { try? FileManager.default.removeItem(at: temp); return nil }
             return await Self.keepFile(key, temp)
         })
         files[key] = fetch
@@ -487,7 +494,8 @@ struct ZoomablePhoto: View {
     let media: Media
     /// The photo on show; the ones beside it wait with their original until this one has its own.
     let active: Bool
-    @Binding var zoomed: Bool
+    /// The photo that is zoomed in, for the whole viewer. One that goes away behind the scenes leaves another's alone.
+    @Binding var zoomedId: String?
     /// The photo whose file is waited for while zoomed in, for the small ring.
     @Binding var fetching: String?
     /// Every tap, at once (a double tap is two of them, so the buttons end as they were).
@@ -509,10 +517,10 @@ struct ZoomablePhoto: View {
     @State private var reading = false
     @Environment(\.displayScale) private var displayScale
 
-    init(media: Media, active: Bool, zoomed: Binding<Bool>, fetching: Binding<String?>, onTap: @escaping () -> Void = {}) {
+    init(media: Media, active: Bool, zoomedId: Binding<String?>, fetching: Binding<String?>, onTap: @escaping () -> Void = {}) {
         self.media = media
         self.active = active
-        _zoomed = zoomed
+        _zoomedId = zoomedId
         _fetching = fetching
         self.onTap = onTap
         // Whatever is already in memory shows at once: no spinner, no wait.
@@ -560,7 +568,7 @@ struct ZoomablePhoto: View {
                     scale = min(max(deepest, base), max(1, base * v.magnification))
                     offset = SharpMath.around(at, pan: lastOffset, from: base, to: scale)
                     // From the first moment: two fingers on a photo never turn the page as well.
-                    if scale > 1.01, !zoomed { zoomed = true }
+                    if scale > 1.01 { told(true) }
                     sharpen()
                 }
                 .onEnded { _ in
@@ -568,7 +576,7 @@ struct ZoomablePhoto: View {
                     withAnimation(.spring(duration: 0.3)) {
                         if scale <= 1.01 { reset() } else { offset = clamped(offset); lastOffset = offset }
                     }
-                    zoomed = scale > 1.01
+                    told(scale > 1.01)
                     sharpen()
                 }
         )
@@ -602,7 +610,7 @@ struct ZoomablePhoto: View {
                     let dy = (box.height / 2 - point.y) * (target - 1)
                     scale = target; base = target
                     offset = clamped(CGSize(width: dx, height: dy)); lastOffset = offset
-                    zoomed = true
+                    told(true)
                 }
             }
             sharpen()
@@ -625,6 +633,8 @@ struct ZoomablePhoto: View {
     /// Reads the piece in view when the copy on screen is not sharp enough for it, one at a time: what moved on in the
     /// meantime is looked at once more when it is there.
     private func sharpen() {
+        // Zoomed out and in again while its file is still coming: the ring comes back with it.
+        if reading, source == nil, scale > 1.01 { fetching = media.id }
         guard !reading, media.scene == nil, scale > 1.01, let image, box.width > 0 else { return }
         let photo = fitted, have = max(image.size.width, image.size.height) * image.scale
         guard max(photo.width, photo.height) * displayScale * scale >= have * 0.9, Date().timeIntervalSince(missed) > 5 else { return }
@@ -650,6 +660,10 @@ struct ZoomablePhoto: View {
 
     private func waited() { if fetching == media.id { fetching = nil } }
 
+    private func told(_ zoomed: Bool) {
+        if zoomed { if zoomedId != media.id { zoomedId = media.id } } else if zoomedId == media.id { zoomedId = nil }
+    }
+
     /// As far as its pixels go, by what the server said of it until the file is in. A drawn photo of the demo has none.
     private var deepest: CGFloat {
         media.scene != nil ? SharpMath.zoom : SharpMath.limit(known: source?.width ?? CGFloat(media.width ?? 0), photoWidth: fitted.width * displayScale)
@@ -661,7 +675,9 @@ struct ZoomablePhoto: View {
     private func clamped(_ o: CGSize) -> CGSize { SharpMath.clamp(o, box: box, photo: fitted, zoom: scale) }
 
     private func reset() {
-        scale = 1; base = 1; offset = .zero; lastOffset = .zero; zoomed = false; sharp = nil; waited()
+        scale = 1; base = 1; offset = .zero; lastOffset = .zero; told(false); sharp = nil; waited()
+        // A pinch the system broke off says no end of its own.
+        pinch = nil; dragZero = .zero
     }
 }
 

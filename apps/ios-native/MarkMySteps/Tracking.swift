@@ -124,7 +124,7 @@ final class Tracker: NSObject {
     /// After the trip's last day tracking stops by itself, and says so once.
     @discardableResult
     private func stopIfOver() -> Bool {
-        guard let end = tripEnd, end < Format.calendar.startOfDay(for: Date()) else { return false }
+        guard let end = tripEnd, end < Today.date else { return false }
         let title = tripTitle ?? "je reis"
         stop()
         autoStopped = "Tracking is automatisch gestopt: \(title) is voorbij."
@@ -137,7 +137,7 @@ final class Tracker: NSObject {
     func autoStart(_ trips: [Trip], me: String?) {
         if active { resume(); return }
         guard Api.shared.signedIn, hasPermission else { return }
-        let today = Format.calendar.startOfDay(for: Date())
+        let today = Today.date
         guard let trip = trips.first(where: { t in
             guard t.autoTrack, t.remoteId != nil, let start = t.start else { return false }
             let end = Format.calendar.date(byAdding: .day, value: max(0, t.days - 1), to: start) ?? start
@@ -182,7 +182,9 @@ final class Tracker: NSObject {
     /// not get through waits for the next position. A batch the server will never take (the trip is gone, you may no
     /// longer track it, a point it cannot read) is dropped: kept at the head it blocked every later point for good.
     func flush() {
-        guard !flushing else { return }
+        // Signed out by the server: they wait for that same account. Sent without one they were refused by whatever
+        // server had been typed last, and thrown away for it.
+        guard !flushing, Api.shared.signedIn, d.string(forKey: "track.held") == nil else { return }
         let fallback = d.string(forKey: "track.bufferTrip") ?? tripId
         let buffer = readBuffer()
         guard let first = buffer.first, let trip = (first["trip"] as? String) ?? fallback else { return }

@@ -107,7 +107,7 @@ fun TripSettingsPage(trip: Trip, onBack: () -> Unit, onChanged: () -> Unit, onPe
     val isOwner = trip.ownerId != null && trip.ownerId == me
     val myRole = trip.members.firstOrNull { it.userId == me }?.role
     val canEdit = isOwner || (myRole != null && myRole != "GUEST")
-    val ended = trip.start != null && trip.start.plusDays(trip.days.toLong()).isBefore(LocalDate.now())
+    val ended = trip.start != null && trip.start.plusDays(trip.days - 1L).isBefore(LocalDate.now())
 
     // From the cached trip list first, so colour, tracking and the dot are right from the first frame.
     val cached = remember(id) { SettingsRemote.cachedTrip(id) }

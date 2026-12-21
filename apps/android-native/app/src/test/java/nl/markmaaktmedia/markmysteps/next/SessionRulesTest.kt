@@ -142,5 +142,16 @@ class TailRuleTest {
         assertEquals(false, SessionRules.keepsHeld("https://example.org|u-1", "https://other.org|u-1"))
         assertEquals(false, SessionRules.keepsHeld("?", "https://example.org|u-1"))
         assertEquals(false, SessionRules.keepsHeld(null, "https://example.org|u-1"))
+        // The same server typed another way: with "www.", in capitals, with a slash behind it.
+        assertEquals(true, SessionRules.keepsHeld("https://example.org|u-1", "https://www.example.org|u-1"))
+        assertEquals(true, SessionRules.keepsHeld("https://WWW.Example.org/|u-1", "https://example.org|u-1"))
+        assertEquals(false, SessionRules.keepsHeld("https://www.example.org|u-1", "https://example.org|u-2"))
+        assertEquals(false, SessionRules.keepsHeld("https://www.example.org|U-1", "https://example.org|u-1"))
+        assertEquals(false, SessionRules.keepsHeld("?", "?"))
+    }
+
+    @Test fun `an address without MarkMySteps is told from one that answers`() {
+        listOf(0, 404, 405).forEach { assertEquals(true, SessionRules.noServerThere(it)) }
+        listOf(400, 401, 403, 429, 500).forEach { assertEquals(false, SessionRules.noServerThere(it)) }
     }
 }

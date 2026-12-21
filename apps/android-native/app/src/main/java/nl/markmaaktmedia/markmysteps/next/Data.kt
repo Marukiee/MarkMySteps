@@ -155,7 +155,7 @@ fun RemotePhoto(id: String, modifier: Modifier, size: String = "thumbnail", eage
         var tries = 0
         while (state.value == null && wanted) {
             Photos.load(id, size)?.let { state.value = it; return@LaunchedEffect }
-            if (!Offline.reachable) androidx.compose.runtime.snapshotFlow { Offline.reachable }.first { it }
+            if (!Offline.canTry(id)) androidx.compose.runtime.snapshotFlow { Offline.canTry(id) }.first { it }
             else if (++tries > 2) return@LaunchedEffect
             kotlinx.coroutines.delay(2_500L * tries.coerceAtLeast(1))
         }

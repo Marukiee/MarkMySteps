@@ -755,3 +755,22 @@ Nog open:
       ontwerp, eerst aan Mark vragen of hij het wil.
 - [x] Een nieuwe samenvatting heet "reisnaam · Hele reis" (Android: "reisnaam · 4 t/m 7 dec") zolang dat in 40 past,
       anders alleen wat hij beslaat (19 dec). Android gebruikt nu ook de middenpunt zoals het web.
+
+## Knop naar de nieuwste foto's en nakijkronde (21 december 2026, branch claude/nieuwste-fotos)
+
+- [x] Tijdens een reis staat boven de tijdlijn een knop "Naar de nieuwste foto's" (Mark, 21 dec); de volgorde van de
+      reis blijft zoals hij is. Android, iPhone en web, ook op een gevolgde reis.
+- [x] Een nieuwe omslag wordt opgehaald in plaats van de oude te blijven tonen.
+- [x] Sessie verlopen of server even weg: wachtende routepunten blijven staan, ook als je als gast verdergaat, en gaan
+      pas weg als er een ander account inlogt. Als gast verder stopt de tracking (Android en iPhone).
+- [x] Gedeelde link met een nieuw wachtwoord: de app probeert het oude een keer en vraagt dan om het nieuwe. De server
+      telt hetzelfde foute wachtwoord niet dubbel, dus ook een oudere app sluit de link niet meer af.
+- [x] Android: tracking starten na het einde van de reis laat de app niet meer crashen; foto's houden minder geheugen vast.
+- [x] iPhone: "vandaag" is de dag waar de telefoon is, niet die in Londen.
+- [x] iPhone: vlak na het bladeren met twee vingers inzoomen zoomt in, en bladert niet door naar de volgende foto.
+- [x] Web: de knop naar boven staat in de hoek zoals in de apps, de eerste tik na het scrollen werkt op een iPhone, en
+      inloggen met een kort bestaand wachtwoord kan.
+- [ ] Android en iPhone: verandert het wachtwoord van een gevolgde reis terwijl die open staat, dan blijven nieuwe foto's
+      leeg tot je de reis opnieuw opent; pas dan komt de vraag. Mooier is die vraag meteen.
+- [ ] `GET /trips` leest bij elke keer openen de punten en foto's rond geplande vluchten (`flown-fixes.ts`): meten bij een
+      grote reis.

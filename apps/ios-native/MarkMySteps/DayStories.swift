@@ -86,7 +86,7 @@ extension Remote {
             weatherCache[key] = w
             return w
         }
-        let today = Format.calendar.startOfDay(for: Date())
+        let today = Today.date
         let ahead = Format.calendar.dateComponents([.day], from: today, to: day).day ?? 0
         guard ahead <= 14 else { return nil }
         let host = -ahead > 7 ? "archive-api.open-meteo.com/v1/archive" : "api.open-meteo.com/v1/forecast"

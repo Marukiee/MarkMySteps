@@ -104,8 +104,17 @@ object Tracker {
         val waiting = synchronized(bufferLock) { readBuffer().length() } > 0
         prefs?.edit()?.putString("trip", id)?.putString("title", title)?.apply { if (!waiting) putString("bufferTrip", id) }?.remove("status")
             ?.apply { if (until != null) putLong("until", until) else remove("until") }?.apply()
+        launchService(context)
+    }
+
+    /**
+     * The service, but only when it can really record: once asked for, Android closes the app when the service goes
+     * again without having shown itself (a trip that was over since yesterday, no access to the location any more).
+     */
+    private fun launchService(context: Context) {
+        if (stopIfOver(context)) return
+        if (!hasPermission(context)) { lastError = Lang.text(R.string.tracking_no_access); return }
         context.startForegroundService(Intent(context, TrackingService::class.java))
-        stopIfOver(context)
     }
 
     /** The last day of a trip from the trip list kept on the phone. */
@@ -163,7 +172,7 @@ object Tracker {
     }
 
     /** A new interval reaches a running service straight away. */
-    fun restartIfRunning(context: Context) { if (tripId != null) context.startForegroundService(Intent(context, TrackingService::class.java)) }
+    fun restartIfRunning(context: Context) { if (tripId != null) launchService(context) }
 
     /**
      * Goes on with the trip that was being recorded. Android stops the service when the app updates itself or the
@@ -260,6 +269,9 @@ object Tracker {
      * (the trip is gone, this person may no longer track it) is dropped instead of blocking every later point.
      */
     fun flush() {
+        // Signed out by the server: they wait for that same account. Sent without one they were refused by whatever
+        // server had been typed last, and thrown away for it.
+        if (!Api.signedIn || Api.holding) return
         val fallback = prefs?.getString("bufferTrip", null) ?: tripId
         if (!flushing.compareAndSet(false, true)) return
         scope.launch {
@@ -317,7 +329,14 @@ class TrackingService : Service(), LocationListener {
             .setContentTitle(Lang.text(R.string.tracking_running))
             .setContentText(Tracker.tripTitle ?: "MarkMySteps")
             .setContentIntent(open).setOngoing(true).build()
-        startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        try {
+            startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        } catch (e: RuntimeException) {
+            // Brought back by Android itself with the app closed, where it may not read the location: say so, as after an
+            // update, instead of closing with an error.
+            android.util.Log.w("MmsTrack", "may not record from here", e)
+            TrackingHalted.tell(applicationContext); stopSelf(); return START_NOT_STICKY
+        }
         running = true
         nm.cancel(TrackingHalted.ID)
         val m = getSystemService(LocationManager::class.java)
@@ -355,18 +374,24 @@ class TrackingService : Service(), LocationListener {
  * goes on.
  */
 class TrackingHalted : BroadcastReceiver() {
-    companion object { const val ID = 9 }
+    companion object {
+        const val ID = 9
+
+        fun tell(app: Context) {
+            val nm = app.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel("tracking-halted", Lang.text(R.string.tracking_halted), NotificationManager.IMPORTANCE_HIGH))
+            val open = PendingIntent.getActivity(app, 3, Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+            nm.notify(ID, Notification.Builder(app, "tracking-halted").setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .setContentTitle(Lang.text(R.string.tracking_halted)).setContentText(Lang.text(R.string.tracking_halted_open)).setContentIntent(open).setAutoCancel(true).build())
+        }
+    }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val app = context.applicationContext
         Api.init(app); UiPrefs.init(app); Tracker.init(app)
         if (Tracker.tripId == null || TrackingService.running || Tracker.stopIfOver(app)) return
-        val nm = app.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("tracking-halted", Lang.text(R.string.tracking_halted), NotificationManager.IMPORTANCE_HIGH))
-        val open = PendingIntent.getActivity(app, 3, Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(ID, Notification.Builder(app, "tracking-halted").setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle(Lang.text(R.string.tracking_halted)).setContentText(Lang.text(R.string.tracking_halted_open)).setContentIntent(open).setAutoCancel(true).build())
+        tell(app)
     }
 }
 

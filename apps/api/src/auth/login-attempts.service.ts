@@ -31,7 +31,8 @@ export const CODE_ATTEMPTS: AttemptLimit = {
 const MAX_TRACKED = 10_000;
 
 interface Entry {
-  failures: number[];
+  /** When each miss was, and what was tried when the caller said so (`guess`). */
+  failures: { at: number; guess?: string }[];
   lockedUntil: number;
 }
 
@@ -68,13 +69,14 @@ export class LoginAttemptsService {
 
   /**
    * Notes a miss. `justLocked` is true only for the miss that tipped it over,
-   * which is the moment somebody should be told.
+   * which is the moment somebody should be told. With `guess` (a one-way
+   * fingerprint, never the password) the same miss can be recognised again.
    */
-  recordFailure(key: string, limit: AttemptLimit): { justLocked: boolean; failures: number } {
+  recordFailure(key: string, limit: AttemptLimit, guess?: string): { justLocked: boolean; failures: number } {
     const now = this.now();
     const entry = this.entries.get(key) ?? { failures: [], lockedUntil: 0 };
-    entry.failures = entry.failures.filter((at) => now - at < limit.windowMs);
-    entry.failures.push(now);
+    entry.failures = entry.failures.filter((miss) => now - miss.at < limit.windowMs);
+    entry.failures.push({ at: now, guess });
 
     let justLocked = false;
     const failures = entry.failures.length;
@@ -91,6 +93,12 @@ export class LoginAttemptsService {
     return { justLocked, failures };
   }
 
+  /** Whether this very guess was already a miss a moment ago: trying it again teaches nobody anything. */
+  missedBefore(key: string, limit: AttemptLimit, guess: string): boolean {
+    const now = this.now();
+    return this.entries.get(key)?.failures.some((miss) => miss.guess === guess && now - miss.at < limit.windowMs) ?? false;
+  }
+
   recordSuccess(key: string): void {
     this.entries.delete(key);
   }
@@ -99,7 +107,7 @@ export class LoginAttemptsService {
   private trim(now: number, windowMs: number): void {
     if (this.entries.size <= MAX_TRACKED) return;
     for (const [key, entry] of this.entries) {
-      const idle = entry.lockedUntil <= now && entry.failures.every((at) => now - at >= windowMs);
+      const idle = entry.lockedUntil <= now && entry.failures.every((miss) => now - miss.at >= windowMs);
       if (idle) this.entries.delete(key);
     }
     // Still full of live entries: forget the longest untouched ones.

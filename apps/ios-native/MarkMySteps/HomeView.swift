@@ -227,7 +227,7 @@ struct HomeView: View {
     /// "Nu onderweg": every followed trip that is on today as a big card, like your own trip under way (Mark: the photo
     /// rows were too much). None on, no section. The same rules as Android's FollowNowCard.
     @ViewBuilder private var nowSection: some View {
-        let today = PlannerRemote.isoDay(Date())
+        let today = PlannerRemote.isoDay(Today.date)
         let lines: [FollowNowLine] = follows.trips.compactMap { trip in
             guard let key = trip.followKey, let r = follows.record(key), !r.gone, let start = r.startDate, let end = r.endDate,
                   let day = FollowNow.day(start: start, end: end, today: today) else { return nil }

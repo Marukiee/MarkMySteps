@@ -130,7 +130,7 @@ struct TimelineRows: View {
             let mine = notes.contains { $0.authorId != nil && $0.authorId == stories.me }
             // A day still to come (or today) without photos yet: they arrive here by themselves. During the trip a
             // day that has been never says so (it simply had no photos).
-            let coming = trip.upcoming && rows.isEmpty && Calendar.current.startOfDay(for: day.day.date) >= Calendar.current.startOfDay(for: Date())
+            let coming = trip.upcoming && rows.isEmpty && day.day.date >= Today.date
             // A day without your story yet: the round pencil beside the date starts one, as on Android and the web.
             DayHeader(
                 day: day, live: trip.remoteId != nil, first: i == 0, line: !(lastDay && rows.isEmpty && !trip.upcoming && notes.isEmpty),

@@ -396,7 +396,7 @@ private struct AlongSheet: View {
     @State private var a: Date?
     @State private var b: Date?
 
-    private var first: Date { trip.start ?? Format.calendar.startOfDay(for: Date()) }
+    private var first: Date { trip.start ?? Today.date }
     private var last: Date { Format.calendar.date(byAdding: .day, value: max(0, trip.days - 1), to: first) ?? first }
     private func clamp(_ d: Date?) -> Date? { d.map { min(max($0, first), last) } }
 

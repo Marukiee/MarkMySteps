@@ -1,1 +1,5 @@
-- Panelen lopen door tot onderaan
+- Knop naar de nieuwste foto's
+- Nieuwe omslag komt meteen door
+- Routepunten blijven bewaard bij verlopen sessie
+- Gedeelde link raakt niet meer geblokkeerd
+- Minder crashes en minder geheugen

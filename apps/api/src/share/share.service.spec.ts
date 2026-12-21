@@ -90,7 +90,7 @@ describe('ShareService unlock attempts', () => {
   it('locks a link after ten wrong passwords, even for the right one, until the lock ends', async () => {
     const { service } = await build();
     for (let i = 0; i < 10; i++) {
-      expect(await status(service.createSession('slug-1', 'wrong'))).toBe(401);
+      expect(await status(service.createSession('slug-1', `wrong-${i}`))).toBe(401);
     }
     expect(await status(service.createSession('slug-1', PASSWORD))).toBe(429);
     jest.advanceTimersByTime(16 * 60_000);
@@ -99,9 +99,25 @@ describe('ShareService unlock attempts', () => {
 
   it('a right password before the limit resets the count', async () => {
     const { service } = await build();
-    for (let i = 0; i < 9; i++) await status(service.createSession('slug-1', 'wrong'));
+    for (let i = 0; i < 9; i++) await status(service.createSession('slug-1', `wrong-${i}`));
     expect(await status(service.createSession('slug-1', PASSWORD))).toBe(200);
-    for (let i = 0; i < 9; i++) await status(service.createSession('slug-1', 'wrong'));
+    for (let i = 0; i < 9; i++) await status(service.createSession('slug-1', `wrong-${i}`));
     expect(await status(service.createSession('slug-1', PASSWORD))).toBe(200);
+  });
+
+  it('an app that keeps sending the old password, or none, does not lock the link for the others', async () => {
+    const { service } = await build();
+    for (let i = 0; i < 40; i++) {
+      expect(await status(service.createSession('slug-1', 'the-old-one'))).toBe(401);
+      expect(await status(service.createSession('slug-1'))).toBe(401);
+    }
+    expect(await status(service.createSession('slug-1', PASSWORD))).toBe(200);
+  });
+
+  it('a password that was wrong before works at once when the owner makes it the new one', async () => {
+    const { service } = await build();
+    expect(await status(service.createSession('slug-1', 'Een-Ander-Wachtwoord-77'))).toBe(401);
+    await service.setPassword('trip-1', 'owner-1', 'link-1', 'Een-Ander-Wachtwoord-77');
+    expect(await status(service.createSession('slug-1', 'Een-Ander-Wachtwoord-77'))).toBe(200);
   });
 });

@@ -54,15 +54,19 @@ object Originals {
         }
     }
 
+    /** The last three always stay: the photo on show and the ones either side of it, however large they are. */
     private fun trim() {
         val files = (dir?.listFiles() ?: return).map { Triple(it, it.lastModified(), it.length()) }.sortedByDescending { it.second }
         var total = 0L
-        files.forEachIndexed { i, (f, _, size) -> total += size; if (i > 0 && total > limit) f.delete() }
+        files.forEachIndexed { i, (f, _, size) -> total += size; if (i > 2 && total > limit) f.delete() }
     }
 
     fun usedBytes(): Long = dir?.listFiles()?.sumOf { it.length() } ?: 0L
 
-    fun clear() { dir?.listFiles()?.forEach { it.delete() } }
+    /** Goes up when everything is thrown away: a file that was on its way then belongs to nobody any more. */
+    @Volatile var round = 0; private set
+
+    fun clear() { round++; dir?.listFiles()?.forEach { it.delete() } }
 
     /** How far the files on their way are, 0 to 1 (-1 when the server did not say how large it is), for the small ring in the viewer. */
     val progress = MutableStateFlow<Map<String, Float>>(emptyMap())

@@ -143,8 +143,9 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     // Something could not be read for want of a connection: read again by itself once there is one.
     var missed by remember(base.id) { androidx.compose.runtime.mutableStateOf(false) }
     var again by remember(base.id) { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(missed, Offline.reachable) {
-        if (missed && Offline.reachable) {
+    val mayTry = Offline.canTry(base.id)
+    androidx.compose.runtime.LaunchedEffect(missed, mayTry) {
+        if (missed && mayTry) {
             // Longer between two tries each time, up to half a minute.
             kotlinx.coroutines.delay((1_500L shl again.coerceAtMost(5)).coerceAtMost(30_000))
             again++; missed = false; stopsTry++
@@ -716,6 +717,11 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
             val r = tiles.rect(id) ?: return@LaunchedEffect
             val screen = with(density) { screenH.dp.toPx() }
             if (r.top < screen * 0.15f || r.bottom > screen * 0.85f) scroll.animateScrollBy(r.center.y - screen / 2f)
+        }
+        // The photo on show was taken off the trip meanwhile: the viewer is gone, so nothing may count as open any more.
+        androidx.compose.runtime.LaunchedEffect(media, viewing) {
+            val now = media
+            if (viewing != null && now != null && now.none { it.id == viewing }) { viewing = null; openPhoto = null }
         }
         // A tapped photo opens full screen over everything, the toolbar included.
         viewing?.let { id ->

@@ -22,7 +22,7 @@ struct RangeCalendar: View {
         _start = start
         _end = end
         let c = RangeCalendar.calendar
-        let base = start.wrappedValue ?? c.startOfDay(for: Date())
+        let base = start.wrappedValue ?? Today.date
         _month = State(initialValue: c.date(from: c.dateComponents([.year, .month], from: base)) ?? base)
     }
 
@@ -100,7 +100,7 @@ private struct MonthGrid: View {
     private var cal: Calendar { RangeCalendar.calendar }
     private var lead: Int { (cal.component(.weekday, from: month) + 5) % 7 }
     private var count: Int { cal.range(of: .day, in: .month, for: month)?.count ?? 30 }
-    private var today: Date { cal.startOfDay(for: Date()) }
+    private var today: Date { Today.date }
 
     var body: some View {
         GeometryReader { geo in

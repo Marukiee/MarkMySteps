@@ -86,7 +86,14 @@ object FollowBackend {
                 FollowStore.find(key) ?: r
             }
             reply.code == 404 -> { FollowStore.update(key) { it.copy(gone = true) }; fail(404, Lang.text(R.string.follow_gone)) }
-            r.hasPassword && (reply.code == 401 || reply.code == 403) -> { FollowStore.update(key) { it.copy(needsPassword = true) }; fail(401, Lang.text(R.string.follow_wrong_password)) }
+            // Another password now, or one where there was none. The kept one goes: sent along with every photo that asked,
+            // it used up the ten tries the server gives and locked the link for everybody who follows it.
+            reply.code == 401 -> {
+                FollowStore.setPassword(key, null)
+                FollowStore.update(key) { it.copy(needsPassword = true, hasPassword = true) }
+                fail(401, Lang.text(R.string.follow_wrong_password))
+            }
+            r.hasPassword && reply.code == 403 -> { FollowStore.update(key) { it.copy(needsPassword = true) }; fail(401, Lang.text(R.string.follow_wrong_password)) }
             else -> fail(reply.code, message(reply))
         }
     }
@@ -94,7 +101,7 @@ object FollowBackend {
     /** The follow with a token that is good now. */
     private fun fresh(key: String): FollowRecord {
         val r = FollowStore.find(key) ?: fail(404, Lang.text(R.string.follow_gone))
-        return if (r.token.isBlank() || FollowRules.tokenStale(r.tokenAt, System.currentTimeMillis())) renew(key, r.token) else r
+        return if (r.needsPassword || r.token.isBlank() || FollowRules.tokenStale(r.tokenAt, System.currentTimeMillis())) renew(key, r.token) else r
     }
 
     /** A request to a follow's API with its token; one renewal and a second try on a 401. The body of the answer. */
@@ -183,7 +190,7 @@ object FollowBackend {
         val f = FollowRoutes.file(path) ?: return null
         var r = FollowStore.find(f.key)?.takeIf { !it.gone } ?: return null
         for (attempt in 0..1) {
-            if (r.token.isBlank() || FollowRules.tokenStale(r.tokenAt, System.currentTimeMillis())) r = runCatching { renew(f.key, r.token) }.getOrNull() ?: return null
+            if (r.needsPassword || r.token.isBlank() || FollowRules.tokenStale(r.tokenAt, System.currentTimeMillis())) r = runCatching { renew(f.key, r.token) }.getOrNull() ?: return null
             val c = try {
                 (URL("${r.base}/api/share/${r.slug}/media/${enc(f.mediaId)}/thumbnail?size=${f.size}&t=${enc(r.token)}").openConnection() as HttpURLConnection)
             } catch (_: java.io.IOException) { return null }

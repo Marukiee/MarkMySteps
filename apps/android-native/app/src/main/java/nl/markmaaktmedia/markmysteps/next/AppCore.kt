@@ -201,6 +201,10 @@ object Offline {
     var count by mutableIntStateOf(0); private set
     /** Whether the server answered the last time it was asked. */
     var reachable by mutableStateOf(true); private set
+    /** Whether the phone has a connection at all. */
+    private var online by mutableStateOf(true)
+    /** Whether asking again makes sense for the trip or photo [id]: a followed one is not on your own server. */
+    fun canTry(id: String): Boolean = if (FollowIds.isFollow(id)) online else reachable
 
     /** The paths the web queues: the planner's writes on a trip's stops. */
     private val queueable = Regex("^/api/trips/[^/]+/stops(/.*)?$")
@@ -214,14 +218,15 @@ object Offline {
         runCatching {
             cm?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
+                    online = true
                     // Without an account there is no server to ask: a connection is all there is to know.
                     if (!Api.signedIn) reachable = true
                     scope.launch { kotlinx.coroutines.delay(800); probe(); flush() }
                 }
-                override fun onLost(network: Network) { if (cm.activeNetwork == null) reachable = false }
+                override fun onLost(network: Network) { if (cm.activeNetwork == null) { reachable = false; online = false } }
             })
         }
-        if (cm?.activeNetwork == null) reachable = false
+        if (cm?.activeNetwork == null) { reachable = false; online = false }
     }
 
     private fun read(): JSONArray = runCatching { JSONArray(prefs?.getString(KEY, "[]") ?: "[]") }.getOrDefault(JSONArray())
@@ -257,7 +262,7 @@ object Offline {
     }
 
     suspend fun flush() {
-        if (Api.dryRun || !Api.signedIn || count == 0) return
+        if (Api.dryRun || !Api.signedIn || Api.holding || count == 0) return
         if (!lock.tryLock()) return
         try {
             while (true) {

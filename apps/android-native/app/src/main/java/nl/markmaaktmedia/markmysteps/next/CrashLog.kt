@@ -10,6 +10,8 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
@@ -115,11 +117,12 @@ object CrashLog {
     internal fun names(raw: ByteArray): String = Regex("""[\x20-\x7e]{5,200}""").findAll(String(raw, Charsets.ISO_8859_1)).map { it.value }
         .filter { it.startsWith("SIG") || it.startsWith("_Z") || it.endsWith(".so") || "bort" in it || "(" in it }.take(150).joinToString("\n")
 
-    /** The share sheet with the log as a small text file. */
-    fun share(context: Context) {
+    /** The share sheet with the log as a small text file. Reading what Android kept can take a moment, so not on the main thread. */
+    suspend fun share(context: Context) {
         runCatching {
-            val out = File(File(context.cacheDir, "shared").apply { mkdirs() }, "markmysteps-log.txt")
-            out.writeText(read(context))
+            val out = withContext(Dispatchers.IO) {
+                File(File(context.cacheDir, "shared").apply { mkdirs() }, "markmysteps-log.txt").also { it.writeText(read(context)) }
+            }
             ViewerApi.share(context, FileProvider.getUriForFile(context, context.packageName + ".files", out), "text/plain")
         }
     }

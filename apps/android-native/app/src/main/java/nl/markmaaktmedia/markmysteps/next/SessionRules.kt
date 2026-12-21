@@ -30,8 +30,20 @@ object SessionRules {
         return base.trimEnd('/') + "|" + sub
     }
 
-    /** Whether what waited from an ended session may go out with the account signed in now. */
-    fun keepsHeld(held: String?, now: String?): Boolean = held != null && now != null && held == now
+    /**
+     * Whether what waited from an ended session may go out with the account signed in now. The same server is the same
+     * with or without "www." and in capitals: signing in may take either (Api.firstCall).
+     */
+    fun keepsHeld(held: String?, now: String?): Boolean = held != null && now != null && '|' in held && plain(held) == plain(now)
+
+    /** [owner] with its server in one way of writing it; the account is left as it is. */
+    private fun plain(owner: String): String {
+        val at = owner.lastIndexOf('|').takeIf { it >= 0 } ?: return owner
+        return owner.substring(0, at).trimEnd('/').lowercase(java.util.Locale.ROOT).replaceFirst("://www.", "://") + owner.substring(at)
+    }
+
+    /** Whether an answer to the first call says there is no MarkMySteps at that address: none at all, or a page that knows no such call. */
+    fun noServerThere(status: Int): Boolean = status == 0 || status == 404 || status == 405
 
     /**
      * What to do with a queued change after trying it. Kept (stop the run, try later): no connection, a
