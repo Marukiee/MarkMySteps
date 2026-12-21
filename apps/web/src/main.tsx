@@ -44,6 +44,11 @@ window
   .matchMedia('(prefers-color-scheme: dark)')
   .addEventListener('change', () => getThemeId() === 'system' && applyTheme());
 
+// Safari on an iPhone held back the click of the first tap after scrolling, for as long as the scroll grip was in
+// view: a button only warmed up, and it took a second tap to go anywhere. With a listener for touches on the page
+// it sends the click at once.
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 // After an app restart mid-trip, pick tracking back up automatically.
 resumeIfTracking();
 // One fix on launch, so the maps know where you are without waiting for the

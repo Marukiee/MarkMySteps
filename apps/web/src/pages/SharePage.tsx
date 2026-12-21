@@ -1025,12 +1025,11 @@ function SharedTripView({
       {/* Once, on a phone: the app in one tap (Mark). */}
       <AppInvite slug={slug} owner={trip?.members.find((m) => m.role === 'OWNER')?.user.displayName || null} open={invite} onOpenChange={setInvite} />
 
-      {/* Straight back to the top. Nothing is pinned across the top of this
-          page, so unlike the app's it can sit at the very top of the screen. */}
+      {/* Straight back to the top, in the corner as in the apps. */}
       {!atTop && (
         <button
           type="button"
-          className="share-backtop"
+          className={`share-backtop ${freshShown && fresh ? 'above-fresh' : ''}`}
           aria-label={t('trip.backToTop')}
           onClick={scrollPageToTop}
         >

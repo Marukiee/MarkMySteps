@@ -477,14 +477,13 @@
 /* ---------- Back to the top ---------- */
 
 /*
- * The app's button, in the one place this page can put it: nothing is pinned
- * across the top here, so it sits at the very top of the screen rather than
- * under a map.
+ * Straight back to the top, in the corner under your thumb as in the apps and on the trip page. At the top of the
+ * screen it stood right over the heading of the day a jump had just brought you to.
  */
 .share-backtop {
   position: fixed;
-  top: calc(0.8rem + var(--safe-top));
-  left: 50%;
+  right: 18px;
+  bottom: calc(24px + var(--safe-bottom, 0px));
   z-index: 40;
   display: grid;
   place-content: center;
@@ -498,7 +497,6 @@
   color: var(--on-button, var(--ink));
   box-shadow: 0 2px 4px rgb(70 45 20 / 0.12), 0 8px 22px rgb(70 45 20 / 0.18);
   cursor: pointer;
-  transform: translateX(-50%);
   animation: shareBackTopIn 0.28s var(--ease);
   transition: background-color 0.18s var(--ease);
 }
@@ -512,13 +510,18 @@
 }
 
 .share-backtop:active {
-  transform: translateX(-50%) scale(0.9);
+  transform: scale(0.9);
+}
+
+/* Above the bar with the new photos while that is there. */
+.share-backtop.above-fresh {
+  bottom: calc(5.4rem + var(--safe-bottom, 0px));
 }
 
 @keyframes shareBackTopIn {
   from {
     opacity: 0;
-    transform: translate(-50%, -10px) scale(0.85);
+    transform: translateY(10px) scale(0.85);
   }
 }
 

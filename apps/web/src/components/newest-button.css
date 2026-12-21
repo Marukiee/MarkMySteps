@@ -25,12 +25,19 @@
   background: hsl(var(--cover-h) calc(var(--cover-sat) * 0.6) 30%);
 }
 
-.newest-button:hover {
-  background: color-mix(in srgb, var(--button) 90%, var(--on-button));
-}
+/* Pointer only: on a phone the hover colour stayed behind after a tap. */
+@media (hover: hover) {
+  .newest-button:hover {
+    background: color-mix(in srgb, var(--button) 90%, var(--on-button));
+  }
 
-.cover-toned .newest-button:hover {
-  background: hsl(var(--cover-h) var(--cover-sat) 77%);
+  .cover-toned .newest-button:hover {
+    background: hsl(var(--cover-h) var(--cover-sat) 77%);
+  }
+
+  :root[data-theme='dark'] .cover-toned .newest-button:hover {
+    background: hsl(var(--cover-h) calc(var(--cover-sat) * 0.6) 34%);
+  }
 }
 
 .newest-button:active {
@@ -64,7 +71,7 @@
 
 /* At the top of the timeline: as far from the places under it as they are from the first day. */
 .newest-button.in-timeline {
-  margin: 0.25rem 0 1.4rem;
+  margin: 0.25rem 0 0.9rem;
 }
 
 .newest-text {
