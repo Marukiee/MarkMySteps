@@ -89,6 +89,15 @@ struct TripView: View {
     /// Routeplanner tabs stand clear above the floating tab bar when the trip opens.
     private var mapHeight: CGFloat { max(330, min(pageHeight * 0.46, pageHeight - 500)) }
 
+    /// While the page grows out of its card, iOS counts the room of the top bar in the first row's height, and it does
+    /// not measure again when nothing on the page changes: the second time you opened a trip its map hung too low,
+    /// with a gap above the cover. So a first row taller than the map is measured once more.
+    private func remeasureMap(_ scroll: UIScrollView) {
+        let first = scroll.subviews.filter { $0 is UICollectionViewCell }.min { $0.frame.minY < $1.frame.minY }
+        guard let first, first.frame.minY < 1, first.frame.height > mapHeight + 1 else { return }
+        first.invalidateIntrinsicContentSize()
+    }
+
     /// The pair this page hands down: a light tint of the cover with a deep ink of the same hue.
     private var pair: ButtonPair { Vibe.pair(Vibe.toneOf(coverTone, fallback: trip.color)) }
 
@@ -97,7 +106,7 @@ struct TripView: View {
             let days = Timeline.days(trip, media, notes: notes)
             List {
                 mapHeader
-                    .background { ScrollFinder(holder: pageScroll).frame(width: 0, height: 0) }
+                    .background { ScrollFinder(holder: pageScroll, found: remeasureMap).frame(width: 0, height: 0) }
                     .id("top")
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
