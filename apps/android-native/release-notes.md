@@ -1,1 +1,3 @@
 - Foto terugvegen crasht niet meer
+- Doorbladeren crasht niet meer
+- Laadring verdwijnt als foto er is

@@ -174,12 +174,12 @@ object FollowBackend {
     }
 
     /** A photo's bytes, or null (also for everything that is no photo address of a followed trip). Blocking. */
-    fun bytes(path: String, step: ((Int, Int) -> Boolean)? = null): ByteArray? = file(path) { c -> c.inputStream.use { it.readSteps(c.contentLength, step) } }
+    fun bytes(path: String, opened: ((HttpURLConnection) -> Unit)? = null, step: ((Int, Int) -> Boolean)? = null): ByteArray? = file(path, opened) { c -> c.inputStream.use { it.readSteps(c.contentLength, step) } }
 
     /** A file read as a stream (the original of a photo to save), or null. Blocking. */
-    fun <T> stream(path: String, block: (HttpURLConnection) -> T): T? = file(path, block)
+    fun <T> stream(path: String, block: (HttpURLConnection) -> T): T? = file(path, null, block)
 
-    private fun <T> file(path: String, block: (HttpURLConnection) -> T): T? {
+    private fun <T> file(path: String, opened: ((HttpURLConnection) -> Unit)?, block: (HttpURLConnection) -> T): T? {
         val f = FollowRoutes.file(path) ?: return null
         var r = FollowStore.find(f.key)?.takeIf { !it.gone } ?: return null
         for (attempt in 0..1) {
@@ -189,6 +189,7 @@ object FollowBackend {
             } catch (_: java.io.IOException) { return null }
             try {
                 c.connectTimeout = 15_000; c.readTimeout = 60_000
+                opened?.invoke(c)
                 val code = c.responseCode
                 if (code == 401 && attempt == 0) { r = runCatching { renew(f.key, r.token) }.getOrNull() ?: return null; continue }
                 return if (code in 200..299) block(c) else null

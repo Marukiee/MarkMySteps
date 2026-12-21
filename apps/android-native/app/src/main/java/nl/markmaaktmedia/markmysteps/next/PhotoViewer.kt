@@ -778,24 +778,21 @@ private fun ViewerPhoto(
                 val file = source ?: run {
                     // Not there (no connection): tried again after a few seconds, not at every move of a finger.
                     if (System.currentTimeMillis() - missed < 5000) return@collect
-                    fetchingNow(true)
-                    SharpSource.open(media.id).also { source = it; if (it == null) { missed = System.currentTimeMillis(); fetchingNow(false) } } ?: return@collect
+                    // The ring is for the fetching alone: it goes when the file is in, not when the piece has been read from it.
+                    SharpSource.open(media.id) { fetchingNow(it) }.also { source = it; if (it == null) missed = System.currentTimeMillis() } ?: return@collect
                 }
                 fileWidth = file.width
                 // Zoomed back out while it came in: nothing to read.
-                if (zoom <= 1.01f) { fetchingNow(false); return@collect }
-                if (maxOf(file.width, file.height) <= have) { fetchingNow(false); return@collect }
+                if (zoom <= 1.01f || maxOf(file.width, file.height) <= have) return@collect
                 val view = SharpMath.inView(box, laid, zoom, pan) ?: return@collect
                 val part = SharpMath.withMargin(view)
                 val sample = SharpMath.sample(file.width / (laid.width * zoom), part.width * file.width * (part.height * file.height))
                 if (sharp?.let { it.sample <= sample && SharpMath.covers(it.part, view) } == true) return@collect
                 withContext(Dispatchers.IO) { file.piece(part, sample) }?.let { sharp = it }
-                fetchingNow(false)
                 // The next one only once this one has been on screen: reading never piles up under a moving finger.
                 delay(60)
             }
         } finally {
-            fetchingNow(false)
             withContext(NonCancellable + Dispatchers.IO) { source?.close() }
         }
     }
@@ -902,7 +899,7 @@ private fun FetchRing(shown: MutableTransitionState<Boolean>, id: String?, bars:
         exit = fadeOut(tween(260, delayMillis = 140)) + scaleOut(tween(260, delayMillis = 140, easing = FastOutSlowInEasing), targetScale = 0.7f),
     ) {
         val parts by Originals.progress.collectAsState()
-        // In and being read: full, not gone.
+        // No longer on its way: in. The ring closes, and then it goes.
         val part = parts["$last/original"] ?: 1f
         val filled by animateFloatAsState(part.coerceAtLeast(0f), tween(if (id == null) 120 else 220, easing = androidx.compose.animation.core.LinearEasing), label = "filled")
         val label = stringResource(R.string.viewer_sharpening)
