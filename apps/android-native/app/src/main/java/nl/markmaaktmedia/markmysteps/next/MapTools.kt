@@ -541,7 +541,7 @@ fun TrackPrompt(trip: Trip, visible: Boolean, onLater: () -> Unit, onStart: () -
         exit = fadeOut(motion.fastEffectsSpec()) + androidx.compose.animation.shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = Alignment.Top),
     ) {
         Column(
-            Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow)
+            Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cs.surfaceContainerLow)
                 .padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -485,7 +485,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                     exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
                         androidx.compose.animation.shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top),
                 ) {
-                    NewestPhotosButton(media.orEmpty(), Modifier.padding(top = 12.dp)) {
+                    // As much room above it as the tabs under it have (Mark).
+                    NewestPhotosButton(media.orEmpty(), Modifier.padding(top = 18.dp)) {
                         val day = newestDay ?: return@NewestPhotosButton
                         scope.launch {
                             if (tab != 0) {

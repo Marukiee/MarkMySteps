@@ -70,11 +70,12 @@
 }
 
 /* On the trip page, above Tijdlijn and Routeplanner: opens in its place once the photos are in, so what is under it
-   makes room instead of jumping. */
+   makes room instead of jumping. 18px above and below it (Mark), as in the apps: the column's own gap is 0.6rem, and
+   the tabs keep 1rem above them. */
 .newest-open {
   display: grid;
   grid-template-rows: 1fr;
-  margin-top: 0.25rem;
+  margin: 0.525rem 0 -0.475rem;
   animation: newest-open 0.36s cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -85,7 +86,7 @@
 @keyframes newest-open {
   from {
     grid-template-rows: 0fr;
-    margin-top: 0;
+    margin: -0.6rem 0 0;
     opacity: 0;
   }
 }
