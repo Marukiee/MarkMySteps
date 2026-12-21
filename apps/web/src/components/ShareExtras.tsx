@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { intlLocale, t } from '../i18n';
-import { photoDay } from '../lib/photoDay';
 import { fetchNow, type WeatherNow } from '../lib/weather';
 import { androidIntent, followLink, phoneOf, shareUrlOf, type Phone } from '../lib/openInApp';
 import { QrCode } from './QrCode';
@@ -97,42 +96,6 @@ export function ShareNow({
           </span>
         )}
       </span>
-    </button>
-  );
-}
-
-interface RailPhoto {
-  id: string;
-  takenAt: string;
-  takenAtLocal?: string | null;
-}
-
-/**
- * Under the map of a trip that is on (Mark): one button to the newest photos in the timeline, with the three
- * newest as small round photos at its start, instead of a second row of photos above the map.
- */
-export function NewestButton({
-  photos,
-  thumb,
-  onGo,
-}: {
-  /** Oldest first, as the timeline has them. */
-  photos: RailPhoto[];
-  thumb: (id: string) => string;
-  /** To the newest photos in the timeline, with the day they were taken. */
-  onGo: (day: string) => void;
-}) {
-  const newest = photos.slice(-3).reverse();
-  if (newest.length === 0) return null;
-  return (
-    <button type="button" className="share-newest-button" onClick={() => onGo(photoDay(newest[0]!))}>
-      <span className="share-newest-faces" aria-hidden="true">
-        {newest.map((p) => (
-          <img key={p.id} src={thumb(p.id)} alt="" loading="lazy" decoding="async" />
-        ))}
-      </span>
-      <span className="share-newest-text">{t('share.newest.more')}</span>
-      <Icon name="chevron-right" size={18} />
     </button>
   );
 }

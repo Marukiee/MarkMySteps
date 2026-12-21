@@ -153,7 +153,10 @@ struct LoginView: View {
             let board = UIPasteboard.general
             guard let found = try? await board.detectedPatterns(for: [\.probableWebURL]), found.contains(\.probableWebURL) else { return }
             guard server.isEmpty, let text = board.string, let link = FollowLogic.parseLink(text) else { return }
-            server = link.base
+            // The link may be on an address of its own for sharing: the server says which one is its own.
+            let own = (try? await FollowBackend.info(base: link.base, slug: link.slug))?.server
+            guard server.isEmpty else { return }
+            server = FollowLogic.home(link, server: own).base
             editServer = false
         }
         // An error belongs to what was typed when it came: typing again clears it, as on Android.

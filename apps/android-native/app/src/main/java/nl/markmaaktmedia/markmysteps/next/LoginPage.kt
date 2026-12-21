@@ -163,7 +163,9 @@ fun LoginPage(
         if (server.isNotBlank()) return@LaunchedEffect
         kotlinx.coroutines.delay(500)
         val link = FollowClip.text(clipContext)?.second?.let { FollowLink.parse(it) } ?: return@LaunchedEffect
-        if (server.isBlank()) { server = link.base; editServer = false }
+        // The link may be on an address of its own for sharing: the server says which one is its own.
+        val home = runCatching { FollowLink.home(link, FollowBackend.info(link).server).base }.getOrDefault(link.base)
+        if (server.isBlank()) { server = home; editServer = false }
     }
     // imePadding shrinks the page above the keyboard, so the focused field is scrolled into view.
     val pageScroll = rememberScrollState()

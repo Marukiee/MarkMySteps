@@ -128,19 +128,19 @@ final class Api {
     }
 
     /// The first call to a typed server (signing in, a new account). When that address cannot be reached or has no
-    /// MarkMySteps on it (404), the same name with or without "www." is tried once (ServerAddress.other), so nobody
+    /// MarkMySteps on it (404 or 405), the same name with or without "www." is tried once (ServerAddress.other), so nobody
     /// has to know which of the two to type. The address that answered is the one kept. As firstCall on Android.
     private func firstCall(_ typed: String, _ path: String, body: [String: Any]) async throws -> Data {
         let typedBase = ServerAddress.base(typed)
         useServer(typedBase)
         do {
             return try await request("POST", path, body: body, auth: false)
-        } catch let first as Failure where first.status == 0 || first.status == 404 {
+        } catch let first as Failure where [0, 404, 405].contains(first.status) {
             guard let other = ServerAddress.other(typedBase) else { throw first }
             useServer(other)
             do {
                 return try await request("POST", path, body: body, auth: false)
-            } catch let second as Failure where second.status == 0 || second.status == 404 {
+            } catch let second as Failure where [0, 404, 405].contains(second.status) {
                 // No server there either: the error of what was typed. A real answer (a wrong password) goes through.
                 useServer(typedBase)
                 throw first
@@ -335,9 +335,13 @@ final class Api {
     private func settleHeld() {
         let d = UserDefaults.standard
         guard let held = d.string(forKey: "track.held") else { return }
-        d.removeObject(forKey: "track.held")
         let keep = SessionOwner.keeps(held: held, now: owner)
-        Task { @MainActor in if keep { Tracker.shared.flush() } else { Tracker.shared.reset() } }
+        Task { @MainActor in
+            // Another account: gone before anything may be sent again (Tracker.flush waits for this mark to go).
+            if !keep { Tracker.shared.reset() }
+            d.removeObject(forKey: "track.held")
+            if keep { Tracker.shared.flush() }
+        }
     }
 
     private func renew() async -> Renewal {
@@ -536,7 +540,7 @@ enum Remote {
     static func parseTrips(_ data: Data, me: String) -> [Trip] {
         let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
         let cal = Format.calendar
-        let today = cal.startOfDay(for: Date())
+        let today = Today.date
         return list.enumerated().compactMap { i, o -> Trip? in
             guard let id = o["id"] as? String, let start = day(o["startDate"]), let end = day(o["endDate"]) else { return nil }
             // Each piece of recorded route stays its own line; joining them draws lines across the gaps.
@@ -627,7 +631,7 @@ enum Remote {
         let rows = list.filter { !isChild($0) }.sorted { ($0["orderIndex"] as? Int ?? 0) < ($1["orderIndex"] as? Int ?? 0) }
         let children = Dictionary(grouping: list.filter(isChild), by: { $0["parentStopId"] as? String ?? "" })
         let cal = Format.calendar
-        var day = trip.start ?? cal.startOfDay(for: Date())
+        var day = trip.start ?? Today.date
         var stops: [Stop] = []
         var outbound: Leg?
         var back: Leg?
@@ -1074,7 +1078,7 @@ enum Remote {
             // A missing `caption` key is an older server; null is a photo without a story.
             let caption = (o["caption"] as? String).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
             return Media(id: id, takenAt: taken, video: (o["assetType"] as? String) == "VIDEO", ratio: w > 0 && h > 0 ? w / h : 1, width: w > 0 ? w : nil, lat: lat, lon: lon,
-                         userId: o["userId"] as? String, immichAssetId: asset, captionKnown: o.keys.contains("caption"), caption: caption)
+                         userId: o["userId"] as? String, immichAssetId: asset, captionKnown: o.keys.contains("caption"), caption: caption, takenMoment: o["takenAt"] as? String)
         }
         // By day; within a day the server's order stands, which is the order they were taken in.
         .enumerated().sorted { ($0.element.takenAt, $0.offset) < ($1.element.takenAt, $1.offset) }.map(\.element)
@@ -1238,6 +1242,8 @@ final class Store {
     /// Without an account: the homepage with only the followed trips, none of the examples.
     func enterGuest() {
         Guest.on = true
+        // A guest has no trip to record for, and nothing in the app to stop it with. What waits stays for the account.
+        if Tracker.shared.active { Tracker.shared.stop() }
         trips = []
         me = nil
         stats = nil
@@ -1258,13 +1264,14 @@ final class Store {
 
     func signOut(keepTracking: Bool = false) {
         // Nothing of this account keeps running: tracking stops, its waiting points go, the notifications check ends.
-        // Unless the server ended the session: then the points wait for the same account (sessionOver).
+        // Unless the server ended the session: then the points wait for the same account (sessionOver), and the check goes
+        // on once it is back.
         if !keepTracking {
             UserDefaults.standard.removeObject(forKey: "track.held")
             Tracker.shared.reset()
+            Notices.enabled = false
+            Notices.cancel()
         }
-        Notices.enabled = false
-        Notices.cancel()
         // The follows stay (and their quiet check for new photos with them): they belong to the phone.
         Notices.schedule()
         Api.shared.signOut()

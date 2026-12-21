@@ -260,7 +260,7 @@
     align-items: stretch;
   }
 
-  .share-now-row .share-newest-button {
+  .share-now-row .newest-button {
     height: 100%;
     padding-left: 18px;
     border-radius: 24px;
@@ -319,68 +319,6 @@
   margin-top: 2px;
   font: 500 14px/1.4 var(--font-body);
   color: color-mix(in srgb, currentColor 80%, transparent);
-}
-
-/* The newest photos: the places row's own tiles, with how many are new beside the title. */
-/* Under the map: to the newest photos, the three newest as small round photos at its start. In the cover's own
-   colour as Nu onderweg beside it, a fuller tone of it so the two read apart (Mark: the grey beige did not belong). */
-.share-newest-button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 16px 10px 10px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--button);
-  color: var(--on-button);
-  font: 650 15px/20px var(--font-brand);
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), background 0.15s;
-}
-
-.cover-toned .share-newest-button {
-  background: hsl(var(--cover-h) var(--cover-sat) 81%);
-  color: var(--cover-ink);
-}
-
-:root[data-theme='dark'] .cover-toned .share-newest-button {
-  background: hsl(var(--cover-h) calc(var(--cover-sat) * 0.6) 30%);
-}
-
-.share-newest-button:hover {
-  background: color-mix(in srgb, var(--button) 90%, var(--on-button));
-}
-
-.cover-toned .share-newest-button:hover {
-  background: hsl(var(--cover-h) var(--cover-sat) 77%);
-}
-
-.share-newest-button:active {
-  transform: scale(0.98);
-}
-
-.share-newest-faces {
-  display: flex;
-  flex: 0 0 auto;
-}
-
-.share-newest-faces img {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid hsl(var(--cover-h, 30) var(--cover-sat, 40%) 92%);
-}
-
-.share-newest-faces img + img {
-  margin-left: -12px;
-}
-
-.share-newest-text {
-  flex: 1;
-  min-width: 0;
 }
 
 .share-description {
@@ -539,14 +477,13 @@
 /* ---------- Back to the top ---------- */
 
 /*
- * The app's button, in the one place this page can put it: nothing is pinned
- * across the top here, so it sits at the very top of the screen rather than
- * under a map.
+ * Straight back to the top, in the corner under your thumb as in the apps and on the trip page. At the top of the
+ * screen it stood right over the heading of the day a jump had just brought you to.
  */
 .share-backtop {
   position: fixed;
-  top: calc(0.8rem + var(--safe-top));
-  left: 50%;
+  right: 18px;
+  bottom: calc(24px + var(--safe-bottom, 0px));
   z-index: 40;
   display: grid;
   place-content: center;
@@ -560,7 +497,6 @@
   color: var(--on-button, var(--ink));
   box-shadow: 0 2px 4px rgb(70 45 20 / 0.12), 0 8px 22px rgb(70 45 20 / 0.18);
   cursor: pointer;
-  transform: translateX(-50%);
   animation: shareBackTopIn 0.28s var(--ease);
   transition: background-color 0.18s var(--ease);
 }
@@ -574,13 +510,18 @@
 }
 
 .share-backtop:active {
-  transform: translateX(-50%) scale(0.9);
+  transform: scale(0.9);
+}
+
+/* Above the bar with the new photos while that is there. */
+.share-backtop.above-fresh {
+  bottom: calc(5.4rem + var(--safe-bottom, 0px));
 }
 
 @keyframes shareBackTopIn {
   from {
     opacity: 0;
-    transform: translate(-50%, -10px) scale(0.85);
+    transform: translateY(10px) scale(0.85);
   }
 }
 

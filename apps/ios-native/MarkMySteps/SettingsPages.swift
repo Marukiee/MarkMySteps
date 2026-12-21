@@ -466,7 +466,7 @@ struct DataPage: View {
                 let data = try JSONSerialization.data(withJSONObject: file, options: [.prettyPrinted, .sortedKeys])
                 exportFile = DataFile(data: data)
                 exportType = .json
-                exportName = "markmysteps-backup-\(PlannerRemote.isoDay(Date())).json"
+                exportName = "markmysteps-backup-\(PlannerRemote.isoDay(Today.date)).json"
                 showExport = true
                 backupNote = ("Back-up klaar · \(ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file))", false)
             } catch {

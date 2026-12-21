@@ -58,6 +58,47 @@ private struct FetchRing: View {
     }
 }
 
+/// Two fingers are for the photo, also while the page still rolls on from a swipe: the pager would take the first of the two
+/// for itself and turn the page. From the second finger on it lets go, until all of them are up. Never recognises anything.
+final class TwoFingers: UIGestureRecognizer {
+    private var down: Set<UITouch> = []
+    private var scroll: UIScrollView? { view as? UIScrollView }
+
+    static func watch(_ scroll: UIScrollView) {
+        guard !(scroll.gestureRecognizers ?? []).contains(where: { $0 is TwoFingers }) else { return }
+        let two = TwoFingers()
+        two.cancelsTouchesInView = false
+        two.delaysTouchesEnded = false
+        scroll.addGestureRecognizer(two)
+    }
+
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        down.formUnion(touches)
+        if down.count > 1 { scroll?.panGestureRecognizer.isEnabled = false }
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { up(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { up(touches) }
+
+    private func up(_ touches: Set<UITouch>) {
+        down.subtract(touches)
+        if down.isEmpty { state = .failed }
+    }
+
+    override func reset() {
+        super.reset()
+        down = []
+        guard let scroll, !scroll.panGestureRecognizer.isEnabled, scroll.isScrollEnabled else { return }
+        scroll.panGestureRecognizer.isEnabled = true
+        // Let go of between two photos, with nothing zoomed in: on to the nearest.
+        let width = scroll.bounds.width, x = scroll.contentOffset.x
+        guard width > 0, !scroll.isDecelerating, abs(x - (x / width).rounded() * width) > 0.5 else { return }
+        scroll.setContentOffset(CGPoint(x: (x / width).rounded() * width, y: scroll.contentOffset.y), animated: true)
+    }
+}
+
 /// Photos full screen, the whole trip to swipe through, growing out of their tile and back into it (the system
 /// zoom transition, swipe down to close). Pinch or double-tap to zoom; originals keep HDR. On top the day with the
 /// place it was taken under it, the ⋯ menu (covers, download, open in or share, Immich) and close. Below, for a
@@ -79,7 +120,9 @@ struct PhotoViewer: View {
     @State private var comments: [Remote.Comment] = []
     @State private var picking = false
     @State private var showComments = false
-    @State private var zoomed = false
+    /// The photo that is zoomed in; the pager stands still for as long as there is one.
+    @State private var zoomedId: String?
+    private var zoomed: Bool { zoomedId != nil }
     /// The photo whose sharp file is waited for while zoomed in.
     @State private var fetching: String?
     @State private var ring = false
@@ -123,7 +166,7 @@ struct PhotoViewer: View {
                         if media.video {
                             VideoPage(media: media, active: current == media.id, handle: video, onTap: tapped)
                         } else {
-                            ZoomablePhoto(media: media, active: current == media.id, zoomed: $zoomed, fetching: $fetching, onTap: tapped)
+                            ZoomablePhoto(media: media, active: current == media.id, zoomedId: $zoomedId, fetching: $fetching, onTap: tapped)
                         }
                     }
                     .containerRelativeFrame([.horizontal, .vertical])
@@ -132,7 +175,7 @@ struct PhotoViewer: View {
             }
             .scrollTargetLayout()
             // One finger turns the page, two never do: they are for the photo.
-            .background { ScrollFinder(holder: pages) { $0.panGestureRecognizer.maximumNumberOfTouches = 1 }.frame(width: 0, height: 0) }
+            .background { ScrollFinder(holder: pages) { $0.panGestureRecognizer.maximumNumberOfTouches = 1; TwoFingers.watch($0) }.frame(width: 0, height: 0) }
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition($pager)
@@ -169,9 +212,12 @@ struct PhotoViewer: View {
         // Zoomed in, pinching back or moving down is about the photo; it never closes the viewer.
         .interactiveDismissDisabled(zoomed)
         .onChange(of: current) { picking = false }
-        // The first finger had already moved the page a little when the second came down: back to this photo.
-        .onChange(of: zoomed) {
-            if zoomed, abs(pos - CGFloat(index)) > 0.001 || shownId != current { withAnimation(.smooth(duration: 0.25)) { pager.scrollTo(id: current) } }
+        // The first finger had already moved the page a little when the second came down, or a swipe was still on its way:
+        // to the photo that is under the fingers.
+        .onChange(of: zoomedId) {
+            guard let zoomedId, let i = item.photos.firstIndex(where: { $0.id == zoomedId }), abs(pos - CGFloat(i)) > 0.001 || current != zoomedId else { return }
+            settle(i)
+            withAnimation(.smooth(duration: 0.25)) { pager.scrollTo(id: zoomedId) }
         }
         .overlay(alignment: .topTrailing) { FetchRing(id: fetching, shown: $ring) }
         .task(id: current) {

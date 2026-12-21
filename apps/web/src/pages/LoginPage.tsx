@@ -264,7 +264,8 @@ export function LoginPage() {
           <PasswordInput
             id="password"
             required
-            minLength={10}
+            // Only for a new one: a password you already have is the server's to judge, whatever its length.
+            minLength={mode === 'register' ? 10 : undefined}
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}

@@ -640,6 +640,7 @@
 
     <!-- Timeline -->
     <string name="timeline_places">Plaatsen</string>
+    <string name="timeline_newest">Naar de nieuwste foto\'s</string>
     <string name="timeline_day_photos">De foto\'s van deze dag komen hier vanzelf</string>
     <string name="timeline_photos_upcoming">De foto\'s komen hier vanzelf zodra de reis begint</string>
     <string name="timeline_no_photos">Nog geen foto\'s bij deze reis</string>

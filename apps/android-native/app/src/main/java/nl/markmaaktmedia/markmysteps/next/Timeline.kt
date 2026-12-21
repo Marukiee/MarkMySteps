@@ -235,6 +235,13 @@ private fun LiveTimeline(
     val photos = media
     fun stopOn(date: LocalDate): Stop? = trip.stops.lastOrNull { s -> s.start != null && !s.start.isAfter(date) } ?: trip.stops.firstOrNull()
 
+    // To a day's heading, wherever it is by the time the page gets there: rows further down only take their real height
+    // once they come near, so where it stands is asked again as the page scrolls. The day's real position, not its
+    // visible bounds (cut off at the screen edge they measured 0).
+    fun jumpTo(day: LocalDate) {
+        val where = { dayAt[day]?.takeIf { it.isAttached }?.positionInRoot()?.y }
+        if (where() != null) onJump(where)
+    }
     // The places you put in the plan yourself (Places.kt): the stops and the day trips you photographed, each
     // wearing a photo taken there. Towns passed on the way (Rauma, Lesja on the road to Åndalsnes) are no place of
     // their own any more (Mark): only what you filled in, as on the web.
@@ -262,12 +269,8 @@ private fun LiveTimeline(
                 val pick = loaded
                 val day = place.day
                 Box(Modifier.width(92.dp).height(116.dp).clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHigh)
-                    .clickable(enabled = day != null) {
-                        // A tap goes to the first day there, as on the web. Where that day is, asked again as the
-                        // page scrolls: rows further down only take their real height once they come near. The day's
-                        // real position, not its visible bounds (cut off at the screen edge they measured 0).
-                        day?.let { d -> val where = { dayAt[d]?.takeIf { it.isAttached }?.positionInRoot()?.y }; if (where() != null) onJump(where) }
-                    }) {
+                    // A tap goes to the first day there, as on the web.
+                    .clickable(enabled = day != null) { day?.let { jumpTo(it) } }) {
                     if (pick != null) {
                         // The small picture the timeline uses too, fetched as soon as the photos are known: they are few.
                         RemotePhoto(pick.id, Modifier.fillMaxSize(), eager = true)

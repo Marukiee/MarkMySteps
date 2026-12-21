@@ -641,6 +641,7 @@
 
     <!-- Timeline -->
     <string name="timeline_places">Places</string>
+    <string name="timeline_newest">To the latest photos</string>
     <string name="timeline_day_photos">The photos of this day will appear here by themselves</string>
     <string name="timeline_photos_upcoming">The photos will appear here by themselves as soon as the trip starts</string>
     <string name="timeline_no_photos">No photos with this trip yet</string>

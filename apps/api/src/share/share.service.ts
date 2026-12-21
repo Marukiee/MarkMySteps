@@ -173,11 +173,16 @@ export class ShareService {
       // way to find out that it was right.
       const locked = this.attempts.lockedForMs(attemptKey(slug));
       if (locked > 0) throw tooManyAttempts(locked);
-      const valid = password
-        ? await argon2.verify(link.passwordHash, password).catch(() => false)
-        : false;
+      // Only a new guess counts. An app that follows the trip keeps the password it
+      // was given; when the owner changed it, one phone sent the old one with every
+      // photo and locked the link for everybody else within a second.
+      const guess = password ? guessFingerprint(link.passwordHash, password) : null;
+      if (!password || !guess || this.attempts.missedBefore(attemptKey(slug), PASSWORD_ATTEMPTS, guess)) {
+        throw new UnauthorizedException('Wrong password');
+      }
+      const valid = await argon2.verify(link.passwordHash, password).catch(() => false);
       if (!valid) {
-        this.attempts.recordFailure(attemptKey(slug), PASSWORD_ATTEMPTS);
+        this.attempts.recordFailure(attemptKey(slug), PASSWORD_ATTEMPTS, guess);
         throw new UnauthorizedException('Wrong password');
       }
       this.attempts.recordSuccess(attemptKey(slug));
@@ -244,6 +249,11 @@ function attemptKey(slug: string): string {
 /** Short and one-way: enough to tell one password from the next. */
 function passwordFingerprint(passwordHash: string): string {
   return createHash('sha256').update(passwordHash).digest('hex').slice(0, 16);
+}
+
+/** One guess at one password: another guess, or the same one after the password changed, gives another. Kept in memory only. */
+function guessFingerprint(passwordHash: string, password: string): string {
+  return createHash('sha256').update(`${passwordHash}\n${password}`).digest('hex');
 }
 
 /**

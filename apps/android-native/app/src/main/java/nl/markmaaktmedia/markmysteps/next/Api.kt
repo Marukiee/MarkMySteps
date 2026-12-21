@@ -102,13 +102,21 @@ object Api {
         Photos.clear()
         app?.let { c ->
             TripKeep.clear(c)
-            if (!keepUnsent) { Tracker.wipe(c); Offline.clear() }
-            NotifyJob.cancel(c)
-            listOf("mms.next.notify", "mms.next.device").forEach { c.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
+            // The notifications check looks for an account itself, so it can stay for when this one is back.
+            if (!keepUnsent) { dropHeld(c); NotifyJob.cancel(c) }
             java.io.File(c.cacheDir, "shared").deleteRecursively()
         }
         ViewerApi.reset()
     }
+
+    /** What was kept for an account that is not coming back: its points and changes, the photos linked from the phone, what it was told about. */
+    private fun dropHeld(c: Context) {
+        Tracker.wipe(c); Offline.clear()
+        listOf("mms.next.notify", "mms.next.device").forEach { c.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
+    }
+
+    /** Whether points and changes wait for the account whose session ended: they go nowhere until [settleHeld] knows who signed in. */
+    val holding: Boolean get() = prefs.contains("held")
 
     private fun save() {
         prefs.edit().putString("base", base).putString("access", access).putString("refresh", refresh).apply()
@@ -171,7 +179,7 @@ object Api {
 
     /**
      * The first call to a typed server (signing in, a new account). When that address cannot be reached or has no
-     * MarkMySteps on it (404), the same name with or without "www." is tried once (SessionRules.otherBase), so
+     * MarkMySteps on it (404 or 405), the same name with or without "www." is tried once (SessionRules.otherBase), so
      * nobody has to know which of the two to type. The address that answered is the one kept.
      */
     private fun firstCall(typed: String, path: String, body: String): String {
@@ -180,13 +188,13 @@ object Api {
         try {
             return request("POST", path, body, auth = false)
         } catch (first: Failure) {
-            if (first.status != 0 && first.status != 404) throw first
+            if (!SessionRules.noServerThere(first.status)) throw first
             base = SessionRules.otherBase(typedBase) ?: throw first
             try {
                 return request("POST", path, body, auth = false)
             } catch (second: Failure) {
                 // No server there either: the error of what was typed. A real answer (a wrong password): that one.
-                if (second.status == 0 || second.status == 404) { base = typedBase; throw first }
+                if (SessionRules.noServerThere(second.status)) { base = typedBase; throw first }
                 throw second
             }
         }
@@ -211,11 +219,14 @@ object Api {
      */
     private fun settleHeld() {
         val held = prefs.getString("held", null) ?: return
+        val same = SessionRules.keepsHeld(held, SessionRules.owner(base, access))
+        // Another account: gone before anything may be sent again (holding).
+        if (!same) app?.let(::dropHeld)
         prefs.edit().remove("held").apply()
-        if (SessionRules.keepsHeld(held, SessionRules.owner(base, access))) {
+        if (same) {
             Tracker.flush()
             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { Offline.flush() }
-        } else app?.let { c -> Tracker.wipe(c); Offline.clear() }
+        }
     }
 
     /**
@@ -296,7 +307,7 @@ object Api {
 
     /** "Doorgaan zonder server": from now on the app's server is the phone itself (Local.kt). */
     fun startLocal() {
-        if (prefs.getString("held", null) != null) { prefs.edit().remove("held").apply(); app?.let { c -> Tracker.wipe(c); Offline.clear() } }
+        if (holding) { app?.let(::dropHeld); prefs.edit().remove("held").apply() }
         base = LocalMode.BASE
         access = LocalMode.BASE
         refresh = null
@@ -522,7 +533,11 @@ object Photos {
     }
     private val cache = object {
         fun get(key: String): Bitmap? = (if (key.endsWith("/thumbnail") || key.startsWith("avatar/")) small else large).get(key)
-        fun put(key: String, b: Bitmap) { (if (key.endsWith("/thumbnail") || key.startsWith("avatar/")) small else large).put(key, b) }
+        fun put(key: String, b: Bitmap) {
+            val to = if (key.endsWith("/thumbnail") || key.startsWith("avatar/")) small else large
+            // One that takes more than half the room would push out all the others, and is read from its file as well.
+            if (b.allocationByteCount <= to.maxSize() / 2) to.put(key, b)
+        }
         fun evictAll() { small.evictAll(); large.evictAll() }
     }
 
@@ -605,6 +620,7 @@ object Photos {
         val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
         // Nothing is in while it waits for its turn and for the server to start: not known yet, so the ring turns.
         Originals.coming(key, 0, -1)
+        val round = Originals.round
         try {
             urgent.withPermitCompat {
                 // Twenty megabytes nobody looks at any more (swiped on) must not hold up the photo on show, also not
@@ -613,7 +629,10 @@ object Photos {
                     val line = java.util.concurrent.atomic.AtomicReference<HttpURLConnection>()
                     val watch = launch { try { kotlinx.coroutines.awaitCancellation() } finally { if (job?.isActive == false) runCatching { line.get()?.disconnect() } } }
                     try {
-                        Api.bytes(path, opened = line::set) { got, all -> Originals.coming(key, got, all); job?.isActive != false }?.also { Originals.put(key, it) }
+                        Api.bytes(path, opened = line::set) { got, all -> Originals.coming(key, got, all); job?.isActive != false }?.also { if (round == Originals.round) Originals.put(key, it) }
+                    } catch (_: OutOfMemoryError) {
+                        // Larger than the phone has room for right now: the smaller copy stays on show.
+                        null
                     } finally { watch.cancel() }
                 }
             }
@@ -665,7 +684,10 @@ object Photos {
         cache.get(key)?.let { return it }
         // A photo already kept on the phone is read straight away: it never waits in the queue behind the photos
         // that still come from the server (on a cold start that queue made every kept cover look like it loaded).
-        withContext(Dispatchers.IO) { (DeviceMedia.bytes(key) ?: PhotoDisk.get(key) ?: Originals.file(key)?.readBytes())?.let { decode(key, it) } }?.let { return it }
+        withContext(Dispatchers.IO) { (DeviceMedia.bytes(key) ?: PhotoDisk.get(key))?.let { decode(key, it) } }?.let { return it }
+        // An original straight from its file, never the whole of it in memory first. One this phone cannot read is not
+        // fetched again each time: it would not be able to then either.
+        withContext(Dispatchers.IO) { Originals.file(key)?.let { listOf(decode(key, ImageDecoder.createSource(it))) } }?.let { return it[0] }
         // One fetch per photo: a tile on screen whose cover is already being fetched ahead waits for that fetch instead
         // of queueing behind fifty others for a second copy (it stayed empty until its turn).
         return once(inflight, key) {
@@ -679,9 +701,11 @@ object Photos {
     }
     private val inflight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Bitmap?>>()
 
-    private fun decode(key: String, data: ByteArray): Bitmap? {
+    private fun decode(key: String, data: ByteArray): Bitmap? = decode(key, ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)))
+
+    private fun decode(key: String, source: ImageDecoder.Source): Bitmap? {
         // An original can be 50 megapixels: bring it down to about a screen and a half.
-        val bitmap = decodeUpright(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data)), 2400)
+        val bitmap = decodeUpright(source, 2400)
         return bitmap?.also { cache.put(key, it); learn(key, it) }
     }
 

@@ -29,7 +29,9 @@ import { PhotoGrid } from '../components/PhotoGrid';
 import { GRID_ZOOM_PREVIEW, useGridZoom } from '../lib/gridZoom';
 import { jumpToDay, StopJump } from '../components/StopJump';
 import { SharedCover } from '../components/TripCover';
-import { AppInvite, NewestButton, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
+import { NewestButton } from '../components/NewestButton';
+import { newSince, useSeenBefore } from '../lib/newestSeen';
+import { AppInvite, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
 import { WeatherBadge } from '../components/WeatherBadge';
 import { countTravellers, resolveFacts } from '../lib/tripFacts';
 import '../components/timeline.css'; // the shared timeline IS the app's timeline
@@ -260,8 +262,8 @@ function SharedTripView({
   const homeBoundsRef = useRef<LngLatBounds | null>(null);
   const [atTop, setAtTop] = useState(true);
   const [fresh, setFresh] = useState<{ count: number; day: string } | null>(null);
-  /** The newest photo seen on the visit before this one, for the dots on what is new; null on a first visit. */
-  const [since, setSince] = useState<string | null>(null);
+  /** The newest photo seen on the visit before this one; null on a first visit. */
+  const seenBefore = useSeenBefore(`mms.share.seen.${slug}`);
   const [freshOpen, setFreshOpen] = useState(false);
   const [freshShown, freshClosing] = useExit(freshOpen, 220);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -643,7 +645,6 @@ function SharedTripView({
         /* nothing to do: the banner shows again next time */
       }
     };
-    setSince(seen);
     if (!seen) {
       // First visit: everything is new, which is not news.
       remember();
@@ -820,7 +821,8 @@ function SharedTripView({
     const at = dayTrip ?? staying ?? reached;
     return at ? { name: at.name, flag: at.countryCode, lat: at.latitude, lon: at.longitude } : null;
   }, [isOn, stops]);
-  const showNewest = isOn || (since !== null && orderedMedia.some((m) => m.takenAt > since));
+  // Only when there is something new for you (Mark): on a first visit while the trip is on, else photos since the last one.
+  const showNewest = seenBefore === null ? isOn : newSince(orderedMedia, seenBefore);
 
   return (
     <div
@@ -893,7 +895,11 @@ function SharedTripView({
             />
           )}
           {showNewest && entries.length > 0 && (
-            <NewestButton photos={orderedMedia} thumb={thumb} onGo={(day) => jumpToDay(day)} />
+            <NewestButton
+              photos={orderedMedia}
+              renderFace={(id) => <img src={thumb(id)} alt="" loading="lazy" decoding="async" />}
+              onGo={(day) => jumpToDay(day)}
+            />
           )}
         </div>
       )}
@@ -1020,12 +1026,11 @@ function SharedTripView({
       {/* Once, on a phone: the app in one tap (Mark). */}
       <AppInvite slug={slug} owner={trip?.members.find((m) => m.role === 'OWNER')?.user.displayName || null} open={invite} onOpenChange={setInvite} />
 
-      {/* Straight back to the top. Nothing is pinned across the top of this
-          page, so unlike the app's it can sit at the very top of the screen. */}
+      {/* Straight back to the top, in the corner as in the apps. */}
       {!atTop && (
         <button
           type="button"
-          className="share-backtop"
+          className={`share-backtop ${freshShown && fresh ? 'above-fresh' : ''}`}
           aria-label={t('trip.backToTop')}
           onClick={scrollPageToTop}
         >

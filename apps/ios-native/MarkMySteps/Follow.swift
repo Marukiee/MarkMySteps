@@ -67,6 +67,8 @@ final class FollowStore {
     }
     /// Follows whose link password no longer works: opening them asks for it again.
     var needsPassword: Set<String> = []
+    /// Counts up when a password worked again: the photos that stayed empty for want of it are asked for at once.
+    private(set) var unlocks = 0
     /// Someone asks a trip to be opened (a link, a notification): the home screen goes to it.
     var openRequest: String?
     private var renewing: [String: Task<String, Error>] = [:]
@@ -98,7 +100,7 @@ final class FollowStore {
 
     /// The card's trip: what the record knows (title, dates, colour, cover) in the shape of any other trip.
     private func trip(_ r: FollowRecord) -> Trip? {
-        let today = Self.isoDay(Date())
+        let today = Self.isoDay(Today.date)
         var o: [String: Any] = [
             "id": r.id, "title": r.title, "startDate": r.startDate ?? today, "endDate": r.endDate ?? r.startDate ?? today,
             "color": r.color ?? Self.palette[(Int(r.key.prefix(2), radix: 16) ?? 0) % Self.palette.count],
@@ -215,7 +217,13 @@ final class FollowStore {
             return token
         } catch let failure as Api.Failure {
             if failure.status == 404 { update(key) { $0.gone = true } }
-            else if failure.status == 401 || failure.status == 403 { needsPassword.insert(key) }
+            else if failure.status == 401 {
+                // Another password now, or one where there was none. The kept one goes: tried again by itself it used up
+                // the ten tries the server gives and locked the link for everybody who follows it.
+                Keychain.set(Self.passwordAccount(key), nil)
+                update(key) { $0.hasPassword = true }
+                needsPassword.insert(key)
+            } else if failure.status == 403 { needsPassword.insert(key) }
             throw failure
         }
     }
@@ -227,6 +235,7 @@ final class FollowStore {
         update(key) { $0.hasPassword = true }
         do {
             _ = try await renewToken(key)
+            unlocks += 1
             return nil
         } catch let failure as Api.Failure {
             return failure.status == 401 || failure.status == 403 ? "Verkeerd wachtwoord" : failure.message

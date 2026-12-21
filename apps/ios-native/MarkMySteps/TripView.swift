@@ -54,6 +54,9 @@ struct TripView: View {
     /// "uit", so a second tap on it goes back to that.
     @State private var photoUsers: Set<String>?
     @State private var photosBefore: Set<String>?
+    /// The newest photo of the visit before this one, read before this one is written down, and the same for as long as
+    /// the page is open.
+    @State private var seenBefore: String?
     /// The page's own scroll view, for a jump that lands exactly.
     @State private var pageScroll = ScrollFinder.Holder()
     /// Room kept free on the map, as Android's padding: the bar with the buttons on top, the sheet's edge below, and
@@ -79,11 +82,21 @@ struct TripView: View {
         _stopsKnown = State(initialValue: base.remoteId == nil)
         _mapPosition = State(initialValue: .rect(base.mapRect()))
         _photoUsers = State(initialValue: base.remoteId.flatMap { MapPhotosPref.get($0) })
+        _seenBefore = State(initialValue: NewestSeen.get(base.id))
     }
 
     /// The map's height: as on Android a bit under half the screen, and low enough that the Tijdlijn and
     /// Routeplanner tabs stand clear above the floating tab bar when the trip opens.
     private var mapHeight: CGFloat { max(330, min(pageHeight * 0.46, pageHeight - 500)) }
+
+    /// While the page grows out of its card, iOS counts the room of the top bar in the first row's height, and it does
+    /// not measure again when nothing on the page changes: the second time you opened a trip its map hung too low,
+    /// with a gap above the cover. So a first row taller than the map is measured once more.
+    private func remeasureMap(_ scroll: UIScrollView) {
+        let first = scroll.subviews.filter { $0 is UICollectionViewCell }.min { $0.frame.minY < $1.frame.minY }
+        guard let first, first.frame.minY < 1, first.frame.height > mapHeight + 1 else { return }
+        first.invalidateIntrinsicContentSize()
+    }
 
     /// The pair this page hands down: a light tint of the cover with a deep ink of the same hue.
     private var pair: ButtonPair { Vibe.pair(Vibe.toneOf(coverTone, fallback: trip.color)) }
@@ -93,7 +106,7 @@ struct TripView: View {
             let days = Timeline.days(trip, media, notes: notes)
             List {
                 mapHeader
-                    .background { ScrollFinder(holder: pageScroll).frame(width: 0, height: 0) }
+                    .background { ScrollFinder(holder: pageScroll, found: remeasureMap).frame(width: 0, height: 0) }
                     .id("top")
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -107,6 +120,20 @@ struct TripView: View {
                     }
                 }
                 .plainRow(top: 0)
+
+                // While the trip is under way and there are photos since your last visit: straight to the newest ones.
+                // The timeline itself keeps running from the first day to the last, as the story it is.
+                if trip.underWay, let newest = Timeline.newestDayToJump(days, seen: seenBefore) {
+                    NewestPhotosButton(photos: days.flatMap(\.photos)) {
+                        Haptic.tap()
+                        guard tab != .timeline else { return go(to: newest, in: days, proxy: proxy) }
+                        // From the planner: the timeline first, and on once its rows are there.
+                        withAnimation(.calm) { tab = .timeline }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { go(to: newest, in: days, proxy: proxy) }
+                    }
+                    .plainRow(top: 12)
+                    .transition(.opacity)
+                }
 
                 Picker("Weergave", selection: $tab.animation(.calm)) {
                     Text("Tijdlijn").tag(TripTab.timeline)
@@ -132,13 +159,8 @@ struct TripView: View {
                         viewerCurrent = item.start.id
                         viewer = item
                     }, onPlace: { date in
-                        // A place tile goes to the day its first photo was taken, its heading just under the solid
-                        // bar. Rows further down only take their real height once they come near, so a second pass
-                        // lands it exactly once the first one has brought them in.
-                        let target = Calendar.current.startOfDay(for: date)
-                        guard let i = days.firstIndex(where: { Calendar.current.startOfDay(for: $0.day.date) >= target }) else { return }
                         Haptic.tap()
-                        jump(to: i == 0 ? "days" : "day\(i)", proxy: proxy)
+                        go(to: date, in: days, proxy: proxy)
                     }, stories: stories)
                 case .planner:
                     // Only on the stops as the server has them: on an empty plan you could start planning a full trip
@@ -308,10 +330,16 @@ struct TripView: View {
             }
         } message: { _ in Text("Dit kan niet ongedaan worden gemaakt.") }
         .sheet(isPresented: $showPeople) { PeopleSheet(trip: trip) }
+        // The link got another password while the trip is open: asked for at once, or when the photo or the big map over it
+        // closes. The page used to go on with empty photos and say nothing.
+        .onChange(of: viewer == nil && !showMap && base.followKey.map(FollowStore.shared.needsPassword.contains) == true) { _, ask in
+            if ask { askPassword = true }
+        }
         .onChange(of: askPassword) { _, ask in
             guard ask else { return }
             askPassword = false
-            if let key = base.followKey {
+            // Once, not over what you were typing.
+            if let key = base.followKey, Panels.shared.followPassword?.key != key {
                 Panels.shared.followPassword = FollowPasswordAsk(key: key, title: trip.title) { Task { await loadMore() } }
             }
         }
@@ -351,11 +379,15 @@ struct TripView: View {
             while stopsError != nil {
                 guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
                 wait = min(60, wait * 2)
+                // Waiting for its password, or for good: asking by itself only put the same question up again, over what
+                // you were typing.
+                if let key = base.followKey, FollowStore.shared.needsPassword.contains(key) || FollowStore.shared.record(key)?.gone == true { continue }
                 // Its own task: the page is done waiting (and this one stops) while that one still reads on.
                 await Task { await loadMore(again: true) }.value
             }
         }
         .onChange(of: notes) { _, now in if base.remoteId != nil { OpenedTrips.shared[base.id].notes = now } }
+        .onChange(of: media, initial: true) { _, now in if let now { NewestSeen.raise(base.id, now) } }
         .onChange(of: mapDay) { _, day in Task { await showDay(day) } }
         .onAppear {
             // Screenshots only (`-menuPreview YES`): a demo trip shows a day story as yours, to see how it looks.
@@ -390,6 +422,14 @@ struct TripView: View {
         guard let id = reveal else { return }
         reveal = nil
         jump(to: id, proxy: proxy)
+    }
+
+    /// To the first day in the timeline from `date` on (a place tile: the day its first photo was taken), its heading just
+    /// under the solid bar.
+    private func go(to date: Date, in days: [TimelineDay], proxy: ScrollViewProxy) {
+        let target = Calendar.current.startOfDay(for: date)
+        guard let i = days.firstIndex(where: { Calendar.current.startOfDay(for: $0.day.date) >= target }) else { return }
+        jump(to: i == 0 ? "days" : "day\(i)", proxy: proxy)
     }
 
     /// Scrolls the page so the row `id` stands just under the solid bar, in one glide. A List only lines rows up at

@@ -51,6 +51,16 @@ enum Timeline {
         }
     }
 
+    /// The day the newest photos were taken, when they are new since `seen` (the newest one of the visit before; nil is
+    /// the first visit, when all of them are) and there is something to skip: with every photo on one day that day
+    /// already stands at the top, and a button to it would go nowhere.
+    static func newestDayToJump(_ days: [TimelineDay], seen: String?) -> Date? {
+        let withPhotos = days.filter { !$0.photos.isEmpty }
+        guard withPhotos.count > 1, let last = withPhotos.last else { return nil }
+        if let seen, !last.photos.contains(where: { $0.moment > seen }) { return nil }
+        return last.day.date
+    }
+
     /// The List row a photo sits in, to scroll to it.
     static func rowId(_ media: Media, in days: [TimelineDay]) -> String? {
         for day in days {
@@ -116,7 +126,7 @@ struct TimelineRows: View {
             let mine = notes.contains { $0.authorId != nil && $0.authorId == stories.me }
             // A day still to come (or today) without photos yet: they arrive here by themselves. During the trip a
             // day that has been never says so (it simply had no photos).
-            let coming = trip.upcoming && rows.isEmpty && Calendar.current.startOfDay(for: day.day.date) >= Calendar.current.startOfDay(for: Date())
+            let coming = trip.upcoming && rows.isEmpty && day.day.date >= Today.date
             // A day without your story yet: the round pencil beside the date starts one, as on Android and the web.
             DayHeader(
                 day: day, live: trip.remoteId != nil, first: i == 0, line: !(lastDay && rows.isEmpty && !trip.upcoming && notes.isEmpty),
@@ -158,6 +168,52 @@ struct TimelineRows: View {
 
     private var places: some View {
         PlacesRow(trip: trip, media: media, onPlace: onPlace)
+    }
+}
+
+/// The newest photo of each trip as it was on this phone's last visit, so the button only comes for photos that are new
+/// since.
+enum NewestSeen {
+    private static func key(_ tripId: String) -> String { "newestSeen.\(tripId)" }
+
+    /// Nil on the first visit.
+    static func get(_ tripId: String) -> String? { UserDefaults.standard.string(forKey: key(tripId)) }
+
+    /// Only ever later: a list that came in short does not make old photos new again.
+    static func raise(_ tripId: String, _ photos: [Media]) {
+        guard let now = photos.map(\.moment).max(), now > get(tripId) ?? "" else { return }
+        UserDefaults.standard.set(now, forKey: key(tripId))
+    }
+}
+
+/// On a trip that is under way with photos you have not seen yet: one button to the newest ones in the timeline, with the
+/// three newest as small round photos at its start, above Tijdlijn and Routeplanner (Mark). A step fuller than the
+/// figures' tint, so it reads as the button it is.
+struct NewestPhotosButton: View {
+    /// Oldest first, as the timeline has them.
+    let photos: [Media]
+    let onGo: () -> Void
+    @Environment(\.buttonPair) private var pair
+
+    var body: some View {
+        let strong = Vibe.strong(pair.tint)
+        Button(action: onGo) {
+            HStack(spacing: 12) {
+                PhotoStack(ids: photos.suffix(3).reversed().map(\.id), ring: pair.tint)
+                Text("Naar de nieuwste foto's")
+                    .font(.outfit(15, 650))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(strong.ink)
+            .padding(.vertical, 10)
+            .padding(.leading, 10)
+            .padding(.trailing, 18)
+            .background(strong.tint, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PressStyle())
     }
 }
 

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import type { LiveFix, MediaItem, PhotoComment, RouteCollection, Trip } from '../api/types';
@@ -49,6 +49,9 @@ import './tripdetail.css';
 import { photoDay } from '../lib/photoDay';
 import { endOfLastDay, localToday } from '../lib/tripDays';
 import { inSentence } from '../lib/nameLimits';
+import { NewestButton } from '../components/NewestButton';
+import { SmartImage } from '../components/SmartImage';
+import { newSince, rememberNewest, useSeenBefore } from '../lib/newestSeen';
 
 // The page of the straight line (km tile): drawn by hand with the world's land and borders, so it stays out of the
 // trip page's own bundle until somebody taps the kilometres.
@@ -1030,6 +1033,22 @@ export function TripDetailPage() {
     trip.startDate.slice(0, 10) <= localToday() &&
     endOfLastDay(trip.endDate) >= Date.now();
 
+  // While the trip is on and there are photos since your last visit: straight to the newest ones (Mark). With every photo
+  // on one day that day already stands at the top, and a button to it would go nowhere. The timeline itself keeps
+  // running from the first day to the last.
+  const seenKey = `mms.newest.seen.${tripId}`;
+  const seenBefore = useSeenBefore(seenKey);
+  const newest = useMemo(() => {
+    if (!tripActive || visibleMedia.length === 0) return [];
+    if (seenBefore !== null && !newSince(visibleMedia, seenBefore)) return [];
+    const first = photoDay(visibleMedia[0]!);
+    return visibleMedia.some((m) => photoDay(m) !== first) ? visibleMedia.slice(-3) : [];
+  }, [tripActive, visibleMedia, seenBefore]);
+  useEffect(() => {
+    const last = media[media.length - 1];
+    if (last) rememberNewest(seenKey, last.takenAt);
+  }, [media, seenKey]);
+
   // The button that puts the map back on you is offered exactly when your own
   // dot is on the map to go back to.
   const showLocate = canEdit && (liveTracking || tripActive);
@@ -1498,6 +1517,22 @@ export function TripDetailPage() {
           />
         )}
         {trip?.description && <p>{trip.description}</p>}
+
+        {newest.length > 0 && (
+          <div className="newest-open">
+            <NewestButton
+              photos={newest}
+              renderFace={(id) => (
+                <SmartImage candidates={[`/media/${id}/thumbnail?size=thumbnail`, `/media/${id}/thumbnail`]} eager />
+              )}
+              onGo={(to) => {
+                // From the planner: the timeline first, so its days are there to go to.
+                if (tab !== 'timeline') flushSync(() => setTab('timeline'));
+                jumpToDay(to);
+              }}
+            />
+          </div>
+        )}
 
         <div className="side-tabs" role="tablist" data-tab={tab}>
           {/* One pill that slides between the two, so switching reads as a

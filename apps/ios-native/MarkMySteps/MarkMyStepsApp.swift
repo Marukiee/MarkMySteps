@@ -146,12 +146,13 @@ struct RootView: View {
                 .transition(.opacity)
             } else {
                 MainTabs(onSignIn: {
-                    store.signOut()
+                    // A guest has no account to sign out of; what still waits is for the one whose session ended.
+                    store.signOut(keepTracking: Guest.on)
                     loginRegister = false
                     withAnimation(.smooth(duration: 0.45)) { signedOut = true }
                 }, onRegister: {
                     // Leaving guest mode for the login page on Account maken; the follows stay.
-                    store.signOut()
+                    store.signOut(keepTracking: Guest.on)
                     loginRegister = true
                     withAnimation(.smooth(duration: 0.45)) { signedOut = true }
                 })

@@ -217,6 +217,11 @@ struct Media: Identifiable, Hashable {
     /// and then there is no pencil (a missing key is not the same as a null one).
     var captionKnown = false
     var caption: String? = nil
+    /// The moment it was taken as the server writes it (UTC): `takenAt` is only its day. Later is also later as text.
+    var takenMoment: String? = nil
+
+    /// The moment, or the day when no more than that is known: to tell which photo is newer.
+    var moment: String { takenMoment ?? PlannerRemote.isoDay(takenAt) }
 }
 
 // MARK: Geometry, ported from Globe.kt
@@ -289,6 +294,9 @@ enum Geo {
 /// 400 km cut out; a planned flight gets its arc, a hole too big for the ground
 /// gets one too, anything else is a straight dashed gap.
 extension Trip {
+    /// Today falls between its first and its last day. `upcoming` alone also says so of a trip still to begin.
+    var underWay: Bool { upcoming && startsInDays == nil }
+
     static let flightKm = 400.0
     static let intercontinentalKm = 1800.0
 

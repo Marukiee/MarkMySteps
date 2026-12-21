@@ -193,6 +193,7 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             })
         }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val context = androidx.compose.ui.platform.LocalContext.current
         var localSheet by remember { mutableStateOf(false) }
         // Which way in the sign-in screen opens on: 0 sign in, 1 create account (from the guest home's card), 2 guest.
         var loginStart by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -202,6 +203,8 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
             GuestMode.stop()
             gate = when { Api.pending -> "pending"; !Onboarding.done -> "onboarding"; else -> "app" }
             if (gate != "pending") { Data.begin(); scope.launch { Data.load() } }
+            // Signing out stopped the check for notifications while its switch stayed on.
+            if (UiPrefs.notify) NotifyJob.schedule(context)
         }
         LaunchedEffect(Unit) { Data.load() }
         // The server ended the session: to the sign-in page, not on in the app with its examples as if still signed in.
@@ -225,7 +228,7 @@ fun HomeNew(dark: Boolean, onLogoTap: () -> Unit, startTrip: String? = null, sta
                 LoginPage(
                     dark, onDone = { enter() }, onDemo = { GuestMode.stop(); gate = "app" }, mfaPreview = previews.mfa,
                     onApproved = { enter() }, onPending = { GuestMode.stop(); gate = "pending" },
-                    onGuest = { GuestMode.start(); Onboarding.finish(); loginStart = 0; gate = "app" }, onLocal = { localSheet = true }, startMode = loginStart,
+                    onGuest = { GuestMode.start(); if (Tracker.tripId != null) Tracker.stop(context); Onboarding.finish(); loginStart = 0; gate = "app" }, onLocal = { localSheet = true }, startMode = loginStart,
                     // A guest who came to sign in goes back to the trips they follow; anyone else leaves the app.
                     onLeave = if (GuestMode.on) ({ loginStart = 0; gate = "app" }) else null,
                 )
@@ -1560,9 +1563,10 @@ private fun FollowNowTrip(line: NowLine, onOpenTrip: (Trip) -> Unit, modifier: M
  * belong to the cover). Without a cover photo it is exactly the colour of the trip's line. */
 private fun lightRing(c: Color): Color = legibleColor(c, dark = true)
 
-/** The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces. */
+/** The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces. Also on
+ * the button to the newest photos of a trip that is under way (NewestPhotos.kt). */
 @Composable
-private fun PhotoStack(ids: List<String>, ring: Color) {
+fun PhotoStack(ids: List<String>, ring: Color) {
     if (ids.isEmpty()) return
     val size = 34.dp
     val step = 22.dp

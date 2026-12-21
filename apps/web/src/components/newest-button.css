@@ -1,0 +1,102 @@
+/* To the newest photos, the three newest as small round photos at its start. In the cover's own
+   colour, a fuller tone of it than the figures and Nu onderweg, so they read apart (Mark: the grey beige did not belong). */
+.newest-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px 10px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--button);
+  color: var(--on-button);
+  font: 650 15px/20px var(--font-brand);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), background 0.15s;
+}
+
+.cover-toned .newest-button {
+  background: hsl(var(--cover-h) var(--cover-sat) 81%);
+  color: var(--cover-ink);
+}
+
+:root[data-theme='dark'] .cover-toned .newest-button {
+  background: hsl(var(--cover-h) calc(var(--cover-sat) * 0.6) 30%);
+}
+
+/* Pointer only: on a phone the hover colour stayed behind after a tap. */
+@media (hover: hover) {
+  .newest-button:hover {
+    background: color-mix(in srgb, var(--button) 90%, var(--on-button));
+  }
+
+  .cover-toned .newest-button:hover {
+    background: hsl(var(--cover-h) var(--cover-sat) 77%);
+  }
+
+  :root[data-theme='dark'] .cover-toned .newest-button:hover {
+    background: hsl(var(--cover-h) calc(var(--cover-sat) * 0.6) 34%);
+  }
+}
+
+.newest-button:active {
+  transform: scale(0.98);
+}
+
+.newest-faces {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.newest-face {
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid hsl(var(--cover-h, 30) var(--cover-sat, 40%) 92%);
+}
+
+.newest-face + .newest-face {
+  margin-left: -12px;
+}
+
+.newest-face img,
+.newest-face .smart-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* On the trip page, above Tijdlijn and Routeplanner: opens in its place once the photos are in, so what is under it
+   makes room instead of jumping. */
+.newest-open {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 0.25rem;
+  animation: newest-open 0.36s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.newest-open > .newest-button {
+  min-height: 0;
+}
+
+@keyframes newest-open {
+  from {
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .newest-open {
+    animation: none;
+  }
+}
+
+.newest-text {
+  flex: 1;
+  min-width: 0;
+}

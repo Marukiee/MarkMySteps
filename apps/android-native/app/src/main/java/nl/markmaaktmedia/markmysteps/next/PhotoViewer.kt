@@ -131,7 +131,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
@@ -278,7 +281,8 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
     // Zoomed in, a drag pans the photo; only at its normal size does dragging down put it away.
     var zoomed by remember { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(pager.currentPage) { zoomed = false }
+    // A photo says so itself when it comes up (one that was left zoomed still is); a film cannot be zoomed.
+    LaunchedEffect(pager.currentPage) { if (list[pager.currentPage].video) zoomed = false }
     // The photo whose full original is in: only then are the ones beside it fetched, so on a slow line the photo you
     // look at never shares it. And the photo zoomed in on further than it is sharp, while its file is on its way.
     var full by remember { mutableStateOf<String?>(null) }
@@ -429,6 +433,8 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
             }) { page ->
             val m = list[page]
             val active = page == pager.currentPage
+            // A page out of reach lets go of its picture: every photo swiped past stayed in memory until the viewer closed.
+            DisposableEffect(m.id) { onDispose { showing.remove(m.id); placed.remove(m.id) } }
             // Rounded to the tile's corners while pulled, divided by the shrink so they look the same size on screen.
             val corner: Density.() -> Float = { val scale = 1f - (1f - MIN_DRAG_SCALE) * progress(); tileCorner * round() / scale }
             val onShown: (Bitmap, LayoutCoordinates) -> Unit = { b, c -> showing[m.id] = b; placed[m.id] = c }
@@ -716,6 +722,7 @@ private fun ViewerMenu(trip: Trip, media: Media, stops: List<ViewerApi.StopRow>?
     }
 }
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 @Composable
 private fun ViewerPhoto(
     media: Media, seed: Bitmap?, active: Boolean, onHdr: (Boolean) -> Unit, onTap: () -> Unit, onZoomed: (Boolean) -> Unit = {},
@@ -736,8 +743,9 @@ private fun ViewerPhoto(
         }
         // At the same time: HDR is only in the original, and waiting for the preview first was time lost.
         if (original.value == null) {
-            snapshotFlow { mayFetchNow }.first { it }
-            original.value = Photos.load(media.id, "original", now = true)
+            // Swiped on from a moment ago: its original waits again, so the photo on show has the line to itself.
+            snapshotFlow { mayFetchNow }.debounce { may -> if (may) 0L else 400L }.distinctUntilChanged()
+                .mapLatest { may -> if (may) original.value = Photos.load(media.id, "original", now = true); may }.first { it }
         }
         tried = true
     }
@@ -749,7 +757,7 @@ private fun ViewerPhoto(
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(zoom > 1.01f) { onZoomed(zoom > 1.01f) }
+    LaunchedEffect(zoom > 1.01f, active) { onZoomed(zoom > 1.01f) }
     // The room there is, and the photo in it at its normal size.
     var box by remember { mutableStateOf(Size.Zero) }
     var laid by remember { mutableStateOf(Size.Zero) }

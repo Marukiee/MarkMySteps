@@ -112,7 +112,7 @@ struct TripSettingsPage: View {
     private var canEdit: Bool { isOwner || (trip.members.first { $0.userId == me }?.role).map { $0 != "GUEST" } == true }
     private var ended: Bool {
         guard let end else { return false }
-        return end < Format.calendar.startOfDay(for: Date())
+        return end < Today.date
     }
     private var accent: Color { color.flatMap { UInt32($0.dropFirst(), radix: 16) }.map { Color(hex: $0) } ?? trip.color }
     private var dirty: Bool {
@@ -867,7 +867,7 @@ private struct DaySheet: View {
     @State private var b: Date?
     @Environment(\.dismiss) private var dismiss
 
-    private var first: Date { trip.start ?? trip.firstDay ?? Format.calendar.startOfDay(for: Date()) }
+    private var first: Date { trip.start ?? trip.firstDay ?? Today.date }
     private var last: Date { Format.calendar.date(byAdding: .day, value: max(0, trip.days - 1), to: first) ?? first }
     private var chosen: Date? {
         guard let d = b ?? a, d >= first, d <= last else { return nil }
