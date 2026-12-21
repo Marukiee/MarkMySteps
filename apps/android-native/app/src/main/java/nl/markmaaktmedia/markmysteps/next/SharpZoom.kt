@@ -218,15 +218,21 @@ internal class SharpSource private constructor(private val decoder: BitmapRegion
     fun close() = decoder.recycle()
 
     companion object {
-        /** The file behind photo [id], fetched when the phone has not kept it. Null without a connection, or when it cannot be read in pieces. */
-        suspend fun open(id: String): SharpSource? = withContext(Dispatchers.IO) {
+        /**
+         * The file behind photo [id], fetched when the phone has not kept it; [fetching] hears from when until when that
+         * takes. Null without a connection, or when it cannot be read in pieces.
+         */
+        suspend fun open(id: String, fetching: (Boolean) -> Unit): SharpSource? = withContext(Dispatchers.IO) {
             runCatching {
                 if (DeviceMedia.isDevice(id)) {
                     // Opened anew for each reader: they share no place in the file.
                     val turn = DeviceMedia.open(id)?.use { orientation(it) } ?: return@runCatching null
                     return@runCatching DeviceMedia.open(id)?.use { SharpSource(BitmapRegionDecoder.newInstance(it) ?: return@runCatching null, turn) }
                 }
-                val file = Photos.originalFile(id) ?: return@runCatching null
+                val file = Originals.file("$id/original") ?: run {
+                    fetching(true)
+                    try { Photos.originalFile(id) } finally { fetching(false) }
+                } ?: return@runCatching null
                 SharpSource(BitmapRegionDecoder.newInstance(file.path), file.inputStream().use { orientation(it) })
             }.getOrNull()
         }

@@ -290,7 +290,9 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
         return Rect(c.x - b.width * fit / 2f, c.y - b.height * fit / 2f, c.x + b.width * fit / 2f, c.y + b.height * fit / 2f)
     }
     // The corners round to the tile's rounding as soon as the photo is pulled, not a sliver at a time.
-    val round by animateFloatAsState(if (dragging || drag.y > 1f) 1f else 0f, motion.fastSpatialSpec(), label = "round")
+    val roundSpring by animateFloatAsState(if (dragging || drag.y > 1f) 1f else 0f, motion.fastSpatialSpec(), label = "round")
+    // The spring swings a little past zero when the photo goes back to its place, and a corner below zero crashes.
+    fun round() = roundSpring.coerceAtLeast(0f)
 
     LaunchedEffect(Unit) {
         // Hide the tile at once: the hero covering it is already drawn in this same first frame.
@@ -333,7 +335,7 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
         scope.launch {
             if (bitmap != null && tile != null && from != null && from.width > 0f) {
                 heroT = 0f
-                hero = Hero(bitmap, from, tile, tileCorner * round, tileCorner)
+                hero = Hero(bitmap, from, tile, tileCorner * round(), tileCorner)
                 coroutineScope {
                     launch { animate(closeFade, 1f, animationSpec = motion.defaultEffectsSpec()) { v, _ -> closeFade = v } }
                     // The standard scheme's spring: it lands in the tile without bouncing past it.
@@ -428,7 +430,7 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
             val m = list[page]
             val active = page == pager.currentPage
             // Rounded to the tile's corners while pulled, divided by the shrink so they look the same size on screen.
-            val corner: Density.() -> Float = { val scale = 1f - (1f - MIN_DRAG_SCALE) * progress(); tileCorner * round / scale }
+            val corner: Density.() -> Float = { val scale = 1f - (1f - MIN_DRAG_SCALE) * progress(); tileCorner * round() / scale }
             val onShown: (Bitmap, LayoutCoordinates) -> Unit = { b, c -> showing[m.id] = b; placed[m.id] = c }
             val tileSeed = bounds.image(m.id)
             if (m.video) {
@@ -776,24 +778,21 @@ private fun ViewerPhoto(
                 val file = source ?: run {
                     // Not there (no connection): tried again after a few seconds, not at every move of a finger.
                     if (System.currentTimeMillis() - missed < 5000) return@collect
-                    fetchingNow(true)
-                    SharpSource.open(media.id).also { source = it; if (it == null) { missed = System.currentTimeMillis(); fetchingNow(false) } } ?: return@collect
+                    // The ring is for the fetching alone: it goes when the file is in, not when the piece has been read from it.
+                    SharpSource.open(media.id) { fetchingNow(it) }.also { source = it; if (it == null) missed = System.currentTimeMillis() } ?: return@collect
                 }
                 fileWidth = file.width
                 // Zoomed back out while it came in: nothing to read.
-                if (zoom <= 1.01f) { fetchingNow(false); return@collect }
-                if (maxOf(file.width, file.height) <= have) { fetchingNow(false); return@collect }
+                if (zoom <= 1.01f || maxOf(file.width, file.height) <= have) return@collect
                 val view = SharpMath.inView(box, laid, zoom, pan) ?: return@collect
                 val part = SharpMath.withMargin(view)
                 val sample = SharpMath.sample(file.width / (laid.width * zoom), part.width * file.width * (part.height * file.height))
                 if (sharp?.let { it.sample <= sample && SharpMath.covers(it.part, view) } == true) return@collect
                 withContext(Dispatchers.IO) { file.piece(part, sample) }?.let { sharp = it }
-                fetchingNow(false)
                 // The next one only once this one has been on screen: reading never piles up under a moving finger.
                 delay(60)
             }
         } finally {
-            fetchingNow(false)
             withContext(NonCancellable + Dispatchers.IO) { source?.close() }
         }
     }
@@ -900,7 +899,7 @@ private fun FetchRing(shown: MutableTransitionState<Boolean>, id: String?, bars:
         exit = fadeOut(tween(260, delayMillis = 140)) + scaleOut(tween(260, delayMillis = 140, easing = FastOutSlowInEasing), targetScale = 0.7f),
     ) {
         val parts by Originals.progress.collectAsState()
-        // In and being read: full, not gone.
+        // No longer on its way: in. The ring closes, and then it goes.
         val part = parts["$last/original"] ?: 1f
         val filled by animateFloatAsState(part.coerceAtLeast(0f), tween(if (id == null) 120 else 220, easing = androidx.compose.animation.core.LinearEasing), label = "filled")
         val label = stringResource(R.string.viewer_sharpening)

@@ -489,13 +489,15 @@ object Api {
         } catch (_: java.io.IOException) { null } finally { c.disconnect() }
     }
 
-    fun bytes(path: String, retried: Boolean = false, step: ((Int, Int) -> Boolean)? = null): ByteArray? {
-        if (FollowIds.isFollowPath(path)) return FollowBackend.bytes(path, step)
+    /** [opened] gets the connection before the server is asked, for whoever may have to break it off. */
+    fun bytes(path: String, retried: Boolean = false, opened: ((HttpURLConnection) -> Unit)? = null, step: ((Int, Int) -> Boolean)? = null): ByteArray? {
+        if (FollowIds.isFollowPath(path)) return FollowBackend.bytes(path, opened, step)
         if (base == LocalMode.BASE) return null
         val c = open("GET", path, auth = true)
+        opened?.invoke(c)
         return try {
             val code = c.responseCode
-            if (code == 401 && !retried && renew()) return bytes(path, true, step)
+            if (code == 401 && !retried && renew()) return bytes(path, true, opened, step)
             if (code !in 200..299) null else c.inputStream.use { it.readSteps(c.contentLength, step) }
         } catch (_: java.io.IOException) { null } finally { c.disconnect() }
     }
@@ -601,10 +603,19 @@ object Photos {
     /** The bytes of an original, fetched once for whoever asks: the photo on show, and zooming in on it. */
     private suspend fun original(key: String, path: String): ByteArray? = once(originals, key) {
         val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        // Nothing is in while it waits for its turn and for the server to start: not known yet, so the ring turns.
+        Originals.coming(key, 0, -1)
         try {
             urgent.withPermitCompat {
-                // Twenty megabytes nobody looks at any more (swiped on) must not hold up the photo on show.
-                Api.bytes(path) { got, all -> Originals.coming(key, got, all); job?.isActive != false }?.also { Originals.put(key, it) }
+                // Twenty megabytes nobody looks at any more (swiped on) must not hold up the photo on show, also not
+                // while the server has yet to answer: a read cannot be stopped, but its line can be closed under it.
+                kotlinx.coroutines.coroutineScope {
+                    val line = java.util.concurrent.atomic.AtomicReference<HttpURLConnection>()
+                    val watch = launch { try { kotlinx.coroutines.awaitCancellation() } finally { if (job?.isActive == false) runCatching { line.get()?.disconnect() } } }
+                    try {
+                        Api.bytes(path, opened = line::set) { got, all -> Originals.coming(key, got, all); job?.isActive != false }?.also { Originals.put(key, it) }
+                    } finally { watch.cancel() }
+                }
             }
         } finally { Originals.came(key) }
     }

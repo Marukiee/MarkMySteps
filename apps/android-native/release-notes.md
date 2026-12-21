@@ -1,7 +1,3 @@
-- Routepunten blijven bij verlopen inlog
-- Verlopen inlog opent het inlogscherm
-- Half verhaaltje blijft bij draaien
-- Geen verbindingsmelding over de speler
-- Meldingen-vraag als laag paneel
-- Serveradres met of zonder www
-- Deellink vult het serveradres in
+- Foto terugvegen crasht niet meer
+- Doorbladeren crasht niet meer
+- Laadring verdwijnt als foto er is
