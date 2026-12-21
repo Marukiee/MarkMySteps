@@ -1560,9 +1560,10 @@ private fun FollowNowTrip(line: NowLine, onOpenTrip: (Trip) -> Unit, modifier: M
  * belong to the cover). Without a cover photo it is exactly the colour of the trip's line. */
 private fun lightRing(c: Color): Color = legibleColor(c, dark = true)
 
-/** The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces. */
+/** The newest photos of a followed trip as small round photos overlapping, where your own card shows the faces. Also on
+ * the button to the newest photos of a trip that is under way (NewestPhotos.kt). */
 @Composable
-private fun PhotoStack(ids: List<String>, ring: Color) {
+fun PhotoStack(ids: List<String>, ring: Color) {
     if (ids.isEmpty()) return
     val size = 34.dp
     val step = 22.dp

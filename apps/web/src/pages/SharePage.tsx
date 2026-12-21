@@ -29,7 +29,8 @@ import { PhotoGrid } from '../components/PhotoGrid';
 import { GRID_ZOOM_PREVIEW, useGridZoom } from '../lib/gridZoom';
 import { jumpToDay, StopJump } from '../components/StopJump';
 import { SharedCover } from '../components/TripCover';
-import { AppInvite, NewestButton, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
+import { NewestButton } from '../components/NewestButton';
+import { AppInvite, OpenInApp, ShareNow, tripIsOn, type NowPlace } from '../components/ShareExtras';
 import { WeatherBadge } from '../components/WeatherBadge';
 import { countTravellers, resolveFacts } from '../lib/tripFacts';
 import '../components/timeline.css'; // the shared timeline IS the app's timeline
@@ -893,7 +894,11 @@ function SharedTripView({
             />
           )}
           {showNewest && entries.length > 0 && (
-            <NewestButton photos={orderedMedia} thumb={thumb} onGo={(day) => jumpToDay(day)} />
+            <NewestButton
+              photos={orderedMedia}
+              renderFace={(id) => <img src={thumb(id)} alt="" loading="lazy" decoding="async" />}
+              onGo={(day) => jumpToDay(day)}
+            />
           )}
         </div>
       )}

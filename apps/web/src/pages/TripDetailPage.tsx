@@ -1549,6 +1549,7 @@ export function TripDetailPage() {
               setLightboxIndex(visibleMedia.indexOf(item));
             }}
             notes={notes}
+            underWay={tripActive}
             canEditNotes={canEdit}
             emptyOwnerName={
               canEdit

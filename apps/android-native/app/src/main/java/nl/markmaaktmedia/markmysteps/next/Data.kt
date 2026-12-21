@@ -142,7 +142,9 @@ fun Cover(trip: Trip, modifier: Modifier, size: String = "thumbnail", placeholde
 fun RemotePhoto(id: String, modifier: Modifier, size: String = "thumbnail", eager: Boolean = false, onShown: ((Bitmap) -> Unit)? = null, placeholder: String? = null) {
     // Otherwise only fetched once it comes on screen, so a day with three hundred photos does not ask for all of them at once.
     // Any part on screen counts: a row half behind the navigation bar kept an empty tile while it waited to be fully seen.
-    var seen by androidx.compose.runtime.remember(id) { mutableStateOf(Photos.cached("$id/$size") != null) }
+    // Not kept per photo: it is told once that the tile came on screen, so when another photo was put in it (a trip's
+    // cover changed while its page stood) that one was never asked for and the card stayed empty.
+    var seen by androidx.compose.runtime.remember { mutableStateOf(Photos.cached("$id/$size") != null) }
     // Kept per photo: produceState remembers its value without keys, so a tile that was handed another
     // photo (the rows reflowing) went on showing the previous one while a tap opened the new one.
     val state = androidx.compose.runtime.remember(id, size) { mutableStateOf(Photos.cached("$id/$size")) }

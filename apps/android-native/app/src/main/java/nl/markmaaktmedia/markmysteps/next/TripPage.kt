@@ -514,7 +514,7 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                                         scroll.animateScrollBy(by)
                                     }
                                 } },
-                                talk = talk, onComments = { m -> viewingComments = true; viewing = m.id }, marks = marks,
+                                talk = talk, onComments = { m -> viewingComments = true; viewing = m.id }, marks = marks, underWay = ongoing,
                             ) else if (following) FollowPlan(trip) else if (!stopsKnown) {
                                 // The stops are not known yet, so no plan to start from scratch: wait, or the bar above says why not.
                                 if (stopsError == null) Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {

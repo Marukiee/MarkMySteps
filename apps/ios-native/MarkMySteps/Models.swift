@@ -289,6 +289,9 @@ enum Geo {
 /// 400 km cut out; a planned flight gets its arc, a hole too big for the ground
 /// gets one too, anything else is a straight dashed gap.
 extension Trip {
+    /// Today falls between its first and its last day. `upcoming` alone also says so of a trip still to begin.
+    var underWay: Bool { upcoming && startsInDays == nil }
+
     static let flightKm = 400.0
     static let intercontinentalKm = 1800.0
 

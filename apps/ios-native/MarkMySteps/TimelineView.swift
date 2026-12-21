@@ -51,6 +51,14 @@ enum Timeline {
         }
     }
 
+    /// The day the newest photos were taken, when there is something to skip: with every photo on one day that day
+    /// already stands at the top, and a button to it would go nowhere.
+    static func newestDayToJump(_ days: [TimelineDay]) -> Date? {
+        let withPhotos = days.filter { !$0.photos.isEmpty }
+        guard withPhotos.count > 1 else { return nil }
+        return withPhotos.last?.day.date
+    }
+
     /// The List row a photo sits in, to scroll to it.
     static func rowId(_ media: Media, in days: [TimelineDay]) -> String? {
         for day in days {
@@ -74,6 +82,12 @@ struct TimelineRows: View {
     var stories = DayStories()
 
     var body: some View {
+        // While the trip is under way: straight to the newest photos, first of all (Mark). The timeline itself keeps
+        // running from the first day to the last, as the story it is.
+        if trip.underWay, let newest = Timeline.newestDayToJump(days) {
+            NewestPhotosButton(photos: days.flatMap(\.photos)) { onPlace(newest) }
+                .plainRow(bottom: 22)
+        }
         // The places row only earns its place when there are several.
         if trip.mapStops.count > 1 || media.map({ TripPlaces.stops(trip, $0).count > 1 }) == true {
             Text("Plaatsen")
@@ -158,6 +172,37 @@ struct TimelineRows: View {
 
     private var places: some View {
         PlacesRow(trip: trip, media: media, onPlace: onPlace)
+    }
+}
+
+/// On a trip that is under way: one button to the newest photos in the timeline, with the three newest as small round
+/// photos at its start, as on a shared trip's page on the web (Mark). A step fuller than the figures' tint, so it reads
+/// as the button it is.
+private struct NewestPhotosButton: View {
+    /// Oldest first, as the timeline has them.
+    let photos: [Media]
+    let onGo: () -> Void
+    @Environment(\.buttonPair) private var pair
+
+    var body: some View {
+        let strong = Vibe.strong(pair.tint)
+        Button(action: onGo) {
+            HStack(spacing: 12) {
+                PhotoStack(ids: photos.suffix(3).reversed().map(\.id), ring: pair.tint)
+                Text("Naar de nieuwste foto's")
+                    .font(.outfit(15, 650))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(strong.ink)
+            .padding(.vertical, 10)
+            .padding(.leading, 10)
+            .padding(.trailing, 18)
+            .background(strong.tint, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PressStyle())
     }
 }
 

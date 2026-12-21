@@ -83,9 +83,9 @@ private fun daysOf(trip: Trip): List<Day> {
 @Composable
 fun Timeline(
     trip: Trip, dark: Boolean, media: List<Media>? = null, onPhoto: (Media) -> Unit = {}, bounds: TileBounds? = null, hidden: String? = null, onJump: (() -> Float?) -> Unit = {},
-    talk: TripTalk? = null, onComments: (Media) -> Unit = {}, marks: TimelineMarks? = null, photosUnknown: Boolean = false, looked: Boolean = true,
+    talk: TripTalk? = null, onComments: (Media) -> Unit = {}, marks: TimelineMarks? = null, photosUnknown: Boolean = false, looked: Boolean = true, underWay: Boolean = false,
 ) {
-    if (media != null) { LiveTimeline(trip, media, onPhoto, bounds, hidden, onJump, talk, onComments, marks, photosUnknown); return }
+    if (media != null) { LiveTimeline(trip, media, onPhoto, bounds, hidden, onJump, talk, onComments, marks, photosUnknown, underWay); return }
     if (trip.remoteId != null) { TimelinePlaceholder(looked); return }
     val cs = MaterialTheme.colorScheme
     val scenes = Scene.entries
@@ -214,7 +214,7 @@ private fun Photo(scene: Scene, modifier: Modifier) {
 @Composable
 private fun LiveTimeline(
     trip: Trip, media: List<Media>, onPhoto: (Media) -> Unit, bounds: TileBounds?, hidden: String?, onJump: (() -> Float?) -> Unit,
-    talk0: TripTalk?, onComments: (Media) -> Unit, marks: TimelineMarks?, photosUnknown: Boolean,
+    talk0: TripTalk?, onComments: (Media) -> Unit, marks: TimelineMarks?, photosUnknown: Boolean, underWay: Boolean,
 ) {
     // The cover's colour, for the day pencil's lively tint (the same as the figures above).
     val pencilTone = Vibe.toneOf(coverTone(trip), trip.color)
@@ -234,6 +234,18 @@ private fun LiveTimeline(
     // Photos and videos together, as on the web; a video carries a play badge.
     val photos = media
     fun stopOn(date: LocalDate): Stop? = trip.stops.lastOrNull { s -> s.start != null && !s.start.isAfter(date) } ?: trip.stops.firstOrNull()
+
+    // To a day's heading, wherever it is by the time the page gets there: rows further down only take their real height
+    // once they come near, so where it stands is asked again as the page scrolls. The day's real position, not its
+    // visible bounds (cut off at the screen edge they measured 0).
+    fun jumpTo(day: LocalDate) {
+        val where = { dayAt[day]?.takeIf { it.isAttached }?.positionInRoot()?.y }
+        if (where() != null) onJump(where)
+    }
+    // While the trip is under way: straight to the newest photos, first of all (Mark). The timeline itself keeps
+    // running from the first day to the last, as the story it is.
+    val newestDay = if (underWay) newestDayToJump(photos) else null
+    if (newestDay != null) NewestPhotosButton(photos, Modifier.padding(bottom = 22.dp)) { jumpTo(newestDay) }
 
     // The places you put in the plan yourself (Places.kt): the stops and the day trips you photographed, each
     // wearing a photo taken there. Towns passed on the way (Rauma, Lesja on the road to Åndalsnes) are no place of
@@ -262,12 +274,8 @@ private fun LiveTimeline(
                 val pick = loaded
                 val day = place.day
                 Box(Modifier.width(92.dp).height(116.dp).clip(RoundedCornerShape(18.dp)).background(cs.surfaceContainerHigh)
-                    .clickable(enabled = day != null) {
-                        // A tap goes to the first day there, as on the web. Where that day is, asked again as the
-                        // page scrolls: rows further down only take their real height once they come near. The day's
-                        // real position, not its visible bounds (cut off at the screen edge they measured 0).
-                        day?.let { d -> val where = { dayAt[d]?.takeIf { it.isAttached }?.positionInRoot()?.y }; if (where() != null) onJump(where) }
-                    }) {
+                    // A tap goes to the first day there, as on the web.
+                    .clickable(enabled = day != null) { day?.let { jumpTo(it) } }) {
                     if (pick != null) {
                         // The small picture the timeline uses too, fetched as soon as the photos are known: they are few.
                         RemotePhoto(pick.id, Modifier.fillMaxSize(), eager = true)

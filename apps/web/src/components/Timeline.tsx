@@ -9,7 +9,8 @@ import { CommentFlag, DayComments, PhotoCommentsAdapter } from './PhotoComments'
 import { ReactionBadge } from './PhotoReactions';
 import { StoryFlag } from './PhotoStory';
 import { isPanorama, PhotoGrid } from './PhotoGrid';
-import { StopJump } from './StopJump';
+import { jumpToDay, StopJump } from './StopJump';
+import { NewestButton } from './NewestButton';
 import { WeatherBadge } from './WeatherBadge';
 import './timeline.css';
 import { Flag } from './Flag';
@@ -56,6 +57,8 @@ interface TimelineProps {
   onSaveNote?: (day: string, body: string) => Promise<void>;
   onDeleteNote?: (noteId: string) => Promise<void>;
   stops?: TimelineStop[];
+  /** The trip is on today: a button straight to the newest photos stands at the top. */
+  underWay?: boolean;
 }
 
 export function Timeline({
@@ -76,6 +79,7 @@ export function Timeline({
   onSaveNote,
   onDeleteNote,
   stops = [],
+  underWay = false,
 }: TimelineProps) {
   // Pinched in far enough, every photo wants the sharper rendition a panorama gets.
   const sharp = useGridZoom() >= GRID_ZOOM_PREVIEW;
@@ -146,6 +150,13 @@ export function Timeline({
 
   const [editingDay, setEditingDay] = useState<string | null>(null);
 
+  // While the trip is on: straight to the newest photos (Mark). With every photo on one day that day already stands at
+  // the top, and a button to it would go nowhere. The timeline itself keeps running from the first day to the last.
+  const newest = useMemo(() => {
+    const withPhotos = underWay ? days.filter(([, items]) => items.length > 0) : [];
+    return withPhotos.length > 1 ? withPhotos.slice(-3).flatMap(([, items]) => items) : [];
+  }, [underWay, days]);
+
   if (days.length === 0) {
     if (unread) return null;
     return (
@@ -161,6 +172,16 @@ export function Timeline({
 
   return (
     <>
+      {newest.length > 0 && (
+        <NewestButton
+          className="in-timeline"
+          photos={newest}
+          renderFace={(id) => (
+            <SmartImage candidates={[`/media/${id}/thumbnail?size=thumbnail`, `/media/${id}/thumbnail`]} eager />
+          )}
+          onGo={(day) => jumpToDay(day)}
+        />
+      )}
       {/* Straight to a city, without scrolling three months to find it. */}
       <StopJump
         stops={stops}
