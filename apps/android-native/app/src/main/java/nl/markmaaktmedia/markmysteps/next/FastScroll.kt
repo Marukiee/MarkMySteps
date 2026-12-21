@@ -55,6 +55,9 @@ class TimelineMarks {
     fun put(day: LocalDate, at: LayoutCoordinates, place: String?) { days[day] = at to place }
     fun clear() = days.clear()
 
+    /** Where the heading of [day] stands on screen, null while it is not there. Unclipped, as in [dayAt]. */
+    fun topOf(day: LocalDate): Float? = days[day]?.first?.takeIf { it.isAttached }?.positionInRoot()?.y
+
     /** The day whose heading last passed [line] (a y on screen), with its place. Unclipped positions: a heading far off screen is not at the edge. */
     fun dayAt(line: Float): Pair<LocalDate, String?>? =
         days.entries.filter { it.value.first.isAttached && it.value.first.positionInRoot().y <= line }.maxByOrNull { it.key }?.let { it.key to it.value.second }

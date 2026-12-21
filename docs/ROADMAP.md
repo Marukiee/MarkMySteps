@@ -758,8 +758,9 @@ Nog open:
 
 ## Knop naar de nieuwste foto's en nakijkronde (21 december 2026, branch claude/nieuwste-fotos)
 
-- [x] Tijdens een reis staat boven de tijdlijn een knop "Naar de nieuwste foto's" (Mark, 21 dec); de volgorde van de
-      reis blijft zoals hij is. Android, iPhone en web, ook op een gevolgde reis.
+- [x] Tijdens een reis staat boven Tijdlijn en Routeplanner een knop "Naar de nieuwste foto's" (Mark, 21 dec); de
+      volgorde van de reis blijft zoals hij is. Android, iPhone en web, ook op een gevolgde reis. Hij komt alleen de eerste
+      keer dat je de reis opent en daarna als er foto's bij zijn sinds je vorige bezoek (per toestel onthouden).
 - [x] Een nieuwe omslag wordt opgehaald in plaats van de oude te blijven tonen.
 - [x] Sessie verlopen of server even weg: wachtende routepunten blijven staan, ook als je als gast verdergaat, en gaan
       pas weg als er een ander account inlogt. Als gast verder stopt de tracking (Android en iPhone).

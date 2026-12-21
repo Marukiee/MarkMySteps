@@ -69,9 +69,31 @@
   object-fit: cover;
 }
 
-/* At the top of the timeline: as far from the places under it as they are from the first day. */
-.newest-button.in-timeline {
-  margin: 0.25rem 0 0.9rem;
+/* On the trip page, above Tijdlijn and Routeplanner: opens in its place once the photos are in, so what is under it
+   makes room instead of jumping. */
+.newest-open {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 0.25rem;
+  animation: newest-open 0.36s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.newest-open > .newest-button {
+  min-height: 0;
+}
+
+@keyframes newest-open {
+  from {
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .newest-open {
+    animation: none;
+  }
 }
 
 .newest-text {

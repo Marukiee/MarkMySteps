@@ -83,9 +83,9 @@ private fun daysOf(trip: Trip): List<Day> {
 @Composable
 fun Timeline(
     trip: Trip, dark: Boolean, media: List<Media>? = null, onPhoto: (Media) -> Unit = {}, bounds: TileBounds? = null, hidden: String? = null, onJump: (() -> Float?) -> Unit = {},
-    talk: TripTalk? = null, onComments: (Media) -> Unit = {}, marks: TimelineMarks? = null, photosUnknown: Boolean = false, looked: Boolean = true, underWay: Boolean = false,
+    talk: TripTalk? = null, onComments: (Media) -> Unit = {}, marks: TimelineMarks? = null, photosUnknown: Boolean = false, looked: Boolean = true,
 ) {
-    if (media != null) { LiveTimeline(trip, media, onPhoto, bounds, hidden, onJump, talk, onComments, marks, photosUnknown, underWay); return }
+    if (media != null) { LiveTimeline(trip, media, onPhoto, bounds, hidden, onJump, talk, onComments, marks, photosUnknown); return }
     if (trip.remoteId != null) { TimelinePlaceholder(looked); return }
     val cs = MaterialTheme.colorScheme
     val scenes = Scene.entries
@@ -214,7 +214,7 @@ private fun Photo(scene: Scene, modifier: Modifier) {
 @Composable
 private fun LiveTimeline(
     trip: Trip, media: List<Media>, onPhoto: (Media) -> Unit, bounds: TileBounds?, hidden: String?, onJump: (() -> Float?) -> Unit,
-    talk0: TripTalk?, onComments: (Media) -> Unit, marks: TimelineMarks?, photosUnknown: Boolean, underWay: Boolean,
+    talk0: TripTalk?, onComments: (Media) -> Unit, marks: TimelineMarks?, photosUnknown: Boolean,
 ) {
     // The cover's colour, for the day pencil's lively tint (the same as the figures above).
     val pencilTone = Vibe.toneOf(coverTone(trip), trip.color)
@@ -242,11 +242,6 @@ private fun LiveTimeline(
         val where = { dayAt[day]?.takeIf { it.isAttached }?.positionInRoot()?.y }
         if (where() != null) onJump(where)
     }
-    // While the trip is under way: straight to the newest photos, first of all (Mark). The timeline itself keeps
-    // running from the first day to the last, as the story it is.
-    val newestDay = if (underWay) newestDayToJump(photos) else null
-    if (newestDay != null) NewestPhotosButton(photos, Modifier.padding(bottom = 22.dp)) { jumpTo(newestDay) }
-
     // The places you put in the plan yourself (Places.kt): the stops and the day trips you photographed, each
     // wearing a photo taken there. Towns passed on the way (Rauma, Lesja on the road to Åndalsnes) are no place of
     // their own any more (Mark): only what you filled in, as on the web.

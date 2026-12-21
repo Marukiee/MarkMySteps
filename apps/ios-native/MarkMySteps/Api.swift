@@ -1078,7 +1078,7 @@ enum Remote {
             // A missing `caption` key is an older server; null is a photo without a story.
             let caption = (o["caption"] as? String).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
             return Media(id: id, takenAt: taken, video: (o["assetType"] as? String) == "VIDEO", ratio: w > 0 && h > 0 ? w / h : 1, width: w > 0 ? w : nil, lat: lat, lon: lon,
-                         userId: o["userId"] as? String, immichAssetId: asset, captionKnown: o.keys.contains("caption"), caption: caption)
+                         userId: o["userId"] as? String, immichAssetId: asset, captionKnown: o.keys.contains("caption"), caption: caption, takenMoment: o["takenAt"] as? String)
         }
         // By day; within a day the server's order stands, which is the order they were taken in.
         .enumerated().sorted { ($0.element.takenAt, $0.offset) < ($1.element.takenAt, $1.offset) }.map(\.element)

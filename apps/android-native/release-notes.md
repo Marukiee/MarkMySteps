@@ -1,4 +1,5 @@
-- Knop naar de nieuwste foto's
+- Knop bij nieuwe foto's op reis
+- Wachtwoord gewijzigd: vraag komt meteen
 - Nieuwe omslag komt meteen door
 - Routepunten blijven bewaard bij verlopen sessie
 - Gedeelde link raakt niet meer geblokkeerd

@@ -54,6 +54,9 @@ struct TripView: View {
     /// "uit", so a second tap on it goes back to that.
     @State private var photoUsers: Set<String>?
     @State private var photosBefore: Set<String>?
+    /// The newest photo of the visit before this one, read before this one is written down, and the same for as long as
+    /// the page is open.
+    @State private var seenBefore: String?
     /// The page's own scroll view, for a jump that lands exactly.
     @State private var pageScroll = ScrollFinder.Holder()
     /// Room kept free on the map, as Android's padding: the bar with the buttons on top, the sheet's edge below, and
@@ -79,6 +82,7 @@ struct TripView: View {
         _stopsKnown = State(initialValue: base.remoteId == nil)
         _mapPosition = State(initialValue: .rect(base.mapRect()))
         _photoUsers = State(initialValue: base.remoteId.flatMap { MapPhotosPref.get($0) })
+        _seenBefore = State(initialValue: NewestSeen.get(base.id))
     }
 
     /// The map's height: as on Android a bit under half the screen, and low enough that the Tijdlijn and
@@ -108,6 +112,20 @@ struct TripView: View {
                 }
                 .plainRow(top: 0)
 
+                // While the trip is under way and there are photos since your last visit: straight to the newest ones.
+                // The timeline itself keeps running from the first day to the last, as the story it is.
+                if trip.underWay, let newest = Timeline.newestDayToJump(days, seen: seenBefore) {
+                    NewestPhotosButton(photos: days.flatMap(\.photos)) {
+                        Haptic.tap()
+                        guard tab != .timeline else { return go(to: newest, in: days, proxy: proxy) }
+                        // From the planner: the timeline first, and on once its rows are there.
+                        withAnimation(.calm) { tab = .timeline }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { go(to: newest, in: days, proxy: proxy) }
+                    }
+                    .plainRow(top: 12)
+                    .transition(.opacity)
+                }
+
                 Picker("Weergave", selection: $tab.animation(.calm)) {
                     Text("Tijdlijn").tag(TripTab.timeline)
                     Text("Routeplanner").tag(TripTab.planner)
@@ -132,13 +150,8 @@ struct TripView: View {
                         viewerCurrent = item.start.id
                         viewer = item
                     }, onPlace: { date in
-                        // A place tile goes to the day its first photo was taken, its heading just under the solid
-                        // bar. Rows further down only take their real height once they come near, so a second pass
-                        // lands it exactly once the first one has brought them in.
-                        let target = Calendar.current.startOfDay(for: date)
-                        guard let i = days.firstIndex(where: { Calendar.current.startOfDay(for: $0.day.date) >= target }) else { return }
                         Haptic.tap()
-                        jump(to: i == 0 ? "days" : "day\(i)", proxy: proxy)
+                        go(to: date, in: days, proxy: proxy)
                     }, stories: stories)
                 case .planner:
                     // Only on the stops as the server has them: on an empty plan you could start planning a full trip
@@ -365,6 +378,7 @@ struct TripView: View {
             }
         }
         .onChange(of: notes) { _, now in if base.remoteId != nil { OpenedTrips.shared[base.id].notes = now } }
+        .onChange(of: media, initial: true) { _, now in if let now { NewestSeen.raise(base.id, now) } }
         .onChange(of: mapDay) { _, day in Task { await showDay(day) } }
         .onAppear {
             // Screenshots only (`-menuPreview YES`): a demo trip shows a day story as yours, to see how it looks.
@@ -399,6 +413,14 @@ struct TripView: View {
         guard let id = reveal else { return }
         reveal = nil
         jump(to: id, proxy: proxy)
+    }
+
+    /// To the first day in the timeline from `date` on (a place tile: the day its first photo was taken), its heading just
+    /// under the solid bar.
+    private func go(to date: Date, in days: [TimelineDay], proxy: ScrollViewProxy) {
+        let target = Calendar.current.startOfDay(for: date)
+        guard let i = days.firstIndex(where: { Calendar.current.startOfDay(for: $0.day.date) >= target }) else { return }
+        jump(to: i == 0 ? "days" : "day\(i)", proxy: proxy)
     }
 
     /// Scrolls the page so the row `id` stands just under the solid bar, in one glide. A List only lines rows up at

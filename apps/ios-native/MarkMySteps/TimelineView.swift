@@ -51,12 +51,14 @@ enum Timeline {
         }
     }
 
-    /// The day the newest photos were taken, when there is something to skip: with every photo on one day that day
+    /// The day the newest photos were taken, when they are new since `seen` (the newest one of the visit before; nil is
+    /// the first visit, when all of them are) and there is something to skip: with every photo on one day that day
     /// already stands at the top, and a button to it would go nowhere.
-    static func newestDayToJump(_ days: [TimelineDay]) -> Date? {
+    static func newestDayToJump(_ days: [TimelineDay], seen: String?) -> Date? {
         let withPhotos = days.filter { !$0.photos.isEmpty }
-        guard withPhotos.count > 1 else { return nil }
-        return withPhotos.last?.day.date
+        guard withPhotos.count > 1, let last = withPhotos.last else { return nil }
+        if let seen, !last.photos.contains(where: { $0.moment > seen }) { return nil }
+        return last.day.date
     }
 
     /// The List row a photo sits in, to scroll to it.
@@ -82,12 +84,6 @@ struct TimelineRows: View {
     var stories = DayStories()
 
     var body: some View {
-        // While the trip is under way: straight to the newest photos, first of all (Mark). The timeline itself keeps
-        // running from the first day to the last, as the story it is.
-        if trip.underWay, let newest = Timeline.newestDayToJump(days) {
-            NewestPhotosButton(photos: days.flatMap(\.photos)) { onPlace(newest) }
-                .plainRow(bottom: 22)
-        }
         // The places row only earns its place when there are several.
         if trip.mapStops.count > 1 || media.map({ TripPlaces.stops(trip, $0).count > 1 }) == true {
             Text("Plaatsen")
@@ -175,10 +171,25 @@ struct TimelineRows: View {
     }
 }
 
-/// On a trip that is under way: one button to the newest photos in the timeline, with the three newest as small round
-/// photos at its start, as on a shared trip's page on the web (Mark). A step fuller than the figures' tint, so it reads
-/// as the button it is.
-private struct NewestPhotosButton: View {
+/// The newest photo of each trip as it was on this phone's last visit, so the button only comes for photos that are new
+/// since.
+enum NewestSeen {
+    private static func key(_ tripId: String) -> String { "newestSeen.\(tripId)" }
+
+    /// Nil on the first visit.
+    static func get(_ tripId: String) -> String? { UserDefaults.standard.string(forKey: key(tripId)) }
+
+    /// Only ever later: a list that came in short does not make old photos new again.
+    static func raise(_ tripId: String, _ photos: [Media]) {
+        guard let now = photos.map(\.moment).max(), now > get(tripId) ?? "" else { return }
+        UserDefaults.standard.set(now, forKey: key(tripId))
+    }
+}
+
+/// On a trip that is under way with photos you have not seen yet: one button to the newest ones in the timeline, with the
+/// three newest as small round photos at its start, above Tijdlijn and Routeplanner (Mark). A step fuller than the
+/// figures' tint, so it reads as the button it is.
+struct NewestPhotosButton: View {
     /// Oldest first, as the timeline has them.
     let photos: [Media]
     let onGo: () -> Void

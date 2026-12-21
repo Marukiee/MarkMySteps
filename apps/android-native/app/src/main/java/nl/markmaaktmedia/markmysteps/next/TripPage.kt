@@ -257,12 +257,25 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
     val scroll = rememberScrollState()
     val host = remember(scroll) { TripPageHost(scroll) }
     val density = LocalDensity.current
+    // To a day in the timeline. Up to three passes: each one lands where the day is now, until it is in place.
+    suspend fun landOn(where: () -> Float?) {
+        repeat(3) {
+            val y = where() ?: return
+            val by = y - with(density) { 120.dp.toPx() }
+            if (kotlin.math.abs(by) < with(density) { 6.dp.toPx() }) return
+            scroll.animateScrollBy(by)
+        }
+    }
     // Once the map has scrolled away, a bar with the trip's name takes its place under the buttons.
     val collapsed = scroll.value > with(density) { (mapH - 90.dp).toPx() }
     val bar by animateFloatAsState(if (collapsed) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "bar")
 
     // ---- The map's own state, shared by the map in the page and the one full screen (MapData.kt) ----
     val context = androidx.compose.ui.platform.LocalContext.current
+    // What the visit before this one had already shown, read before this one is written down; the same for as long as the
+    // page is open, also when the phone is turned.
+    val seenBefore = androidx.compose.runtime.saveable.rememberSaveable(base.id) { NewestSeen.get(context, base.id) ?: 0L }.takeIf { it > 0 }
+    androidx.compose.runtime.LaunchedEffect(media) { media?.let { NewestSeen.raise(context, base.id, it) } }
     val mapState = remember(base.id) { TripMapState(base.remoteId) }
     val me = Data.me?.id
     val myRole = trip.members.firstOrNull { it.userId == me }?.role
@@ -461,6 +474,30 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                     },
                 )
 
+                // While the trip is under way and there are photos since your last visit: straight to the newest ones. It
+                // opens in its place when they come in, as the question above does. The timeline itself keeps running
+                // from the first day to the last, as the story it is.
+                val newestDay = if (ongoing) newestDayToJump(media.orEmpty(), seenBefore) else null
+                androidx.compose.animation.AnimatedVisibility(
+                    newestDay != null,
+                    enter = androidx.compose.animation.fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                        androidx.compose.animation.expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top),
+                    exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                        androidx.compose.animation.shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top),
+                ) {
+                    NewestPhotosButton(media.orEmpty(), Modifier.padding(top = 12.dp)) {
+                        val day = newestDay ?: return@NewestPhotosButton
+                        scope.launch {
+                            if (tab != 0) {
+                                // From the planner: the timeline first, and on once it stands.
+                                tab = 0
+                                kotlinx.coroutines.withTimeoutOrNull(1_500) { while (marks.topOf(day) == null) androidx.compose.runtime.withFrameNanos { } }
+                            }
+                            landOn { marks.topOf(day) }
+                        }
+                    }
+                }
+
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                     listOf(stringResource(R.string.trip_tab_timeline), stringResource(R.string.trip_tab_planner)).forEachIndexed { i, label ->
                         ToggleButton(
@@ -509,16 +546,8 @@ private fun TripPageBody(base: Trip, dark: Boolean, onBack: () -> Unit, startExt
                         Column(Modifier.graphicsLayer { alpha = shown; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) {
                             if (which == 0) Timeline(
                                 trip, dark, media ?: emptyList<Media>().takeIf { photosError != null }, photosUnknown = media == null, looked = looked,
-                                onPhoto = { m -> viewing = m.id }, bounds = tiles, hidden = openPhoto, onJump = { where -> scope.launch {
-                                    // Up to three passes: each one lands where the day is now, until it is in place.
-                                    repeat(3) {
-                                        val y = where() ?: return@launch
-                                        val by = y - with(density) { 120.dp.toPx() }
-                                        if (kotlin.math.abs(by) < with(density) { 6.dp.toPx() }) return@launch
-                                        scroll.animateScrollBy(by)
-                                    }
-                                } },
-                                talk = talk, onComments = { m -> viewingComments = true; viewing = m.id }, marks = marks, underWay = ongoing,
+                                onPhoto = { m -> viewing = m.id }, bounds = tiles, hidden = openPhoto, onJump = { where -> scope.launch { landOn(where) } },
+                                talk = talk, onComments = { m -> viewingComments = true; viewing = m.id }, marks = marks,
                             ) else if (following) FollowPlan(trip) else if (!stopsKnown) {
                                 // The stops are not known yet, so no plan to start from scratch: wait, or the bar above says why not.
                                 if (stopsError == null) Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
