@@ -112,6 +112,9 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       originelen ook na een herstart en halen die van de foto ernaast vast op. Getest met gemaakte foto's en een trage lijn.
 - [x] Twee vingers bladeren nooit meer naar de volgende foto, en dubbeltikken om uit te zoomen eindigt zonder schokje
       (17 dec, Mark).
+- [x] Uitzoomen met een dubbeltik loopt altijd helemaal af, ook als je meteen verder veegt, en die veeg bladert (26 dec,
+      Mark). Een foto die je onder 1,15 keer loslaat gaat ook terug. De knoppen blijven bij een dubbeltik staan; een enkele
+      tik toont of verbergt ze na 0,3 seconde. Op alle drie. Alleen de Android-app bleef hangen; knipperen deden ze alle drie.
 - [x] HDR sneller (17 dec, Mark: "kan dat korter?"): het origineel komt nu tegelijk met de kleine versie, niet erna.
 - [ ] HDR nog sneller: alleen het stukje met de lichtkaart uit het origineel halen en dat op de kleine versie leggen. De
       server moet daarvoor een deel van een origineel kunnen geven.

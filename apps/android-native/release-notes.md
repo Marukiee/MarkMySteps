@@ -1,1 +1,2 @@
-- Gelijke ruimte rond de fotoknop
+- Uitzoomen stopt niet meer halverwege
+- Knoppen knipperen niet bij dubbeltikken

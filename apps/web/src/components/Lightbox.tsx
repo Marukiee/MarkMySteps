@@ -43,6 +43,10 @@ interface View {
 const FIT: View = { scale: 1, x: 0, y: 0 };
 /** Where one double-tap lands. Enough to read a sign, not so far you are lost. */
 const ZOOM_TAP = 2.5;
+/** Within this long after a tap a second one makes it a double tap, in ms; only after it do the buttons answer the first. */
+const TAP_WAIT = 300;
+/** Let go of below this, a photo goes back to its normal size. */
+const NEARLY_FIT = 1.15;
 
 /**
  * On a phone, and on any other touch screen, the photo fills the screen and moves as it does in the app
@@ -240,6 +244,24 @@ function WebLightbox({
     trail: [] as { at: number; x: number; y: number }[],
   });
   const tap = useRef({ at: 0, x: 0, y: 0 });
+  /** The buttons come or go once it is sure that a tap is not the first of two: a double tap only zooms, they stay as they are. */
+  const barsTimer = useRef<number | undefined>(undefined);
+  const keepBars = () => {
+    const waiting = barsTimer.current !== undefined;
+    window.clearTimeout(barsTimer.current);
+    barsTimer.current = undefined;
+    return waiting;
+  };
+  const flipBarsSoon = () => {
+    keepBars();
+    barsTimer.current = window.setTimeout(() => {
+      barsTimer.current = undefined;
+      // From here on a next tap is a new one.
+      tap.current = { at: 0, x: 0, y: 0 };
+      setChrome((c) => !c);
+    }, TAP_WAIT);
+  };
+  useEffect(() => () => window.clearTimeout(barsTimer.current), []);
   /**
    * When a finger last did something.
    *
@@ -297,9 +319,9 @@ function WebLightbox({
     return clamp({ scale, x: px - (px - from.x) * k, y: py - (py - from.y) * k });
   };
 
-  /** Anything below a hair over 1 falls back to the fitted photo. */
+  /** Let go of at nearly its normal size it goes all the way back: hardly zoomed in, a swipe would move it and not page. */
   const settle = (v: View) => {
-    if (v.scale <= 1.02) {
+    if (v.scale <= NEARLY_FIT) {
       setEased(true);
       setView(FIT);
     } else {
@@ -522,7 +544,7 @@ function WebLightbox({
     const t = e.touches[0]!;
     const now = Date.now();
     const second =
-      now - tap.current.at < 320 &&
+      now - tap.current.at < TAP_WAIT &&
       Math.hypot(t.clientX - tap.current.x, t.clientY - tap.current.y) < 44;
 
     g.mode = video ? 'swipe' : second ? 'holdzoom' : zoomed ? 'pan' : 'swipe';
@@ -548,6 +570,7 @@ function WebLightbox({
     // as the drag-zoom instead, and the photo crept to some scale nobody asked
     // for rather than snapping back to fitted.
     if (second && !video) {
+      keepBars();
       setEased(true);
       const next = zoomed ? FIT : zoomAround(ZOOM_TAP, t.clientX, t.clientY, view, origin);
       setView(next);
@@ -654,23 +677,23 @@ function WebLightbox({
       settle(view);
       // Consumed, so a third tap starts a fresh pair rather than toggling again.
       tap.current = { at: 0, x: 0, y: 0 };
-      // A plain double tap zooms; its first tap already flipped the buttons,
-      // so this one flips them back and they are as they were.
-      if (!g.moved) setChrome((c) => !c);
       g.mode = 'none';
       return;
     }
 
     if (!g.moved && now - g.at < 320) {
       tap.current = { at: now, x: t.clientX, y: t.clientY };
-      // A tap shows or hides the buttons at once, without waiting to see
-      // whether a second tap follows. With the reactions or the reaction
-      // choices open, the tap only closes those; the same for the menu and the panel to write in.
+      // A tap shows or hides the buttons, on a photo once no second tap has
+      // followed. With the reactions or the reaction choices open, the tap
+      // only closes those, at once; the same for the menu and the panel to write in.
       if (g.menu) g.menu = false;
       else if (storyOpen) setStoryOpen(false);
       else if (commentsOpen) setCommentsOpen(false);
       else if (reactionsOpen) setReactionsOpen(false);
-      else if (!pressClosedChoices()) setChrome((c) => !c);
+      else if (!pressClosedChoices()) {
+        if (item.assetType === 'VIDEO') setChrome((c) => !c);
+        else flipBarsSoon();
+      }
     }
 
     if (g.mode === 'pan') {
@@ -891,7 +914,11 @@ function WebLightbox({
             return;
           }
           if (pressClosedChoices()) return;
-          if ((e.target as Element).closest('.lightbox-imgwrap')) setChrome((c) => !c);
+          if (!(e.target as Element).closest('.lightbox-imgwrap')) return;
+          // The second click of two: they only zoom. A slow second one finds the buttons gone already, and puts them back.
+          const second = e.detail > 0 && e.detail % 2 === 0;
+          if (item.assetType === 'VIDEO' || (second && !keepBars())) setChrome((c) => !c);
+          else if (!second) flipBarsSoon();
         }}
       >
         <div

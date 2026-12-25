@@ -498,8 +498,10 @@ struct ZoomablePhoto: View {
     @Binding var zoomedId: String?
     /// The photo whose file is waited for while zoomed in, for the small ring.
     @Binding var fetching: String?
-    /// Every tap, at once (a double tap is two of them, so the buttons end as they were).
+    /// A tap that no second one followed.
     var onTap: () -> Void = {}
+    /// Every tap, at once: whether it closed something, and is done with that.
+    var onTouch: () -> Bool = { false }
     @State private var image: UIImage?
     @State private var scale: CGFloat = 1
     @State private var base: CGFloat = 1
@@ -515,14 +517,16 @@ struct ZoomablePhoto: View {
     /// The file could not be had (no connection): tried again after a few seconds, not at every move.
     @State private var missed = Date.distantPast
     @State private var reading = false
+    @State private var closed = false
     @Environment(\.displayScale) private var displayScale
 
-    init(media: Media, active: Bool, zoomedId: Binding<String?>, fetching: Binding<String?>, onTap: @escaping () -> Void = {}) {
+    init(media: Media, active: Bool, zoomedId: Binding<String?>, fetching: Binding<String?>, onTap: @escaping () -> Void = {}, onTouch: @escaping () -> Bool = { false }) {
         self.media = media
         self.active = active
         _zoomedId = zoomedId
         _fetching = fetching
         self.onTap = onTap
+        self.onTouch = onTouch
         // Whatever is already in memory shows at once: no spinner, no wait.
         let cache = ImageLoader.shared
         _image = State(initialValue: cache.cached(media.id, "original") ?? cache.cached(media.id, "preview") ?? cache.cached(media.id, "thumbnail"))
@@ -574,7 +578,7 @@ struct ZoomablePhoto: View {
                 .onEnded { _ in
                     base = scale; pinch = nil
                     withAnimation(.spring(duration: 0.3)) {
-                        if scale <= 1.01 { reset() } else { offset = clamped(offset); lastOffset = offset }
+                        if scale < SharpMath.nearlyFit { reset() } else { offset = clamped(offset); lastOffset = offset }
                     }
                     told(scale > 1.01)
                     sharpen()
@@ -597,24 +601,13 @@ struct ZoomablePhoto: View {
                 },
             isEnabled: scale > 1.01
         )
-        // The single tap answers at once instead of waiting to see whether a second one follows.
-        .simultaneousGesture(TapGesture().onEnded { onTap() })
-        .onTapGesture(count: 2) { point in
-            withAnimation(.spring(duration: 0.25)) {
-                if scale > 1.01 {
-                    reset()
-                } else {
-                    // Zoom in around the spot that was tapped.
-                    let target: CGFloat = 2.5
-                    let dx = (box.width / 2 - point.x) * (target - 1)
-                    let dy = (box.height / 2 - point.y) * (target - 1)
-                    scale = target; base = target
-                    offset = clamped(CGSize(width: dx, height: dy)); lastOffset = offset
-                    told(true)
-                }
-            }
-            sharpen()
-        }
+        .simultaneousGesture(TapGesture().onEnded { closed = onTouch() })
+        // Two taps only zoom. One shows or hides the buttons, once no second one has come: at once made them go and
+        // come back with every double tap. Beside the drag, which has the finger from the start once the photo is zoomed.
+        .simultaneousGesture(
+            SpatialTapGesture(count: 2).onEnded { zoom(at: $0.location) }
+                .exclusively(before: TapGesture().onEnded { if !closed { onTap() } })
+        )
         .task(id: media.id) {
             guard media.scene == nil else { return }
             if let quick = await ImageLoader.shared.load(media.id, "preview", first: true), image == nil || image!.size.width < quick.size.width {
@@ -628,6 +621,23 @@ struct ZoomablePhoto: View {
             sharpen()
         }
         .onDisappear { reset(); source = nil }
+    }
+
+    /// In around the spot that was tapped, and back out again.
+    private func zoom(at point: CGPoint) {
+        withAnimation(.spring(duration: 0.25)) {
+            if scale > 1.01 {
+                reset()
+            } else {
+                let target: CGFloat = 2.5
+                let dx = (box.width / 2 - point.x) * (target - 1)
+                let dy = (box.height / 2 - point.y) * (target - 1)
+                scale = target; base = target
+                offset = clamped(CGSize(width: dx, height: dy)); lastOffset = offset
+                told(true)
+            }
+        }
+        sharpen()
     }
 
     /// Reads the piece in view when the copy on screen is not sharp enough for it, one at a time: what moved on in the

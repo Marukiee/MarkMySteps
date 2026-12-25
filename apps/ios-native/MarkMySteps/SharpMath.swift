@@ -6,6 +6,8 @@ nonisolated enum SharpMath {
     /// How deep a photo may be zoomed at least, also when it has no more to show.
     static let zoom: CGFloat = 6
     static let deepestOfAll: CGFloat = 24
+    /// Let go of below this, a photo goes back to its normal size: hardly zoomed in, a swipe would move it and not page.
+    static let nearlyFit: CGFloat = 1.15
     /// How much around the view is read along with it, so a small move needs nothing new.
     static let margin: CGFloat = 0.15
     /// At most this many pixels in one piece: a phone stays under it, a large iPad may not.

@@ -101,6 +101,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -446,8 +447,8 @@ fun PhotoViewer(trip: Trip, photos: List<Media>, startId: String, bounds: TileBo
                 LaunchedEffect(active) { if (active) hdr = false }
                 ViewerVideo(m, handle, active = active && !opening, seed = tileSeed, onTap = { if (picking) picking = false else chrome = !chrome }, cornerPx = corner, onShown = onShown)
             } else {
-                ViewerPhoto(m, seed = tileSeed, active = active, onHdr = { if (active) hdr = it }, onTap = { if (picking) picking = false else chrome = !chrome },
-                    onZoomed = { if (active) zoomed = it }, cornerPx = corner, onShown = onShown,
+                ViewerPhoto(m, seed = tileSeed, active = active, onHdr = { if (active) hdr = it }, onTap = { chrome = !chrome },
+                    onTouch = { picking.also { picking = false } }, onZoomed = { if (active) zoomed = it }, cornerPx = corner, onShown = onShown,
                     mayFetch = active || list.getOrNull(pager.currentPage)?.let { it.video || it.id == full } == true, onFull = { if (active) full = m.id },
                     onFetching = { if (it) fetching = m.id else if (fetching == m.id) fetching = null })
             }
@@ -725,7 +726,9 @@ private fun ViewerMenu(trip: Trip, media: Media, stops: List<ViewerApi.StopRow>?
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 @Composable
 private fun ViewerPhoto(
-    media: Media, seed: Bitmap?, active: Boolean, onHdr: (Boolean) -> Unit, onTap: () -> Unit, onZoomed: (Boolean) -> Unit = {},
+    media: Media, seed: Bitmap?, active: Boolean, onHdr: (Boolean) -> Unit,
+    // A tap that no second one followed; and every first tap at once, which answers whether it closed something and is done with that.
+    onTap: () -> Unit, onTouch: () -> Boolean = { false }, onZoomed: (Boolean) -> Unit = {},
     cornerPx: Density.() -> Float = { 0f }, onShown: (Bitmap, LayoutCoordinates) -> Unit = { _, _ -> },
     mayFetch: Boolean = true, onFull: () -> Unit = {}, onFetching: (Boolean) -> Unit = {},
 ) {
@@ -757,7 +760,10 @@ private fun ViewerPhoto(
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(zoom > 1.01f, active) { onZoomed(zoom > 1.01f) }
+    // On its way back to its normal size it counts as there already: the next swipe pages, and stops nothing halfway.
+    var leaving by remember { mutableStateOf(false) }
+    val held = zoom > 1.01f && !leaving
+    LaunchedEffect(held, active) { onZoomed(held) }
     // The room there is, and the photo in it at its normal size.
     var box by remember { mutableStateOf(Size.Zero) }
     var laid by remember { mutableStateOf(Size.Zero) }
@@ -806,39 +812,56 @@ private fun ViewerPhoto(
     }
     val motion = MaterialTheme.motionScheme
     var glide by remember { mutableStateOf<Job?>(null) }
+    // Where the photo is going: a finger that moves on while it still zooms in moves this along, and stops nothing halfway.
+    var goal by remember { mutableStateOf(1f to Offset.Zero) }
+    fun stop() { glide?.cancel(); leaving = false }
+    fun glideTo(toZoom: Float, toPan: Offset) {
+        glide?.cancel()
+        val z0 = zoom; val p0 = pan
+        goal = toZoom to toPan
+        leaving = toZoom == 1f && z0 != 1f
+        if (z0 == toZoom) return
+        glide = scope.launch {
+            // Back out without a bounce: smaller than the screen there is nothing to bounce into. The place
+            // follows the size, so both arrive together (a bounce in the place alone was a small jolt sideways).
+            val spec = if (toZoom == 1f) spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f) else motion.defaultSpatialSpec<Float>()
+            animate(z0, toZoom, animationSpec = spec) { z, _ ->
+                zoom = z.coerceAtLeast(1f)
+                pan = p0 + (goal.second - p0) * ((zoom - z0) / (toZoom - z0))
+            }
+            leaving = false
+        }
+    }
     Box(
         Modifier.fillMaxSize()
             .onSizeChanged { box = Size(it.width.toFloat(), it.height.toFloat()) }
             .pointerInput(Unit) {
-                // A tap shows or hides the buttons at once (waiting to see whether a second tap follows made it
-                // lag); a second tap right after puts them back and zooms 2.5x around that spot, as on the web, and
-                // back out again.
-                var lastUp = 0L
-                var lastAt = Offset.Zero
+                // Two taps zoom 2.5x in around that spot, as on the web, and back out again; the buttons stay as they
+                // are. One tap shows or hides them, once no second one has come: at once made them go and come back
+                // with every double tap. Told apart by when the finger was there, so also on a phone that is busy.
+                val wait = viewConfiguration.doubleTapTimeoutMillis
+                var last: PointerInputChange? = null
+                var flip: Job? = null
+                var flipped = false
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-                    if (up.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
-                    val at = up.position
-                    val double = up.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis && (at - lastAt).getDistance() < viewConfiguration.touchSlop * 4
-                    onTap()
-                    if (double) {
-                        lastUp = 0L
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        val z0 = zoom; val p0 = pan
-                        val toZoom = if (z0 > 1f) 1f else 2.5f
-                        val toPan = if (toZoom == 1f) Offset.Zero else SharpMath.clamp((c - at) * (toZoom - 1f), box, laid, toZoom)
-                        glide?.cancel()
-                        glide = scope.launch {
-                            // Back out without a bounce: smaller than the screen there is nothing to bounce into. The place
-                            // follows the size, so both arrive together (a bounce in the place alone was a small jolt sideways).
-                            val spec = if (toZoom == 1f) spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f) else motion.defaultSpatialSpec<Float>()
-                            animate(z0, toZoom, animationSpec = spec) { z, _ ->
-                                zoom = z.coerceAtLeast(1f)
-                                pan = p0 + (toPan - p0) * ((zoom - z0) / (toZoom - z0))
-                            }
-                        }
-                    } else { lastUp = up.uptimeMillis; lastAt = at }
+                    val second = last?.let { down.uptimeMillis - it.uptimeMillis < wait && (down.position - it.position).getDistance() < viewConfiguration.touchSlop * 4 } == true
+                    last = null
+                    val waiting = second && flip?.isActive == true
+                    if (waiting) flip?.cancel()
+                    val up = waitForUpOrCancellation()?.takeIf { it.uptimeMillis - down.uptimeMillis <= viewConfiguration.longPressTimeoutMillis }
+                    if (up == null) {
+                        // It became a drag: the tap before it was one by itself.
+                        if (waiting) onTap()
+                    } else if (second) {
+                        if (flipped) onTap()
+                        if (zoom > 1.01f && !leaving) glideTo(1f, Offset.Zero)
+                        else glideTo(2.5f, SharpMath.clamp((Offset(size.width / 2f, size.height / 2f) - up.position) * 1.5f, box, laid, 2.5f))
+                    } else {
+                        last = up
+                        flipped = false
+                        if (!onTouch()) flip = scope.launch { delay(wait); flipped = true; onTap() }
+                    }
                 }
             }
             .pointerInput(media.id) {
@@ -851,20 +874,25 @@ private fun ViewerPhoto(
                     var travelled = Offset.Zero
                     do {
                         val event = awaitPointerEvent()
-                        if (!two && event.changes.count { it.pressed } > 1) { two = true; glide?.cancel() }
+                        if (!two && event.changes.count { it.pressed } > 1) { two = true; stop() }
                         if (two) {
                             val move = event.calculatePan()
                             val by = event.calculateZoom()
                             if (by != 1f || (zoom > 1f && move != Offset.Zero)) transform(event.calculateCentroid(useCurrent = false), by, move)
                             event.changes.forEach { it.consume() }
-                        } else if (zoom > 1f) {
+                        } else if (!leaving && (zoom > 1.01f || glide?.isActive == true)) {
                             val finger = event.changes.first()
                             if (finger.isConsumed) break
                             travelled += finger.positionChange()
-                            if (!moving && travelled.getDistance() > viewConfiguration.touchSlop) { moving = true; glide?.cancel() }
-                            if (moving) { transform(finger.previousPosition, 1f, finger.positionChange()); finger.consume() }
+                            if (!moving && travelled.getDistance() > viewConfiguration.touchSlop) moving = true
+                            if (moving) {
+                                if (glide?.isActive == true) goal = goal.first to SharpMath.clamp(goal.second + finger.positionChange(), box, laid, goal.first)
+                                else transform(finger.previousPosition, 1f, finger.positionChange())
+                                finger.consume()
+                            }
                         }
                     } while (event.changes.any { it.pressed })
+                    if (zoom > 1f && zoom < SharpMath.NEARLY_FIT && glide?.isActive != true) glideTo(1f, Offset.Zero)
                 }
             },
         contentAlignment = Alignment.Center,

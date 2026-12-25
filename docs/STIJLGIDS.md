@@ -244,7 +244,10 @@ Vaste maten die Mark goedkeurde:
   de middelste iets groter (1,26) met de buren opzij geschoven, over de hele
   breedte, volgt het vegen precies, scrubben bladert de viewer met een tikje per
   foto, stopt altijd op een foto. Tikken op de foto toont of verbergt de knoppen
-  meteen (niet wachten op een dubbeltik; dubbeltik zoomt nog steeds).
+  zodra zeker is dat er geen tweede tik volgt (0,3 seconde). Een dubbeltik zoomt
+  alleen: de knoppen blijven staan zoals ze stonden en knipperen niet. Op weg
+  terug naar de gewone maat bladert een veeg al, en een foto die je op minder dan
+  1,15 keer loslaat gaat helemaal terug.
 - Een menu dat geen ruimte heeft onder de knop klapt naar boven uit met zijn
   onderkant op de knop, en groeit ook dan vanuit de knop zelf.
 - Plaatsen bij een reis kies je op locatie (waar de foto's genomen zijn), nooit
