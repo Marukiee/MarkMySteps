@@ -107,6 +107,8 @@ internal object SharpMath {
     /** How deep a photo may be zoomed at least, also when it has no more to show. */
     const val ZOOM = 6f
     private const val DEEPEST = 24f
+    /** Let go of below this, a photo goes back to its normal size: hardly zoomed in, a swipe would move it and not page. */
+    const val NEARLY_FIT = 1.15f
     /** How much around the view is read along with it, so a small move needs nothing new. */
     private const val MARGIN = 0.15f
 

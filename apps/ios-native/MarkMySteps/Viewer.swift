@@ -166,7 +166,7 @@ struct PhotoViewer: View {
                         if media.video {
                             VideoPage(media: media, active: current == media.id, handle: video, onTap: tapped)
                         } else {
-                            ZoomablePhoto(media: media, active: current == media.id, zoomedId: $zoomedId, fetching: $fetching, onTap: tapped)
+                            ZoomablePhoto(media: media, active: current == media.id, zoomedId: $zoomedId, fetching: $fetching, onTap: { chrome.toggle() }, onTouch: folded)
                         }
                     }
                     .containerRelativeFrame([.horizontal, .vertical])
@@ -248,10 +248,16 @@ struct PhotoViewer: View {
         }
     }
 
-    /// A tap on the photo: folds the reactions away when they are open, else shows or hides the buttons, at once
-    /// (a double tap still zooms, and puts the buttons back as it found them).
+    /// A tap on a film: folds the reactions away when they are open, else shows or hides the buttons. A photo does the
+    /// second once no other tap has followed (two of them zoom).
     private func tapped() {
-        if picking { withAnimation(.snappy) { picking = false } } else { chrome.toggle() }
+        if !folded() { chrome.toggle() }
+    }
+
+    private func folded() -> Bool {
+        guard picking else { return false }
+        withAnimation(.snappy) { picking = false }
+        return true
     }
 
     /// The pager came to rest on photo `i`, by a swipe or by the strip.
