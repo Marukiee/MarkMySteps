@@ -112,6 +112,9 @@ De iPhone-kolom zegt of het ook in de iOS-app zit.
       originelen ook na een herstart en halen die van de foto ernaast vast op. Getest met gemaakte foto's en een trage lijn.
 - [x] Twee vingers bladeren nooit meer naar de volgende foto, en dubbeltikken om uit te zoomen eindigt zonder schokje
       (17 dec, Mark).
+- [x] Wereldbol: foto's uit het vliegtuig trekken geen lijn meer onder de vlucht door (27 dec, Mark), ook niet bij een reis
+      zonder volgpunten, waar de lijn van de foto's komt. Op de reispagina was dat al zo. Alleen de server, dus zonder
+      update van de apps. Alleen bij een vlucht die in het plan staat.
 - [x] Uitzoomen met een dubbeltik loopt altijd helemaal af, ook als je meteen verder veegt, en die veeg bladert (26 dec,
       Mark). Een foto die je onder 1,15 keer loslaat gaat ook terug. De knoppen blijven bij een dubbeltik staan; een enkele
       tik toont of verbergt ze na 0,3 seconde. Op alle drie. Alleen de Android-app bleef hangen; knipperen deden ze alle drie.
