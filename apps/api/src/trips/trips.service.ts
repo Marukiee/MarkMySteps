@@ -599,10 +599,13 @@ export class TripsService {
     const photos = await this.prisma.mediaRef.findMany({
       where: { tripId: { in: tripIds }, latitude: { not: null }, longitude: { not: null } },
       orderBy: [{ tripId: 'asc' }, { takenAt: 'asc' }],
-      select: { tripId: true, latitude: true, longitude: true },
+      select: { id: true, tripId: true, latitude: true, longitude: true },
     });
+    const inTheAir = new Set(flown);
     const photosByTrip = new Map<string, [number, number][]>();
     for (const p of photos) {
+      // A photo out of the plane's window is no place the trip went: with it the line ran along under the flight.
+      if (inTheAir.has(p.id)) continue;
       const list = photosByTrip.get(p.tripId) ?? [];
       list.push([p.longitude!, p.latitude!]);
       photosByTrip.set(p.tripId, list);
