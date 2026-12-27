@@ -63,6 +63,36 @@ describe('flownFixes', () => {
     expect([...flownFixes([gate, arrived, city, last, back, landed], [OUT, HOME])]).toEqual(['back']);
   });
 
+  it('leaves out the whole flight when the phone hands over the airport it left once more, in the air and at home', () => {
+    const way = [0.02, 0.2, 0.45, 0.6, 0.8, 0.9].map((part, i) => fix(`air${i}`, `2026-12-23T${11 + Math.floor(i / 2)}:${i % 2 ? '45' : '15'}:00Z`, along(EVN, EIN, part)));
+    const fixes = [
+      fix('last', '2026-12-23T10:35:00Z', EVN),
+      ...way,
+      fix('old1', '2026-12-23T13:48:00Z', EVN),
+      fix('air6', '2026-12-23T13:54:00Z', along(EVN, EIN, 0.93)),
+      fix('landed', '2026-12-23T14:25:00Z', EIN),
+      fix('old2', '2026-12-23T14:28:00Z', EVN),
+      fix('belt', '2026-12-23T14:30:00Z', EIN),
+      fix('home2', '2026-12-23T15:30:00Z', [5.48, 51.44]),
+    ];
+    expect([...flownFixes(fixes, [OUT, HOME])].sort()).toEqual([...way.map((f) => f.id), 'air6', 'old1', 'old2'].sort());
+  });
+
+  it('leaves out a few old places in a row, and keeps one drawn by hand', () => {
+    const over = fix('over', '2026-12-23T12:00:00Z', along(EVN, EIN, 0.6));
+    const next = fix('next', '2026-12-23T12:20:00Z', along(EVN, EIN, 0.7));
+    const old = [1, 2, 3].map((n) => fix(`old${n}`, `2026-12-23T12:0${n}:00Z`, EVN));
+    const landed = fix('landed', '2026-12-23T14:30:00Z', EIN);
+    const last = fix('last', '2026-12-23T08:30:00Z', EVN);
+    expect([...flownFixes([last, over, ...old, next, landed], [HOME])].sort()).toEqual(['next', 'old1', 'old2', 'old3', 'over']);
+    const drawn = { ...old[0]!, drawn: true };
+    expect(flownFixes([last, over, drawn, next, landed], [HOME]).has('old1')).toBe(false);
+  });
+
+  it('keeps the first place after a flight the phone slept through', () => {
+    expect(flownFixes([home, gate, arrived, city], [OUT]).size).toBe(0);
+  });
+
   it('keeps everything without a flight in the plan', () => {
     const over = fix('over', '2026-12-16T21:00:00Z', along(EIN, EVN, 0.4));
     expect(flownFixes([gate, over, arrived], []).size).toBe(0);

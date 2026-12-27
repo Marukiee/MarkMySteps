@@ -14,6 +14,11 @@ import { kmLngLat, PlanFlight, PlanStop, planTrip } from './trip-schedule';
  * its place on the map.
  *
  * Only the plan makes a flight. A recording without one is drawn as it is.
+ *
+ * Around a flight a phone sometimes hands over an old place once more: over
+ * Germany, and for one fix back at the airport it left from. That put the
+ * take-off there, and everything before it back in the line (Mark). Such a
+ * stray is no place anybody was, so it is left out as well.
  */
 
 export interface Fix {
@@ -36,15 +41,36 @@ const FLYING_KMH = 200;
 /** Nor this, as the crow flies, with the wait at the gate counted in. */
 const AWAY_KMH = 150;
 
+/** From one fix to the next nobody does this, not in a plane either... */
+const STRAY_KMH = 1500;
+/** ...and a wobble of the fix itself stays under this. */
+const STRAY_KM = 100;
+/** So many strays in a row at most: with more, nothing says which place is the old one. */
+const STRAY_RUN = 5;
+
 const speed = (a: Fix, b: Fix): number => {
   const hours = Math.abs(b.t - a.t) / HOUR;
   const km = kmLngLat(a.at, b.at);
   return hours > 0 ? km / hours : km > 0 ? Infinity : 0;
 };
 
+/** Fixes that leap away and right back, faster than anything goes: the ids of those in between. */
+function strayFixes(list: Fix[]): Set<string> {
+  const leap = (a: Fix, b: Fix): boolean => kmLngLat(a.at, b.at) > STRAY_KM && speed(a, b) > STRAY_KMH;
+  const strays = new Set<string>();
+  let last = list[0];
+  for (let i = 1; i < list.length; i++) {
+    const f = list[i]!;
+    const back = !f.drawn && leap(last!, f) && list.slice(i + 1, i + 1 + STRAY_RUN).some((n) => leap(f, n) && !leap(last!, n));
+    if (back) strays.add(f.id);
+    else last = f;
+  }
+  return strays;
+}
+
 /**
  * One traveller's fixes, oldest first, against the plan's flights: the ids of
- * those made in the air.
+ * those made in the air, and of strays around a flight.
  */
 export function flownFixes(fixes: Fix[], flights: PlanFlight[]): Set<string> {
   const flown = new Set<string>();
@@ -55,7 +81,10 @@ export function flownFixes(fixes: Fix[], flights: PlanFlight[]): Set<string> {
     const gate = Math.min(GATE_KM, km / 6);
     // A day either side: the plan's day is a local one, and a night flight lands on the next.
     const day = Date.parse(`${flight.day}T00:00:00Z`);
-    const list = fixes.filter((f) => f.t >= day - 24 * HOUR && f.t < day + 48 * HOUR);
+    const around = fixes.filter((f) => f.t >= day - 24 * HOUR && f.t < day + 48 * HOUR);
+    const strays = strayFixes(around);
+    strays.forEach((id) => flown.add(id));
+    const list = around.filter((f) => !strays.has(f.id));
 
     let left = -1;
     let landed = -1;
